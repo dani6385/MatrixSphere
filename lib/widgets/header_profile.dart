@@ -1,22 +1,30 @@
 import 'package:flutter/material.dart';
 
-import '../../../../models/attendance_rule_model.dart';
-import '../../../../models/company_profile_model.dart';
+import '../models/attendance_rule_model.dart';
+import '../models/company_profile_model.dart';
 
-class CompanyHeaderWidget extends StatelessWidget {
+class HeaderProfile extends StatelessWidget {
   final CompanyProfileModel company;
   final AttendanceRuleModel? rule;
   final String? userPhotoUrl;
+  final String bannerUrl;
+  final double bannerHeight;
+  final double avatarRadius;
+  final IconData fallbackIcon;
 
   static const double _bannerHeight = 184;
   static const double _avatarRadius = 42;
   static const double _avatarOverlap = 36;
 
-  const CompanyHeaderWidget({
+  const HeaderProfile({
     super.key,
     required this.company,
     this.rule,
     this.userPhotoUrl,
+    required this.bannerUrl,
+    this.bannerHeight = 140,
+    this.avatarRadius = 46,
+    this.fallbackIcon = Icons.person,
   });
   Widget _buildAvatarCircle({
     required BuildContext context,
@@ -66,6 +74,19 @@ class CompanyHeaderWidget extends StatelessWidget {
             clipBehavior: Clip.none,
             alignment: Alignment.topCenter,
             children: [
+              Container(
+                height: bannerHeight,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  image: bannerUrl.isNotEmpty
+                      ? DecorationImage(
+                          image: NetworkImage(bannerUrl),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                ),
+              ),
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: SizedBox(

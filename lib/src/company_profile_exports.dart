@@ -12,7 +12,7 @@ export '../services/company_service.dart';
 export '../ui/features/company/widgets/company_profile_appbar.dart';
 export '../ui/features/company/widgets/company_profile_body.dart';
 export '../ui/features/company/form/company_profile_form_controller.dart';
-export '../ui/features/company/widgets/company_header_widget.dart';
+export '../widgets/header_profile.dart';
 export '../widgets/company_info_form_card.dart';
 export '../widgets/info_tile.dart';
 export '../widgets/company_media_form_card.dart';

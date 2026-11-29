@@ -5,7 +5,7 @@ import '../../../../logic/company_profile_logic.dart';
 import '../../../../models/attendance_rule_model.dart';
 import '../../../../models/company_profile_model.dart';
 import '../../../../services/company_service.dart';
-import 'company_header_widget.dart';
+import '../../../../widgets/header_profile.dart';
 import '../../../../widgets/info_tile.dart';
 import '../../../../widgets/matrix_work_hours_summary_card.dart';
 
@@ -36,7 +36,7 @@ class CompanyProfileBody extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
           children: [
-            CompanyHeaderWidget(company: company, rule: rule),
+            HeaderProfile(company: company, rule: rule, bannerUrl: '',),
             const SizedBox(height: 24),
             const SectionTitle(title: 'Aturan & Operasional'),
             MatrixWorkHoursSummaryCard(rule: rule),
