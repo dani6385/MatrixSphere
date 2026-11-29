@@ -75,7 +75,10 @@ class CompanyService {
       }
 
       return rtdbService
-          .watchValue('members/matrix_member/$uid', fromMap: (json, _) => json)
+          .watchValue<Map<String, dynamic>>(
+            'members/matrix_member/$uid',
+            fromMap: (json, _) => json,
+          )
           .map((Map<String, dynamic>? data) {
             final String? rtdbPhoto = (data?['photoUrl'] ?? data?['photo_url'])
                 ?.toString()
