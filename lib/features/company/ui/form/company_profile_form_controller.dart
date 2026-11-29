@@ -31,8 +31,12 @@ class CompanyProfileFormController {
 
   void populateFromBundle(
     CompanyProfileModel company,
-    AttendanceRuleModel rule,
-  ) {
+    AttendanceRuleModel rule, {
+    String? currentUserPhotoUrl,
+  }) {
+    if (currentUserPhotoUrl != null && currentUserPhotoUrl.trim().isNotEmpty) {
+      photoUrlController.text = currentUserPhotoUrl.trim();
+    }
     if (isPopulated) return;
     isPopulated = true;
 
@@ -69,7 +73,7 @@ class CompanyProfileFormController {
     }
   }
 
-  Map<String, dynamic> toPayload() {
+  Map<String, Object?> toPayload() {
     double? tryDouble(TextEditingController c) {
       final String raw = c.text.trim().replaceAll(',', '.');
       if (raw.isEmpty) return null;
