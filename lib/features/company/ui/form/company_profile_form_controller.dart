@@ -12,6 +12,7 @@ class CompanyProfileFormController {
   final TextEditingController addressController = TextEditingController();
   final TextEditingController descriptionController = TextEditingController();
   final TextEditingController logoUrlController = TextEditingController();
+  final TextEditingController photoUrlController = TextEditingController();
   final TextEditingController bannerUrlController = TextEditingController();
 
   final TextEditingController workStartController = TextEditingController();
@@ -41,6 +42,7 @@ class CompanyProfileFormController {
     addressController.text = company.address ?? '';
     descriptionController.text = company.description ?? '';
     logoUrlController.text = company.logoUrl ?? '';
+    photoUrlController.text = company.profilePhotoUrl ?? '';
     bannerUrlController.text = company.bannerUrl ?? '';
 
     workStartController.text = rule.workStart;
@@ -95,6 +97,9 @@ class CompanyProfileFormController {
       'logoUrl': logoUrlController.text.trim().isEmpty
           ? null
           : logoUrlController.text.trim(),
+      'photoUrl': logoUrlController.text.trim().isEmpty
+          ? null
+          : photoUrlController.text.trim(),
       'bannerUrl': bannerUrlController.text.trim().isEmpty
           ? null
           : bannerUrlController.text.trim(),

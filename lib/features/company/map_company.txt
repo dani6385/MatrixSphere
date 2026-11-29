@@ -1,32 +1,36 @@
 lib/features/company_profile/
-├── core/
-│   └── company_constants.dart
 ├── config/
 │   └── company_config.dart
-├── utils/
-│   ├── company_image_helper.dart
-│   └── company_parser_utils.dart
+├── core/
+│   └── company_constants.dart
+├── data/
+│   └── company_remote_datasource.dart
+├── logic/
+│   └── company_profile_logic.dart
 ├── models/
 │   ├── company_profile_model.dart
 │   └── attendance_rule_model.dart
-├── data/
-│   └── company_remote_datasource.dart
 ├── services/
 │   └── company_service.dart
-├── logic/
-│   └── company_profile_logic.dart
 ├── src/
 │   └── company_profile_exports.dart
 ├── ui/
-│   ├── form/
-│   │   └── company_profile_form_controller.dart
-│   ├── widgets/
-│   │   ├── company_header_widget.dart
-│   │   ├── company_info_tile.dart
-│   │   └── matrix_work_hours_summary_card.dart
 │   ├── appbar/
 │   │   └── company_profile_appbar.dart
-│   └── appbody/
-│       └── company_profile_body.dart
+│   ├── appbody/
+│   │   └── company_profile_body.dart
+│   ├── company_info_tile.dart
+│   │   └── matrix_work_hours_summary_card.dart
+│   ├── form/
+│   │   └── company_profile_form_controller.dart
+│   └── widgets/
+│       ├── company_header_widget.dart
+│       ├── company_info_tile.dart
+│       ├── enviroment_work_hours_card.dart
+│       ├── matrix_work_hours_summary_card
+│       └── work_hours_form_card.dart
+├── utils/
+│   ├── company_image_helper.dart
+│   └── company_parser_utils.dart
 ├── company_screen.dart
 └── edit_company_screen.dart

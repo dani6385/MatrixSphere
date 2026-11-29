@@ -14,7 +14,6 @@ class CompanyHeaderWidget extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colorScheme = theme.colorScheme;
     const double bannerHeight = 184;
-    const double avatarRadius = 46;
     const double avatarOverlap = 36;
 
     final String statusLabel = (rule?.isAttendanceEnabled ?? true)
@@ -74,19 +73,39 @@ class CompanyHeaderWidget extends StatelessWidget {
                       width: 1.5,
                     ),
                   ),
-                  child: CircleAvatar(
-                    radius: avatarRadius,
-                    backgroundColor: colorScheme.primaryContainer,
-                    backgroundImage: company.hasLogo
-                        ? NetworkImage(company.logoUrl!)
-                        : null,
-                    child: !company.hasLogo
-                        ? Icon(
-                            Icons.apartment,
-                            size: 40,
-                            color: colorScheme.primary,
-                          )
-                        : null,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircleAvatar(
+                        radius: 42,
+                        backgroundColor: colorScheme.primaryContainer,
+                        backgroundImage: company.hasLogo
+                            ? NetworkImage(company.logoUrl!)
+                            : null,
+                        child: !company.hasLogo
+                            ? Icon(
+                                Icons.apartment,
+                                size: 36,
+                                color: colorScheme.primary,
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 14),
+                      CircleAvatar(
+                        radius: 42,
+                        backgroundColor: colorScheme.secondaryContainer,
+                        backgroundImage: company.hasProfilePhoto
+                            ? NetworkImage(company.profilePhotoUrl!)
+                            : null,
+                        child: !company.hasProfilePhoto
+                            ? Icon(
+                                Icons.person_outline,
+                                size: 36,
+                                color: colorScheme.secondary,
+                              )
+                            : null,
+                      ),
+                    ],
                   ),
                 ),
               ),

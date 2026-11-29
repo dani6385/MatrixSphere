@@ -179,6 +179,7 @@ class _EditCompanyScreenState extends State<EditCompanyScreen> {
     final ColorScheme colorScheme = theme.colorScheme;
     final String bannerUrl = _form.bannerUrlController.text.trim();
     final String logoUrl = _form.logoUrlController.text.trim();
+    final String profilePhoto = _form.photoUrlController.text.trim();
 
     return Container(
       decoration: BoxDecoration(
@@ -246,6 +247,21 @@ class _EditCompanyScreenState extends State<EditCompanyScreen> {
                           Icons.apartment,
                           size: 32,
                           color: colorScheme.primary,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 14),
+                CircleAvatar(
+                  radius: 42,
+                  backgroundColor: colorScheme.secondaryContainer,
+                  backgroundImage: profilePhoto.isNotEmpty
+                      ? NetworkImage(profilePhoto)
+                      : null,
+                  child: profilePhoto.isNotEmpty
+                      ? Icon(
+                          Icons.person_outline,
+                          size: 36,
+                          color: colorScheme.secondary,
                         )
                       : null,
                 ),
