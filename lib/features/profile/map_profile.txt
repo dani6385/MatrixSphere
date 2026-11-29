@@ -1,0 +1,31 @@
+lib/
+├── config/
+│   └── profile_config.dart
+├── core/
+│   └── constants/
+│       └── profile_constants.dart
+├── data/
+│   └── repositories/
+│       └── user_profile_repository.dart
+├── logic/
+│   └── cubit/
+│       ├── user_profile_cubit.dart
+│       └── user_profile_state.dart
+├── models/
+│   └── user_profile_model.dart
+├── services/
+│   └── profile_rtdb_service.dart
+├── src/
+│   └── profile_feature.dart
+├── ui/
+│   └── features/
+│       └── profile/
+│           ├── form/
+│           │   └── edit_profile_form_args.dart
+│           ├── widgets/
+│           │   ├── user_profile_appbar.dart
+│           │   └── user_profile_body.dart
+│           └── user_profile_screen.dart
+├── utils/
+│   ├── map_reader_utils.dart
+│   └── tenure_calculator.dart

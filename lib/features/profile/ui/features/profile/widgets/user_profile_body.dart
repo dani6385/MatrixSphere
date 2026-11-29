@@ -2,10 +2,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:shared_ui/shared_ui.dart';
-import 'profile_info_card.dart';
+import '../../../../widgets/profile_info_card.dart';
 
 class UserProfileBody extends StatelessWidget {
   final bool isLoading;
+  
   final String uid;
   final String displayName;
   final String photoUrl;
@@ -84,9 +85,7 @@ class UserProfileBody extends StatelessWidget {
               ),
             ),
           // Lapisan gelap tipis agar kontras teks/elemen di atas banner tetap jelas
-          Container(
-            color: Colors.black.withValues(alpha: 0.2),
-          ),
+          Container(color: Colors.black.withValues(alpha: 0.2)),
         ],
       ),
     );
@@ -141,10 +140,7 @@ class UserProfileBody extends StatelessWidget {
                 const SizedBox(height: 48),
               ],
             ),
-            Positioned(
-              top: 115,
-              child: _buildAvatar(context),
-            ),
+            Positioned(top: 115, child: _buildAvatar(context)),
           ],
         ),
         const SizedBox(height: 12),
@@ -162,11 +158,7 @@ class UserProfileBody extends StatelessWidget {
           style: const TextStyle(fontSize: 14, color: AppColors.darkAppBar),
         ),
         const SizedBox(height: 8),
-        Center(
-          child: Chip(
-            label: Text(employmentStatus),
-          ),
-        ),
+        Center(child: Chip(label: Text(employmentStatus))),
         const SizedBox(height: 16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
