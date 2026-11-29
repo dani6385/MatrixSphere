@@ -53,7 +53,7 @@ class CompanyService {
     int quality = 75,
   }) async {
     try {
-      final Uint8List? bytes = await CompanyImageHelper.compressToBytes(
+      final Uint8List? bytes = await await CompanyImageHelper.compressToBytes(
         file: file,
         minWidth: maxWidth,
         minHeight: maxHeight,
@@ -85,7 +85,7 @@ class CompanyService {
     int quality = 75,
   }) async {
     try {
-      final Uint8List? bytes = await CompanyImageHelper.compressToBytes(
+      final Uint8List? bytes = await await CompanyImageHelper.compressToBytes(
         file: file,
         minWidth: maxWidth,
         minHeight: maxHeight,

@@ -11,21 +11,24 @@ lib/features/company_profile/
 │   ├── company_profile_model.dart
 │   └── attendance_rule_model.dart
 ├── services/
+│   ├── company_location_service.dart
 │   └── company_service.dart
 ├── src/
 │   └── company_profile_exports.dart
 ├── ui/
 │   ├── appbar/
-│   │   └── company_profile_appbar.dart
+│   │   ├── company_profile_appbar.dart
+│   │   └── edit_company_appbar.dart
 │   ├── appbody/
-│   │   └── company_profile_body.dart
-│   ├── company_info_tile.dart
-│   │   └── matrix_work_hours_summary_card.dart
+│   │   ├── company_profile_body.dart
+│   │   └── edit_company_body.dart
 │   ├── form/
 │   │   └── company_profile_form_controller.dart
 │   └── widgets/
 │       ├── company_header_widget.dart
+│       ├── company_info_form_card.dart
 │       ├── company_info_tile.dart
+│       ├── company_media_form_card.dart
 │       ├── enviroment_work_hours_card.dart
 │       ├── matrix_work_hours_summary_card
 │       └── work_hours_form_card.dart

@@ -6,11 +6,10 @@ import 'package:shared_services/shared_services.dart';
 
 import 'logic/company_profile_logic.dart';
 import 'services/company_location_service.dart';
-import 'services/company_service.dart';
+import 'ui/appbar/edit_company_appbar.dart';
+import 'ui/appbody/edit_company_body.dart';
 import 'ui/form/company_profile_form_controller.dart';
-import 'ui/widgets/company_info_form_card.dart';
-import 'ui/widgets/company_media_form_card.dart';
-import 'ui/widgets/work_hours_form_card.dart';
+import 'utils/company_image_helper.dart';
 
 class EditCompanyScreen extends StatefulWidget {
   const EditCompanyScreen({super.key});
@@ -95,9 +94,15 @@ class _EditCompanyScreenState extends State<EditCompanyScreen> {
       final String url = await _logic.uploadImage(
         file: File(picked.path),
         prefix: isBanner ? 'company_banner' : 'company_logo',
-        maxWidth: isBanner ? 1280 : 512,
-        maxHeight: isBanner ? 720 : 512,
-        quality: isBanner ? 75 : 80,
+        maxWidth: isBanner
+            ? CompanyImageHelper.bannerMaxWidth
+            : CompanyImageHelper.logoMaxWidth,
+        maxHeight: isBanner
+            ? CompanyImageHelper.bannerMaxHeight
+            : CompanyImageHelper.logoMaxHeight,
+        quality: isBanner
+            ? CompanyImageHelper.bannerQuality
+            : CompanyImageHelper.logoQuality,
       );
 
       if (!mounted) return;
@@ -181,66 +186,22 @@ class _EditCompanyScreenState extends State<EditCompanyScreen> {
         }
 
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Edit Profil Perusahaan'),
-            actions: [
-              TextButton(
-                onPressed: _isSaving ? null : _onSave,
-                child: _isSaving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Simpan'),
-              ),
-            ],
+          appBar: EditCompanyAppBar(
+            isSaving: _isSaving,
+            onSave: _onSave,
           ),
-          body: StreamBuilder<CompanyProfileBundle>(
-            stream: _logic.companyStream,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting &&
-                  !_form.isPopulated) {
-                return const Center(child: CircularProgressIndicator());
+          body: EditCompanyBody(
+            companyStream: _logic.companyStream,
+            form: _form,
+            isSaving: _isSaving,
+            isLocating: _isLocating,
+            onPickBanner: () => _pickAndUploadImage(isBanner: true),
+            onPickLogo: () => _pickAndUploadImage(isBanner: false),
+            onFillCurrentLocation: _fillCurrentLocation,
+            onPhotoTypeChanged: (val) {
+              if (val != null) {
+                setState(() => _form.photoType = val);
               }
-
-              if (snapshot.hasData) {
-                _form.populateFromBundle(
-                  snapshot.data!.company,
-                  snapshot.data!.attendanceRule,
-                );
-              }
-
-              return Form(
-                key: _form.formKey,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
-                  children: [
-                    CompanyMediaFormCard(
-                      bannerUrl: _form.bannerUrlController.text.trim(),
-                      logoUrl: _form.logoUrlController.text.trim(),
-                      profilePhotoUrl: _form.photoUrlController.text.trim(),
-                      isBusy: _isSaving,
-                      onPickBanner: () => _pickAndUploadImage(isBanner: true),
-                      onPickLogo: () => _pickAndUploadImage(isBanner: false),
-                    ),
-                    const SizedBox(height: 24),
-                    CompanyInfoFormCard(form: _form),
-                    const SizedBox(height: 24),
-                    WorkHoursFormCard(
-                      form: _form,
-                      isLocating: _isLocating,
-                      isSaving: _isSaving,
-                      onFillCurrentLocation: _fillCurrentLocation,
-                      onPhotoTypeChanged: (val) {
-                        if (val != null) {
-                          setState(() => _form.photoType = val);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              );
             },
           ),
         );
