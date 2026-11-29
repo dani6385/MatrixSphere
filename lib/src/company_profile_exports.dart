@@ -14,7 +14,7 @@ export '../ui/features/company/widgets/company_profile_body.dart';
 export '../ui/features/company/form/company_profile_form_controller.dart';
 export '../ui/features/company/widgets/company_header_widget.dart';
 export '../widgets/company_info_form_card.dart';
-export '../widgets/company_info_tile.dart';
+export '../widgets/info_tile.dart';
 export '../widgets/company_media_form_card.dart';
 export '../widgets/matrix_work_hours_summary_card.dart';
 export '../widgets/work_hours_form_card.dart';

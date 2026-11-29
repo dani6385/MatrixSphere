@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-class CompanySectionTitle extends StatelessWidget {
+class SectionTitle extends StatelessWidget {
   final String title;
 
-  const CompanySectionTitle({super.key, required this.title});
+  const SectionTitle({super.key, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -21,16 +21,18 @@ class CompanySectionTitle extends StatelessWidget {
   }
 }
 
-class CompanyInfoTile extends StatelessWidget {
+class InfoTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
-  const CompanyInfoTile({
+  const InfoTile({
     super.key,
     required this.icon,
     required this.label,
     required this.value,
+    this.onTap,
   });
 
   @override
@@ -64,6 +66,8 @@ class CompanyInfoTile extends StatelessWidget {
             ),
           ),
         ),
+        trailing: onTap != null ? const Icon(Icons.chevron_right) : null,
+        onTap: onTap,
       ),
     );
   }

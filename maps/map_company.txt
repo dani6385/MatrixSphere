@@ -31,7 +31,6 @@ lib/
 │   ├── company_image_helper.dart
 │   └── company_parser_utils.dart
 ├── widgets/
-│   ├── company_header_widget.dart
 │   ├── company_info_form_card.dart
 │   ├── company_info_tile.dart
 │   ├── company_media_form_card.dart

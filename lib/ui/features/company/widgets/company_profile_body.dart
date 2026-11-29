@@ -6,7 +6,7 @@ import '../../../../models/attendance_rule_model.dart';
 import '../../../../models/company_profile_model.dart';
 import '../../../../services/company_service.dart';
 import 'company_header_widget.dart';
-import '../../../../widgets/company_info_tile.dart';
+import '../../../../widgets/info_tile.dart';
 import '../../../../widgets/matrix_work_hours_summary_card.dart';
 
 class CompanyProfileBody extends StatelessWidget {
@@ -38,27 +38,27 @@ class CompanyProfileBody extends StatelessWidget {
           children: [
             CompanyHeaderWidget(company: company, rule: rule),
             const SizedBox(height: 24),
-            const CompanySectionTitle(title: 'Aturan & Operasional'),
+            const SectionTitle(title: 'Aturan & Operasional'),
             MatrixWorkHoursSummaryCard(rule: rule),
             const SizedBox(height: 22),
-            const CompanySectionTitle(title: 'Informasi Perusahaan & Kontak'),
-            CompanyInfoTile(
+            const SectionTitle(title: 'Informasi Perusahaan & Kontak'),
+            InfoTile(
               icon: Icons.phone_outlined,
               label: 'Telepon',
               value: company.phone ?? CompanyConfig.unconfiguredText,
             ),
-            CompanyInfoTile(
+            InfoTile(
               icon: Icons.location_on_outlined,
               label: 'Alamat',
               value: company.address ?? CompanyConfig.unconfiguredText,
             ),
-            CompanyInfoTile(
+            InfoTile(
               icon: Icons.my_location_outlined,
               label: 'Koordinat & Radius Absensi',
               value:
                   'Titik: ${rule.coordinateText} • Radius: ${rule.radiusText}',
             ),
-            CompanyInfoTile(
+            InfoTile(
               icon: Icons.camera_alt_outlined,
               label: 'Kebutuhan Lokasi & Kamera',
               value:
@@ -67,7 +67,7 @@ class CompanyProfileBody extends StatelessWidget {
                   'Luar Radius: ${rule.allowOutsideRadius ? 'Diizinkan (Review)' : 'Ditolak'} • '
                   'Toleransi: ${rule.graceMinutes} mnt',
             ),
-            CompanyInfoTile(
+            InfoTile(
               icon: Icons.info_outline,
               label: 'Deskripsi',
               value: company.description ?? CompanyConfig.emptyDescriptionText,
