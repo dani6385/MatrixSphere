@@ -1,6 +1,8 @@
+import 'package:matrix_sphere/utils/rtdb_map_utils.dart';
+
 import '../config/company_config.dart';
 import '../core/constants/company_constants.dart';
-import '../utils/company_parser_utils.dart';
+
 
 class AttendanceRuleModel {
   final String workStart;
@@ -37,36 +39,36 @@ class AttendanceRuleModel {
       workEnd:
           rawData?['matrixSphereWorkEnd']?.toString() ??
           CompanyConstants.defaultWorkEnd,
-      isAttendanceEnabled: CompanyParserUtils.parseBool(
+      isAttendanceEnabled: RtdbMapUtils.parseBool(
         rawData?['isAttendanceEnabled'],
         fallback: true,
       ),
-      requireLocation: CompanyParserUtils.parseBool(
+      requireLocation: RtdbMapUtils.parseBool(
         rawData?['requireLocationAttendance'],
         fallback: true,
       ),
-      requirePhoto: CompanyParserUtils.parseBool(
+      requirePhoto: RtdbMapUtils.parseBool(
         rawData?['requirePhotoAttendance'],
         fallback: true,
       ),
-      allowOutsideRadius: CompanyParserUtils.parseBool(
+      allowOutsideRadius: RtdbMapUtils.parseBool(
         rawData?['allowOutsideRadius'],
         fallback: false,
       ),
-      graceMinutes: CompanyParserUtils.parseInt(
+      graceMinutes: RtdbMapUtils.parseInt(
         rawData?['graceMinutes'],
         fallback: CompanyConstants.defaultGraceMinutes,
       ),
-      photoTypeLabel: CompanyParserUtils.formatPhotoType(
+      photoTypeLabel: RtdbMapUtils.formatPhotoType(
         rawData?['photoType']?.toString(),
       ),
-      latitude: CompanyParserUtils.parseDouble(
+      latitude: RtdbMapUtils.parseDouble(
         rawData?['latitude'] ?? rawData?['lat'],
       ),
-      longitude: CompanyParserUtils.parseDouble(
+      longitude: RtdbMapUtils.parseDouble(
         rawData?['longitude'] ?? rawData?['lng'],
       ),
-      radiusMeters: CompanyParserUtils.parseDouble(
+      radiusMeters: RtdbMapUtils.parseDouble(
         rawData?['radiusMeters'] ??
             rawData?['radius_meters'] ??
             rawData?['radius'] ??

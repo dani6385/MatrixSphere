@@ -19,4 +19,3 @@ export '../widgets/company_media_form_card.dart';
 export '../widgets/matrix_work_hours_summary_card.dart';
 export '../widgets/work_hours_form_card.dart';
 export '../utils/company_image_helper.dart';
-export '../utils/company_parser_utils.dart';

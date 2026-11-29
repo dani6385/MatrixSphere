@@ -2,10 +2,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:matrix_sphere/features/profile/edit_profile.dart';
+import 'package:matrix_sphere/utils/rtdb_map_utils.dart';
 import '../../core/constants/profile_constants.dart';
 import '../../models/user_profile_model.dart';
 import '../../services/profile_rtdb_service.dart';
-import '../../utils/map_reader_utils.dart';
 import '../../utils/tenure_calculator.dart';
 
 class UserProfileRepository {
@@ -17,25 +17,25 @@ class UserProfileRepository {
     final User? currentUser = _service.currentUser;
 
     return _service.watchMember(uid).map((DatabaseEvent event) {
-      final Map<dynamic, dynamic> memberData = MapReaderUtils.extractMap(event);
+      final Map<dynamic, dynamic> memberData = RtdbMapUtils.extractMap(event);
       final Map<String, dynamic> attendanceSummary =
-          MapReaderUtils.extractSubMap(memberData, 'attendance_summary');
-      final int onTimeCount = MapReaderUtils.readInt(
+          RtdbMapUtils.extractSubMap(memberData, 'attendance_summary');
+      final int onTimeCount = RtdbMapUtils.readInt(
         attendanceSummary,
         'onTimeCount',
         fallback: 0,
       );
-      final int lateCount = MapReaderUtils.readInt(
+      final int lateCount = RtdbMapUtils.readInt(
         attendanceSummary,
         'lateCount',
         fallback: 0,
       );
-      final int totalAttendanceCount = MapReaderUtils.readInt(
+      final int totalAttendanceCount = RtdbMapUtils.readInt(
         attendanceSummary,
         'totalAttendanceCount',
         fallback: onTimeCount + lateCount,
       );
-      final String rawStartDate = MapReaderUtils.readString(
+      final String rawStartDate = RtdbMapUtils.readString(
         memberData,
         'startDate',
         '',
@@ -47,60 +47,60 @@ class UserProfileRepository {
 
       return UserProfileModel(
         uid: uid,
-        displayName: MapReaderUtils.readString(
+        displayName: RtdbMapUtils.readString(
           memberData,
           'name',
           (currentUser?.displayName?.trim().isNotEmpty == true)
               ? currentUser!.displayName!.trim()
               : ProfileConstants.defaultDisplayName,
         ),
-        employeeId: MapReaderUtils.readString(
+        employeeId: RtdbMapUtils.readString(
           memberData,
           'employeeId',
           ProfileConstants.notSetLabel,
         ),
-        department: MapReaderUtils.readString(
+        department: RtdbMapUtils.readString(
           memberData,
           'department',
           ProfileConstants.notSetLabel,
         ),
-        role: MapReaderUtils.readString(
+        role: RtdbMapUtils.readString(
           memberData,
           'role',
           ProfileConstants.defaultRole,
         ),
-        employmentStatus: MapReaderUtils.readString(
+        employmentStatus: RtdbMapUtils.readString(
           memberData,
           'employmentStatus',
           ProfileConstants.notSetLabel,
         ),
-        email: MapReaderUtils.readString(
+        email: RtdbMapUtils.readString(
           memberData,
           'email',
           (currentUser?.email?.trim().isNotEmpty == true)
               ? currentUser!.email!.trim()
               : ProfileConstants.notSetLabel,
         ),
-        phone: MapReaderUtils.readString(
+        phone: RtdbMapUtils.readString(
           memberData,
           'phone',
           ProfileConstants.notSetLabel,
         ),
-        address: MapReaderUtils.readString(
+        address: RtdbMapUtils.readString(
           memberData,
           'address',
           ProfileConstants.notSetLabel,
         ),
-        photoUrl: MapReaderUtils.readString(
+        photoUrl: RtdbMapUtils.readString(
           memberData,
           'photoUrl',
           currentUser?.photoURL?.trim() ?? '',
         ),
-        bannerUrl: MapReaderUtils.readString(memberData, 'bannerUrl', ''),
+        bannerUrl: RtdbMapUtils.readString(memberData, 'bannerUrl', ''),
         startDate: parsedStartDate,
         startDateDisplay: startDateDisplay,
-        points: MapReaderUtils.readInt(memberData, 'points', fallback: 0),
-        onTimeCount: MapReaderUtils.readInt(
+        points: RtdbMapUtils.readInt(memberData, 'points', fallback: 0),
+        onTimeCount: RtdbMapUtils.readInt(
           attendanceSummary,
           'onTimeCount',
           fallback: 0,
