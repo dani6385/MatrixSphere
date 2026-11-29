@@ -1,220 +1,232 @@
 // lib/features/profile/widgets/user_profile_body.dart
-
 import 'package:flutter/material.dart';
-import 'package:shared_ui/shared_ui.dart';
-import '../../../../widgets/profile_info_card.dart';
+import 'package:matrix_sphere/features/profile/models/user_profile_model.dart';
+
 
 class UserProfileBody extends StatelessWidget {
   final bool isLoading;
-  
-  final String uid;
-  final String displayName;
-  final String photoUrl;
-  final String bannerUrl;
-  final String role;
-  final String department;
-  final String employmentStatus;
-  final String startDateDisplay;
-  final String employeeId;
-  final String email;
-  final String phone;
-  final String address;
+  final UserProfileModel? profile;
 
   const UserProfileBody({
     super.key,
     required this.isLoading,
-    required this.uid,
-    required this.displayName,
-    required this.photoUrl,
-    required this.bannerUrl,
-    required this.role,
-    required this.department,
-    required this.employmentStatus,
-    required this.startDateDisplay,
-    required this.employeeId,
-    required this.email,
-    required this.phone,
-    required this.address,
+    required this.profile,
   });
-
-  String _buildInitials(String name) {
-    final String trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final List<String> parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    }
-    return trimmed[0].toUpperCase();
-  }
-
-  /// Membangun bagian banner / background profil di bagian paling atas
-  Widget _buildBannerHeader(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final bool hasBanner = bannerUrl.trim().isNotEmpty;
-
-    return SizedBox(
-      height: 165,
-      width: double.infinity,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (hasBanner)
-            Image.network(
-              bannerUrl.trim(),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                color: colors.surfaceContainerHighest,
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.broken_image_outlined,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            )
-          else
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: <Color>[
-                    colors.primaryContainer,
-                    colors.surfaceContainerHighest,
-                  ],
-                ),
-              ),
-            ),
-          // Lapisan gelap tipis agar kontras teks/elemen di atas banner tetap jelas
-          Container(color: Colors.black.withValues(alpha: 0.2)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAvatar(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final bool hasPhoto = photoUrl.trim().isNotEmpty;
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Theme.of(context).scaffoldBackgroundColor,
-      ),
-      child: CircleAvatar(
-        radius: 44,
-        backgroundColor: colors.primary,
-        backgroundImage: hasPhoto ? NetworkImage(photoUrl.trim()) : null,
-        child: !hasPhoto
-            ? Text(
-                _buildInitials(displayName),
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: colors.onPrimary,
-                ),
-              )
-            : null,
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
+    if (isLoading && profile == null) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    final UserProfileModel? data = profile;
+    if (data == null) {
+      return const Center(child: Text('Data profil tidak tersedia.'));
     }
 
     final ThemeData theme = Theme.of(context);
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        // Gabungan banner di atas dan avatar bertumpuk di bawahnya
-        Stack(
-          alignment: Alignment.topCenter,
-          children: [
-            Column(
+    return RefreshIndicator(
+      onRefresh: () async {},
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          if (isLoading) const LinearProgressIndicator(minHeight: 2),
+          _HeaderSection(profile: data),
+          const SizedBox(height: 56),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _buildBannerHeader(context),
-                const SizedBox(height: 48),
+                Text(
+                  data.displayName,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${data.role} • ${data.department}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MetricCard(
+                        icon: Icons.stars_rounded,
+                        label: 'Poin',
+                        value: data.points.toString(),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _MetricCard(
+                        icon: Icons.verified_rounded,
+                        label: 'Tepat Waktu',
+                        value: '${data.onTimeCount}x',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _InfoTile(
+                  icon: Icons.badge_outlined,
+                  label: 'ID Pekerja',
+                  value: data.employeeId,
+                ),
+                _InfoTile(
+                  icon: Icons.work_outline,
+                  label: 'Status Kepegawaian',
+                  value: data.employmentStatus,
+                ),
+                _InfoTile(
+                  icon: Icons.calendar_today_outlined,
+                  label: 'Tanggal Mulai & Masa Kerja',
+                  value: data.startDateDisplay,
+                ),
+                _InfoTile(
+                  icon: Icons.email_outlined,
+                  label: 'Email',
+                  value: data.email,
+                ),
+                _InfoTile(
+                  icon: Icons.phone_outlined,
+                  label: 'Telepon',
+                  value: data.phone,
+                ),
+                _InfoTile(
+                  icon: Icons.location_on_outlined,
+                  label: 'Alamat',
+                  value: data.address,
+                ),
               ],
             ),
-            Positioned(top: 115, child: _buildAvatar(context)),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Text(
-          displayName,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
           ),
-          textAlign: TextAlign.center,
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderSection extends StatelessWidget {
+  final UserProfileModel profile;
+
+  const _HeaderSection({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.bottomCenter,
+      children: [
+        Container(
+          height: 140,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: colorScheme.primaryContainer,
+            image: profile.bannerUrl.isNotEmpty
+                ? DecorationImage(
+                    image: NetworkImage(profile.bannerUrl),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+          ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          role,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, color: AppColors.darkAppBar),
-        ),
-        const SizedBox(height: 8),
-        Center(child: Chip(label: Text(employmentStatus))),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Informasi Kepegawaian',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              ProfileInfoCard(
-                icon: Icons.event_available_outlined,
-                label: 'Tanggal Mulai Bekerja & Masa Kerja',
-                value: startDateDisplay,
-              ),
-              ProfileInfoCard(
-                icon: Icons.badge_outlined,
-                label: 'NIP / ID Karyawan',
-                value: employeeId,
-              ),
-              ProfileInfoCard(
-                icon: Icons.apartment_outlined,
-                label: 'Departemen / Divisi',
-                value: department,
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Kontak & Identitas Sistem',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              ProfileInfoCard(
-                icon: Icons.email_outlined,
-                label: 'Email',
-                value: email,
-              ),
-              ProfileInfoCard(
-                icon: Icons.phone_outlined,
-                label: 'Telepon / WhatsApp',
-                value: phone,
-              ),
-              ProfileInfoCard(
-                icon: Icons.location_on_outlined,
-                label: 'Alamat Domisili',
-                value: address,
-              ),
-              ProfileInfoCard(
-                icon: Icons.fingerprint_outlined,
-                label: 'User ID (UID)',
-                value: uid,
-              ),
-            ],
+        Positioned(
+          bottom: -48,
+          child: CircleAvatar(
+            radius: 50,
+            backgroundColor: colorScheme.surface,
+            child: CircleAvatar(
+              radius: 46,
+              backgroundColor: colorScheme.secondaryContainer,
+              backgroundImage:
+                  profile.photoUrl.isNotEmpty ? NetworkImage(profile.photoUrl) : null,
+              child: profile.photoUrl.isEmpty
+                  ? const Icon(Icons.person, size: 42)
+                  : null,
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _MetricCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        child: Column(
+          children: [
+            Icon(icon, color: theme.colorScheme.primary),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _InfoTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      leading: Icon(icon),
+      title: Text(label),
+      subtitle: Text(value),
     );
   }
 }
