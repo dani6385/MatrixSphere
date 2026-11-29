@@ -17,23 +17,25 @@ lib/
 ├── src/
 │   └── company_profile_exports.dart
 ├── ui/
-│   ├── form/
-│   │   └── company_profile_form_controller.dart
-│   ├── widgets/
-│   │   ├── company_header_widget.dart
-│   │   ├── company_profile_appbar.dart
-│   │   ├── company_profile_body.dart
-│   │   ├── edit_company_appbar.dart
-│   │   └── edit_company_body.dart
-│   ├── company_screen.dart
-│   └── edit_company_screen.dart
+│   ├──features/
+│       ├──company/
+│       │   ├── form/
+│       │   └── company_profile_form_controller.dart
+│       ├── widgets/
+│       │   ├── company_profile_appbar.dart
+│       │   ├── company_profile_body.dart
+│       │   ├── edit_company_appbar.dart
+│       │   └── edit_company_body.dart
+│       ├── company_screen.dart
+│       └── edit_company_screen.dart
 ├── utils/
 │   ├── company_image_helper.dart
-│   └── company_parser_utils.dart
+│   └── rtdb_map_utils.dart
 ├── widgets/
 │   ├── company_info_form_card.dart
 │   ├── company_info_tile.dart
 │   ├── company_media_form_card.dart
 │   ├── enviroment_work_hours_card.dart
-│   ├── matrix_work_hours_summary_card
+│   ├── header_prifile.dart
+│   ├── matrix_work_hours_summary_card.dart
 │   └── work_hours_form_card.dart

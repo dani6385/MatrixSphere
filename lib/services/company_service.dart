@@ -6,7 +6,7 @@ import 'package:matrix_sphere/utils/company_image_helper.dart';
 import 'package:shared_services/shared_services.dart';
 
 import '../core/constants/company_constants.dart';
-import '../data/company_remote_datasource.dart';
+import '../data/repositories/company_remote_datasource.dart';
 import '../models/attendance_rule_model.dart';
 import '../models/company_profile_model.dart';
 

@@ -12,7 +12,7 @@ import '../../../../widgets/matrix_work_hours_summary_card.dart';
 class CompanyProfileBody extends StatelessWidget {
   final CompanyProfileLogic logic;
 
-  const CompanyProfileBody({super.key, required this.logic});
+  const CompanyProfileBody({super.key, required this.logic, required bool isLoading, CompanyProfileModel? company});
 
   @override
   Widget build(BuildContext context) {
