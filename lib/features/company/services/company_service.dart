@@ -22,9 +22,11 @@ class CompanyProfileBundle {
 
 class CompanyService {
   final CompanyRemoteDataSource _dataSource;
+  final FirebaseAuth _auth;
 
-  CompanyService({CompanyRemoteDataSource? dataSource})
-    : _dataSource = dataSource ?? CompanyRemoteDataSource();
+  CompanyService({CompanyRemoteDataSource? dataSource, FirebaseAuth? auth})
+    : _dataSource = dataSource ?? CompanyRemoteDataSource(),
+      _auth = auth ?? FirebaseAuth.instance;
 
   Future<bool> checkIsMatrixAdmin() async {
     final User? user = _dataSource.currentUser;
@@ -39,10 +41,63 @@ class CompanyService {
       await crashlyticsService.recordError(
         e,
         stack,
-        reason: 'checkIsMatrixAdmin failed',
+        reason: 'CompanyService.checkIsMatrixAdmin failed',
       );
       return false;
     }
+  }
+
+  Stream<CompanyProfileBundle> watchCompanyBundle() {
+    return _dataSource.watchCompanyProfileRaw().map((event) {
+      Map<dynamic, dynamic>? rawData;
+      if (event.snapshot.value is Map) {
+        rawData = event.snapshot.value as Map<dynamic, dynamic>;
+      }
+
+      return CompanyProfileBundle(
+        company: CompanyProfileModel.fromMap(rawData),
+        attendanceRule: AttendanceRuleModel.fromMap(rawData),
+      );
+    });
+  }
+
+  Stream<String?> watchCurrentUserPhotoUrl() {
+    return _auth.authStateChanges().asyncExpand((User? user) {
+      final String? uid = user?.uid ?? rtdbService.currentUid;
+      final String? authPhoto = user?.photoURL ?? _auth.currentUser?.photoURL;
+
+      if (uid == null || uid.isEmpty) {
+        return Stream<String?>.value(
+          (authPhoto != null && authPhoto.trim().isNotEmpty)
+              ? authPhoto.trim()
+              : null,
+        );
+      }
+
+      return rtdbService
+          .watchValue('members/matrix_member/$uid', fromMap: (json, _) => json)
+          .map((Map<String, dynamic>? data) {
+            final String? rtdbPhoto = (data?['photoUrl'] ?? data?['photo_url'])
+                ?.toString()
+                .trim();
+            if (rtdbPhoto != null && rtdbPhoto.isNotEmpty) {
+              return rtdbPhoto;
+            }
+            if (authPhoto != null && authPhoto.trim().isNotEmpty) {
+              return authPhoto.trim();
+            }
+            return null;
+          });
+    });
+  }
+
+  Future<void> saveCompanyProfile(Map<String, Object?> payload) async {
+    await _dataSource.updateCompanyProfile(payload);
+    await analyticsService.logSystemAction(
+      targetType: 'company_profile',
+      decision: 'updated',
+      targetId: CompanyConstants.dbNodeCompanyProfile,
+    );
   }
 
   Future<String> uploadCompanyImage({
@@ -107,28 +162,5 @@ class CompanyService {
       );
       rethrow;
     }
-  }
-
-  Stream<CompanyProfileBundle> watchCompanyBundle() {
-    return _dataSource.watchCompanyProfileRaw().map((event) {
-      Map<dynamic, dynamic>? rawData;
-      if (event.snapshot.value is Map) {
-        rawData = event.snapshot.value as Map<dynamic, dynamic>;
-      }
-
-      return CompanyProfileBundle(
-        company: CompanyProfileModel.fromMap(rawData),
-        attendanceRule: AttendanceRuleModel.fromMap(rawData),
-      );
-    });
-  }
-
-  Future<void> saveCompanyProfile(Map<String, Object?> payload) async {
-    await _dataSource.updateCompanyProfile(payload);
-    await analyticsService.logSystemAction(
-      targetType: 'company_profile',
-      decision: 'updated',
-      targetId: CompanyConstants.dbNodeCompanyProfile,
-    );
   }
 }
