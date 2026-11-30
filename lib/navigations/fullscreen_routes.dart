@@ -66,7 +66,7 @@ List<RouteBase> fullScreen({
       path: AppRoutes.notifications,
       name: 'Notifications',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ChatsScreen(),
+      builder: (context, state) => const NotificationScreen(),
     ),
 
     // =========================================================================
