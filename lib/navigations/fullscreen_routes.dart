@@ -51,17 +51,17 @@ List<RouteBase> fullScreen({
       name: 'editProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const EditProfileScreen(),
-    ),
+    ),*/
 
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
     // =========================================================================
     GoRoute(
-      path: AppRoutes.settings,
-      name: 'settings',
+      path: AppRoutes.messages,
+      name: 'Messages',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const SettingsScreen(),
-    ),*/
+      builder: (context, state) => const ChatsScreen(),
+    ),
 
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
