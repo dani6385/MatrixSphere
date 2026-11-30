@@ -1,8 +1,8 @@
 // lib/features/profile/widgets/user_profile_appbar.dart
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/features/profile/edit_profile.dart';
+import 'package:matrix_sphere/ui/features/profile/edit_user_profile_screen.dart';
 import 'package:matrix_sphere/models/user_profile_model.dart';
-import '../form/edit_profile_form_args.dart';
+//import '../form/edit_profile_form_args.dart';
 
 class UserProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
   final UserProfileModel? profile;
@@ -24,24 +24,12 @@ class UserProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
             tooltip: 'Edit Profil',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () {
-              final EditProfileFormArgs args = EditProfileFormArgs.fromProfile(
+              /*final EditProfileFormArgs args = EditProfileFormArgs.fromProfile(
                 currentProfile,
-              );
+              );*/
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => EditProfileScreen(
-                    uid: args.uid,
-                    initialName: args.initialName,
-                    initialEmployeeId: args.initialEmployeeId,
-                    initialEmail: args.initialEmail,
-                    initialPhone: args.initialPhone,
-                    initialDepartment: args.initialDepartment,
-                    initialRole: args.initialRole,
-                    initialEmploymentStatus: args.initialEmploymentStatus,
-                    initialAddress: args.initialAddress,
-                    initialStartDate: args.initialStartDate,
-                    initialPhotoUrl: args.initialPhotoUrl,
-                    initialBannerUrl: args.initialBannerUrl,
                   ),
                 ),
               );
