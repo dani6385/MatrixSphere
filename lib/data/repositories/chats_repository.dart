@@ -10,6 +10,26 @@ class ChatsRepository {
 
   String get currentUid => _service.currentUid;
 
+  String _formatGroupLabel(String groupKey) {
+    switch (groupKey) {
+      case 'matrix_member':
+        return 'Matrix';
+      case 'seller':
+      case 'seller_sphere':
+        return 'Seller';
+      case 'shop':
+      case 'shop_sphere':
+        return 'Shop';
+      case 'admin_mikrotik':
+      case 'admin mikrotik':
+        return 'Admin Mikrotik';
+      case 'client':
+        return 'Client';
+      default:
+        return groupKey;
+    }
+  }
+
   Stream<List<ChatTargetModel>> streamMembers() {
     final String myUid = _service.currentUid;
 
@@ -17,36 +37,55 @@ class ChatsRepository {
       final Object? raw = event.snapshot.value;
       if (raw is! Map) return <ChatTargetModel>[];
 
-      final List<ChatTargetModel> members = <ChatTargetModel>[];
-      raw.forEach((dynamic key, dynamic value) {
-        final String uid = key.toString();
-        if (uid.isEmpty || uid == myUid) return;
+      final Map<String, ChatTargetModel> dedupedMembers =
+          <String, ChatTargetModel>{};
 
-        final Map<dynamic, dynamic> data =
-            value is Map ? value : <dynamic, dynamic>{};
-        final String name = data['name']?.toString().trim().isNotEmpty == true
-            ? data['name'].toString().trim()
-            : 'Anggota ($uid)';
-        final String roleOrDept = <String>[
-          if (data['role']?.toString().trim().isNotEmpty == true)
-            data['role'].toString().trim(),
-          if (data['department']?.toString().trim().isNotEmpty == true)
-            data['department'].toString().trim(),
-        ].join(' • ');
+      raw.forEach((dynamic groupKeyRaw, dynamic groupValRaw) {
+        if (groupValRaw is! Map) return;
+        final String groupKey = groupKeyRaw.toString().trim();
+        final String groupLabel = _formatGroupLabel(groupKey);
 
-        members.add(
-          ChatTargetModel(
-            id: uid,
-            title: name,
-            subtitle: roleOrDept.isNotEmpty ? roleOrDept : 'Anggota',
-            type: ChatTargetType.member,
-          ),
-        );
+        groupValRaw.forEach((dynamic memberKeyRaw, dynamic memberDataRaw) {
+          final Map<dynamic, dynamic> data = memberDataRaw is Map
+              ? memberDataRaw
+              : <dynamic, dynamic>{};
+
+          final String uid = (data['uid']?.toString().trim().isNotEmpty == true)
+              ? data['uid'].toString().trim()
+              : memberKeyRaw.toString().trim();
+
+          if (uid.isEmpty || uid == myUid) return;
+
+          final String name = data['name']?.toString().trim().isNotEmpty == true
+              ? data['name'].toString().trim()
+              : (data['displayName']?.toString().trim().isNotEmpty == true
+                    ? data['displayName'].toString().trim()
+                    : 'Anggota ($uid)');
+
+          final String detail = <String>[
+            groupLabel,
+            if (data['role']?.toString().trim().isNotEmpty == true)
+              data['role'].toString().trim(),
+            if (data['department']?.toString().trim().isNotEmpty == true)
+              data['department'].toString().trim(),
+          ].join(' • ');
+
+          dedupedMembers.putIfAbsent(
+            uid,
+            () => ChatTargetModel(
+              id: uid,
+              title: name,
+              subtitle: detail.isNotEmpty ? detail : groupLabel,
+              type: ChatTargetType.member,
+            ),
+          );
+        });
       });
 
-      members.sort(
-        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-      );
+      final List<ChatTargetModel> members = dedupedMembers.values.toList()
+        ..sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
       return members;
     });
   }
@@ -61,17 +100,18 @@ class ChatsRepository {
         final String projectId = key.toString();
         if (projectId.isEmpty) return;
 
-        final Map<dynamic, dynamic> data =
-            value is Map ? value : <dynamic, dynamic>{};
+        final Map<dynamic, dynamic> data = value is Map
+            ? value
+            : <dynamic, dynamic>{};
         final String name = data['name']?.toString().trim().isNotEmpty == true
             ? data['name'].toString().trim()
             : (data['title']?.toString().trim().isNotEmpty == true
-                ? data['title'].toString().trim()
-                : 'Project ($projectId)');
+                  ? data['title'].toString().trim()
+                  : 'Project ($projectId)');
         final String status =
             data['status']?.toString().trim().isNotEmpty == true
-                ? 'Status: ${data['status'].toString().trim()}'
-                : 'Project';
+            ? 'Status: ${data['status'].toString().trim()}'
+            : 'Project';
 
         projects.add(
           ChatTargetModel(

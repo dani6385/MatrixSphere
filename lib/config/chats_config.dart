@@ -1,8 +1,17 @@
+// lib/config/chats_config.dart
 class ChatsConfig {
-  static const String membersPath = 'members/matrix_member';
+  static const String membersPath = 'members';
   static const String projectsPath = 'projects';
   static const String directChatsPath = 'chats/direct';
   static const String projectChatsPath = 'chats/projects';
+
+  static const List<String> memberGroups = <String>[
+    'matrix_member',
+    'seller_sphere',
+    'shop_sphere',
+    'admin_mikrotik',
+    'client_connect',
+  ];
 
   static String directThreadId(String uidA, String uidB) {
     final List<String> sorted = <String>[uidA, uidB]..sort();
