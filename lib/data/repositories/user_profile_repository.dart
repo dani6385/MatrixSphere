@@ -13,13 +13,52 @@ class UserProfileRepository {
 
   UserProfileRepository(this._service);
 
+  Future<void> saveProfile({
+    required String uid,
+    required String name,
+    required String phone,
+    required String address,
+    required String department,
+    required String role,
+    required String employeeId,
+    required String employmentStatus,
+    required String startDate,
+    String? existingEmail,
+    String group = 'matrix_member',
+  }) async {
+    final User? currentUser = FirebaseAuth.instance.currentUser;
+    final Map<String, dynamic> payload = <String, dynamic>{
+      'uid': uid,
+      'name': name.trim(),
+      'email': currentUser?.email ?? existingEmail ?? '',
+      'phone': phone.trim(),
+      'address': address.trim(),
+      'department': department.trim(),
+      'role': role.trim().isEmpty ? 'Staf / Karyawan' : role.trim(),
+      'employeeId': employeeId.trim(),
+      'employmentStatus': employmentStatus.trim().isEmpty
+          ? 'Karyawan Tetap'
+          : employmentStatus.trim(),
+      'startDate': startDate.trim(),
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+
+    await _service.upsertMemberProfile(
+      uid: uid,
+      payload: payload,
+      group: group,
+    );
+  }
+
   Stream<UserProfileModel> streamProfile(String uid) {
     final User? currentUser = _service.currentUser;
 
     return _service.watchMember(uid).map((DatabaseEvent event) {
       final Map<dynamic, dynamic> memberData = RtdbMapUtils.extractMap(event);
-      final Map<String, dynamic> attendanceSummary =
-          RtdbMapUtils.extractSubMap(memberData, 'attendance_summary');
+      final Map<String, dynamic> attendanceSummary = RtdbMapUtils.extractSubMap(
+        memberData,
+        'attendance_summary',
+      );
       final int onTimeCount = RtdbMapUtils.readInt(
         attendanceSummary,
         'onTimeCount',

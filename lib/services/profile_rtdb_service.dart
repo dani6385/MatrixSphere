@@ -12,4 +12,13 @@ class ProfileRtdbService {
   Stream<DatabaseEvent> watchMember(String uid) {
     return rtdbService.ref(ProfileConfig.memberPath(uid)).onValue;
   }
+  Future<void> upsertMemberProfile({
+    required String uid,
+    required Map<String, dynamic> payload,
+    String group = 'matrix_member',
+  }) async {
+    await rtdbService
+        .ref('${ProfileConfig.membersPath}/$group/$uid')
+        .update(payload);
+  }
 }

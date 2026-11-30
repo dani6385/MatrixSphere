@@ -11,13 +11,17 @@ lib/
 ├── models/
 │   ├── chat_message_model.dart
 │   └── chat_target_model.dart
+│   └── chat_thread_summary_model.dart
 ├── services/
+│   └── chats_notification_handler.dart
 │   └── chats_rtdb_service.dart
 └── ui/
     └── features/
         └── chats/
             ├── widgets/
+            │   ├── chat_input_bar.dart
             │   ├── chat_message_bubble.dart
             │   ├── chat_target_selector.dart
-            │   └── chat_input_bar.dart
+            │   └── chat_time_formater.dart
+            └── chats_room_screen.dart
             └── chats_screen.dart

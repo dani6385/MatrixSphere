@@ -49,4 +49,45 @@ class UserProfileCubit extends Cubit<UserProfileState> {
     await _subscription?.cancel();
     return super.close();
   }
+
+  // Di dalam class UserProfileCubit extends Cubit<UserProfileState>
+Future<bool> saveProfile({
+  required String uid,
+  required String name,
+  required String phone,
+  required String address,
+  required String department,
+  required String role,
+  required String employeeId,
+  required String employmentStatus,
+  required String startDate,
+}) async {
+  if (uid.trim().isEmpty) return false;
+  emit(state.copyWith(isSaving: true));
+  try {
+    await _repository.saveProfile(
+      uid: uid,
+      name: name,
+      phone: phone,
+      address: address,
+      department: department,
+      role: role,
+      employeeId: employeeId,
+      employmentStatus: employmentStatus,
+      startDate: startDate,
+      existingEmail: state.profile?.email,
+    );
+    emit(state.copyWith(isSaving: false));
+    return true;
+  } catch (e) {
+    emit(
+      state.copyWith(
+        isSaving: false,
+        status: UserProfileStatus.error,
+        errorMessage: e.toString(),
+      ),
+    );
+    return false;
+  }
+}
 }
