@@ -68,7 +68,12 @@ List<RouteBase> fullScreen({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const NotificationScreen(),
     ),
-
+    GoRoute(
+      path: AppRoutes.settings,
+      name: 'Setting',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const SettingsScreen(),
+    ),
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================

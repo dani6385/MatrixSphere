@@ -142,4 +142,13 @@ class AppNavigation {
   static void openAttendanceHistory(BuildContext context) {
     context.push(AppRoutes.attendanceHistory);
   }
+
+  static Future<void> openSettings(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppRoutes.settings),
+        builder: (_) => const SettingsScreen(),
+      ),
+    );
+  }
 }

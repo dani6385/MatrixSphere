@@ -3,6 +3,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 //import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -25,13 +26,21 @@ class MenuDrawer {
 }
 
 List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
+  final BuildContext screenContext = context;
   return [
     MenuDrawer(
-      title: 'Dark Mode',
-      icon: Icons.dark_mode,
-      label: 'Mengubah tema tampilan aplikasi menjadi mode gelap atau terang.',
+      title: 'Setting',
+      icon: Icons.settings,
+      label: 'Pengaturan Aplikasi',
       route: '',
-      onTap: () {},
+      onTap: () {
+        logger.i('Kelola Jabatan Pekerja tapped');
+        closeDrawer();
+        navigateAfterClosingDrawer(() async {
+        if (!screenContext.mounted) return;
+        await AppNavigation.openSettings(screenContext);
+      });
+      },
     ),
     MenuDrawer(
       title: 'Logout',
@@ -57,6 +66,12 @@ List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
       },
     ),
   ];
+}
+
+void navigateAfterClosingDrawer(Future<Null> Function() param0) {
+}
+
+void closeDrawer() {
 }
 
 List<SideMenuItem> getEndDrawerSideMenuItems(
