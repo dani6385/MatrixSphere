@@ -2,34 +2,58 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../logic/cubit/chats_cubit.dart';
 import '../../../logic/cubit/chats_state.dart';
-import 'widgets/chat_input_bar.dart';
-import 'widgets/chat_message_bubble.dart';
-import 'widgets/chat_target_selector.dart';
+import '../../../models/chat_target_model.dart';
+import '../../../models/chat_thread_summary_model.dart';
+import 'chat_room_screen.dart';
+import 'widgets/chat_time_formatter.dart';
 
-class ChatsScreen extends StatefulWidget {
+class ChatsScreen extends StatelessWidget {
   const ChatsScreen({super.key});
 
-  @override
-  State<ChatsScreen> createState() => _ChatsScreenState();
-}
-
-class _ChatsScreenState extends State<ChatsScreen> {
-  final TextEditingController _messageController = TextEditingController();
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    super.dispose();
+  void _openRoom(BuildContext context, ChatTargetModel target) {
+    final ChatsCubit cubit = context.read<ChatsCubit>();
+    cubit.selectTarget(target);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider<ChatsCubit>.value(
+          value: cubit,
+          child: ChatRoomScreen(target: target),
+        ),
+      ),
+    );
   }
 
-  Future<void> _handleSend(BuildContext context) async {
-    final String text = _messageController.text.trim();
-    if (text.isEmpty) return;
+  void _showNewChatPicker(BuildContext context, ChatsState state) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        if (state.members.isEmpty) {
+          return const SizedBox(
+            height: 180,
+            child: Center(child: Text('Belum ada anggota tersedia.')),
+          );
+        }
 
-    final bool sent = await context.read<ChatsCubit>().sendMessage(text);
-    if (sent && mounted) {
-      _messageController.clear();
-    }
+        return ListView.separated(
+          padding: const EdgeInsets.only(bottom: 16),
+          itemCount: state.members.length,
+          separatorBuilder: (_, _) => const Divider(height: 1),
+          itemBuilder: (_, index) {
+            final ChatTargetModel item = state.members[index];
+            return ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+              title: Text(item.title),
+              subtitle: Text(item.subtitle),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _openRoom(context, item);
+              },
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -39,83 +63,66 @@ class _ChatsScreenState extends State<ChatsScreen> {
       child: BlocConsumer<ChatsCubit, ChatsState>(
         listener: (context, state) {
           if (state.errorMessage != null && state.errorMessage!.isNotEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.errorMessage!)),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(state.errorMessage!)));
           }
         },
         builder: (context, state) {
-          final ChatsCubit cubit = context.read<ChatsCubit>();
+          final List<ChatThreadSummaryModel> conversations =
+              state.activeConversations;
 
           return Scaffold(
-            appBar: AppBar(
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Chats'),
-                  if (state.selectedTarget != null)
-                    Text(
-                      '${state.selectedTarget!.isProject ? 'Project' : 'Anggota'}: ${state.selectedTarget!.title}',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                ],
-              ),
+            appBar: AppBar(title: const Text('Chats')),
+            floatingActionButton: FloatingActionButton(
+              onPressed: () => _showNewChatPicker(context, state),
+              tooltip: 'Pesan Baru',
+              child: const Icon(Icons.edit_outlined),
             ),
-            body: Column(
-              children: [
-                ChatTargetSelector(
-                  activeTab: state.activeTab,
-                  targets: state.currentTargets,
-                  selectedTarget: state.selectedTarget,
-                  onTabChanged: cubit.switchTab,
-                  onTargetSelected: cubit.selectTarget,
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: state.isLoadingTargets
-                      ? const Center(child: CircularProgressIndicator())
-                      : state.selectedTarget == null
-                          ? const Center(
-                              child: Text(
-                                'Pilih anggota atau project untuk memulai pesan.',
-                              ),
-                            )
-                          : state.isLoadingMessages
-                              ? const Center(
-                                  child: CircularProgressIndicator(),
-                                )
-                              : state.messages.isEmpty
-                                  ? const Center(
-                                      child: Text(
-                                        'Belum ada pesan. Mulai kirim pesan pertama.',
-                                      ),
-                                    )
-                                  : ListView.builder(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 10,
-                                      ),
-                                      itemCount: state.messages.length,
-                                      itemBuilder: (context, index) {
-                                        final msg = state.messages[index];
-                                        return ChatMessageBubble(
-                                          message: msg,
-                                          isMine: msg.senderId ==
-                                              cubit.currentUid,
-                                        );
-                                      },
+            body: state.isLoadingTargets
+                ? const Center(child: CircularProgressIndicator())
+                : conversations.isEmpty
+                ? const SizedBox.shrink()
+                : ListView.separated(
+                    itemCount: conversations.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final ChatThreadSummaryModel item = conversations[index];
+                      final String timeLabel =
+                          ChatTimeFormatter.formatThreadTime(
+                            item.lastTimestampMs,
+                          );
+
+                      return ListTile(
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.person_outline),
+                        ),
+                        title: Text(
+                          item.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          item.lastMessage,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: timeLabel.isEmpty
+                            ? null
+                            : Text(
+                                timeLabel,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                     ),
-                ),
-                const Divider(height: 1),
-                ChatInputBar(
-                  controller: _messageController,
-                  targetLabel: state.selectedTarget?.title,
-                  enabled: state.selectedTarget != null,
-                  isSending: state.isSending,
-                  onSend: () => _handleSend(context),
-                ),
-              ],
-            ),
+                              ),
+                        onTap: () => _openRoom(context, item.target),
+                      );
+                    },
+                  ),
           );
         },
       ),

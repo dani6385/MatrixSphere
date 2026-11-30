@@ -1,11 +1,12 @@
 // lib/logic/cubit/chats_state.dart
 import '../../models/chat_message_model.dart';
 import '../../models/chat_target_model.dart';
+import '../../models/chat_thread_summary_model.dart';
 
 class ChatsState {
   final ChatTargetType activeTab;
   final List<ChatTargetModel> members;
-  final List<ChatTargetModel> projects;
+  final List<ChatThreadSummaryModel> activeConversations;
   final ChatTargetModel? selectedTarget;
   final List<ChatMessageModel> messages;
   final bool isLoadingTargets;
@@ -16,7 +17,7 @@ class ChatsState {
   const ChatsState({
     this.activeTab = ChatTargetType.member,
     this.members = const <ChatTargetModel>[],
-    this.projects = const <ChatTargetModel>[],
+    this.activeConversations = const <ChatThreadSummaryModel>[],
     this.selectedTarget,
     this.messages = const <ChatMessageModel>[],
     this.isLoadingTargets = true,
@@ -25,13 +26,10 @@ class ChatsState {
     this.errorMessage,
   });
 
-  List<ChatTargetModel> get currentTargets =>
-      activeTab == ChatTargetType.project ? projects : members;
-
   ChatsState copyWith({
     ChatTargetType? activeTab,
     List<ChatTargetModel>? members,
-    List<ChatTargetModel>? projects,
+    List<ChatThreadSummaryModel>? activeConversations,
     ChatTargetModel? selectedTarget,
     bool clearSelectedTarget = false,
     List<ChatMessageModel>? messages,
@@ -44,9 +42,10 @@ class ChatsState {
     return ChatsState(
       activeTab: activeTab ?? this.activeTab,
       members: members ?? this.members,
-      projects: projects ?? this.projects,
-      selectedTarget:
-          clearSelectedTarget ? null : (selectedTarget ?? this.selectedTarget),
+      activeConversations: activeConversations ?? this.activeConversations,
+      selectedTarget: clearSelectedTarget
+          ? null
+          : (selectedTarget ?? this.selectedTarget),
       messages: messages ?? this.messages,
       isLoadingTargets: isLoadingTargets ?? this.isLoadingTargets,
       isLoadingMessages: isLoadingMessages ?? this.isLoadingMessages,

@@ -1,21 +1,28 @@
-// lib/logic/cubit/chats_cubit.dart
 import 'dart:async';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/repositories/chats_repository.dart';
 import '../../models/chat_message_model.dart';
 import '../../models/chat_target_model.dart';
+import '../../models/chat_thread_summary_model.dart';
 import '../../services/chats_rtdb_service.dart';
 import 'chats_state.dart';
 
 class ChatsCubit extends Cubit<ChatsState> {
+  final ChatsRtdbService _service;
   final ChatsRepository _repository;
+
   StreamSubscription<List<ChatTargetModel>>? _membersSub;
-  StreamSubscription<List<ChatTargetModel>>? _projectsSub;
+  StreamSubscription<DatabaseEvent>? _directChatsSub;
   StreamSubscription<List<ChatMessageModel>>? _messagesSub;
 
-  ChatsCubit({ChatsRepository? repository})
-      : _repository = repository ?? ChatsRepository(ChatsRtdbService()),
-        super(const ChatsState());
+  Object? _latestDirectRaw;
+
+  ChatsCubit({ChatsRtdbService? service, ChatsRepository? repository})
+    : _service = service ?? ChatsRtdbService(),
+      _repository =
+          repository ?? ChatsRepository(service ?? ChatsRtdbService()),
+      super(const ChatsState());
 
   String get currentUid => _repository.currentUid;
 
@@ -23,12 +30,22 @@ class ChatsCubit extends Cubit<ChatsState> {
     emit(state.copyWith(isLoadingTargets: true, clearError: true));
 
     _membersSub?.cancel();
-    _projectsSub?.cancel();
+    _directChatsSub?.cancel();
 
     _membersSub = _repository.streamMembers().listen(
       (List<ChatTargetModel> members) {
-        final ChatTargetModel? nextSelected =
-            _resolveSelectedTarget(members: members, projects: state.projects);
+        ChatTargetModel? nextSelected;
+        final ChatTargetModel? current = state.selectedTarget;
+        if (current != null) {
+          for (final item in members) {
+            if (item.id == current.id) {
+              nextSelected = item;
+              break;
+            }
+          }
+        }
+        nextSelected ??= members.isNotEmpty ? members.first : null;
+
         emit(
           state.copyWith(
             members: members,
@@ -36,10 +53,7 @@ class ChatsCubit extends Cubit<ChatsState> {
             selectedTarget: nextSelected,
           ),
         );
-        if (nextSelected != null &&
-            state.selectedTarget?.id != nextSelected.id) {
-          _listenMessages(nextSelected);
-        }
+        _recomputeActiveConversations(members: members);
       },
       onError: (Object error) {
         emit(
@@ -51,71 +65,24 @@ class ChatsCubit extends Cubit<ChatsState> {
       },
     );
 
-    _projectsSub = _repository.streamProjects().listen(
-      (List<ChatTargetModel> projects) {
-        final ChatTargetModel? nextSelected =
-            _resolveSelectedTarget(members: state.members, projects: projects);
-        emit(
-          state.copyWith(
-            projects: projects,
-            isLoadingTargets: false,
-            selectedTarget: nextSelected,
-          ),
-        );
-        if (nextSelected != null &&
-            state.selectedTarget?.id != nextSelected.id) {
-          _listenMessages(nextSelected);
-        }
+    _directChatsSub = _service.watchAllDirectChats().listen(
+      (DatabaseEvent event) {
+        _latestDirectRaw = event.snapshot.value;
+        _recomputeActiveConversations(members: state.members);
       },
       onError: (Object error) {
-        emit(
-          state.copyWith(
-            isLoadingTargets: false,
-            errorMessage: error.toString(),
-          ),
-        );
+        emit(state.copyWith(errorMessage: error.toString()));
       },
     );
   }
 
-  ChatTargetModel? _resolveSelectedTarget({
-    required List<ChatTargetModel> members,
-    required List<ChatTargetModel> projects,
-  }) {
-    final ChatTargetModel? current = state.selectedTarget;
-    if (current != null) {
-      final List<ChatTargetModel> pool =
-          current.isProject ? projects : members;
-      for (final item in pool) {
-        if (item.id == current.id) return item;
-      }
-    }
-
-    final List<ChatTargetModel> activeList =
-        state.activeTab == ChatTargetType.project ? projects : members;
-    return activeList.isNotEmpty ? activeList.first : null;
-  }
-
-  void switchTab(ChatTargetType tab) {
-    final List<ChatTargetModel> list =
-        tab == ChatTargetType.project ? state.projects : state.members;
-    final ChatTargetModel? firstTarget = list.isNotEmpty ? list.first : null;
-
-    emit(
-      state.copyWith(
-        activeTab: tab,
-        selectedTarget: firstTarget,
-        clearSelectedTarget: firstTarget == null,
-        messages: const <ChatMessageModel>[],
-        clearError: true,
-      ),
-    );
-
-    if (firstTarget != null) {
-      _listenMessages(firstTarget);
-    } else {
-      _messagesSub?.cancel();
-    }
+  void _recomputeActiveConversations({required List<ChatTargetModel> members}) {
+    final List<ChatThreadSummaryModel> directThreads = _repository
+        .extractActiveDirectThreads(
+          rawDirectChats: _latestDirectRaw,
+          knownMembers: members,
+        );
+    emit(state.copyWith(activeConversations: directThreads));
   }
 
   void selectTarget(ChatTargetModel target) {
@@ -133,24 +100,21 @@ class ChatsCubit extends Cubit<ChatsState> {
     _messagesSub?.cancel();
     emit(state.copyWith(isLoadingMessages: true));
 
-    _messagesSub = _repository.streamMessages(target).listen(
-      (List<ChatMessageModel> messages) {
-        emit(
-          state.copyWith(
-            messages: messages,
-            isLoadingMessages: false,
-          ),
+    _messagesSub = _repository
+        .streamMessages(target)
+        .listen(
+          (List<ChatMessageModel> messages) {
+            emit(state.copyWith(messages: messages, isLoadingMessages: false));
+          },
+          onError: (Object error) {
+            emit(
+              state.copyWith(
+                isLoadingMessages: false,
+                errorMessage: error.toString(),
+              ),
+            );
+          },
         );
-      },
-      onError: (Object error) {
-        emit(
-          state.copyWith(
-            isLoadingMessages: false,
-            errorMessage: error.toString(),
-          ),
-        );
-      },
-    );
   }
 
   Future<bool> sendMessage(String text) async {
@@ -163,12 +127,7 @@ class ChatsCubit extends Cubit<ChatsState> {
       emit(state.copyWith(isSending: false));
       return true;
     } catch (e) {
-      emit(
-        state.copyWith(
-          isSending: false,
-          errorMessage: e.toString(),
-        ),
-      );
+      emit(state.copyWith(isSending: false, errorMessage: e.toString()));
       return false;
     }
   }
@@ -176,7 +135,7 @@ class ChatsCubit extends Cubit<ChatsState> {
   @override
   Future<void> close() async {
     await _membersSub?.cancel();
-    await _projectsSub?.cancel();
+    await _directChatsSub?.cancel();
     await _messagesSub?.cancel();
     return super.close();
   }

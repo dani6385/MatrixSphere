@@ -6,8 +6,7 @@ import '../config/chats_config.dart';
 class ChatsRtdbService {
   User? get currentUser => FirebaseAuth.instance.currentUser;
 
-  String get currentUid =>
-      currentUser?.uid ?? rtdbService.currentUid ?? '';
+  String get currentUid => currentUser?.uid ?? rtdbService.currentUid ?? '';
 
   String get currentSenderName {
     final String? displayName = currentUser?.displayName?.trim();
@@ -21,10 +20,6 @@ class ChatsRtdbService {
     return rtdbService.ref(ChatsConfig.membersPath).onValue;
   }
 
-  Stream<DatabaseEvent> watchProjects() {
-    return rtdbService.ref(ChatsConfig.projectsPath).onValue;
-  }
-
   Stream<DatabaseEvent> watchDirectMessages(String peerUid) {
     return rtdbService
         .ref(ChatsConfig.directMessagesPath(currentUid, peerUid))
@@ -32,28 +27,19 @@ class ChatsRtdbService {
         .onValue;
   }
 
-  Stream<DatabaseEvent> watchProjectMessages(String projectId) {
-    return rtdbService
-        .ref(ChatsConfig.projectMessagesPath(projectId))
-        .orderByChild('timestamp')
-        .onValue;
+  // Tambahkan di lib/services/chats_rtdb_service.dart
+  Stream<DatabaseEvent> watchAllDirectChats() {
+    return rtdbService.ref(ChatsConfig.directChatsPath).onValue;
   }
 
   Future<void> pushDirectMessage({
     required String peerUid,
     required Map<String, dynamic> payload,
   }) async {
-    final DatabaseReference ref =
-        rtdbService.ref(ChatsConfig.directMessagesPath(currentUid, peerUid)).push();
+    final DatabaseReference ref = rtdbService
+        .ref(ChatsConfig.directMessagesPath(currentUid, peerUid))
+        .push();
     await ref.set(payload);
   }
 
-  Future<void> pushProjectMessage({
-    required String projectId,
-    required Map<String, dynamic> payload,
-  }) async {
-    final DatabaseReference ref =
-        rtdbService.ref(ChatsConfig.projectMessagesPath(projectId)).push();
-    await ref.set(payload);
-  }
 }
