@@ -1,7 +1,7 @@
 // lib/data/repositories/user_profile_repository.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:matrix_sphere/features/profile/edit_profile.dart';
+//import 'package:matrix_sphere/features/profile/edit_profile.dart';
 import 'package:matrix_sphere/utils/rtdb_map_utils.dart';
 import '../../core/constants/profile_constants.dart';
 import '../../models/user_profile_model.dart';
@@ -12,14 +12,12 @@ class UserProfileRepository {
   final ProfileRtdbService _service;
 
   UserProfileRepository(this._service);
-Future?> loadExistingMember(String uid) {
+
+  Future<Map<dynamic, dynamic>?> loadExistingMember(String uid) {
     return _service.fetchMemberMap(uid);
   }
 
-  Future<String?> uploadMedia({
-    required String uid,
-    required bool isBanner,
-  }) {
+  Future<String?> uploadMedia({required String uid, required bool isBanner}) {
     return _service.pickAndUploadImage(uid: uid, isBanner: isBanner);
   }
 
@@ -53,7 +51,7 @@ Future?> loadExistingMember(String uid) {
           : employmentStatus.trim(),
       'startDate': startDate.trim(),
       'photoUrl': photoUrl.trim(),
-        'bannerUrl': bannerUrl.trim(),
+      'bannerUrl': bannerUrl.trim(),
       'updatedAt': DateTime.now().toIso8601String(),
     };
 
@@ -163,5 +161,39 @@ Future?> loadExistingMember(String uid) {
         lateCount: lateCount,
       );
     });
+  }
+
+  Future<void> saveWorkerProfile({
+    required String uid,
+    required String name,
+    required String employeeId,
+    required String email,
+    required String phone,
+    required String department,
+    required String role,
+    required String employmentStatus,
+    required String address,
+    required DateTime startDate,
+    required String photoUrl,
+    required String bannerUrl,
+  }) async {}
+
+  String formatIndonesianDate(DateTime parsedStartDate) {
+    const List<String> months = <String>[
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+
+    return '${parsedStartDate.day} ${months[parsedStartDate.month - 1]} ${parsedStartDate.year}';
   }
 }

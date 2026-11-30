@@ -6,7 +6,7 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
 import '../config/profile_config.dart';
-import '../utils/tenure_calculator.dart';
+//import '../utils/tenure_calculator.dart';
 
 class ProfileRtdbService {
   final ImagePicker _picker = ImagePicker();
@@ -19,7 +19,7 @@ class ProfileRtdbService {
     return rtdbService.ref(ProfileConfig.memberPath(uid)).onValue;
   }
 
-  Future?> fetchMemberMap(String uid) async {
+  Future<Map<dynamic, dynamic>?> fetchMemberMap(String uid) async {
     final DataSnapshot snap = await FirebaseDatabase.instance
         .ref(ProfileConfig.memberPath(uid))
         .get();
@@ -92,5 +92,12 @@ class ProfileRtdbService {
       fileName: fileName,
     );
     return uploadResult.displayUrl;
+  }
+
+  String formatDateToIso(DateTime date) {
+    final String y = date.year.toString().padLeft(4, '0');
+    final String m = date.month.toString().padLeft(2, '0');
+    final String d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 }

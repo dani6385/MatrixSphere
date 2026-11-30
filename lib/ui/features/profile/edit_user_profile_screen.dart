@@ -10,7 +10,20 @@ class EditProfileScreen extends StatefulWidget {
 
   const EditProfileScreen({
     super.key,
-    this.args = const EditProfileFormArgs(),
+    this.args = const EditProfileFormArgs(
+      uid: '',
+      initialName: '',
+      initialEmployeeId: '',
+      initialEmail: '',
+      initialPhone: '',
+      initialDepartment: '',
+      initialRole: '',
+      initialEmploymentStatus: '',
+      initialAddress: '',
+      initialStartDate: null,
+      initialPhotoUrl: '',
+      initialBannerUrl: '',
+    ),
   });
 
   @override
@@ -48,24 +61,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     final EditProfileFormArgs args = widget.args;
     _targetUid = _service.resolveUid(args.uid);
-    _nameController = TextEditingController(text: args.initialName ?? '');
-    _employeeIdController =
-        TextEditingController(text: args.initialEmployeeId ?? '');
-    _emailController = TextEditingController(text: args.initialEmail ?? '');
-    _phoneController = TextEditingController(text: args.initialPhone ?? '');
-    _departmentController =
-        TextEditingController(text: args.initialDepartment ?? '');
-    _roleController =
-        TextEditingController(text: args.initialRole ?? 'Staf / Karyawan');
-    _addressController = TextEditingController(text: args.initialAddress ?? '');
+    _nameController = TextEditingController(text: args.initialName);
+    _employeeIdController = TextEditingController(
+      text: args.initialEmployeeId,
+    );
+    _emailController = TextEditingController(text: args.initialEmail);
+    _phoneController = TextEditingController(text: args.initialPhone);
+    _departmentController = TextEditingController(
+      text: args.initialDepartment,
+    );
+    _roleController = TextEditingController(
+      text: args.initialRole,
+    );
+    _addressController = TextEditingController(text: args.initialAddress);
 
-    _photoUrl = args.initialPhotoUrl?.trim() ?? '';
-    _bannerUrl = args.initialBannerUrl?.trim() ?? '';
+    _photoUrl = args.initialPhotoUrl.trim();
+    _bannerUrl = args.initialBannerUrl.trim();
 
     _selectedStatus =
-        ProfileConfig.employmentStatusOptions.contains(args.initialEmploymentStatus)
-            ? args.initialEmploymentStatus!
-            : ProfileConfig.employmentStatusOptions.first;
+        ProfileConfig.employmentStatusOptions.contains(
+          args.initialEmploymentStatus,
+        )
+        ? args.initialEmploymentStatus
+        : ProfileConfig.employmentStatusOptions.first;
 
     _selectedStartDate = args.initialStartDate ?? DateTime(2026, 11, 24);
     _loadExistingProfileData();
@@ -75,7 +93,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final String? uid = _targetUid;
     if (uid == null || uid.isEmpty) return;
 
-    final Map<dynamic, dynamic>? data = await _repository.loadExistingMember(uid);
+    final Map<dynamic, dynamic>? data = await _repository.loadExistingMember(
+      uid,
+    );
     if (data == null || !mounted) return;
 
     setState(() {
@@ -109,8 +129,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _bannerUrl = data['bannerUrl'].toString().trim();
       }
       if (data['employmentStatus'] != null &&
-          ProfileConfig.employmentStatusOptions
-              .contains(data['employmentStatus'].toString())) {
+          ProfileConfig.employmentStatusOptions.contains(
+            data['employmentStatus'].toString(),
+          )) {
         _selectedStatus = data['employmentStatus'].toString();
       }
       if (widget.args.initialStartDate == null && data['startDate'] != null) {
@@ -161,9 +182,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengunggah gambar: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal mengunggah gambar: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -224,9 +245,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menyimpan profil: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan profil: $e')));
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -294,8 +315,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 CircleAvatar(
                   radius: 36,
                   backgroundColor: colors.primaryContainer,
-                  backgroundImage:
-                      _photoUrl.isNotEmpty ? NetworkImage(_photoUrl) : null,
+                  backgroundImage: _photoUrl.isNotEmpty
+                      ? NetworkImage(_photoUrl)
+                      : null,
                   child: _photoUrl.isEmpty
                       ? Icon(
                           Icons.person,
@@ -333,8 +355,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.camera_alt_outlined, size: 18),
                         label: Text(
@@ -478,7 +501,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           'Format sistem: ${formatDateToIso(_selectedStartDate)}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -548,5 +573,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
       ),
     );
+  }
+
+  String formatIndonesianDate(DateTime selectedStartDate) {
+    const List<String> months = <String>[
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+
+    return '${selectedStartDate.day} ${months[selectedStartDate.month - 1]} ${selectedStartDate.year}';
   }
 }
