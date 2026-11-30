@@ -21,8 +21,13 @@ List<RouteBase> authRoutes({
       name: 'loginOption',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const LoginOptionScreen(),
-    ),
-
+    ),*/
+    GoRoute(
+      path: AppRoutes.forgotPassword,
+      name: 'forgotPassword',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ResetPasswordScreen(),
+    ) /*
     // Halaman lupa kata sandi
     GoRoute(
       path: AppRoutes.forgotPassword,
@@ -61,6 +66,6 @@ List<RouteBase> authRoutes({
       name: 'resetPassword',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const ResetPasswordScreen(),
-    ),*/
+    ),*/,
   ];
 }

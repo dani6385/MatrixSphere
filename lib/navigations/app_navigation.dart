@@ -151,4 +151,13 @@ class AppNavigation {
       ),
     );
   }
+  
+  static Future<void> openReset(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppRoutes.resetPassword),
+        builder: (_) => const ResetPasswordScreen(),
+      ),
+    );
+  }
 }

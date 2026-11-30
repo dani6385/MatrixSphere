@@ -1,4 +1,5 @@
 export 'package:matrix_sphere/ui/auth/login/login_screen.dart';
+export 'package:matrix_sphere/ui/auth/reset/reset_password_screen.dart';
 
 export 'package:matrix_sphere/ui/screens/home/home_screen.dart';
 export 'package:matrix_sphere/ui/screens/systems/system_screen.dart';
