@@ -8,5 +8,5 @@ export '../ui/features/profile/form/edit_profile_form_args.dart';
 export '../logic/controllers/user_profile_controller.dart';
 export '../models/user_profile_model.dart';
 export '../services/profile_rtdb_service.dart';
-export '../ui/features/profile/user_profile.dart';
+export '../ui/features/profile/user_profile_screen.dart';
 export '../utils/tenure_calculator.dart';

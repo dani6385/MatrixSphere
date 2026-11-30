@@ -12,6 +12,16 @@ class UserProfileRepository {
   final ProfileRtdbService _service;
 
   UserProfileRepository(this._service);
+Future?> loadExistingMember(String uid) {
+    return _service.fetchMemberMap(uid);
+  }
+
+  Future<String?> uploadMedia({
+    required String uid,
+    required bool isBanner,
+  }) {
+    return _service.pickAndUploadImage(uid: uid, isBanner: isBanner);
+  }
 
   Future<void> saveProfile({
     required String uid,
@@ -23,6 +33,8 @@ class UserProfileRepository {
     required String employeeId,
     required String employmentStatus,
     required String startDate,
+    required String photoUrl,
+    required String bannerUrl,
     String? existingEmail,
     String group = 'matrix_member',
   }) async {
@@ -30,16 +42,18 @@ class UserProfileRepository {
     final Map<String, dynamic> payload = <String, dynamic>{
       'uid': uid,
       'name': name.trim(),
+      'employeeId': employeeId.trim(),
       'email': currentUser?.email ?? existingEmail ?? '',
       'phone': phone.trim(),
       'address': address.trim(),
       'department': department.trim(),
       'role': role.trim().isEmpty ? 'Staf / Karyawan' : role.trim(),
-      'employeeId': employeeId.trim(),
       'employmentStatus': employmentStatus.trim().isEmpty
           ? 'Karyawan Tetap'
           : employmentStatus.trim(),
       'startDate': startDate.trim(),
+      'photoUrl': photoUrl.trim(),
+        'bannerUrl': bannerUrl.trim(),
       'updatedAt': DateTime.now().toIso8601String(),
     };
 
