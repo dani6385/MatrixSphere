@@ -13,4 +13,5 @@ export 'package:matrix_sphere/features/profile/user_management.dart';
 export 'package:matrix_sphere/ui/features/profile/user_profile.dart';
 export 'package:matrix_sphere/features/profile/edit_profile.dart';
 export 'package:matrix_sphere/ui/features/chats/chats_screen.dart';
+export 'package:matrix_sphere/ui/features/notifications/notification_screen.dart';
 

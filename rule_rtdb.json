@@ -25,40 +25,40 @@
       }
     },
     "members": {
-      ".read": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || auth.token.admin === true || auth.token.isAdmin === true)",
+      ".read": "auth != null",
       ".write": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || auth.token.admin === true || auth.token.isAdmin === true)",
       "matrix_member": {
         "$uid": {
           ".read": "auth != null && (auth.uid === $uid || auth.token.isAdmin === true || auth.token.admin === true || auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22')",
           ".write": "auth != null && (auth.uid === $uid || auth.token.isAdmin === true || auth.token.admin === true || auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22')"
-        },
-        "seller_sphere": {
+        }
+      },
+      "seller_sphere": {
+        ".read": "auth != null",
+        "$uid": {
           ".read": "auth != null",
-          "$uid": {
-            ".read": "auth != null",
-            ".write": "auth != null && (auth.uid === $uid || auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || auth.token.admin === true)"
-          }
-        },
-        "shop_sphere": {
+          ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)"
+        }
+      },
+      "shop_sphere": {
+        ".read": "auth != null",
+        "$uid": {
           ".read": "auth != null",
-          "$uid": {
-            ".read": "auth != null",
-            ".write": "auth != null && (auth.uid === $uid || auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || auth.token.admin === true)"
-          }
-        },
-        "admin_mikrotik": {
+          ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)"
+        }
+      },
+      "admin_mikrotik": {
+        ".read": "auth != null",
+        "$uid": {
           ".read": "auth != null",
-          "$uid": {
-            ".read": "auth != null",
-            ".write": "auth != null && (auth.uid === $uid || auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || auth.token.admin === true)"
-          }
-        },
-        "client_connect": {
+          ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)"
+        }
+      },
+      "client_connect": {
+        ".read": "auth != null",
+        "$uid": {
           ".read": "auth != null",
-          "$uid": {
-            ".read": "auth != null",
-            ".write": "auth != null && (auth.uid === $uid || auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || auth.token.admin === true)"
-          }
+          ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)"
         }
       }
     },
@@ -249,6 +249,7 @@
     },
     "chats": {
       "direct": {
+        ".read": "auth != null",
         "$threadId": {
           ".read": "auth != null && ($threadId.beginsWith(auth.uid + '_') || $threadId.endsWith('_' + auth.uid))",
           "messages": {

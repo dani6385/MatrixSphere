@@ -1,0 +1,11 @@
+lib/
+├── models/
+│   └── app_notification_model.dart
+├── logic/
+│   └── cubit/
+│       ├── notifications_cubit.dart
+│       └── notifications_state.dart
+└── ui/
+    └── features/
+        └── notifications/
+            └── notification_screen.dart
