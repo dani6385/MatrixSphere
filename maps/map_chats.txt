@@ -1,0 +1,23 @@
+lib/
+├── config/
+│   └── chats_config.dart
+├── data/
+│   └── repositories/
+│       └── chats_repository.dart
+├── logic/
+│   └── cubit/
+│       ├── chats_cubit.dart
+│       └── chats_state.dart
+├── models/
+│   ├── chat_message_model.dart
+│   └── chat_target_model.dart
+├── services/
+│   └── chats_rtdb_service.dart
+└── ui/
+    └── features/
+        └── chats/
+            ├── widgets/
+            │   ├── chat_message_bubble.dart
+            │   ├── chat_target_selector.dart
+            │   └── chat_input_bar.dart
+            └── chats_screen.dart
