@@ -42,7 +42,7 @@ List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
 
         // 2. Pastikan context masih mounted, lalu buka Settings
         if (!screenContext.mounted) return;
-        await AppNavigation.openSettings(screenContext);
+        AppNavigation.openSettings(screenContext);
       },
     ),
     MenuDrawer(

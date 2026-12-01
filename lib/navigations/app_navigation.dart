@@ -143,6 +143,15 @@ class AppNavigation {
     context.push(AppRoutes.attendanceHistory);
   }
 
+  static void openResetPassword(BuildContext context) {
+    context.push(AppRoutes.resetPassword);
+  }
+
+  
+  static void openSettings(BuildContext context) {
+    context.push(AppRoutes.settings);
+  }
+/*
   static Future<void> openSettings(BuildContext context) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -155,9 +164,9 @@ class AppNavigation {
   static Future<void> openReset(BuildContext context) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        settings: const RouteSettings(name: AppRoutes.resetPassword),
+        reset: const RouteReset(name: AppRoutes.resetPassword),
         builder: (_) => const ResetPasswordScreen(),
       ),
     );
-  }
+  }*/
 }
