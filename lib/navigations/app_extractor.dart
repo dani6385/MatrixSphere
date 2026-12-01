@@ -10,7 +10,7 @@ export 'package:matrix_sphere/ui/screens/attendance/atendance_screen.dart';
 
 export 'package:matrix_sphere/ui/features/company/company_profile.dart';
 export 'package:matrix_sphere/ui/features/company/edit_company.dart';
-export 'package:matrix_sphere/features/profile/user_management.dart';
+export 'package:matrix_sphere/ui/user_management.dart';
 export 'package:matrix_sphere/ui/features/profile/user_profile_screen.dart';
 export 'package:matrix_sphere/ui/features/profile/edit_user_profile_screen.dart';
 export 'package:matrix_sphere/ui/features/chats/chats_screen.dart';

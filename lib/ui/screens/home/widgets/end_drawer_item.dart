@@ -33,13 +33,16 @@ List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
       icon: Icons.settings,
       label: 'Pengaturan Aplikasi',
       route: '',
-      onTap: () {
+      onTap: () async {
         logger.i('Kelola Jabatan Pekerja tapped');
-        closeDrawer();
-        navigateAfterClosingDrawer(() async {
+        // 1. Tutup EndDrawer terlebih dahulu
+        if (Navigator.of(screenContext).canPop()) {
+          Navigator.of(screenContext).pop();
+        }
+
+        // 2. Pastikan context masih mounted, lalu buka Settings
         if (!screenContext.mounted) return;
         await AppNavigation.openSettings(screenContext);
-      });
       },
     ),
     MenuDrawer(
@@ -66,12 +69,6 @@ List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
       },
     ),
   ];
-}
-
-void navigateAfterClosingDrawer(Future<Null> Function() param0) {
-}
-
-void closeDrawer() {
 }
 
 List<SideMenuItem> getEndDrawerSideMenuItems(
