@@ -104,7 +104,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.lock_outline),
               title: const Text('Ubah Kata Sandi'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () {},
+              onTap: () async {
+                logger.i('Kelola Jabatan Pekerja tapped');
+                // 1. Tutup EndDrawer terlebih dahulu
+                if (Navigator.of(screenContext).canPop()) {
+                  Navigator.of(screenContext).pop();
+                }
+
+                // 2. Pastikan context masih mounted, lalu buka Settings
+                if (!screenContext.mounted) return;
+                AppNavigation.openResetPassword(screenContext);
+              },
             ),
             const Divider(height: 1, indent: 56),
             SwitchListTile(
