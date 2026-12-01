@@ -74,6 +74,12 @@ List<RouteBase> fullScreen({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const SettingsScreen(),
     ),
+    GoRoute(
+      path: AppRoutes.helpCenter,
+      name: 'Pusat BAntusa',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const HelpCenterScreen(),
+    ),
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================

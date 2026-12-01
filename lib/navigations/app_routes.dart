@@ -88,6 +88,7 @@ class AppRoutes {
   static const String calendar = '/calendar';
   static const String contacts = '/contacts';
   static const String files = '/files';
+  static const String helpCenter = '/help-center';
   static const String integrations = '/integrations';
   static const String marketing = '/marketing';
   static const String messages = '/messages';
