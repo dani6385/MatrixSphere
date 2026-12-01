@@ -39,9 +39,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          // 1. Kartu Profil Singkat
-          _buildProfileCard(),
-          const SizedBox(height: 24),
 
           // 2. Kategori: Umum & Tampilan
           _buildSectionHeader('Umum'),
@@ -169,56 +166,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // Widget untuk Kartu Profil di bagian atas
-  Widget _buildProfileCard() {
-    return Card(
-      elevation: 0,
-      color: Theme.of(
-        context,
-      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 30,
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              child: const Text(
-                'JD',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'John Doe',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'matrix_sphere@email.com',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Theme.of(context).textTheme.bodySmall?.color,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () {}),
-          ],
-        ),
-      ),
-    );
-  }
 
   // Widget untuk Judul Kategori
   Widget _buildSectionHeader(String title) {

@@ -30,3 +30,4 @@ export 'ui/custom_text_field.dart';
 export 'widgets/custom_bottom_nav_bar.dart';
 export 'widgets/shared_project_drawer.dart';
 export 'widgets/side_menu.dart';
+export 'widgets/logout_confirmation.dart';

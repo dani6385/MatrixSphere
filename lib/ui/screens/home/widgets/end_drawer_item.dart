@@ -1,6 +1,6 @@
 // lib/navigations/widgets/app_end_drawer_items.dart
 
-import 'package:firebase_auth/firebase_auth.dart';
+//import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
@@ -50,22 +50,13 @@ List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
       icon: Icons.logout,
       label: 'Keluar dari sesi akun aktif pada aplikasi.',
       route: '',
-      onTap: () async {
-        try {
-          await FirebaseAuth.instance.signOut();
-          logger.i('Berhasil logout dari akun.');
-
-          if (!context.mounted) return;
-        } catch (e) {
-          logger.e('Gagal melakukan logout: $e');
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Gagal keluar akun: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
+      onTap: () {
+        // Tutup EndDrawer terlebih dahulu sebelum memunculkan dialog
+        if (Navigator.of(screenContext).canPop()) {
+          Navigator.of(screenContext).pop();
         }
+        if (!screenContext.mounted) return;
+        LogoutCard.showConfirmation(screenContext);
       },
     ),
   ];
