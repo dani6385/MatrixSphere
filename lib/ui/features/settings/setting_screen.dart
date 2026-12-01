@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 final Logger logger = Logger();
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  final dynamic onOpenHelpCenter;
+
+  final dynamic onLogoutSuccess;
+
+  const SettingsScreen({super.key,
+    this.onOpenHelpCenter,
+    this.onLogoutSuccess,});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -165,26 +172,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 28),
 
           // 6. Tombol Keluar (Logout)
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.red,
-                side: const BorderSide(color: Colors.red),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.logout),
-              label: const Text(
-                'Keluar dari Akun',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              onPressed: _showLogoutConfirmation,
-            ),
+          LogoutCard(
+            onLogoutSuccess: () {
+              widget.onLogoutSuccess?.call();
+              if (!context.mounted) return;
+              Navigator.of(
+                context,
+              ).pushNamedAndRemoveUntil('/login', (route) => false);
+            },
           ),
-          const SizedBox(height: 24),
         ],
       ),
     );
@@ -268,26 +264,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   // Dialog konfirmasi saat menekan tombol Keluar
-  void _showLogoutConfirmation() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Konfirmasi Keluar'),
-        content: const Text('Apakah Anda yakin ingin keluar dari akun ini?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () {
-              Navigator.pop(context);
-            },
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
-    );
-  }
 }
