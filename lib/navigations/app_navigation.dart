@@ -146,7 +146,9 @@ class AppNavigation {
   static void openResetPassword(BuildContext context) {
     context.push(AppRoutes.resetPassword);
   }
-
+static void openHelpCenter(BuildContext context) {
+    context.push(AppRoutes.helpCenter);
+  }
   
   static void openSettings(BuildContext context) {
     context.push(AppRoutes.settings);

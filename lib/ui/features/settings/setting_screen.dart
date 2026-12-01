@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:logger/logger.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
+
+final Logger logger = Logger();
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -27,6 +31,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final BuildContext screenContext = context;
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -39,7 +44,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-
           // 2. Kategori: Umum & Tampilan
           _buildSectionHeader('Umum'),
           _buildSettingsCard([
@@ -122,7 +126,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.help_outline),
               title: const Text('Pusat Bantuan'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () {},
+              onTap: () async {
+                logger.i('Kelola Jabatan Pekerja tapped');
+                // 1. Tutup EndDrawer terlebih dahulu
+                if (Navigator.of(screenContext).canPop()) {
+                  Navigator.of(screenContext).pop();
+                }
+
+                // 2. Pastikan context masih mounted, lalu buka Settings
+                if (!screenContext.mounted) return;
+                AppNavigation.openHelpCenter(screenContext);
+              },
             ),
             const Divider(height: 1, indent: 56),
             ListTile(
@@ -165,7 +179,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-
 
   // Widget untuk Judul Kategori
   Widget _buildSectionHeader(String title) {
