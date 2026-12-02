@@ -11,9 +11,13 @@ lib/
 ├── services/
 │   └── system_rtdb_service.dart
 └── ui/
-    └── features/
+    └── screens/
         └── system/
             ├── widgets/
+            │   ├── system_app_bar.dart
+            │   ├── system_app_body.dart
+            │   ├── system_app_end_drawer.dart
+            │   ├── system_app_main_drawer.dart
             │   ├── system_metrics_section.dart
             │   ├── system_approval_section.dart
             │   ├── seller_violation_section.dart
