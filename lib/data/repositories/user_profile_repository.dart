@@ -1,12 +1,12 @@
 // lib/data/repositories/user_profile_repository.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:shared_core/shared_core.dart';
 //import 'package:matrix_sphere/features/profile/edit_profile.dart';
-import 'package:matrix_sphere/utils/rtdb_map_utils.dart';
 import '../../core/constants/profile_constants.dart';
 import '../../models/user_profile_model.dart';
 import '../../services/profile_rtdb_service.dart';
-import '../../utils/tenure_calculator.dart';
+
 
 class UserProfileRepository {
   final ProfileRtdbService _service;

@@ -50,6 +50,7 @@ dependencies:
   firebase_messaging: ^17.1.0
   flutter_local_notifications: ^23.0.4
   url_launcher: ^6.3.3
+  shared_core: ^0.0.1
 
 dev_dependencies:
   flutter_test:
@@ -109,5 +110,9 @@ flutter:
   
 workspace:
   #- apps/admin_mikrotik
-  - packages/shared_ui
+  - packages/shared_core
+  - packages/shared_data
+  - packages/shared_logics
+  - packages/shared_models
   - packages/shared_services
+  - packages/shared_ui

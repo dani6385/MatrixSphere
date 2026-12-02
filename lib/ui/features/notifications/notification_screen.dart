@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_core/shared_core.dart';
 import '../../../logic/cubit/notifications_cubit.dart';
 import '../../../logic/cubit/notifications_state.dart';
 import '../../../models/app_notification_model.dart';
-import '../chats/widgets/chat_time_formatter.dart';
+
 
 class NotificationScreen extends StatelessWidget {
   final void Function(AppNotificationModel item)? onNotificationTap;

@@ -5,7 +5,7 @@ import '../../../logic/cubit/chats_state.dart';
 import '../../../models/chat_target_model.dart';
 import '../../../models/chat_thread_summary_model.dart';
 import 'chat_room_screen.dart';
-import 'widgets/chat_time_formatter.dart';
+import 'package:shared_core/shared_core.dart';
 
 class ChatsScreen extends StatelessWidget {
   const ChatsScreen({super.key});
