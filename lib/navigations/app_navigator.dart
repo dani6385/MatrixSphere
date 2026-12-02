@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/widgets/app_end_drawer.dart';
+import 'package:matrix_sphere/widgets/app_main_drawer.dart';
+import 'package:shared_ui/shared_ui.dart';
 import 'global_scafold.dart';
 import 'bottom_navbar.dart';
 
@@ -17,7 +20,6 @@ class AppNavigator extends StatefulWidget {
 }
 
 class _AppNavigatorState extends State<AppNavigator> {
-
   /// Fungsi yang dipanggil ketika salah satu item di BottomNavBar ditekan.
   /// - `index`: urutan tab yang dipilih (0 sampai jumlah branch - 1).
   /// - `initialLocation`: jika pengguna menekan tab yang sedang aktif,
@@ -40,8 +42,18 @@ class _AppNavigatorState extends State<AppNavigator> {
       // Memungkinkan konten body memanjang hingga ke belakang bottomNavigationBar
       // (berguna jika BottomNavBar berbentuk melayang / transparan)
       extendBody: true,
-      drawer: const Drawer(),
-      endDrawer: const Drawer(),
+      drawer: SharedProjectDrawer(
+        menuBuilder: (BuildContext context, String currentRoute) {
+          return getMainDrawerSideMenuItems(context, currentRoute);
+        },
+        header: const SizedBox.shrink(),
+      ),
+      endDrawer: SharedProjectDrawer(
+        menuBuilder: (BuildContext context, String currentRoute) {
+          return getEndDrawerSideMenuItems(context, currentRoute);
+        },
+        header: const SizedBox.shrink(),
+      ),
       // Menampilkan halaman aktif sesuai cabang yang dipilih
       body: widget.navigationShell,
 
