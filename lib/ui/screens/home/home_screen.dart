@@ -295,7 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
       menuBuilder: (context, currentRoute) {
-        return getEndDrawerSideMenuItems(context, currentRoute);
+        return getEndDrawerSideMenuItems(context, currentRoute: '');
       },
     );
   }

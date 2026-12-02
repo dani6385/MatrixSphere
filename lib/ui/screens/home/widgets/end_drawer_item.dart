@@ -25,26 +25,33 @@ class MenuDrawer {
   });
 }
 
-List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
+List<MenuDrawer> getEndDrawerItems(
+  BuildContext context, {
+  required String currentRoute,
+  VoidCallback? onRefreshChildData,
+  VoidCallback? onLogoutSuccess,
+}) {
   final BuildContext screenContext = context;
   return [
-    MenuDrawer(
-      title: 'Setting',
-      icon: Icons.settings,
-      label: 'Pengaturan Aplikasi',
-      route: '',
-      onTap: () async {
-        logger.i('Kelola Jabatan Pekerja tapped');
-        // 1. Tutup EndDrawer terlebih dahulu
-        if (Navigator.of(screenContext).canPop()) {
-          Navigator.of(screenContext).pop();
-        }
+    if (onRefreshChildData != null)
+      MenuDrawer(
+        title: 'Setting',
+        icon: Icons.settings,
+        label: 'Pengaturan Aplikasi',
+        route: '',
+        onTap: () async {
+          logger.i('Kelola Jabatan Pekerja tapped');
+          // 1. Tutup EndDrawer terlebih dahulu
+          if (Navigator.of(screenContext).canPop()) {
+            Navigator.of(screenContext).pop();
+          }
 
-        // 2. Pastikan context masih mounted, lalu buka Settings
-        if (!screenContext.mounted) return;
-        AppNavigation.openSettings(screenContext);
-      },
-    ),
+          // 2. Pastikan context masih mounted, lalu buka Settings
+          if (!screenContext.mounted) return;
+          AppNavigation.openSettings(screenContext);
+          onRefreshChildData();
+        },
+      ),
     MenuDrawer(
       title: 'Logout',
       icon: Icons.logout,
@@ -63,10 +70,17 @@ List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
 }
 
 List<SideMenuItem> getEndDrawerSideMenuItems(
-  BuildContext context,
-  String currentRoute,
-) {
-  final drawerItems = getEndDrawerItems(context, currentRoute);
+  BuildContext context, {
+  required String currentRoute,
+  VoidCallback? onRefreshChildData,
+  VoidCallback? onLogoutSuccess,
+}) {
+  final drawerItems = getEndDrawerItems(
+    context,
+    currentRoute: currentRoute,
+    onRefreshChildData: onRefreshChildData,
+    onLogoutSuccess: onLogoutSuccess,
+  );
 
   return drawerItems.map((item) {
     return SideMenuItem(
