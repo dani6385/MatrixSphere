@@ -3,9 +3,8 @@
 //import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
-//import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_ui/shared_ui.dart';
+import 'package:matrix_sphere/navigations/app_extractor.dart';
 
 final Logger logger = Logger();
 
@@ -40,9 +39,23 @@ List<MenuDrawer> getEndDrawerItems(BuildContext context, String currentRoute) {
           Navigator.of(screenContext).pop();
         }
 
-        // 2. Pastikan context masih mounted, lalu buka Settings
+        // 2. Pastikan context masih mounted, lalu buka Settings dengan push
         if (!screenContext.mounted) return;
-        AppNavigation.openSettings(screenContext);
+        Navigator.of(screenContext).push(
+          MaterialPageRoute(
+            builder: (_) => SettingsScreen(
+              onOpenHelpCenter: () {
+                // 3. Dari Setting -> buka Help Center dengan push (BUKAN pushReplacement)
+                if (!screenContext.mounted) return;
+                Navigator.of(screenContext).push(
+                  MaterialPageRoute(
+                    builder: (_) => const HelpCenterScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
       },
     ),
     MenuDrawer(
