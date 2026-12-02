@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/global_scafold.dart';
 
 /// AppBar khusus untuk halaman utama (`HomeScreen`) pada Matrix Sphere.
 /// Mengimplementasikan `PreferredSizeWidget` agar dapat dipasang langsung pada
@@ -38,8 +39,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       leading: IconButton(
         tooltip: 'Menu Perusahaan',
         icon: const Icon(Icons.account_circle),
-        onPressed:
-            onOpenDrawer ?? () => Scaffold.maybeOf(context)?.openDrawer(),
+        onPressed: onOpenDrawer ?? () => AppGlobalScaffold.openDrawer(),
       ),
       actions: [
         // Tombol notifikasi -> mengarah ke halaman Notifications via AppNavigation
@@ -59,7 +59,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.account_circle_outlined),
           onPressed:
               onOpenEndDrawer ??
-              () => Scaffold.maybeOf(context)?.openEndDrawer(),
+              () => AppGlobalScaffold.openEndDrawer(),
         ),
       ],
     );
