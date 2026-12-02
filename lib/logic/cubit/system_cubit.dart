@@ -1,101 +1,103 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logger/logger.dart';
+import 'package:matrix_sphere/data/repositories/system_repository.dart';
 import 'package:matrix_sphere/logic/cubit/system_state.dart';
 import 'package:matrix_sphere/models/system_overview_model.dart';
 
 class SystemCubit extends Cubit<SystemState> {
+  final SystemRepository _repository;
   final Logger _logger = Logger();
 
   SystemCubit({
-    SystemActorScope actorScope = SystemActorScope.matrixSphere,
-    String? currentSellerId, required SystemActorScope initialScope,
-  }) : super(
-         SystemState.initial(
-           actorScope: actorScope,
-           currentSellerId: currentSellerId,
-         ),
-       );
+    SystemRepository? repository,
+    SystemActorScope initialScope = SystemActorScope.matrixSphere,
+  })  : _repository = repository ?? SystemRepository(),
+        super(
+          SystemState(
+            actorScope: initialScope,
+            data: SystemDashboardData(
+              activeUsersToday: 0,
+              activeSellers: 0,
+              crashFreeRate: 0,
+              unresolvedCrashCount: 0,
+              pendingApprovals: [],
+              sellerViolations: [],
+              matrixSphereAttendances: [],
+              sellerWorkerAttendances: [],
+            ),
+          ),
+        );
 
-  Future<void> loadDashboard({SystemDashboardData? overrideData}) async {
+  Future<void> loadSystemData({
+    SystemActorScope? scope,
+    String? sellerId,
+  }) async {
+    final targetScope = scope ?? state.actorScope;
     emit(
       state.copyWith(
         status: SystemStatus.loading,
-        clearErrorMessage: true,
-        clearActionMessage: true,
-        clearError: false,
+        actorScope: targetScope,
+        clearError: true,
       ),
     );
 
     try {
-      // Ganti bagian ini dengan pemanggilan repository / RTDB service Anda
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      final dashboardData = overrideData ?? _defaultDashboardData();
+      final dashboard = await _repository.getSystemDashboard(
+        scope: targetScope,
+        sellerId: sellerId,
+      );
 
       emit(
         state.copyWith(
           status: SystemStatus.loaded,
-          data: dashboardData,
-          clearError: false,
+          actorScope: targetScope,
+          data: dashboard, clearError: false,
         ),
       );
-    } catch (e) {
-      _logger.e('Gagal memuat data SystemCubit: $e');
+    } catch (e, stackTrace) {
+      _logger.e('Gagal memuat SystemCubit', error: e, stackTrace: stackTrace);
       emit(
         state.copyWith(
           status: SystemStatus.error,
-          errorMessage: 'Gagal memuat data sistem: $e',
-          clearError: false,
+          errorMessage: 'Gagal memuat data sistem: $e', clearError: false,
         ),
       );
     }
   }
 
-  void changeAttendanceFilter(String filter) {
-    if (state.actorScope == SystemActorScope.seller) {
-      emit(state.copyWith(attendanceFilter: 'Seller', clearError: false));
-      return;
-    }
-    emit(state.copyWith(attendanceFilter: filter, clearError: false));
-  }
-
   Future<void> processApproval(String approvalId, bool isApproved) async {
-    emit(
-      state.copyWith(
-        status: SystemStatus.submitting,
-        clearErrorMessage: true,
-        clearActionMessage: true,
-        clearError: false,
-      ),
-    );
+    final currentData = state.data;
+
+    emit(state.copyWith(status: SystemStatus.updating, clearError: true));
 
     try {
-      final updatedApprovals = state.data.pendingApprovals
+      await _repository.setApprovalDecision(
+        approvalId: approvalId,
+        isApproved: isApproved,
+      );
+
+      final updatedApprovals = currentData.pendingApprovals
           .where((item) => item.id != approvalId)
           .toList();
-
-      final updatedData = SystemDashboardData(
-        activeUsersToday: state.data.activeUsersToday,
-        activeSellers: state.data.activeSellers,
-        crashFreeRate: state.data.crashFreeRate,
-        unresolvedCrashCount: state.data.unresolvedCrashCount,
-        pendingApprovals: updatedApprovals,
-        sellerViolations: state.data.sellerViolations,
-        matrixSphereAttendances: state.data.matrixSphereAttendances,
-        sellerWorkerAttendances: state.data.sellerWorkerAttendances,
-      );
 
       emit(
         state.copyWith(
           status: SystemStatus.loaded,
-          data: updatedData,
-          actionMessage: isApproved
-              ? 'Pengajuan berhasil disetujui.'
-              : 'Pengajuan berhasil ditolak.',
-          clearError: false,
+          data: SystemDashboardData(
+            activeUsersToday: currentData.activeUsersToday,
+            activeSellers: currentData.activeSellers,
+            crashFreeRate: currentData.crashFreeRate,
+            unresolvedCrashCount: currentData.unresolvedCrashCount,
+            pendingApprovals: updatedApprovals,
+            sellerViolations: currentData.sellerViolations,
+            matrixSphereAttendances: currentData.matrixSphereAttendances,
+            sellerWorkerAttendances: currentData.sellerWorkerAttendances,
+          ), clearError: false,
         ),
       );
-    } catch (e) {
-      _logger.e('Gagal memproses approval $approvalId: $e');
+      _logger.i('Approval $approvalId diproses: approved=$isApproved');
+    } catch (e, stackTrace) {
+      _logger.e('Gagal memproses approval', error: e, stackTrace: stackTrace);
       emit(
         state.copyWith(
           status: SystemStatus.error,
@@ -107,109 +109,50 @@ class SystemCubit extends Cubit<SystemState> {
   }
 
   Future<void> resolveViolation(String violationId) async {
-    emit(
-      state.copyWith(
-        status: SystemStatus.submitting,
-        clearErrorMessage: true,
-        clearActionMessage: true,
-        clearError: false,
-      ),
-    );
+    final currentData = state.data;
+
+    emit(state.copyWith(status: SystemStatus.updating, clearError: true));
 
     try {
-      final updatedViolations = state.data.sellerViolations.map((item) {
-        if (item.id != violationId) return item;
+      await _repository.resolveViolation(violationId);
+
+      final updatedViolations = currentData.sellerViolations.map((v) {
+        if (v.id != violationId) return v;
         return SellerViolationItem(
-          id: item.id,
-          sellerId: item.sellerId,
-          sellerName: item.sellerName,
-          violationType: item.violationType,
-          severity: item.severity,
+          id: v.id,
+          sellerId: v.sellerId,
+          sellerName: v.sellerName,
+          violationType: v.violationType,
+          severity: v.severity,
           isResolved: true,
-          reportedAt: item.reportedAt,
+          reportedAt: v.reportedAt,
         );
       }).toList();
-
-      final updatedData = SystemDashboardData(
-        activeUsersToday: state.data.activeUsersToday,
-        activeSellers: state.data.activeSellers,
-        crashFreeRate: state.data.crashFreeRate,
-        unresolvedCrashCount: state.data.unresolvedCrashCount,
-        pendingApprovals: state.data.pendingApprovals,
-        sellerViolations: updatedViolations,
-        matrixSphereAttendances: state.data.matrixSphereAttendances,
-        sellerWorkerAttendances: state.data.sellerWorkerAttendances,
-      );
 
       emit(
         state.copyWith(
           status: SystemStatus.loaded,
-          data: updatedData,
-          actionMessage: 'Pelanggaran seller telah ditindaklanjuti.',
-          clearError: false,
+          data: SystemDashboardData(
+            activeUsersToday: currentData.activeUsersToday,
+            activeSellers: currentData.activeSellers,
+            crashFreeRate: currentData.crashFreeRate,
+            unresolvedCrashCount: currentData.unresolvedCrashCount,
+            pendingApprovals: currentData.pendingApprovals,
+            sellerViolations: updatedViolations,
+            matrixSphereAttendances: currentData.matrixSphereAttendances,
+            sellerWorkerAttendances: currentData.sellerWorkerAttendances,
+          ), clearError: false,
         ),
       );
-    } catch (e) {
-      _logger.e('Gagal menindak pelanggaran $violationId: $e');
+      _logger.i('Pelanggaran $violationId ditandai selesai');
+    } catch (e, stackTrace) {
+      _logger.e('Gagal menindak pelanggaran', error: e, stackTrace: stackTrace);
       emit(
         state.copyWith(
           status: SystemStatus.error,
-          errorMessage: 'Gagal menindak pelanggaran: $e',
-          clearError: false,
+          errorMessage: 'Gagal menindak pelanggaran: $e', clearError: false,
         ),
       );
     }
   }
-
-  SystemDashboardData _defaultDashboardData() {
-    return SystemDashboardData(
-      activeUsersToday: 1248,
-      activeSellers: 86,
-      crashFreeRate: 99.4,
-      unresolvedCrashCount: 3,
-      pendingApprovals: [
-        ApprovalItem(
-          id: 'apr_01',
-          title: 'Verifikasi Toko Baru - Toko Maju Jaya',
-          requesterName: 'Budi Santoso',
-          category: 'Registrasi Seller',
-          status: 'pending',
-          createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-        ),
-      ],
-      sellerViolations: [
-        SellerViolationItem(
-          id: 'vio_01',
-          sellerId: 'sel_102',
-          sellerName: 'CV Sumber Teknik',
-          violationType: 'Keterlambatan pengiriman berulang',
-          severity: 'sedang',
-          isResolved: false,
-          reportedAt: DateTime.now().subtract(const Duration(days: 1)),
-        ),
-      ],
-      matrixSphereAttendances: const [
-        WorkerAttendanceItem(
-          id: 'att_ms_01',
-          workerName: 'Andi Wijaya',
-          roleLabel: 'Supervisor Operasional',
-          employerScope: 'Matrix Sphere',
-          status: 'Hadir',
-          checkInTime: '07:55 WIB',
-        ),
-      ],
-      sellerWorkerAttendances: const [
-        WorkerAttendanceItem(
-          id: 'att_sl_01',
-          workerName: 'Dedi Kurniawan',
-          roleLabel: 'Staff Gudang Seller',
-          employerScope: 'CV Sumber Teknik',
-          status: 'Hadir',
-          checkInTime: '08:00 WIB',
-        ),
-      ],
-    );
-  }
-
-  void loadSystemData({required SystemActorScope scope, String? sellerId}) {}
 }
