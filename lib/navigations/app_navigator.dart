@@ -9,16 +9,15 @@ class AppNavigator extends StatefulWidget {
   /// Pengontrol status dan perpindahan cabang (branch) dari GoRouter.
   final StatefulNavigationShell navigationShell;
 
-  const AppNavigator({
-    super.key,
-    required this.navigationShell,
-  });
+  const AppNavigator({super.key, required this.navigationShell});
 
   @override
   State<AppNavigator> createState() => _AppNavigatorState();
 }
 
 class _AppNavigatorState extends State<AppNavigator> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   /// Fungsi yang dipanggil ketika salah satu item di BottomNavBar ditekan.
   /// - `index`: urutan tab yang dipilih (0 sampai jumlah branch - 1).
   /// - `initialLocation`: jika pengguna menekan tab yang sedang aktif,
@@ -39,7 +38,9 @@ class _AppNavigatorState extends State<AppNavigator> {
       // Memungkinkan konten body memanjang hingga ke belakang bottomNavigationBar
       // (berguna jika BottomNavBar berbentuk melayang / transparan)
       extendBody: true,
-
+      key: _scaffoldKey,
+      drawer: const Drawer(),
+      endDrawer: const Drawer(),
       // Menampilkan halaman aktif sesuai cabang yang dipilih
       body: widget.navigationShell,
 
