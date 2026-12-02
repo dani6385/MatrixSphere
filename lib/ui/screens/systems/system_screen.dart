@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:matrix_sphere/logic/cubit/system_cubit.dart';
+import 'package:matrix_sphere/logic/cubit/system_state.dart';
 import 'package:matrix_sphere/models/system_overview_model.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_activity_list_section.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_bar.dart';
@@ -6,154 +9,141 @@ import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_body.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_end_drawer.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_main_drawer.dart';
 
-class SystemScreen extends StatefulWidget {
+class SystemScreen extends StatelessWidget {
   final SystemActorScope actorScope;
   final String? currentSellerId;
-  final SystemDashboardData? initialData;
-  final Future<void> Function(String approvalId, bool isApproved)?
-  onProcessApproval;
-  final Future<void> Function(String violationId)? onResolveViolation;
   final VoidCallback? onOpenCrashlyticsDetail;
   final VoidCallback? onOpenAnalyticsDetail;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenHelpCenter;
+  final VoidCallback? onLogout;
 
   const SystemScreen({
     super.key,
     this.actorScope = SystemActorScope.matrixSphere,
     this.currentSellerId,
-    this.initialData,
-    this.onProcessApproval,
-    this.onResolveViolation,
     this.onOpenCrashlyticsDetail,
     this.onOpenAnalyticsDetail,
+    this.onOpenSettings,
+    this.onOpenHelpCenter,
+    this.onLogout,
   });
 
   @override
-  State<SystemScreen> createState() => _SystemScreenState();
-}
-
-class _SystemScreenState extends State<SystemScreen> {
-  late SystemDashboardData _data;
-  SystemSortOrder _sortOrder = SystemSortOrder.az;
-
-  @override
-  void initState() {
-    super.initState();
-    _data = widget.initialData ?? _sampleData();
-  }
-
-  @override
-  void didUpdateWidget(covariant SystemScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.initialData != null &&
-        widget.initialData != oldWidget.initialData) {
-      _data = widget.initialData!;
-    }
-  }
-
-  SystemDashboardData _sampleData() {
-    return SystemDashboardData(
-      activeUsersToday: 1248,
-      activeSellers: 86,
-      crashFreeRate: 99.4,
-      unresolvedCrashCount: 3,
-      pendingApprovals: [
-        ApprovalItem(
-          id: 'apr_01',
-          title: 'Verifikasi Toko Baru - Toko Maju Jaya',
-          requesterName: 'Budi Santoso',
-          category: 'Registrasi Seller',
-          status: 'pending',
-          createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-        ),
-        ApprovalItem(
-          id: 'apr_02',
-          title: 'Pengajuan Lembur Teknisi Lapangan',
-          requesterName: 'Rina Marlina',
-          category: 'Pekerja Matrix Sphere',
-          status: 'pending',
-          createdAt: DateTime.now().subtract(const Duration(hours: 5)),
-        ),
-      ],
-      sellerViolations: [
-        SellerViolationItem(
-          id: 'vio_01',
-          sellerId: 'sel_102',
-          sellerName: 'CV Sumber Teknik',
-          violationType: 'Keterlambatan pengiriman berulang (>3x)',
-          severity: 'sedang',
-          isResolved: false,
-          reportedAt: DateTime.now().subtract(const Duration(days: 1)),
-        ),
-        SellerViolationItem(
-          id: 'vio_02',
-          sellerId: 'sel_089',
-          sellerName: 'Toko Elektrik Nusantara',
-          violationType: 'Manipulasi stok produk promo',
-          severity: 'berat',
-          isResolved: false,
-          reportedAt: DateTime.now().subtract(const Duration(days: 2)),
-        ),
-      ],
-      matrixSphereAttendances: const [
-        WorkerAttendanceItem(
-          id: 'att_ms_01',
-          workerName: 'Andi Wijaya',
-          roleLabel: 'Supervisor Operasional',
-          employerScope: 'Matrix Sphere',
-          status: 'Hadir',
-          checkInTime: '07:55 WIB',
-        ),
-        WorkerAttendanceItem(
-          id: 'att_ms_02',
-          workerName: 'Siti Aminah',
-          roleLabel: 'Admin Verifikator',
-          employerScope: 'Matrix Sphere',
-          status: 'Terlambat',
-          checkInTime: '08:22 WIB',
-        ),
-      ],
-      sellerWorkerAttendances: const [
-        WorkerAttendanceItem(
-          id: 'att_sl_01',
-          workerName: 'Dedi Kurniawan',
-          roleLabel: 'Staff Gudang Seller',
-          employerScope: 'CV Sumber Teknik',
-          status: 'Hadir',
-          checkInTime: '08:00 WIB',
-        ),
-        WorkerAttendanceItem(
-          id: 'att_sl_02',
-          workerName: 'Tono Prasetyo',
-          roleLabel: 'Kurir Internal Seller',
-          employerScope: 'Toko Elektrik Nusantara',
-          status: 'Izin',
-          checkInTime: '-',
-        ),
-      ],
+  Widget build(BuildContext context) {
+    return BlocProvider<SystemCubit>(
+      create: (_) =>
+          SystemCubit(initialScope: actorScope)
+            ..loadSystemData(scope: actorScope, sellerId: currentSellerId),
+      child: _SystemView(
+        currentSellerId: currentSellerId,
+        onOpenCrashlyticsDetail: onOpenCrashlyticsDetail,
+        onOpenAnalyticsDetail: onOpenAnalyticsDetail,
+        onOpenSettings: onOpenSettings,
+        onOpenHelpCenter: onOpenHelpCenter,
+        onLogout: onLogout,
+      ),
     );
   }
+}
 
-  bool get _isMatrixSphereAdmin =>
-      widget.actorScope == SystemActorScope.matrixSphere;
+class _SystemView extends StatefulWidget {
+  final String? currentSellerId;
+  final VoidCallback? onOpenCrashlyticsDetail;
+  final VoidCallback? onOpenAnalyticsDetail;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenHelpCenter;
+  final VoidCallback? onLogout;
+
+  const _SystemView({
+    this.currentSellerId,
+    this.onOpenCrashlyticsDetail,
+    this.onOpenAnalyticsDetail,
+    this.onOpenSettings,
+    this.onOpenHelpCenter,
+    this.onLogout,
+  });
+
+  @override
+  State<_SystemView> createState() => _SystemViewState();
+}
+
+class _SystemViewState extends State<_SystemView> {
+  SystemSortOrder _sortOrder = SystemSortOrder.az;
+  int _selectedSectionIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: SystemAppBar(isMatrixSphereAdmin: _isMatrixSphereAdmin),
-      drawer: SystemAppMainDrawer(
-        isMatrixSphereAdmin: _isMatrixSphereAdmin,
-        currentSellerId: widget.currentSellerId,
-        actorScope: widget.actorScope,
-        onSelectSection: (int value) {},
+    return BlocConsumer<SystemCubit, SystemState>(
+      listenWhen: (previous, current) =>
+          previous.errorMessage != current.errorMessage &&
+          current.errorMessage != null,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.errorMessage!),
+            backgroundColor: Colors.red,
+          ),
+        );
+      },
+      builder: (context, state) {
+        final isMatrixSphereAdmin =
+            state.actorScope == SystemActorScope.matrixSphere;
+        final cubit = context.read<SystemCubit>();
+
+        return Scaffold(
+          appBar: SystemAppBar(isMatrixSphereAdmin: isMatrixSphereAdmin),
+          drawer: SystemAppMainDrawer(
+            actorScope: state.actorScope,
+            selectedIndex: _selectedSectionIndex,
+            onSelectSection: (index) {
+              setState(() => _selectedSectionIndex = index);
+            },
+            isMatrixSphereAdmin: isMatrixSphereAdmin,
+          ),
+          endDrawer: SystemAppEndDrawer(
+            actorScope: state.actorScope,
+            currentSellerId: widget.currentSellerId,
+            onOpenSettings: widget.onOpenSettings,
+            onOpenHelpCenter: widget.onOpenHelpCenter,
+            onLogout: widget.onLogout,
+          ),
+          body: _buildBody(context, state, cubit, isMatrixSphereAdmin),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    SystemState state,
+    SystemCubit cubit,
+    bool isMatrixSphereAdmin,
+  ) {
+    if (state.status == SystemStatus.initial ||
+        state.status == SystemStatus.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+
+    final data = state.data;
+
+    return RefreshIndicator(
+      onRefresh: () async => cubit.loadSystemData(
+        scope: state.actorScope,
+        sellerId: widget.currentSellerId,
       ),
-      endDrawer: SystemAppEndDrawer(actorScope: widget.actorScope,),
-      body: SystemAppBody(
-        data: _data,
-        isMatrixSphereAdmin: _isMatrixSphereAdmin,
+      child: SystemAppBody(
+        data: data,
+        isMatrixSphereAdmin: isMatrixSphereAdmin,
+        isUpdating: state.status == SystemStatus.updating,
+        selectedSectionIndex: _selectedSectionIndex,
         sortOrder: _sortOrder,
         onSortChanged: (order) => setState(() => _sortOrder = order),
-        onProcessApproval: widget.onProcessApproval,
-        onResolveViolation: widget.onResolveViolation,
+        onProcessApproval: (approvalId, isApproved) =>
+            cubit.processApproval(approvalId, isApproved),
+        onResolveViolation: (violationId) =>
+            cubit.resolveViolation(violationId),
         onOpenAnalyticsDetail: widget.onOpenAnalyticsDetail,
         onOpenCrashlyticsDetail: widget.onOpenCrashlyticsDetail,
       ),

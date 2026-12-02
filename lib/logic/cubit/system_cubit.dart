@@ -8,7 +8,7 @@ class SystemCubit extends Cubit<SystemState> {
 
   SystemCubit({
     SystemActorScope actorScope = SystemActorScope.matrixSphere,
-    String? currentSellerId,
+    String? currentSellerId, required SystemActorScope initialScope,
   }) : super(
          SystemState.initial(
            actorScope: actorScope,
@@ -210,4 +210,6 @@ class SystemCubit extends Cubit<SystemState> {
       ],
     );
   }
+
+  void loadSystemData({required SystemActorScope scope, String? sellerId}) {}
 }
