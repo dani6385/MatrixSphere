@@ -302,6 +302,30 @@
           }
         }
       }
+    },
+    "system_overview": {
+      ".read": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || root.child('members/seller_sphere').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)",
+      "metrics": {
+        ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)"
+      },
+      "crashlytics": {
+        ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)"
+      },
+      "approvals": {
+        "$approvalId": {
+          ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)"
+        }
+      },
+      "violations": {
+        "$violationId": {
+          ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)"
+        }
+      },
+      "attendances": {
+        "$attendanceId": {
+          ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || root.child('members/seller_sphere').child(auth.uid).exists())"
+        }
+      }
     }
   }
 }
