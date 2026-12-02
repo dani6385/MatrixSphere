@@ -3,6 +3,8 @@ import 'package:matrix_sphere/models/system_overview_model.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_activity_list_section.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_bar.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_body.dart';
+import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_end_drawer.dart';
+import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_main_drawer.dart';
 
 class SystemScreen extends StatefulWidget {
   final SystemActorScope actorScope;
@@ -138,6 +140,13 @@ class _SystemScreenState extends State<SystemScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: SystemAppBar(isMatrixSphereAdmin: _isMatrixSphereAdmin),
+      drawer: SystemAppMainDrawer(
+        isMatrixSphereAdmin: _isMatrixSphereAdmin,
+        currentSellerId: widget.currentSellerId,
+        actorScope: widget.actorScope,
+        onSelectSection: (int value) {},
+      ),
+      endDrawer: SystemAppEndDrawer(actorScope: widget.actorScope,),
       body: SystemAppBody(
         data: _data,
         isMatrixSphereAdmin: _isMatrixSphereAdmin,
