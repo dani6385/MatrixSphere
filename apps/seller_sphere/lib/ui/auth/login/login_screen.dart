@@ -5,19 +5,14 @@ import 'package:shared_services/shared_services.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
-
-  const LoginScreen({
-    super.key,
-    required this.onLoginSuccess,
-  });
+  
+  const LoginScreen({super.key, required this.onLoginSuccess});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 
   bool _isLoading = false;
   String? _savedEmailHint;
@@ -35,53 +30,37 @@ class _LoginScreenState extends State<LoginScreen> {
       _savedEmailHint = saved['email'];
     });
   }
-
+final GoogleAuthService _googleAuthService = GoogleAuthService(
+  // Opsional: isi overrideWebClientId jika app ini memakai Web Client ID berbeda
+  // overrideWebClientId: 'WEB_CLIENT_ID_SELLER_SPHERE.apps.googleusercontent.com',
+);
   Future<void> _handleGoogleSignIn() async {
-    setState(() => _isLoading = true);
+  setState(() => _isLoading = true);
 
-    try {
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-      if (googleUser == null) {
-        // Pengguna membatalkan popup pemilihan akun Google
-        if (mounted) setState(() => _isLoading = false);
-        return;
-      }
+  try {
+    final User user = await _googleAuthService.signInWithGoogle();
 
-      final GoogleSignInAuthentication googleAuth =
-          googleUser.authentication;
+    await AuthPrefsService.saveUserSession(
+      uid: user.uid,
+      name: user.displayName ?? 'Pengguna',
+      email: user.email ?? '',
+      photoUrl: user.photoURL,
+    );
 
-      final OAuthCredential credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-
-      final UserCredential userCredential =
-          await _auth.signInWithCredential(credential);
-      final User? user = userCredential.user;
-
-      if (user == null) {
-        throw Exception('Gagal mendapatkan data pengguna dari Google.');
-      }
-
-      await AuthPrefsService.saveUserSession(
-        uid: user.uid,
-        name: user.displayName ?? googleUser.displayName ?? 'Pengguna',
-        email: user.email ?? googleUser.email,
-        photoUrl: user.photoURL ?? googleUser.photoUrl,
-      );
-
-      if (!mounted) return;
-      widget.onLoginSuccess();
-    } on FirebaseAuthException catch (e) {
-      _showError('Autentikasi gagal: ${e.message ?? e.code}');
-    } catch (e) {
-      _showError('Terjadi kesalahan saat login Google: $e');
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+    if (!mounted) return;
+    widget.onLoginSuccess();
+  } on GoogleSignInCancelledException {
+    // Pengguna membatalkan dialog login Google, tidak perlu tampilkan error
+  } on FirebaseAuthException catch (e) {
+    _showError('Autentikasi gagal: ${e.message ?? e.code}');
+  } catch (e) {
+    _showError('$e'.replaceFirst('Exception: ', ''));
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
     }
   }
+}
 
   void _showError(String message) {
     if (!mounted) return;
@@ -200,9 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 extension on GoogleSignInAuthentication {
-  String? get accessToken => null;
 }
 
 extension on GoogleSignIn {
-  Future<GoogleSignInAccount?> signIn() async => authenticate();
 }
