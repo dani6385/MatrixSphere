@@ -4,9 +4,10 @@ import 'package:matrix_sphere/ui/screens/systems/widgets/seller_violation_sectio
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_activity_list_section.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_approval_section.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_metrics_section.dart';
+import 'package:matrix_sphere/ui/screens/systems/widgets/system_section_card.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/worker_attendance_section.dart';
 
-class SystemAppBody extends StatefulWidget {
+class SystemAppBody extends StatelessWidget {
   final SystemActorScope actorScope;
   final String? currentSellerId;
   final int selectedSectionIndex;
@@ -37,214 +38,84 @@ class SystemAppBody extends StatefulWidget {
     this.currentSellerId,
   });
 
-  @override
-  State<SystemAppBody> createState() => _SystemAppBodyState();
-}
+  bool get _isAdminView =>
+      isMatrixSphereAdmin && actorScope == SystemActorScope.matrixSphere;
 
-class _SystemAppBodyState extends State<SystemAppBody> {
-  final ScrollController _scrollController = ScrollController();
-
-  final GlobalKey _metricsKey = GlobalKey();
-  final GlobalKey _approvalsKey = GlobalKey();
-  final GlobalKey _violationsKey = GlobalKey();
-  final GlobalKey _attendancesKey = GlobalKey();
-
-  @override
-  void didUpdateWidget(covariant SystemAppBody oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedSectionIndex != widget.selectedSectionIndex) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollToSection(widget.selectedSectionIndex);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _scrollToSection(int index) {
-    final targetContext = switch (index) {
-      1 => _approvalsKey.currentContext,
-      2 => _violationsKey.currentContext,
-      3 => _attendancesKey.currentContext,
-      _ => _metricsKey.currentContext,
-    };
-
-    if (targetContext != null && _scrollController.hasClients) {
-      Scrollable.ensureVisible(
-        targetContext,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-        alignment: 0.08,
-      );
-    }
-  }
-
-  List<T> _sortByTitle<T>(List<T> items, String Function(T) titleSelector) {
-    final copy = List<T>.from(items);
-    copy.sort((a, b) {
-      final cmp = titleSelector(a)
-          .toLowerCase()
-          .compareTo(titleSelector(b).toLowerCase());
-      return widget.sortOrder == SystemSortOrder.az ? cmp : -cmp;
+  List<T> _sort<T>(List<T> items, String Function(T) selector) {
+    final list = List<T>.of(items);
+    list.sort((a, b) {
+      final cmp = selector(a).toLowerCase().compareTo(selector(b).toLowerCase());
+      return sortOrder == SystemSortOrder.az ? cmp : -cmp;
     });
-    return copy;
+    return list;
+  }
+
+  List<WorkerAttendanceItem> _buildAttendances() {
+    final sellerList = (currentSellerId != null && currentSellerId!.isNotEmpty)
+        ? data.sellerWorkerAttendances
+            .where((e) => e.employerScope
+                .toLowerCase()
+                .contains(currentSellerId!.toLowerCase()))
+            .toList()
+        : data.sellerWorkerAttendances;
+
+    final raw = _isAdminView
+        ? [...data.matrixSphereAttendances, ...sellerList]
+        : sellerList;
+
+    return _sort(raw, (e) => e.workerName);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAdminView =
-        widget.isMatrixSphereAdmin && widget.actorScope == SystemActorScope.matrixSphere;
-
-    final sortedApprovals =
-        _sortByTitle(widget.data.pendingApprovals, (e) => e.title);
-    final sortedViolations =
-        _sortByTitle(widget.data.sellerViolations, (e) => e.sellerName);
-
-    final sellerAttendances = (widget.currentSellerId != null &&
-            widget.currentSellerId!.isNotEmpty)
-        ? widget.data.sellerWorkerAttendances
-            .where((e) => e.employerScope
-                .toLowerCase()
-                .contains(widget.currentSellerId!.toLowerCase()))
-            .toList()
-        : widget.data.sellerWorkerAttendances;
-
-    final combinedAttendances = _sortByTitle<WorkerAttendanceItem>(
-      isAdminView
-          ? [...widget.data.matrixSphereAttendances, ...sellerAttendances]
-          : sellerAttendances,
-      (e) => e.workerName,
-    );
-
     final bottomInset = MediaQuery.paddingOf(context).bottom + 104;
+
+    final sections = <Widget>[
+      SystemSectionCard(
+        title: 'Ringkasan Sistem & Crashlytics',
+        child: SystemMetricsSection(
+          data: data,
+          onOpenAnalyticsDetail: onOpenAnalyticsDetail,
+          onOpenCrashlyticsDetail: onOpenCrashlyticsDetail,
+        ),
+      ),
+      SystemSectionCard(
+        title: 'Approval',
+        trailing: _SortDropdown(
+          value: sortOrder,
+          onChanged: onSortChanged,
+        ),
+        child: SystemApprovalSection(
+          approvals: _sort(data.pendingApprovals, (e) => e.title),
+          onProcessApproval: onProcessApproval,
+        ),
+      ),
+      if (_isAdminView)
+        SystemSectionCard(
+          title: 'Pelanggaran Seller',
+          child: SellerViolationSection(
+            violations: _sort(data.sellerViolations, (e) => e.sellerName),
+            onResolveViolation: onResolveViolation,
+          ),
+        ),
+      SystemSectionCard(
+        title: _isAdminView
+            ? 'Absensi Pekerja (Matrix Sphere & Seller)'
+            : 'Absensi Pekerja Seller',
+        child: WorkerAttendanceSection(attendances: _buildAttendances()),
+      ),
+    ];
 
     return Stack(
       children: [
-        ListView(
-          controller: _scrollController,
+        ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset),
-          children: [
-            // 1. Analytics & Firebase Crashlytics
-            KeyedSubtree(
-              key: _metricsKey,
-              child: SystemMetricsSection(
-                data: widget.data,
-                onOpenAnalyticsDetail: widget.onOpenAnalyticsDetail,
-                onOpenCrashlyticsDetail: widget.onOpenCrashlyticsDetail,
-              ),
-            ),
-            const Divider(height: 28),
-
-            // 2. Kontrol Urutan Global (A - Z / Z - A)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Operasional & Aktivitas',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                DropdownButton<SystemSortOrder>(
-                  value: widget.sortOrder,
-                  underline: const SizedBox.shrink(),
-                  borderRadius: BorderRadius.circular(10),
-                  items: SystemSortOrder.values
-                      .map(
-                        (order) => DropdownMenuItem<SystemSortOrder>(
-                          value: order,
-                          child: Text(
-                            order.label,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      widget.onSortChanged(value);
-                    }
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // 3. Section Approval
-            KeyedSubtree(
-              key: _approvalsKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Approval',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SystemApprovalSection(
-                    approvals: sortedApprovals,
-                    onProcessApproval: widget.onProcessApproval,
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 24),
-
-            // 4. Section Pelanggaran Seller (khusus peran Matrix Sphere)
-            if (isAdminView) ...[
-              KeyedSubtree(
-                key: _violationsKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pelanggaran Seller',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SellerViolationSection(
-                      violations: sortedViolations,
-                      onResolveViolation: widget.onResolveViolation,
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 24),
-            ],
-
-            // 5. Section Absensi Pekerja (Matrix Sphere & Seller)
-            KeyedSubtree(
-              key: _attendancesKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isAdminView
-                        ? 'Absensi Pekerja (Matrix Sphere & Seller)'
-                        : 'Absensi Pekerja Seller',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  WorkerAttendanceSection(attendances: combinedAttendances),
-                ],
-              ),
-            ),
-          ],
+          itemCount: sections.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (_, index) => sections[index],
         ),
-        if (widget.isUpdating)
+        if (isUpdating)
           const Positioned(
             top: 0,
             left: 0,
@@ -252,6 +123,37 @@ class _SystemAppBodyState extends State<SystemAppBody> {
             child: LinearProgressIndicator(minHeight: 3),
           ),
       ],
+    );
+  }
+}
+
+class _SortDropdown extends StatelessWidget {
+  final SystemSortOrder value;
+  final ValueChanged<SystemSortOrder> onChanged;
+
+  const _SortDropdown({
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButton<SystemSortOrder>(
+      value: value,
+      isDense: true,
+      underline: const SizedBox.shrink(),
+      borderRadius: BorderRadius.circular(10),
+      items: SystemSortOrder.values
+          .map(
+            (order) => DropdownMenuItem<SystemSortOrder>(
+              value: order,
+              child: Text(order.label, style: const TextStyle(fontSize: 13)),
+            ),
+          )
+          .toList(),
+      onChanged: (next) {
+        if (next != null) onChanged(next);
+      },
     );
   }
 }
