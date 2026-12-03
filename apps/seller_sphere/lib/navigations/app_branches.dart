@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:seller_sphere/ui/screens/attendance/attendance_screen.dart';
 import 'app_extractor.dart';
 
 final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
@@ -48,7 +49,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   ),
 
   // Branch 4: Kehadiran / Attendance
-  /*StatefulShellBranch(
+  StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.attendance,
@@ -56,5 +57,5 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         builder: (context, state) => const AttendanceScreen(),
       ),
     ],
-  ),*/
+  ),
 ];
