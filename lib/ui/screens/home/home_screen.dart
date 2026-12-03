@@ -97,12 +97,18 @@ class _SystemViewState extends State<_SystemView> {
       drawer: AppMainDrawer(
         dbService: _rtdbService,
         onBeforeNavigate: _closeAnyOpenDrawer,
+        onSelectSection: (int value) {},
+        //isMatrixSphereAdmin: isMatrixSphereAdmin,
       ),
       endDrawer: AppEndDrawer(
         dbService: _rtdbService,
         onBeforeNavigate: _closeAnyOpenDrawer,
         onRefreshChildData: widget.onOpenSettings,
         onLogoutSuccess: widget.onLogout,
+        title: '',
+        icon: Icons.settings,
+        label: '',
+        route: '',
       ),
     );
   }
