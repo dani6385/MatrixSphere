@@ -5,22 +5,7 @@ import 'package:matrix_sphere/ui/screens/home/widgets/drawer_item.dart';
 import 'package:matrix_sphere/ui/screens/home/widgets/end_drawer_item.dart';
 
 class HomeScreen extends StatelessWidget {
-  final String? currentSellerId;
-  final VoidCallback? onOpenCrashlyticsDetail;
-  final VoidCallback? onOpenAnalyticsDetail;
-  final VoidCallback? onOpenSettings;
-  final VoidCallback? onOpenHelpCenter;
-  final VoidCallback? onLogout;
-
-  const HomeScreen({
-    super.key,
-    this.currentSellerId,
-    this.onOpenCrashlyticsDetail,
-    this.onOpenAnalyticsDetail,
-    this.onOpenSettings,
-    this.onOpenHelpCenter,
-    this.onLogout,
-  });
+  const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +34,13 @@ class _HomeView extends StatefulWidget {
   final VoidCallback? onOpenHelpCenter;
   final VoidCallback? onLogout;
 
-  const _HomeView() : onLogout = null, onOpenHelpCenter = null, onOpenSettings = null, onOpenAnalyticsDetail = null, onOpenCrashlyticsDetail = null, currentSellerId = null;
+  const _HomeView()
+    : onLogout = null,
+      onOpenHelpCenter = null,
+      onOpenSettings = null,
+      onOpenAnalyticsDetail = null,
+      onOpenCrashlyticsDetail = null,
+      currentSellerId = null;
 
   @override
   State<_HomeView> createState() => _HomeViewState();
@@ -60,35 +51,35 @@ class _HomeViewState extends State<_HomeView> {
 
   @override
   Widget build(BuildContext context) {
-        return Scaffold(
-          appBar: HomeAppBar(),
-          drawer: AppMainDrawer(
-            selectedIndex: _selectedSectionIndex,
-            onSelectSection: (index) {
-              setState(() => _selectedSectionIndex = index);
-            },
-          ),
-          endDrawer: AppEndDrawer(
-            currentSellerId: widget.currentSellerId,
-            onOpenSettings: widget.onOpenSettings,
-            onOpenHelpCenter: widget.onOpenHelpCenter,
-            onLogout: widget.onLogout,
-            title: '',
-            icon: Icons.settings,
-            label: '',
-            route: '',
-          ),
-          body: IndexedStack(
-            index: _selectedSectionIndex,
-            children: [
-              // Halaman utama (Dashboard)
-              Center(child: Text('Dashboard')),
-              // Halaman Analytics
-              Center(child: Text('Analytics')),
-              // Halaman Crashlytics
-              Center(child: Text('Crashlytics')),
-            ],
-          )
-        );
-      }
+    return Scaffold(
+      appBar: HomeAppBar(),
+      drawer: AppMainDrawer(
+        selectedIndex: _selectedSectionIndex,
+        onSelectSection: (index) {
+          setState(() => _selectedSectionIndex = index);
+        },
+      ),
+      endDrawer: AppEndDrawer(
+        currentSellerId: widget.currentSellerId,
+        onOpenSettings: widget.onOpenSettings,
+        onOpenHelpCenter: widget.onOpenHelpCenter,
+        onLogout: widget.onLogout,
+        title: '',
+        icon: Icons.settings,
+        label: '',
+        route: '',
+      ),
+      body: IndexedStack(
+        index: _selectedSectionIndex,
+        children: [
+          // Halaman utama (Dashboard)
+          Center(child: Text('Dashboard')),
+          // Halaman Analytics
+          Center(child: Text('Analytics')),
+          // Halaman Crashlytics
+          Center(child: Text('Crashlytics')),
+        ],
+      ),
+    );
   }
+}
