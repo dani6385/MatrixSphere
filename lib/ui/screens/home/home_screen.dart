@@ -49,14 +49,7 @@ class _HomeView extends StatefulWidget {
   final VoidCallback? onOpenHelpCenter;
   final VoidCallback? onLogout;
 
-  const _HomeView({
-    this.currentSellerId,
-    this.onOpenCrashlyticsDetail,
-    this.onOpenAnalyticsDetail,
-    this.onOpenSettings,
-    this.onOpenHelpCenter,
-    this.onLogout,
-  });
+  const _HomeView() : onLogout = null, onOpenHelpCenter = null, onOpenSettings = null, onOpenAnalyticsDetail = null, onOpenCrashlyticsDetail = null, currentSellerId = null;
 
   @override
   State<_HomeView> createState() => _HomeViewState();

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/models/system_overview_model.dart';
 
 class AppMainDrawer extends StatelessWidget {
   final int selectedIndex;
