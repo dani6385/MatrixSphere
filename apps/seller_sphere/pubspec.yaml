@@ -38,6 +38,10 @@ dependencies:
   firebase_database: ^13.1.0
   shared_ui: ^0.0.1
   matrix_sphere: ^1.0.0+1
+  firebase_core: ^5.2.0
+  shared_services: ^0.0.1
+  go_router: ^18.1.5
+  logger: ^2.8.0
 
 dev_dependencies:
   flutter_test:
