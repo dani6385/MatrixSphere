@@ -5,7 +5,7 @@ import 'package:shared_services/shared_services.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
-  
+
   const LoginScreen({super.key, required this.onLoginSuccess});
 
   @override
@@ -13,7 +13,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-
   bool _isLoading = false;
   String? _savedEmailHint;
 
@@ -30,37 +29,38 @@ class _LoginScreenState extends State<LoginScreen> {
       _savedEmailHint = saved['email'];
     });
   }
-final GoogleAuthService _googleAuthService = GoogleAuthService(
-  // Opsional: isi overrideWebClientId jika app ini memakai Web Client ID berbeda
-  // overrideWebClientId: 'WEB_CLIENT_ID_SELLER_SPHERE.apps.googleusercontent.com',
-);
+
+  final GoogleAuthService _googleAuthService = GoogleAuthService(
+    // Opsional: isi overrideWebClientId jika app ini memakai Web Client ID berbeda
+    // overrideWebClientId: 'WEB_CLIENT_ID_SELLER_SPHERE.apps.googleusercontent.com',
+  );
   Future<void> _handleGoogleSignIn() async {
-  setState(() => _isLoading = true);
+    setState(() => _isLoading = true);
 
-  try {
-    final User user = await _googleAuthService.signInWithGoogle();
-
-    await AuthPrefsService.saveUserSession(
-      uid: user.uid,
-      name: user.displayName ?? 'Pengguna',
-      email: user.email ?? '',
-      photoUrl: user.photoURL,
-    );
-
-    if (!mounted) return;
-    widget.onLoginSuccess();
-  } on GoogleSignInCancelledException {
-    // Pengguna membatalkan dialog login Google, tidak perlu tampilkan error
-  } on FirebaseAuthException catch (e) {
-    _showError('Autentikasi gagal: ${e.message ?? e.code}');
-  } catch (e) {
-    _showError('$e'.replaceFirst('Exception: ', ''));
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
+    try {
+      final User user = await _googleAuthService.signInWithGoogle();
+      debugPrint('Firebase user: ${user.uid}, email: ${user.email}');
+      await AuthPrefsService.saveUserSession(
+        uid: user.uid,
+        name: user.displayName ?? 'Pengguna',
+        email: user.email ?? '',
+        photoUrl: user.photoURL,
+      );
+      debugPrint('Session saved, calling onLoginSuccess');
+      if (!mounted) return;
+      widget.onLoginSuccess();
+    } on GoogleSignInCancelledException {
+      // Pengguna membatalkan dialog login Google, tidak perlu tampilkan error
+    } on FirebaseAuthException catch (e) {
+      _showError('Autentikasi gagal: ${e.message ?? e.code}');
+    } catch (e) {
+      _showError('$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
-}
 
   void _showError(String message) {
     if (!mounted) return;
@@ -178,8 +178,6 @@ final GoogleAuthService _googleAuthService = GoogleAuthService(
   }
 }
 
-extension on GoogleSignInAuthentication {
-}
+extension on GoogleSignInAuthentication {}
 
-extension on GoogleSignIn {
-}
+extension on GoogleSignIn {}
