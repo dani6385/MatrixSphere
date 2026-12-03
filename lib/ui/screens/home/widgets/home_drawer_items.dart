@@ -81,3 +81,12 @@ List<SideMenuItem> getDrawerSideMenuItems(
     );
   }).toList();
 }
+
+List<SideMenuItem> getEndDrawerSideMenuItems(
+  BuildContext menuContext, {
+  required String currentRoute,
+  VoidCallback? onRefreshChildData,
+  VoidCallback? onLogoutSuccess,
+}) {
+  return const <SideMenuItem>[];
+}

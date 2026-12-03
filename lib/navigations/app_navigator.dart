@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/widgets/app_end_drawer.dart';
-import 'package:matrix_sphere/widgets/app_main_drawer.dart';
-import 'package:shared_ui/shared_ui.dart';
+//import 'package:shared_ui/shared_ui.dart';
 import 'global_scafold.dart';
 import 'bottom_navbar.dart';
 
@@ -44,18 +42,6 @@ class _AppNavigatorState extends State<AppNavigator> {
       extendBody: true,
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
-      drawer: SharedProjectDrawer(
-        menuBuilder: (BuildContext context, String currentRoute) {
-          return getMainDrawerSideMenuItems(context, currentRoute);
-        },
-        header: const SizedBox.shrink(),
-      ),
-      endDrawer: SharedProjectDrawer(
-        menuBuilder: (BuildContext context, String currentRoute) {
-          return getEndDrawerSideMenuItems(context, currentRoute: currentRoute);
-        },
-        header: const SizedBox.shrink(),
-      ),
       // Menampilkan halaman aktif sesuai cabang yang dipilih
       body: widget.navigationShell,
 

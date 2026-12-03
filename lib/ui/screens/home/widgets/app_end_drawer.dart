@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 //import 'package:matrix_sphere/models/system_overview_model.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:matrix_sphere/widgets/app_end_drawer.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
+import 'package:matrix_sphere/ui/screens/home/widgets/home_drawer_items.dart';
 
 class AppEndDrawer extends StatelessWidget {
   final RtdbService dbService;
@@ -116,4 +116,13 @@ class AppEndDrawer extends StatelessWidget {
       },
     );
   }
+/*
+  List<SideMenuItem> getEndDrawerSideMenuItems(
+    BuildContext menuContext, {
+    required String currentRoute,
+    VoidCallback? onRefreshChildData,
+    VoidCallback? onLogoutSuccess,
+  }) {
+    return const <SideMenuItem>[];
+  }*/
 }
