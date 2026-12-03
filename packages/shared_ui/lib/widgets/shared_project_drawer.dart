@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-// Definisi tipe fungsi untuk meminta data menu dari project
 typedef ProjectMenuBuilder = List<SideMenuItem> Function(
     BuildContext context, String currentRoute);
 
@@ -16,20 +15,26 @@ class SharedProjectDrawer extends StatelessWidget {
     required this.header,
   });
 
+  String _resolveCurrentRoute(BuildContext context) {
+    try {
+      final uri = GoRouterState.of(context).uri.toString();
+      if (uri.isNotEmpty) return uri;
+    } catch (_) {
+      // Fallback jika context tidak berada di bawah GoRouterState
+    }
+    return ModalRoute.of(context)?.settings.name ?? '';
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Mendapatkan rute aktif saat ini
-    final String currentRoute = GoRouterState.of(context).uri.toString();
-
-    // Memanggil fungsi menu yang dikirimkan oleh project Anda
+    final String currentRoute = _resolveCurrentRoute(context);
     final List<SideMenuItem> menuList = menuBuilder(context, currentRoute);
 
     return SideMenu(
-      // PERBAIKAN: Menggunakan variabel 'header' yang dikirim dari luar (seperti UserAccountsDrawerHeader)
       header: header,
       items: menuList,
       selectedRoute: currentRoute,
-      children: null,
+      children: const [],
     );
   }
 }

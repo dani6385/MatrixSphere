@@ -53,21 +53,21 @@ class SideMenu extends StatelessWidget {
     final Color activeColor = theme.colorScheme.primary;
     final Color textColor =
         theme.textTheme.bodyMedium?.color ?? theme.colorScheme.onSurface;
-    final Color iconColor = theme.iconTheme.color ?? theme.colorScheme.onSurfaceVariant;
+    final Color iconColor =
+        theme.iconTheme.color ?? theme.colorScheme.onSurfaceVariant;
+    final double bottomInset = MediaQuery.paddingOf(context).bottom + 16;
 
-    return SizedBox(
-      width: MediaQuery.of(context).size.width * 0.85,
-      child: Drawer(
-        backgroundColor: theme.drawerTheme.backgroundColor ?? theme.colorScheme.surface,
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            header,
-            ..._buildMenuItems(context, activeColor, textColor, iconColor),
-            if (children != null) ...children!,
-            if (footer != null) footer!,
-          ],
-        ),
+    return Drawer(
+      backgroundColor:
+          theme.drawerTheme.backgroundColor ?? theme.colorScheme.surface,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(0, 0, 0, bottomInset),
+        children: [
+          header,
+          ..._buildMenuItems(context, activeColor, textColor, iconColor),
+          if (children != null) ...children!,
+          if (footer != null) footer!,
+        ],
       ),
     );
   }
@@ -80,7 +80,8 @@ class SideMenu extends StatelessWidget {
   ) {
     return items.map((item) {
       final bool itemSelected =
-          item.isSelected || (selectedRoute.isNotEmpty && item.route == selectedRoute);
+          item.isSelected ||
+          (selectedRoute.isNotEmpty && item.route == selectedRoute);
 
       return ListTile(
         leading: Icon(
