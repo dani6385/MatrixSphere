@@ -1,12 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
-
+import 'package:shared_services/shared_services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:matrix_sphere/utils/company_image_helper.dart';
-import 'package:shared_services/shared_services.dart';
-
 import '../core/constants/company_constants.dart';
-import '../data/repositories/company_remote_datasource.dart';
+//import '../data/repositories/company_remote_datasource.dart';
 import '../models/attendance_rule_model.dart';
 import '../models/company_profile_model.dart';
 
@@ -21,15 +19,15 @@ class CompanyProfileBundle {
 }
 
 class CompanyService {
-  final CompanyRemoteDataSource _dataSource;
+  final RtdbService _rtdb;
   final FirebaseAuth _auth;
 
-  CompanyService({CompanyRemoteDataSource? dataSource, FirebaseAuth? auth})
-    : _dataSource = dataSource ?? CompanyRemoteDataSource(),
+  CompanyService({RtdbService? rtdb, FirebaseAuth? auth})
+    : _rtdb = rtdb ?? RtdbService(),
       _auth = auth ?? FirebaseAuth.instance;
 
   Future<bool> checkIsMatrixAdmin() async {
-    final User? user = _dataSource.currentUser;
+    final User? user = _auth.currentUser;
     if (user == null) return false;
     if (user.uid == CompanyConstants.permanentAdminUid) return true;
 
@@ -48,7 +46,7 @@ class CompanyService {
   }
 
   Stream<CompanyProfileBundle> watchCompanyBundle() {
-    return _dataSource.watchCompanyProfileRaw().map((event) {
+    return _rtdb.watchValue('').map((event) {
       Map<dynamic, dynamic>? rawData;
       if (event.snapshot.value is Map) {
         rawData = event.snapshot.value as Map<dynamic, dynamic>;
@@ -74,7 +72,7 @@ class CompanyService {
         );
       }
 
-      return rtdbService
+      return _rtdb
           .watchValue<Map<String, dynamic>>(
             'members/matrix_member/$uid',
             fromMap: (json, _) => json,
@@ -95,7 +93,7 @@ class CompanyService {
   }
 
   Future<void> saveCompanyProfile(Map<String, Object?> payload) async {
-    await _dataSource.updateCompanyProfile(payload);
+    await _rtdb.updateData('company_profile', payload);
     await analyticsService.logSystemAction(
       targetType: 'company_profile',
       decision: 'updated',

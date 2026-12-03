@@ -14,7 +14,7 @@ class SystemAppBody extends StatelessWidget {
   final SystemSortOrder sortOrder;
   final ValueChanged<SystemSortOrder> onSortChanged;
   final Future<void> Function(String approvalId, bool isApproved)?
-      onProcessApproval;
+  onProcessApproval;
   final Future<void> Function(String violationId)? onResolveViolation;
   final VoidCallback? onOpenCrashlyticsDetail;
   final VoidCallback? onOpenAnalyticsDetail;
@@ -36,9 +36,9 @@ class SystemAppBody extends StatelessWidget {
   List<T> _sortByTitle<T>(List<T> items, String Function(T) titleSelector) {
     final copy = List<T>.from(items);
     copy.sort((a, b) {
-      final cmp = titleSelector(a).toLowerCase().compareTo(
-            titleSelector(b).toLowerCase(),
-          );
+      final cmp = titleSelector(
+        a,
+      ).toLowerCase().compareTo(titleSelector(b).toLowerCase());
       return sortOrder == SystemSortOrder.az ? cmp : -cmp;
     });
     return copy;
@@ -48,22 +48,22 @@ class SystemAppBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final sortedApprovals = _sortByTitle(data.pendingApprovals, (e) => e.title);
-    final sortedViolations =
-        _sortByTitle(data.sellerViolations, (e) => e.sellerName);
+    final sortedViolations = _sortByTitle(
+      data.sellerViolations,
+      (e) => e.sellerName,
+    );
     final combinedAttendances = _sortByTitle<WorkerAttendanceItem>(
       isMatrixSphereAdmin
-          ? [
-              ...data.matrixSphereAttendances,
-              ...data.sellerWorkerAttendances,
-            ]
+          ? [...data.matrixSphereAttendances, ...data.sellerWorkerAttendances]
           : data.sellerWorkerAttendances,
       (e) => e.workerName,
     );
-
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Stack(
       children: [
         ListView(
-          padding: const EdgeInsets.all(16),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 100),
           children: [
             // 1. Analytics & Firebase Crashlytics
             SystemMetricsSection(
@@ -149,9 +149,7 @@ class SystemAppBody extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            WorkerAttendanceSection(
-              attendances: combinedAttendances,
-            ),
+            WorkerAttendanceSection(attendances: combinedAttendances),
           ],
         ),
         if (isUpdating)

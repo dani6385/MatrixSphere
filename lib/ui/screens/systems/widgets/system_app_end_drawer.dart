@@ -7,6 +7,11 @@ class SystemAppEndDrawer extends StatelessWidget {
   final VoidCallback? onOpenSettings;
   final VoidCallback? onOpenHelpCenter;
   final VoidCallback? onLogout;
+  final String title;
+  final IconData icon;
+  final String label;
+  final String route;
+  final VoidCallback? onTap;
 
   const SystemAppEndDrawer({
     super.key,
@@ -15,6 +20,11 @@ class SystemAppEndDrawer extends StatelessWidget {
     this.onOpenSettings,
     this.onOpenHelpCenter,
     this.onLogout,
+    required this.title,
+    required this.icon,
+    required this.label,
+    required this.route,
+    this.onTap,
   });
 
   @override
@@ -63,7 +73,10 @@ class SystemAppEndDrawer extends StatelessWidget {
                 leading: const Icon(Icons.logout, color: Colors.red),
                 title: const Text(
                   'Logout',
-                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 onTap: () {
                   Navigator.of(context).pop();

@@ -107,6 +107,10 @@ class _SystemViewState extends State<_SystemView> {
             onOpenSettings: widget.onOpenSettings,
             onOpenHelpCenter: widget.onOpenHelpCenter,
             onLogout: widget.onLogout,
+            title: '',
+            icon: Icons.settings,
+            label: '',
+            route: '',
           ),
           body: _buildBody(context, state, cubit, isMatrixSphereAdmin),
         );
