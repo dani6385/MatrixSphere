@@ -11,6 +11,7 @@ import 'package:matrix_sphere/ui/screens/home/widgets/home_drawer_items.dart';
 import 'package:matrix_sphere/widgets/app_end_drawer.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
+import 'package:matrix_sphere/ui/screens/home/widgets/home_body.dart';
 
 class HomeScreen extends StatelessWidget {
   final RtdbService? dbService;
@@ -148,7 +149,6 @@ class _HomeViewState extends State<_HomeView> {
 
     final currentUser = _currentUser;
     final email = currentUser?.email ?? 'user@email.com';
-    final bottomInset = MediaQuery.paddingOf(context).bottom + 96;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -234,51 +234,12 @@ class _HomeViewState extends State<_HomeView> {
               },
             ),
 
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset),
-        children: [
-          Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Halo, Selamat Datang!',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Ini adalah tampilan standar halaman utama (Home) Matrix Sphere. Silakan pilih menu di samping atau navigasi bawah untuk mulai menggunakan fitur lainnya.',
-                    style: TextStyle(fontSize: 14, color: Colors.grey),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Menu Cepat',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: const Icon(
-              Icons.system_security_update,
-              color: Colors.blue,
-            ),
-            title: const Text('Persetujuan (System)'),
-            subtitle: const Text('Kelola daftar persetujuan toko'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              // Navigasi ke SystemScreen jika diperlukan
-            },
-          ),
-        ],
+      body: HomeBody(
+        actorScope: widget.actorScope,
+        currentSellerId: widget.currentSellerId,
+        onOpenSystem: () {
+          // Arahkan ke halaman System & Monitoring jika dibutuhkan
+        },
       ),
     );
   }
