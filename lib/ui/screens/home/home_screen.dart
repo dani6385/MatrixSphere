@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:matrix_sphere/logic/cubit/system_cubit.dart';
 import 'package:matrix_sphere/models/system_overview_model.dart';
-import 'package:matrix_sphere/ui/screens/home/widgets/drawer_item.dart';
+import 'package:matrix_sphere/ui/screens/home/widgets/app_main_drawer_items.dart';
+import 'package:matrix_sphere/ui/screens/home/widgets/app_end_drawer.dart';
 import 'package:matrix_sphere/ui/screens/home/widgets/home_appbar.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -91,11 +92,13 @@ class _SystemViewState extends State<_SystemView> {
           Scaffold.of(context).openEndDrawer();
         },
       ),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: AppMainDrawer(
         dbService: _rtdbService,
         onBeforeNavigate: _closeAnyOpenDrawer,
       ),
-      endDrawer: HomeUserEndDrawer(
+      endDrawer: AppEndDrawer(
         dbService: _rtdbService,
         onBeforeNavigate: _closeAnyOpenDrawer,
         onRefreshChildData: widget.onOpenSettings,
