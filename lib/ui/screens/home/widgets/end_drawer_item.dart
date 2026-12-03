@@ -1,75 +1,83 @@
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/widgets/app_end_drawer.dart';
+//import 'package:matrix_sphere/models/system_overview_model.dart';
 
-class HomeAppEndDrawer extends StatelessWidget {
-  final String currentRoute;
-  final String? userName;
-  final String? userEmail;
-  final VoidCallback? onRefreshChildData;
-  final VoidCallback? onLogoutSuccess;
+class AppEndDrawer extends StatelessWidget {
+  final String? currentSellerId;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenHelpCenter;
+  final VoidCallback? onLogout;
+  final String title;
+  final IconData icon;
+  final String label;
+  final String route;
+  final VoidCallback? onTap;
 
-  const HomeAppEndDrawer({
+  const AppEndDrawer({
     super.key,
-    required this.currentRoute,
-    this.userName,
-    this.userEmail,
-    this.onRefreshChildData,
-    this.onLogoutSuccess,
+    this.currentSellerId,
+    this.onOpenSettings,
+    this.onOpenHelpCenter,
+    this.onLogout,
+    required this.title,
+    required this.icon,
+    required this.label,
+    required this.route,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final items = getEndDrawerItems(
-      context,
-      currentRoute: currentRoute,
-      onRefreshChildData: onRefreshChildData,
-      onLogoutSuccess: onLogoutSuccess,
-    );
-    final bottomPadding = MediaQuery.paddingOf(context).bottom + 16;
-
     return Drawer(
       child: SafeArea(
-        bottom: false,
         child: Column(
           children: [
             ListTile(
-              leading: const Icon(Icons.tune_outlined),
-              title: Text(
-                (userName != null && userName!.isNotEmpty)
-                    ? userName!
-                    : 'Menu Lainnya',
-              ),
-              subtitle: (userEmail != null && userEmail!.isNotEmpty)
-                  ? Text(userEmail!)
-                  : const Text('Pengaturan & Sesi Akun'),
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: const Text('Konteks Sistem'),
+              subtitle: Text(currentSellerId ?? 'Tidak ada konteks sistem'),
             ),
             const Divider(height: 1),
             Expanded(
-              child: ListView.separated(
-                padding: EdgeInsets.only(bottom: bottomPadding),
-                itemCount: items.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  final isLogout = item.title.toLowerCase() == 'logout';
-                  final accentColor = isLogout ? Colors.red : null;
-
-                  return ListTile(
-                    leading: Icon(item.icon, color: accentColor),
-                    title: Text(
-                      item.title,
-                      style: TextStyle(
-                        color: accentColor,
-                        fontWeight:
-                            isLogout ? FontWeight.w600 : FontWeight.w500,
-                      ),
+              child: ListView(
+                children: [
+                  if (onOpenSettings != null)
+                    ListTile(
+                      leading: const Icon(Icons.settings_outlined),
+                      title: const Text('Pengaturan Aplikasi'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onOpenSettings?.call();
+                      },
                     ),
-                    subtitle: Text(item.label),
-                    onTap: item.onTap,
-                  );
-                },
+                  if (onOpenHelpCenter != null)
+                    ListTile(
+                      leading: const Icon(Icons.help_outline),
+                      title: const Text('Pusat Bantuan'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onOpenHelpCenter?.call();
+                      },
+                    ),
+                ],
               ),
             ),
+            if (onLogout != null) ...[
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.logout, color: Colors.red),
+                title: const Text(
+                  'Logout',
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onLogout?.call();
+                },
+              ),
+            ],
           ],
         ),
       ),
