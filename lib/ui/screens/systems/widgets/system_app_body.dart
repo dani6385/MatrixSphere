@@ -6,18 +6,20 @@ import 'package:matrix_sphere/ui/screens/systems/widgets/system_approval_section
 import 'package:matrix_sphere/ui/screens/systems/widgets/system_metrics_section.dart';
 import 'package:matrix_sphere/ui/screens/systems/widgets/worker_attendance_section.dart';
 
-class SystemAppBody extends StatelessWidget {
-  final SystemDashboardData data;
-  final bool isMatrixSphereAdmin;
-  final bool isUpdating;
+class SystemAppBody extends StatefulWidget {
+  final SystemActorScope actorScope;
+  final String? currentSellerId;
   final int selectedSectionIndex;
   final SystemSortOrder sortOrder;
   final ValueChanged<SystemSortOrder> onSortChanged;
-  final Future<void> Function(String approvalId, bool isApproved)?
-  onProcessApproval;
-  final Future<void> Function(String violationId)? onResolveViolation;
   final VoidCallback? onOpenCrashlyticsDetail;
   final VoidCallback? onOpenAnalyticsDetail;
+  final SystemDashboardData data;
+  final bool isMatrixSphereAdmin;
+  final bool isUpdating;
+  final Future<void> Function(String approvalId, bool isApproved)?
+      onProcessApproval;
+  final Future<void> Function(String violationId)? onResolveViolation;
 
   const SystemAppBody({
     super.key,
@@ -31,15 +33,63 @@ class SystemAppBody extends StatelessWidget {
     this.onResolveViolation,
     this.onOpenCrashlyticsDetail,
     this.onOpenAnalyticsDetail,
+    required this.actorScope,
+    this.currentSellerId,
   });
+
+  @override
+  State<SystemAppBody> createState() => _SystemAppBodyState();
+}
+
+class _SystemAppBodyState extends State<SystemAppBody> {
+  final ScrollController _scrollController = ScrollController();
+
+  final GlobalKey _metricsKey = GlobalKey();
+  final GlobalKey _approvalsKey = GlobalKey();
+  final GlobalKey _violationsKey = GlobalKey();
+  final GlobalKey _attendancesKey = GlobalKey();
+
+  @override
+  void didUpdateWidget(covariant SystemAppBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedSectionIndex != widget.selectedSectionIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToSection(widget.selectedSectionIndex);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToSection(int index) {
+    final targetContext = switch (index) {
+      1 => _approvalsKey.currentContext,
+      2 => _violationsKey.currentContext,
+      3 => _attendancesKey.currentContext,
+      _ => _metricsKey.currentContext,
+    };
+
+    if (targetContext != null && _scrollController.hasClients) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        alignment: 0.08,
+      );
+    }
+  }
 
   List<T> _sortByTitle<T>(List<T> items, String Function(T) titleSelector) {
     final copy = List<T>.from(items);
     copy.sort((a, b) {
-      final cmp = titleSelector(
-        a,
-      ).toLowerCase().compareTo(titleSelector(b).toLowerCase());
-      return sortOrder == SystemSortOrder.az ? cmp : -cmp;
+      final cmp = titleSelector(a)
+          .toLowerCase()
+          .compareTo(titleSelector(b).toLowerCase());
+      return widget.sortOrder == SystemSortOrder.az ? cmp : -cmp;
     });
     return copy;
   }
@@ -47,29 +97,47 @@ class SystemAppBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sortedApprovals = _sortByTitle(data.pendingApprovals, (e) => e.title);
-    final sortedViolations = _sortByTitle(
-      data.sellerViolations,
-      (e) => e.sellerName,
-    );
+    final isAdminView =
+        widget.isMatrixSphereAdmin && widget.actorScope == SystemActorScope.matrixSphere;
+
+    final sortedApprovals =
+        _sortByTitle(widget.data.pendingApprovals, (e) => e.title);
+    final sortedViolations =
+        _sortByTitle(widget.data.sellerViolations, (e) => e.sellerName);
+
+    final sellerAttendances = (widget.currentSellerId != null &&
+            widget.currentSellerId!.isNotEmpty)
+        ? widget.data.sellerWorkerAttendances
+            .where((e) => e.employerScope
+                .toLowerCase()
+                .contains(widget.currentSellerId!.toLowerCase()))
+            .toList()
+        : widget.data.sellerWorkerAttendances;
+
     final combinedAttendances = _sortByTitle<WorkerAttendanceItem>(
-      isMatrixSphereAdmin
-          ? [...data.matrixSphereAttendances, ...data.sellerWorkerAttendances]
-          : data.sellerWorkerAttendances,
+      isAdminView
+          ? [...widget.data.matrixSphereAttendances, ...sellerAttendances]
+          : sellerAttendances,
       (e) => e.workerName,
     );
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 104;
+
     return Stack(
       children: [
         ListView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset + 100),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset),
           children: [
             // 1. Analytics & Firebase Crashlytics
-            SystemMetricsSection(
-              data: data,
-              onOpenAnalyticsDetail: onOpenAnalyticsDetail,
-              onOpenCrashlyticsDetail: onOpenCrashlyticsDetail,
+            KeyedSubtree(
+              key: _metricsKey,
+              child: SystemMetricsSection(
+                data: widget.data,
+                onOpenAnalyticsDetail: widget.onOpenAnalyticsDetail,
+                onOpenCrashlyticsDetail: widget.onOpenCrashlyticsDetail,
+              ),
             ),
             const Divider(height: 28),
 
@@ -85,7 +153,7 @@ class SystemAppBody extends StatelessWidget {
                   ),
                 ),
                 DropdownButton<SystemSortOrder>(
-                  value: sortOrder,
+                  value: widget.sortOrder,
                   underline: const SizedBox.shrink(),
                   borderRadius: BorderRadius.circular(10),
                   items: SystemSortOrder.values
@@ -101,7 +169,7 @@ class SystemAppBody extends StatelessWidget {
                       .toList(),
                   onChanged: (value) {
                     if (value != null) {
-                      onSortChanged(value);
+                      widget.onSortChanged(value);
                     }
                   },
                 ),
@@ -110,49 +178,73 @@ class SystemAppBody extends StatelessWidget {
             const SizedBox(height: 12),
 
             // 3. Section Approval
-            Text(
-              'Approval',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+            KeyedSubtree(
+              key: _approvalsKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Approval',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SystemApprovalSection(
+                    approvals: sortedApprovals,
+                    onProcessApproval: widget.onProcessApproval,
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-            SystemApprovalSection(
-              approvals: sortedApprovals,
-              onProcessApproval: onProcessApproval,
             ),
             const Divider(height: 24),
 
             // 4. Section Pelanggaran Seller (khusus peran Matrix Sphere)
-            if (isMatrixSphereAdmin) ...[
-              Text(
-                'Pelanggaran Seller',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
+            if (isAdminView) ...[
+              KeyedSubtree(
+                key: _violationsKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pelanggaran Seller',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SellerViolationSection(
+                      violations: sortedViolations,
+                      onResolveViolation: widget.onResolveViolation,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              SellerViolationSection(
-                violations: sortedViolations,
-                onResolveViolation: onResolveViolation,
               ),
               const Divider(height: 24),
             ],
 
             // 5. Section Absensi Pekerja (Matrix Sphere & Seller)
-            Text(
-              isMatrixSphereAdmin
-                  ? 'Absensi Pekerja (Matrix Sphere & Seller)'
-                  : 'Absensi Pekerja Seller',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+            KeyedSubtree(
+              key: _attendancesKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isAdminView
+                        ? 'Absensi Pekerja (Matrix Sphere & Seller)'
+                        : 'Absensi Pekerja Seller',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  WorkerAttendanceSection(attendances: combinedAttendances),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            WorkerAttendanceSection(attendances: combinedAttendances),
           ],
         ),
-        if (isUpdating)
+        if (widget.isUpdating)
           const Positioned(
             top: 0,
             left: 0,

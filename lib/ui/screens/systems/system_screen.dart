@@ -129,7 +129,6 @@ class _SystemViewState extends State<_SystemView> {
       return const Center(child: CircularProgressIndicator());
     }
 
-
     final data = state.data;
 
     return RefreshIndicator(
@@ -143,13 +142,17 @@ class _SystemViewState extends State<_SystemView> {
         isUpdating: state.status == SystemStatus.updating,
         selectedSectionIndex: _selectedSectionIndex,
         sortOrder: _sortOrder,
-        onSortChanged: (order) => setState(() => _sortOrder = order),
+        
         onProcessApproval: (approvalId, isApproved) =>
             cubit.processApproval(approvalId, isApproved),
         onResolveViolation: (violationId) =>
             cubit.resolveViolation(violationId),
         onOpenAnalyticsDetail: widget.onOpenAnalyticsDetail,
         onOpenCrashlyticsDetail: widget.onOpenCrashlyticsDetail,
+        actorScope: state.actorScope,
+        onSortChanged: (SystemSortOrder value) {
+          setState(() => _sortOrder = value);
+        },
       ),
     );
   }

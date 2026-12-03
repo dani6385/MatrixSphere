@@ -9,19 +9,6 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    /*return BlocProvider<HomeCubit>(
-      create: (_) =>
-          HomeCubit(initialScope: actorScope)
-            ..loadHomeData(scope: actorScope, sellerId: currentSellerId),
-      child: _HomeView(
-        currentSellerId: currentSellerId,
-        onOpenCrashlyticsDetail: onOpenCrashlyticsDetail,
-        onOpenAnalyticsDetail: onOpenAnalyticsDetail,
-        onOpenSettings: onOpenSettings,
-        onOpenHelpCenter: onOpenHelpCenter,
-        onLogout: onLogout,
-      ),
-    );*/
     throw UnimplementedError();
   }
 }
@@ -53,6 +40,8 @@ class _HomeViewState extends State<_HomeView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: HomeAppBar(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: AppMainDrawer(
         selectedIndex: _selectedSectionIndex,
         onSelectSection: (index) {
