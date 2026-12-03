@@ -49,7 +49,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   ),
 
   // Branch 4: Kehadiran / Attendance
-  StatefulShellBranch(
+  /*StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.attendance,
@@ -57,5 +57,5 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         builder: (context, state) => const AttendanceScreen(),
       ),
     ],
-  ),
+  ),*/
 ];
