@@ -1,46 +1,22 @@
-import 'package:logger/logger.dart';
+//import 'package:logger/logger.dart';
 import 'package:matrix_sphere/models/system_overview_model.dart';
 import 'package:matrix_sphere/services/system_rtdb_service.dart';
 
 class SystemRepository {
   final SystemRtdbService _rtdbService;
-  final Logger _logger = Logger();
+  //final Logger _logger = Logger();
 
   SystemRepository({SystemRtdbService? rtdbService})
-      : _rtdbService = rtdbService ?? SystemRtdbService();
+    : _rtdbService = rtdbService ?? SystemRtdbService();
 
   Stream<SystemDashboardData> watchSystemDashboard({
     required SystemActorScope scope,
     String? sellerId,
   }) {
-    return _rtdbService.watchRootSystemData().map(
-          (root) => _mapRootToDashboard(
-            root: root,
-            scope: scope,
-            sellerId: sellerId,
-          ),
-        );
-  }
-
-  Future<SystemDashboardData> getSystemDashboard({
-    required SystemActorScope scope,
-    String? sellerId,
-  }) async {
-    try {
-      final root = await _rtdbService.fetchRootSystemData();
-      return _mapRootToDashboard(
-        root: root,
-        scope: scope,
-        sellerId: sellerId,
-      );
-    } catch (e, stackTrace) {
-      _logger.e(
-        'Gagal membaca root RTDB di SystemRepository: $e',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
+    return _rtdbService.watchRootMap().map(
+      (root) =>
+          _mapRootToDashboard(root: root, scope: scope, sellerId: sellerId),
+    );
   }
 
   SystemDashboardData _mapRootToDashboard({
@@ -93,20 +69,20 @@ class SystemRepository {
             defaultScope: 'Seller',
           );
 
-    final filteredSellerAttendances = (scope == SystemActorScope.seller &&
+    final filteredSellerAttendances =
+        (scope == SystemActorScope.seller &&
             sellerId != null &&
             sellerId.isNotEmpty)
         ? allSellerAttendances
-            .where(
-              (item) => item.employerScope
-                  .toLowerCase()
-                  .contains(sellerId.toLowerCase()),
-            )
-            .toList()
+              .where(
+                (item) => item.employerScope.toLowerCase().contains(
+                  sellerId.toLowerCase(),
+                ),
+              )
+              .toList()
         : allSellerAttendances;
 
-    final totalMembersCount =
-        matrixMembersMap.length + sellerMembersMap.length;
+    final totalMembersCount = matrixMembersMap.length + sellerMembersMap.length;
 
     return SystemDashboardData(
       activeUsersToday: _toInt(
@@ -117,10 +93,7 @@ class SystemRepository {
         metrics['activeSellers'],
         fallback: _asMap(root['sellers']).length,
       ),
-      crashFreeRate: _toDouble(
-        crashlytics['crashFreeRate'],
-        fallback: 100.0,
-      ),
+      crashFreeRate: _toDouble(crashlytics['crashFreeRate'], fallback: 100.0),
       unresolvedCrashCount: _toInt(
         crashlytics['unresolvedCrashCount'],
         fallback: 0,
@@ -139,10 +112,10 @@ class SystemRepository {
     required String defaultScope,
   }) {
     final isAttendanceEnabled = companyProfile['isAttendanceEnabled'] != false;
-    final workStart =
-        (companyProfile['matrixSphereWorkStart'] ?? '07:00').toString();
-    final workEnd =
-        (companyProfile['matrixSphereWorkEnd'] ?? '16:00').toString();
+    final workStart = (companyProfile['matrixSphereWorkStart'] ?? '07:00')
+        .toString();
+    final workEnd = (companyProfile['matrixSphereWorkEnd'] ?? '16:00')
+        .toString();
 
     return membersMap.entries.map((entry) {
       final m = _asMap(entry.value);
@@ -172,14 +145,23 @@ class SystemRepository {
     required String approvalId,
     required bool isApproved,
   }) async {
-    await _rtdbService.updateApprovalStatus(
-      approvalId,
-      isApproved ? 'approved' : 'rejected',
+    await _rtdbService.updateNode(
+      'system_overview/approvals/$approvalId',
+      {
+        'status': isApproved ? 'approved' : 'rejected',
+        'updatedAt': DateTime.now().millisecondsSinceEpoch,
+      },
     );
   }
 
   Future<void> resolveViolation(String violationId) async {
-    await _rtdbService.markViolationResolved(violationId);
+    await _rtdbService.updateNode(
+      'system_overview/violations/$violationId',
+      {
+        'isResolved': true,
+        'resolvedAt': DateTime.now().millisecondsSinceEpoch,
+      },
+    );
   }
 
   List<ApprovalItem> _parseApprovals(dynamic node) {

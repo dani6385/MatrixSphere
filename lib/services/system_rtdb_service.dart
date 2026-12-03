@@ -1,22 +1,22 @@
 import 'dart:async';
-
-import 'package:firebase_database/firebase_database.dart';
+import 'dart:async' as async;
+import 'package:shared_services/shared_services.dart';
 import 'package:logger/logger.dart';
 
 class SystemRtdbService {
-  final FirebaseDatabase _database;
+  final RtdbService _rtdb;
   final Logger _logger = Logger();
 
-  SystemRtdbService({FirebaseDatabase? database})
-    : _database = database ?? FirebaseDatabase.instance;
+  SystemRtdbService({RtdbService? rtdb}) : _rtdb = rtdb ?? rtdbService;
+  String? get currentUid => _rtdb.currentUid;
 
   /// Membaca node yang diizinkan saja secara paralel (TIDAK menyentuh root)
   Future<Map<String, dynamic>> fetchRootMap() async {
     try {
       final results = await Future.wait([
-        _database.ref('company_profile').once(),
-        _database.ref('members').once(),
-        _database.ref('system_overview').once(),
+        _rtdb.ref('company_profile').once(),
+        _rtdb.ref('members').once(),
+        _rtdb.ref('system_overview').once(),
       ]);
 
       return {
@@ -34,6 +34,132 @@ class SystemRtdbService {
     }
   }
 
+  Stream<Map<String, dynamic>> watchSystemSnapshot() {
+    final uid = currentUid;
+    if (uid == null) {
+      return Stream.error(StateError('Pengguna belum login (auth == null).'));
+    }
+
+    final controller = StreamController<Map<String, dynamic>>.broadcast();
+    final state = <String, dynamic>{
+      'company_profile': <String, dynamic>{},
+      'members': <String, dynamic>{},
+      'current_matrix_member': <String, dynamic>{},
+      'app_errors': <String, dynamic>{},
+      'attendance_matrix': <String, dynamic>{},
+      'system': <String, dynamic>{},
+      'approval': <String, dynamic>{},
+      'system_overview': <String, dynamic>{},
+    };
+
+    void emit() {
+      if (!controller.isClosed) {
+        controller.add(Map<String, dynamic>.from(state));
+      }
+    }
+
+    async.unawaited(
+      fetchSystemSnapshot()
+          .then((initial) {
+            state.addAll(initial);
+            emit();
+          })
+          .catchError((Object e, StackTrace st) {
+            _logger.e(
+              'Initial read SystemRtdbService gagal',
+              error: e,
+              stackTrace: st,
+            );
+            if (!controller.isClosed) controller.addError(e, st);
+          }),
+    );
+
+    const paths = <String, String>{
+      'company_profile': 'company_profile',
+      'members': 'members',
+      'app_errors': 'app_errors',
+      'attendance_matrix': 'attendance/matrix',
+      'system': 'system',
+      'approval': 'approval',
+      'system_overview': 'system_overview',
+    };
+
+    final subs = <async.StreamSubscription?>[];
+
+    final memberSub = _rtdb
+        .watchMap('members/matrix_member/$uid')
+        .listen(
+          (data) {
+            state['current_matrix_member'] = data ?? <String, dynamic>{};
+            emit();
+          },
+          onError: (Object e, StackTrace st) {
+            _logger.w(
+              'Stream members/matrix_member/$uid error: $e',
+              error: e,
+              stackTrace: st,
+            );
+          },
+        );
+    subs.add(memberSub);
+
+    paths.forEach((key, path) {
+      final sub = _rtdb
+          .watchMap(path)
+          .listen(
+            (data) {
+              state[key] = data ?? <String, dynamic>{};
+              emit();
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              _logger.w(
+                'Stream "$path" gagal/ditolak: $error',
+                error: error,
+                stackTrace: stackTrace,
+              );
+              final optionalAdminPath = key == 'system' || key == 'approval';
+              if (!optionalAdminPath && !controller.isClosed) {
+                controller.addError(error, stackTrace);
+              }
+            },
+          );
+      subs.add(sub);
+    });
+
+    controller.onCancel = () async {
+      for (final sub in subs) {
+        await sub?.cancel();
+      }
+    };
+
+    return controller.stream;
+  }
+
+  Future<void> updateApprovalDecision({
+    required String approvalId,
+    required String status,
+  }) async {
+    final payload = <String, Object?>{
+      'status': status,
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+      'updatedBy': currentUid ?? 'system',
+    };
+
+    try {
+      await _rtdb.updateData('approval/$approvalId', payload);
+    } catch (_) {
+      await _rtdb.updateData('system_overview/approvals/$approvalId', payload);
+    }
+  }
+
+  Future<void> resolveViolation(String violationId) {
+    return _rtdb.updateData('system_overview/violations/$violationId', {
+      'isResolved': true,
+      'resolvedAt': DateTime.now().millisecondsSinceEpoch,
+      'resolvedBy': currentUid ?? 'system',
+    });
+  }
+
   /// Mendengarkan perubahan realtime pada node spesifik (TIDAK menyentuh root)
   Stream<Map<String, dynamic>> watchRootMap() {
     final controller = StreamController<Map<String, dynamic>>.broadcast();
@@ -49,7 +175,7 @@ class SystemRtdbService {
       }
     }
 
-    final subProfile = _database
+    final subProfile = _rtdb
         .ref('company_profile')
         .onValue
         .listen(
@@ -63,7 +189,7 @@ class SystemRtdbService {
           },
         );
 
-    final subMembers = _database
+    final subMembers = _rtdb
         .ref('members')
         .onValue
         .listen(
@@ -77,7 +203,7 @@ class SystemRtdbService {
           },
         );
 
-    final subOverview = _database
+    final subOverview = _rtdb
         .ref('system_overview')
         .onValue
         .listen(
@@ -102,7 +228,7 @@ class SystemRtdbService {
 
   Future<void> updateNode(String path, Map<String, dynamic> data) async {
     try {
-      await _database.ref(path).update(data);
+      await _rtdb.ref(path).update(data);
     } catch (e, stackTrace) {
       _logger.e(
         'Gagal memperbarui path RTDB: $path',
@@ -113,92 +239,33 @@ class SystemRtdbService {
     }
   }
 
-  Stream<Map<String, dynamic>> watchRootSystemData() {
-    return _database
-        .ref()
-        .onValue
-        .map((event) {
-          final raw = event.snapshot.value;
-          if (raw is Map) {
-            return _deepMapCast(raw);
-          }
-          return <String, dynamic>{};
-        })
-        .handleError((Object error, StackTrace stackTrace) {
-          _logger.e(
-            'Error pada stream onValue root RTDB',
-            error: error,
-            stackTrace: stackTrace,
-          );
-        });
-  }
-
-  Future<Map<String, dynamic>> fetchRootSystemData() async {
-    try {
-      final event = await _database.ref().once();
-      final raw = event.snapshot.value;
-      if (raw is Map) {
-        return _deepMapCast(raw);
-      }
-      return <String, dynamic>{};
-    } catch (e, stackTrace) {
-      _logger.e(
-        'Gagal mengambil snapshot root RTDB',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
-  }
-
   Future<Map<String, dynamic>> fetchSystemSnapshot() async {
-    try {
-      final event = await _database.ref('system_overview').once();
-      final raw = event.snapshot.value;
-      if (raw is Map) {
-        return _deepMapCast(raw);
-      }
-      return <String, dynamic>{};
-    } catch (e, stackTrace) {
-      _logger.e(
-        'Gagal mengambil snapshot system_overview dari RTDB',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
+    final uid = currentUid;
+    if (uid == null) {
+      throw StateError('Pengguna belum login (auth == null).');
     }
-  }
 
-  Future<void> updateApprovalStatus(String approvalId, String status) async {
-    try {
-      await _database.ref('system_overview/approvals/$approvalId').update({
-        'status': status,
-        'updatedAt': ServerValue.timestamp,
-      });
-    } catch (e, stackTrace) {
-      _logger.e(
-        'Gagal memperbarui status approval $approvalId',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
-  }
+    final entries = await Future.wait([
+      _safeGet('company_profile'),
+      _safeGet('members'),
+      _safeGet('members/matrix_member/$uid'),
+      _safeGet('app_errors'),
+      _safeGet('attendance/matrix'),
+      _safeGet('system'),
+      _safeGet('approval'),
+      _safeGet('system_overview'),
+    ]);
 
-  Future<void> markViolationResolved(String violationId) async {
-    try {
-      await _database.ref('system_overview/violations/$violationId').update({
-        'isResolved': true,
-        'resolvedAt': ServerValue.timestamp,
-      });
-    } catch (e, stackTrace) {
-      _logger.e(
-        'Gagal menandai pelanggaran $violationId selesai',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
+    return {
+      'company_profile': entries[0],
+      'members': entries[1],
+      'current_matrix_member': entries[2],
+      'app_errors': entries[3],
+      'attendance_matrix': entries[4],
+      'system': entries[5],
+      'approval': entries[6],
+      'system_overview': entries[7],
+    };
   }
 
   Map<String, dynamic> _deepMapCast(Map<dynamic, dynamic> source) {
@@ -227,5 +294,14 @@ class SystemRtdbService {
           .toList();
     }
     return value;
+  }
+
+  Future<Map<String, dynamic>> _safeGet(String path) async {
+    try {
+      return await _rtdb.getMap(path) ?? <String, dynamic>{};
+    } catch (e) {
+      _logger.w('Lewati baca "$path": $e');
+      return <String, dynamic>{};
+    }
   }
 }

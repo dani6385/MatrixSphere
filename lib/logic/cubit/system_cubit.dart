@@ -42,10 +42,10 @@ class SystemCubit extends Cubit<SystemState> {
     );
 
     try {
-      final dashboard = await _repository.getSystemDashboard(
+      final dashboard = await _repository.watchSystemDashboard(
         scope: targetScope,
         sellerId: sellerId,
-      );
+      ).first;
 
       emit(
         state.copyWith(

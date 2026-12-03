@@ -18,6 +18,7 @@ class RtdbService {
 
   /// Current authenticated user UID (null if not signed in).
   String? get currentUid => _auth.currentUser?.uid;
+  bool get isAuthenticated => currentUid != null;
 
   /// Returns a [DatabaseReference] for the given [path].
   DatabaseReference ref(String path) => _database.ref(path);
@@ -39,6 +40,30 @@ class RtdbService {
     }
   }
 
+  Future<Map<String, dynamic>?> getMap(String path) async {
+    try {
+      final snapshot = await _database.ref(path).get();
+      if (!snapshot.exists || snapshot.value == null) return null;
+      if (snapshot.value is Map) {
+        return _castMap(snapshot.value!);
+      }
+      return null;
+    } catch (e, stack) {
+      _logError('getMap($path)', e, stack);
+      rethrow;
+    }
+  }
+
+  async.Stream<Map<String, dynamic>?> watchMap(String path) {
+    return _database.ref(path).onValue.map((event) {
+      final snapshot = event.snapshot;
+      if (!snapshot.exists || snapshot.value == null) return null;
+      if (snapshot.value is Map) {
+        return _castMap(snapshot.value!);
+      }
+      return null;
+    });
+  }
   /// Reads data from [path] and maps it to [T] if available.
   Future<T?> getValue<T>(
     String path, {
@@ -123,7 +148,8 @@ class RtdbService {
       return _mapSnapshotToList(snapshot, fromMap);
     });
   }
-/// Watches raw real-time [DatabaseEvent] on `/members/matrix_member/$uid`.
+
+  /// Watches raw real-time [DatabaseEvent] on `/members/matrix_member/$uid`.
   /// Uses [uid] if provided, or falls back to [currentUid].
   async.Stream<DatabaseEvent>? watchMatrixMemberEvent({String? uid}) {
     final String? targetUid = uid ?? currentUid;
@@ -190,7 +216,9 @@ class RtdbService {
     TransactionResult Function(Object? currentData) updateHandler,
   ) async {
     try {
-      return await _database.ref(path).runTransaction(updateHandler as TransactionHandler);
+      return await _database
+          .ref(path)
+          .runTransaction(updateHandler as TransactionHandler);
     } catch (e, stack) {
       _logError('runTransaction($path)', e, stack);
       rethrow;
