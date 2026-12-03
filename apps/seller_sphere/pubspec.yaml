@@ -42,6 +42,7 @@ dependencies:
   shared_services: ^0.0.1
   go_router: ^18.1.5
   logger: ^2.8.0
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:
