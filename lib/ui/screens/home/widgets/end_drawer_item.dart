@@ -1,95 +1,78 @@
-// lib/navigations/widgets/app_end_drawer_items.dart
-
-//import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:logger/logger.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
-//import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:shared_ui/shared_ui.dart';
+import 'package:matrix_sphere/widgets/app_end_drawer.dart';
 
-final Logger logger = Logger();
+class HomeAppEndDrawer extends StatelessWidget {
+  final String currentRoute;
+  final String? userName;
+  final String? userEmail;
+  final VoidCallback? onRefreshChildData;
+  final VoidCallback? onLogoutSuccess;
 
-class MenuDrawer {
-  final String title;
-  final IconData icon;
-  final String label;
-  final String route;
-  final VoidCallback? onTap;
-
-  MenuDrawer({
-    required this.title,
-    required this.icon,
-    required this.label,
-    required this.route,
-    this.onTap,
+  const HomeAppEndDrawer({
+    super.key,
+    required this.currentRoute,
+    this.userName,
+    this.userEmail,
+    this.onRefreshChildData,
+    this.onLogoutSuccess,
   });
-}
 
-List<MenuDrawer> getEndDrawerItems(
-  BuildContext context, {
-  required String currentRoute,
-  VoidCallback? onRefreshChildData,
-  VoidCallback? onLogoutSuccess,
-}) {
-  final BuildContext screenContext = context;
-  return [
-    if (onRefreshChildData != null)
-      MenuDrawer(
-        title: 'Setting',
-        icon: Icons.settings,
-        label: 'Pengaturan Aplikasi',
-        route: '',
-        onTap: () async {
-          logger.i('Kelola Jabatan Pekerja tapped');
-          // 1. Tutup EndDrawer terlebih dahulu
-          if (Navigator.of(screenContext).canPop()) {
-            Navigator.of(screenContext).pop();
-          }
-
-          // 2. Pastikan context masih mounted, lalu buka Settings
-          if (!screenContext.mounted) return;
-          AppNavigation.openSettings(screenContext);
-          onRefreshChildData();
-        },
-      ),
-    MenuDrawer(
-      title: 'Logout',
-      icon: Icons.logout,
-      label: 'Keluar dari sesi akun aktif pada aplikasi.',
-      route: '',
-      onTap: () {
-        // Tutup EndDrawer terlebih dahulu sebelum memunculkan dialog
-        if (Navigator.of(screenContext).canPop()) {
-          Navigator.of(screenContext).pop();
-        }
-        if (!screenContext.mounted) return;
-        LogoutCard.showConfirmation(screenContext);
-      },
-    ),
-  ];
-}
-
-List<SideMenuItem> getEndDrawerSideMenuItems(
-  BuildContext context, {
-  required String currentRoute,
-  VoidCallback? onRefreshChildData,
-  VoidCallback? onLogoutSuccess,
-}) {
-  final drawerItems = getEndDrawerItems(
-    context,
-    currentRoute: currentRoute,
-    onRefreshChildData: onRefreshChildData,
-    onLogoutSuccess: onLogoutSuccess,
-  );
-
-  return drawerItems.map((item) {
-    return SideMenuItem(
-      title: item.title,
-      icon: item.icon,
-      label: item.label,
-      route: '',
-      isSelected: false,
-      onTap: item.onTap ?? () {},
+  @override
+  Widget build(BuildContext context) {
+    final items = getEndDrawerItems(
+      context,
+      currentRoute: currentRoute,
+      onRefreshChildData: onRefreshChildData,
+      onLogoutSuccess: onLogoutSuccess,
     );
-  }).toList();
+    final bottomPadding = MediaQuery.paddingOf(context).bottom + 16;
+
+    return Drawer(
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.tune_outlined),
+              title: Text(
+                (userName != null && userName!.isNotEmpty)
+                    ? userName!
+                    : 'Menu Lainnya',
+              ),
+              subtitle: (userEmail != null && userEmail!.isNotEmpty)
+                  ? Text(userEmail!)
+                  : const Text('Pengaturan & Sesi Akun'),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.separated(
+                padding: EdgeInsets.only(bottom: bottomPadding),
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  final isLogout = item.title.toLowerCase() == 'logout';
+                  final accentColor = isLogout ? Colors.red : null;
+
+                  return ListTile(
+                    leading: Icon(item.icon, color: accentColor),
+                    title: Text(
+                      item.title,
+                      style: TextStyle(
+                        color: accentColor,
+                        fontWeight:
+                            isLogout ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                    subtitle: Text(item.label),
+                    onTap: item.onTap,
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

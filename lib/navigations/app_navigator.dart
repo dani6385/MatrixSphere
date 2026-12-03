@@ -42,6 +42,8 @@ class _AppNavigatorState extends State<AppNavigator> {
       // Memungkinkan konten body memanjang hingga ke belakang bottomNavigationBar
       // (berguna jika BottomNavBar berbentuk melayang / transparan)
       extendBody: true,
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: SharedProjectDrawer(
         menuBuilder: (BuildContext context, String currentRoute) {
           return getMainDrawerSideMenuItems(context, currentRoute);
@@ -50,7 +52,7 @@ class _AppNavigatorState extends State<AppNavigator> {
       ),
       endDrawer: SharedProjectDrawer(
         menuBuilder: (BuildContext context, String currentRoute) {
-          return getEndDrawerSideMenuItems(context, currentRoute);
+          return getEndDrawerSideMenuItems(context, currentRoute: currentRoute);
         },
         header: const SizedBox.shrink(),
       ),

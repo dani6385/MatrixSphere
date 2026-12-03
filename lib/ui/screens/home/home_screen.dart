@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/models/company_profile_model.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/ui/screens/home/widgets/drawer_item.dart';
-import 'package:matrix_sphere/ui/screens/home/widgets/end_drawer_item.dart';
 import 'package:matrix_sphere/ui/screens/home/widgets/home_appbar.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
+import 'package:matrix_sphere/widgets/app_end_drawer.dart';
 
 class HomeScreen extends StatefulWidget {
   final RtdbService? dbService;
