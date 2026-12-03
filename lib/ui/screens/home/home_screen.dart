@@ -3,8 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:matrix_sphere/logic/cubit/system_cubit.dart';
 import 'package:matrix_sphere/models/system_overview_model.dart';
 import 'package:matrix_sphere/ui/screens/home/widgets/drawer_item.dart';
-import 'package:matrix_sphere/ui/screens/home/widgets/end_drawer_item.dart';
 import 'package:matrix_sphere/ui/screens/home/widgets/home_appbar.dart';
+import 'package:shared_services/shared_services.dart';
 
 class HomeScreen extends StatelessWidget {
   final SystemActorScope actorScope;
@@ -61,12 +61,26 @@ class _SystemView extends StatefulWidget {
     this.onLogout,
   });
 
+  RtdbService? get dbService => rtdbService;
+
   @override
   State<_SystemView> createState() => _SystemViewState();
 }
 
 class _SystemViewState extends State<_SystemView> {
-  int _selectedSectionIndex = 0;
+  late final RtdbService _rtdbService;
+
+  void _closeAnyOpenDrawer() {
+    if (Scaffold.of(context).isDrawerOpen) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _rtdbService = widget.dbService ?? rtdbService;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,20 +92,14 @@ class _SystemViewState extends State<_SystemView> {
         },
       ),
       drawer: AppMainDrawer(
-        selectedIndex: _selectedSectionIndex,
-        onSelectSection: (index) {
-          setState(() => _selectedSectionIndex = index);
-        },
+        dbService: _rtdbService,
+        onBeforeNavigate: _closeAnyOpenDrawer,
       ),
-      endDrawer: AppEndDrawer(
-        currentSellerId: widget.currentSellerId,
-        onOpenSettings: widget.onOpenSettings,
-        onOpenHelpCenter: widget.onOpenHelpCenter,
-        onLogout: widget.onLogout,
-        title: '',
-        icon: Icons.settings,
-        label: '',
-        route: '',
+      endDrawer: HomeUserEndDrawer(
+        dbService: _rtdbService,
+        onBeforeNavigate: _closeAnyOpenDrawer,
+        onRefreshChildData: widget.onOpenSettings,
+        onLogoutSuccess: widget.onLogout,
       ),
     );
   }
