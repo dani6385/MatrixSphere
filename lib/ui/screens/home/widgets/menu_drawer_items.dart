@@ -23,6 +23,15 @@ class MenuDrawer {
   });
 }
 
+void _closeMainDrawer(BuildContext context) {
+  final scaffold = Scaffold.maybeOf(context);
+  if (scaffold != null && scaffold.isDrawerOpen) {
+    scaffold.closeDrawer();
+  } else if (Navigator.canPop(context)) {
+    Navigator.of(context).pop();
+  }
+}
+
 // Daftar seluruh item menu drawer lokal
 List<MenuDrawer> getDrawerItems(BuildContext context, String currentRoute) {
   final String? currentUid = FirebaseAuth.instance.currentUser?.uid;
@@ -35,14 +44,9 @@ List<MenuDrawer> getDrawerItems(BuildContext context, String currentRoute) {
         label: 'Mengatur jabatan dan status kerja setiap akun karyawan.',
         onTap: () {
           logger.i('Kelola Jabatan Pekerja tapped');
-
-          if (Navigator.canPop(context)) {
-            Scaffold.of(context).closeEndDrawer();
-          }
-          Future.delayed(const Duration(milliseconds: 100), () {
-            if (context.mounted) {
-              //context.pushToManageUsers();
-            }
+          _closeMainDrawer(context);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
           });
         },
       ),
@@ -80,13 +84,4 @@ List<SideMenuItem> getDrawerSideMenuItems(
           () {}, // Provide an empty function if item.onTap is null
     );
   }).toList();
-}
-
-List<SideMenuItem> getEndDrawerSideMenuItems(
-  BuildContext menuContext, {
-  required String currentRoute,
-  VoidCallback? onRefreshChildData,
-  VoidCallback? onLogoutSuccess,
-}) {
-  return const <SideMenuItem>[];
 }

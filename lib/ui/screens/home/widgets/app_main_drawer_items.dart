@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/models/company_profile_model.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:matrix_sphere/ui/screens/home/widgets/home_drawer_items.dart';
+import 'package:matrix_sphere/ui/screens/home/widgets/menu_drawer_items.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
