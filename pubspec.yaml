@@ -110,6 +110,7 @@ flutter:
   
 workspace:
   #- apps/admin_mikrotik
+  - apps/seller_sphere
   - packages/shared_core
   - packages/shared_data
   - packages/shared_logics
