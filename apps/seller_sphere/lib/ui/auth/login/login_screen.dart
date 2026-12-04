@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -49,6 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
       debugPrint('Session saved, calling onLoginSuccess');
       if (!mounted) return;
       widget.onLoginSuccess();
+      AppNavigation.goToHome(context);
     } on GoogleSignInCancelledException {
       // Pengguna membatalkan dialog login Google, tidak perlu tampilkan error
     } on FirebaseAuthException catch (e) {
