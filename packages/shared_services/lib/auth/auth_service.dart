@@ -1,10 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'auth_prefs_service.dart';
 import 'providers/user_password.dart';
-import 'providers/google_button.dart';
-import 'providers/facebook_button.dart';
-import 'providers/instagram_button.dart';
-import 'providers/whatsapp_button.dart';
+import 'providers/google_service_button.dart';
+import 'providers/facebook_service_button.dart';
+import 'providers/instagram_service_button.dart';
+import 'providers/whatsapp_service_button.dart';
 
 class AuthService {
   final FirebaseAuth _auth;

@@ -1,0 +1,12 @@
+packages/shared_services/lib/
+├── shared_services.dart
+└── auth/
+    ├── providers/
+    │   ├── google_service.dart
+    │   ├── facebook_service.dart
+    │   ├── instagram_service.dart
+    │   ├── whatsapp_service.dart
+    │   └── user_password.dart
+    ├── auth_exceptions.dart
+    ├── auth_prefs_service.dart
+    └── auth_service.dart

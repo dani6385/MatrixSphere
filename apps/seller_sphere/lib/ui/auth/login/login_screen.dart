@@ -4,20 +4,14 @@ import 'package:shared_services/shared_services.dart';
 // Ganti import di bawah ini sesuai nama paket shared milikmu, contoh:
 // import 'package:shared_services/shared_services.dart';
 
-enum LoginAuthMethod {
-  credentials,
-  google,
-  facebook,
-  instagram,
-  whatsapp,
-}
+enum LoginAuthMethod { credentials, google, facebook, instagram, whatsapp }
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
 
   /// Opsional: jika ingin menangani login email/password dari luar
   final Future<User?> Function(String identifier, String password)?
-      onEmailPasswordLogin;
+  onEmailPasswordLogin;
 
   /// Opsional: hubungkan ke handler OAuth / custom token untuk Facebook
   final Future<User?> Function()? onFacebookLogin;
@@ -42,6 +36,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final AuthService _authService = AuthService();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -66,6 +61,30 @@ class _LoginScreenState extends State<LoginScreen> {
     _identifierController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _runAuth(
+    LoginAuthMethod method,
+    Future<User> Function() action,
+  ) async {
+    if (_isBusy) return;
+    setState(() => _activeMethod = method);
+
+    try {
+      await action();
+      if (!mounted) return;
+      widget.onLoginSuccess();
+    } on AuthCancelledException {
+      // Dibatalkan pengguna
+    } on FirebaseAuthException catch (e) {
+      _showError('Autentikasi gagal: ${e.message ?? e.code}');
+    } catch (e) {
+      _showError('$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() => _activeMethod = null);
+      }
+    }
   }
 
   Future<void> _loadSavedHint() async {
@@ -107,11 +126,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (widget.onEmailPasswordLogin != null) {
         user = await widget.onEmailPasswordLogin!(identifier, password);
       } else {
-        final credential =
-            await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: identifier,
-          password: password,
-        );
+        final credential = await FirebaseAuth.instance
+            .signInWithEmailAndPassword(email: identifier, password: password);
         user = credential.user;
       }
 
@@ -144,38 +160,6 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } on FirebaseAuthException catch (e) {
       _showError('Autentikasi Google gagal: ${e.message ?? e.code}');
-    } catch (e) {
-      _showError('$e'.replaceFirst('Exception: ', ''));
-    } finally {
-      if (mounted) {
-        setState(() => _activeMethod = null);
-      }
-    }
-  }
-
-  Future<void> _handleSocialLogin({
-    required LoginAuthMethod method,
-    required String providerLabel,
-    required Future<User?> Function()? customHandler,
-  }) async {
-    if (_isBusy) return;
-    setState(() => _activeMethod = method);
-
-    try {
-      if (customHandler == null) {
-        throw Exception(
-          'Login $providerLabel belum dikonfigurasi. Pasang handler $providerLabel pada LoginScreen.',
-        );
-      }
-
-      final User? user = await customHandler();
-      if (user == null) {
-        return;
-      }
-
-      await _completeLogin(user);
-    } on FirebaseAuthException catch (e) {
-      _showError('Login $providerLabel gagal: ${e.message ?? e.code}');
     } catch (e) {
       _showError('$e'.replaceFirst('Exception: ', ''));
     } finally {
@@ -218,8 +202,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       width: 78,
                       height: 78,
                       decoration: BoxDecoration(
-                        color:
-                            theme.colorScheme.primary.withValues(alpha: 0.12),
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: 0.12,
+                        ),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -341,15 +326,45 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Tombol Utama dengan AwakenButton
                     AwakenButton(
                       label: 'Masuk',
-                      isLoading:
-                          _activeMethod == LoginAuthMethod.credentials,
-                      onPressed: _isBusy ? null : _handleEmailPasswordLogin,
+                      isLoading: _activeMethod == LoginAuthMethod.credentials,
+                      onPressed: _isBusy
+                          ? null
+                          : () {
+                              if (!(_formKey.currentState?.validate() ??
+                                  false)) {
+                                return;
+                              }
+                              _runAuth(
+                                LoginAuthMethod.credentials,
+                                () => _authService.signInWithEmailPassword(
+                                  email: _identifierController.text,
+                                  password: _passwordController.text,
+                                ),
+                              );
+                            },
                       icon: const Icon(
                         Icons.login_rounded,
                         color: Colors.white,
                       ),
                     ),
-
+                    const SizedBox(height: 24),
+                    AwakenButton(
+                      label: 'Masuk dengan Google',
+                      isLoading: _activeMethod == LoginAuthMethod.google,
+                      onPressed: _isBusy
+                          ? null
+                          : () => _runAuth(
+                              LoginAuthMethod.google,
+                              () => _authService.signInWithGoogle(),
+                            ),
+                      primaryColor: const Color(0xFF1565C0),
+                      glowColor: const Color(0xFF42A5F5),
+                      icon: const _ProviderBadge(
+                        text: 'G',
+                        backgroundColor: Colors.white,
+                        textColor: Color(0xFF1565C0),
+                      ),
+                    ),
                     const SizedBox(height: 24),
                     Row(
                       children: [
@@ -392,38 +407,38 @@ class _LoginScreenState extends State<LoginScreen> {
                       isLoading: _activeMethod == LoginAuthMethod.facebook,
                       onPressed: _isBusy
                           ? null
-                          : () => _handleSocialLogin(
-                                method: LoginAuthMethod.facebook,
-                                providerLabel: 'Facebook',
-                                customHandler: widget.onFacebookLogin,
-                              ),
+                          : () => _runAuth(
+                              LoginAuthMethod.facebook,
+                              () => _authService.signInWithFacebook(),
+                            ),
                       primaryColor: const Color(0xFF1877F2),
                       glowColor: const Color(0xFF64B5F6),
-                      icon: _ProviderBadge(
+                      icon: const _ProviderBadge(
                         text: 'f',
                         backgroundColor: Colors.white,
-                        textColor: const Color(0xFF1877F2),
+                        textColor: Color(0xFF1877F2),
                       ),
                     ),
-                    const SizedBox(height: 12),
-
+                    /*const SizedBox(height: 12),
                     // Login via Instagram
                     AwakenButton(
                       label: 'Masuk dengan Instagram',
                       isLoading: _activeMethod == LoginAuthMethod.instagram,
                       onPressed: _isBusy
                           ? null
-                          : () => _handleSocialLogin(
-                                method: LoginAuthMethod.instagram,
-                                providerLabel: 'Instagram',
-                                customHandler: widget.onInstagramLogin,
-                              ),
+                          : () => _runAuth(LoginAuthMethod.instagram, () async {
+                              final String customToken =
+                                  await _requestInstagramCustomToken();
+                              return _authService.signInWithInstagramToken(
+                                customToken,
+                              );
+                            }),
                       primaryColor: const Color(0xFFC13584),
                       glowColor: const Color(0xFFF77737),
-                      icon: _ProviderBadge(
+                      icon: const _ProviderBadge(
                         text: 'IG',
                         backgroundColor: Colors.white,
-                        textColor: const Color(0xFFC13584),
+                        textColor: Color(0xFFC13584),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -434,19 +449,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       isLoading: _activeMethod == LoginAuthMethod.whatsapp,
                       onPressed: _isBusy
                           ? null
-                          : () => _handleSocialLogin(
-                                method: LoginAuthMethod.whatsapp,
-                                providerLabel: 'WhatsApp',
-                                customHandler: widget.onWhatsAppLogin,
-                              ),
+                          : () => _runAuth(LoginAuthMethod.whatsapp, () async {
+                              final String customToken =
+                                  await _requestWhatsAppCustomToken();
+                              return _authService.signInWithWhatsAppToken(
+                                customToken,
+                              );
+                            }),
                       primaryColor: const Color(0xFF1B8A4B),
                       glowColor: const Color(0xFF25D366),
-                      icon: _ProviderBadge(
+                      icon: const _ProviderBadge(
                         text: 'WA',
                         backgroundColor: Colors.white,
-                        textColor: const Color(0xFF1B8A4B),
+                        textColor: Color(0xFF1B8A4B),
                       ),
-                    ),
+                    ),*/
                   ],
                 ),
               ),
@@ -474,10 +491,7 @@ class _ProviderBadge extends StatelessWidget {
     return Container(
       width: 26,
       height: 26,
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: backgroundColor, shape: BoxShape.circle),
       alignment: Alignment.center,
       child: Text(
         text,
