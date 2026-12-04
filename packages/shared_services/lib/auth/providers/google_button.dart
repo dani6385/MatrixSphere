@@ -1,21 +1,20 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../auth_exceptions.dart';
 
-class GoogleSignInCancelledException implements Exception {
-  const GoogleSignInCancelledException();
-}
-
-class GoogleAuthService {
+class GoogleAuthProviderHandler {
   final FirebaseAuth _auth;
   final String defaultWebClientId;
 
-  GoogleAuthService({
+  GoogleAuthProviderHandler({
     FirebaseAuth? auth,
     this.defaultWebClientId =
         '359008687014-4dopusuard517c1ale40cumspsg7eonm.apps.googleusercontent.com',
   }) : _auth = auth ?? FirebaseAuth.instance;
 
-  Future<User> signInWithGoogle({String? overrideWebClientId}) async {
+  Future<({User user, String? email})> signIn({
+    String? overrideWebClientId,
+  }) async {
     const String envClientId =
         String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 
@@ -25,7 +24,7 @@ class GoogleAuthService {
             ? envClientId.trim()
             : defaultWebClientId.trim();
 
-    if (webClientId.isEmpty || webClientId.startsWith('GANTI_DENGAN_')) {
+    if (webClientId.isEmpty) {
       throw Exception(
         'serverClientId belum diisi. Masukkan Web client ID (client_type 3).',
       );
@@ -50,17 +49,18 @@ class GoogleAuthService {
         throw Exception('Gagal mendapatkan data pengguna dari Google.');
       }
 
-      return user;
+      return (user: user, email: googleUser.email);
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
-        throw const GoogleSignInCancelledException();
+        throw const AuthCancelledException();
       }
       throw Exception('Login Google gagal (${e.code}): ${e.description ?? e}');
     }
   }
 
   Future<void> signOut() async {
-    await GoogleSignIn.instance.signOut();
-    await _auth.signOut();
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
   }
 }
