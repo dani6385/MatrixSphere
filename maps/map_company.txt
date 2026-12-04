@@ -1,41 +1,40 @@
 lib/
-├── config/
-│   └── company_config.dart
-├── core/
-│   └── constants/
-│       └── company_constants.dart
-├── data/
-│   └── company_remote_datasource.dart
-├── logic/
-│   └── company_profile_logic.dart
-├── models/
-│   ├── attendance_rule_model.dart
-│   └── company_profile_model.dart
-├── services/
-│   ├── company_location_service.dart
-│   └── company_service.dart
 ├── src/
 │   └── company_profile_exports.dart
 ├── ui/
-│   ├──features/
-│       ├──company/
-│       │   ├── form/
-│       │   └── company_profile_form_controller.dart
-│       ├── widgets/
-│       │   ├── company_profile_appbar.dart
-│       │   ├── company_profile_body.dart
-│       │   ├── edit_company_appbar.dart
-│       │   └── edit_company_body.dart
-│       ├── company_screen.dart
-│       └── edit_company_screen.dart
-├── utils/
-│   ├── company_image_helper.dart
-│   └── rtdb_map_utils.dart
+│   └── features/
+│       └──company/
+│           ├── form/
+│           │   └── company_profile_form_controller.dart
+│           ├── widgets/
+│           │   ├── company_profile_appbar.dart
+│           │   ├── company_profile_body.dart
+│           │   ├── edit_company_appbar.dart
+│           │   └── edit_company_body.dart
+│           ├── company_screen.dart
+│           └── edit_company_screen.dart
 ├── widgets/
 │   ├── company_info_form_card.dart
-│   ├── company_info_tile.dart
 │   ├── company_media_form_card.dart
 │   ├── enviroment_work_hours_card.dart
-│   ├── header_prifile.dart
+│   ├── header_profile.dart
 │   ├── matrix_work_hours_summary_card.dart
 │   └── work_hours_form_card.dart
+packages
+├── shared_core/
+│   ├── constants/
+│   │   └── company_constants.dart
+│   └── company_config.dart
+├── shared_data/
+│   └── company_remote_datasource.dart
+├── shared_logic/
+│   └── company_profile_logic.dart
+├── shared_models/
+│   ├── attendance_rule_model.dart
+│   └── company_profile_model.dart
+├── shared_services/
+│   ├── company_location_service.dart
+│   └── company_service.dart
+├── shared_utils/
+│   ├── company_image_helper.dart
+│   └── rtdb_map_utils.dart
