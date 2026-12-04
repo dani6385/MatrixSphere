@@ -1,6 +1,6 @@
 // lib/ui/features/chats/widgets/chat_message_bubble.dart
 import 'package:flutter/material.dart';
-import '../../../../models/chat_message_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 class ChatMessageBubble extends StatelessWidget {
   final ChatMessageModel message;

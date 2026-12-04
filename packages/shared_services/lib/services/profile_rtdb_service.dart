@@ -5,7 +5,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
-import '../config/profile_config.dart';
+import 'package:shared_core/shared_core.dart';
 //import '../utils/tenure_calculator.dart';
 
 class ProfileRtdbService {

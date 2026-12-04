@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../config/company_config.dart';
-import '../../../../logic/company_profile_logic.dart';
-import '../../../../models/attendance_rule_model.dart';
-import '../../../../models/company_profile_model.dart';
-import '../../../../services/company_service.dart';
+import 'package:shared_core/shared_core.dart';
+import 'package:shared_logics/shared_logics.dart';
+import 'package:shared_services/shared_services.dart';
+import 'package:shared_models/shared_models.dart';
 import '../../../../widgets/header_profile.dart';
 import '../../../../widgets/info_tile.dart';
 import '../../../../widgets/matrix_work_hours_summary_card.dart';

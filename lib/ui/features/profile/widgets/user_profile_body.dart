@@ -1,6 +1,6 @@
 // lib/features/profile/widgets/user_profile_body.dart
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/models/user_profile_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 
 class UserProfileBody extends StatelessWidget {

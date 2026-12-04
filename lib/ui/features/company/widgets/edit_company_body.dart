@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../services/company_service.dart';
+import 'package:shared_services/shared_services.dart';
 import '../form/company_profile_form_controller.dart';
 import '../../../../widgets/company_info_form_card.dart';
 import '../../../../widgets/company_media_form_card.dart';

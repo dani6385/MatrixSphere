@@ -1,7 +1,4 @@
-// lib/logic/cubit/chats_state.dart
-import '../../models/chat_message_model.dart';
-import '../../models/chat_target_model.dart';
-import '../../models/chat_thread_summary_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 class ChatsState {
   final ChatTargetType activeTab;

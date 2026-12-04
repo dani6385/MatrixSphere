@@ -1,10 +1,5 @@
-
-
 import 'package:shared_core/shared_core.dart';
-
-import '../config/company_config.dart';
-import '../core/constants/company_constants.dart';
-
+import 'package:shared_utils/shared_utils.dart';
 
 class AttendanceRuleModel {
   final String workStart;
@@ -35,11 +30,9 @@ class AttendanceRuleModel {
 
   factory AttendanceRuleModel.fromMap(Map<dynamic, dynamic>? rawData) {
     return AttendanceRuleModel(
-      workStart:
-          rawData?['matrixSphereWorkStart']?.toString() ??
+      workStart: rawData?['matrixSphereWorkStart']?.toString() ??
           CompanyConstants.defaultWorkStart,
-      workEnd:
-          rawData?['matrixSphereWorkEnd']?.toString() ??
+      workEnd: rawData?['matrixSphereWorkEnd']?.toString() ??
           CompanyConstants.defaultWorkEnd,
       isAttendanceEnabled: RtdbMapUtils.parseBool(
         rawData?['isAttendanceEnabled'],

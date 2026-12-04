@@ -1,0 +1,7 @@
+# Lokasi: <root>/project/app_utama/analysis_options.yaml
+include: ../../analysis_options.yaml
+
+# Opsional: tambah/timpa aturan khusus hanya untuk package ini
+linter:
+  rules:
+    avoid_print: false

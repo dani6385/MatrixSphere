@@ -10,17 +10,24 @@ environment:
   flutter: ">=1.17.0"
 
 dependencies:
-  firebase_analytics: ^13.1.0
-  firebase_auth: ^7.1.0
-  firebase_crashlytics: ^6.1.0
-  firebase_database: ^13.1.0
+  firebase_analytics: any
+  firebase_auth: any
+  firebase_crashlytics: any
+  firebase_database: any
+  firebase_messaging: any
   flutter:
     sdk: flutter
-  flutter_facebook_auth: ^7.3.3
-  flutter_web_auth_2: ^5.1.0
-  google_sign_in: ^7.2.0
-  http: ^1.6.0
-  shared_preferences: ^2.5.6
+  flutter_facebook_auth: any
+  flutter_image_compress: any
+  flutter_local_notifications: any
+  geolocator: any
+  google_sign_in: any
+  http: any
+  image_picker: any
+  shared_core: any
+  shared_models: any
+  shared_preferences: any
+  shared_utils: any
 
 dev_dependencies:
   flutter_test:

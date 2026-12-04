@@ -1,5 +1,5 @@
 // lib/logic/cubit/company_profile_state.dart
-import '../../models/company_profile_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 enum CompanyProfileStatus {
   initial,

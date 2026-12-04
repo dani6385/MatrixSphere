@@ -1,8 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_services/shared_services.dart';
-
-import '../../core/constants/company_constants.dart';
+import 'package:shared_core/shared_core.dart';
 
 class CompanyRemoteDataSource {
   final FirebaseAuth _auth;

@@ -8,7 +8,7 @@ import 'package:shared_ui/shared_ui.dart';
 import 'package:matrix_sphere/ui/screens/attendance/widgets/attendance_appbar.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:matrix_sphere/models/company_profile_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 class AttendanceScreen extends StatelessWidget {
   const AttendanceScreen({super.key});

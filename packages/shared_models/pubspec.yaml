@@ -12,6 +12,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  shared_core: any
+  shared_utils: any
 
 dev_dependencies:
   flutter_test:

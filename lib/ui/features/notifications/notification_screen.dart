@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_core/shared_core.dart';
-import '../../../logic/cubit/notifications_cubit.dart';
-import '../../../logic/cubit/notifications_state.dart';
-import '../../../models/app_notification_model.dart';
+import 'package:shared_logics/shared_logics.dart';
+import 'package:shared_models/shared_models.dart';
 
 
 class NotificationScreen extends StatelessWidget {

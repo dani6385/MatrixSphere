@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../models/attendance_rule_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 class MatrixWorkHoursSummaryCard extends StatelessWidget {
   final AttendanceRuleModel rule;

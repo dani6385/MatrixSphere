@@ -1,9 +1,8 @@
 // lib/ui/screens/user_profile_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:matrix_sphere/core/constants/profile_constants.dart';
-import 'package:matrix_sphere/logic/cubit/user_profile_cubit.dart';
-import 'package:matrix_sphere/logic/cubit/user_profile_state.dart';
+import 'package:shared_core/shared_core.dart';
+import 'package:shared_logics/shared_logics.dart';
 import 'widgets/user_profile_appbar.dart';
 import 'widgets/user_profile_body.dart';
 

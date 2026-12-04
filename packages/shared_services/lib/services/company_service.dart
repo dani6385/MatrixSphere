@@ -2,11 +2,10 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:shared_services/shared_services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:matrix_sphere/utils/company_image_helper.dart';
-import '../core/constants/company_constants.dart';
+import 'package:shared_utils/shared_utils.dart';
+import 'package:shared_core/shared_core.dart';
 //import '../data/repositories/company_remote_datasource.dart';
-import '../models/attendance_rule_model.dart';
-import '../models/company_profile_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 class CompanyProfileBundle {
   final CompanyProfileModel company;

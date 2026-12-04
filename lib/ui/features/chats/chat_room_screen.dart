@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../logic/cubit/chats_cubit.dart';
-import '../../../logic/cubit/chats_state.dart';
-import '../../../models/chat_target_model.dart';
+import 'package:shared_logics/shared_logics.dart';
+import 'package:shared_models/shared_models.dart';
 import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_message_bubble.dart';
 

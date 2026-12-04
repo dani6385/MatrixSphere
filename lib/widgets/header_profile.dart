@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/attendance_rule_model.dart';
-import '../models/company_profile_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 class HeaderProfile extends StatelessWidget {
   final CompanyProfileModel company;

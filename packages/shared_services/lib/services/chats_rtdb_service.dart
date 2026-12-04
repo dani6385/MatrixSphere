@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_services/firebase/rtdb_service.dart';
-import '../config/chats_config.dart';
+import 'package:shared_core/shared_core.dart';
 
 class ChatsRtdbService {
   User? get currentUser => FirebaseAuth.instance.currentUser;

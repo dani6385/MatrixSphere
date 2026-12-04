@@ -1,5 +1,5 @@
 // lib/logic/cubit/notifications_state.dart
-import '../../models/app_notification_model.dart';
+import 'package:shared_models/shared_models.dart';
 
 class NotificationsState {
   final List<AppNotificationModel> items;

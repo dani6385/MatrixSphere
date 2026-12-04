@@ -348,24 +348,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    AwakenButton(
-                      label: 'Masuk dengan Google',
-                      isLoading: _activeMethod == LoginAuthMethod.google,
-                      onPressed: _isBusy
-                          ? null
-                          : () => _runAuth(
-                              LoginAuthMethod.google,
-                              () => _authService.signInWithGoogle(),
-                            ),
-                      primaryColor: const Color(0xFF1565C0),
-                      glowColor: const Color(0xFF42A5F5),
-                      icon: const _ProviderBadge(
-                        text: 'G',
-                        backgroundColor: Colors.white,
-                        textColor: Color(0xFF1565C0),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
                     Row(
                       children: [
                         Expanded(child: Divider(color: Colors.grey.shade400)),

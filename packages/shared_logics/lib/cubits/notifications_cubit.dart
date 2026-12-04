@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_services/firebase/rtdb_service.dart';
-import '../../models/app_notification_model.dart';
+import 'package:shared_services/shared_services.dart';
+import 'package:shared_models/shared_models.dart';
 import 'notifications_state.dart';
 
 class NotificationsCubit extends Cubit<NotificationsState> {

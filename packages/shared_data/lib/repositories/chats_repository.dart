@@ -1,9 +1,7 @@
 import 'package:firebase_database/firebase_database.dart';
-import 'package:matrix_sphere/config/chats_config.dart';
-import '../../models/chat_message_model.dart';
-import '../../models/chat_target_model.dart';
-import '../../services/chats_rtdb_service.dart';
-import '../../models/chat_thread_summary_model.dart';
+import 'package:shared_core/shared_core.dart';
+import 'package:shared_services/shared_services.dart';
+import 'package:shared_models/shared_models.dart';
 
 class ChatsRepository {
   final ChatsRtdbService _service;

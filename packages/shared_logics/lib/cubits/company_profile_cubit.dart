@@ -2,10 +2,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../models/company_profile_model.dart';
-import '../../services/company_service.dart';
-import '../company_profile_logic.dart';
-import 'company_profile_state.dart';
+import 'package:shared_models/shared_models.dart';
+import 'package:shared_services/shared_services.dart';
+import 'package:shared_logics/shared_logics.dart';
 
 class CompanyProfileCubit extends Cubit<CompanyProfileState> {
   final CompanyService _companyService;
