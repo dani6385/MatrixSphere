@@ -1,4 +1,4 @@
-import 'package:shared_services/shared_services.dart';
+import 'package:shared_services/firebase/rtdb_service.dart';
 import '../models/product_item_model.dart';
 
 class ProductRtdbDatasource {
@@ -7,18 +7,39 @@ class ProductRtdbDatasource {
   ProductRtdbDatasource({RtdbService? rtdbService})
       : _rtdbService = rtdbService ?? RtdbService();
 
-  Stream<List<ProductItemModel>> watchProducts(String sellerId) {
-    return _rtdbService.stream('seller_products/$sellerId').map((event) {
-      final raw = event.snapshot.value;
-      if (raw is! Map) return <ProductItemModel>[];
+  /// Mengambil shopId milik seller yang sedang login dari `seller_sphere/$uid/shopId`,
+  /// lalu fallback ke `shops` berdasarkan `ownerUid` jika diperlukan.
+  Future<String?> resolveOwnedShopId({String? sellerId}) async {
+    final uid = sellerId ?? _rtdbService.currentUid;
+    if (uid == null || uid.isEmpty) return null;
 
-      final items = <ProductItemModel>[];
-      raw.forEach((key, value) {
-        if (value is Map) {
-          items.add(ProductItemModel.fromMap(key.toString(), value));
-        }
-      });
+    final sellerProfile = await _rtdbService.getMap('seller_sphere/$uid');
+    final directShopId = sellerProfile?['shopId']?.toString().trim();
+    if (directShopId != null && directShopId.isNotEmpty) {
+      return directShopId;
+    }
 
+    final shopsMap = await _rtdbService.getMap('shops');
+    if (shopsMap == null) return null;
+
+    for (final entry in shopsMap.entries) {
+      final data = entry.value;
+      if (data is Map && data['ownerUid']?.toString() == uid) {
+        return entry.key;
+      }
+    }
+    return null;
+  }
+
+  Stream<List<ProductItemModel>> watchProductsByShop(String shopId) {
+    return _rtdbService
+        .watchList<ProductItemModel>(
+          'products',
+          orderByChild: 'shopId',
+          equalTo: shopId,
+          fromMap: (json, key) => ProductItemModel.fromMap(key, json),
+        )
+        .map((items) {
       items.sort(
         (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       );
@@ -26,30 +47,26 @@ class ProductRtdbDatasource {
     });
   }
 
-  Future<void> addProduct({
-    required String sellerId,
-    required ProductItemModel product,
-  }) async {
-    final docRef = _rtdbService.ref('seller_products/$sellerId').push();
-    await docRef.set(product.toMap());
+  Future<void> addProduct(ProductItemModel product) async {
+    if (product.shopId.trim().isEmpty) {
+      throw StateError('shopId kosong. Pastikan toko sudah terdaftar di shops.');
+    }
+    await _rtdbService.pushData('products', product.toMap());
   }
 
-  Future<void> updateProduct({
-    required String sellerId,
-    required ProductItemModel product,
-  }) async {
-    await _rtdbService
-        .ref('seller_products/$sellerId/${product.id}')
-        .update(product.toMap());
+  Future<void> updateProduct(ProductItemModel product) async {
+    if (product.id.trim().isEmpty || product.shopId.trim().isEmpty) {
+      throw StateError('ID produk atau shopId tidak valid.');
+    }
+    await _rtdbService.updateData('products/${product.id}', product.toMap());
   }
 
   Future<void> addStockQuantity({
-    required String sellerId,
     required ProductItemModel product,
     required int additionalQty,
   }) async {
     final nextStock = product.stock + additionalQty;
-    await _rtdbService.ref('seller_products/$sellerId/${product.id}').update({
+    await _rtdbService.updateData('products/${product.id}', {
       'stock': nextStock < 0 ? 0 : nextStock,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
     });
