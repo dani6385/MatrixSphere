@@ -114,4 +114,6 @@ class AppRoutes {
   static const String userManagement = '/user-management';
 
   static const String streaming = '/streaming';
+
+  static const String product = '/product';
 }

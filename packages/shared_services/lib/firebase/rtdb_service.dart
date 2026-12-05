@@ -10,6 +10,7 @@ class RtdbService {
   final FirebaseDatabase _database;
   final FirebaseAuth _auth;
 
+
   RtdbService({
     FirebaseDatabase? database,
     FirebaseAuth? auth,
@@ -380,6 +381,9 @@ class RtdbService {
     if (kDebugMode) {
       debugPrint('[RTDB] Error in $method: $error\n$stack');
     }
+  }
+Stream<DatabaseEvent> stream(String path) {
+    return _database.ref(path).onValue;
   }
 }
 

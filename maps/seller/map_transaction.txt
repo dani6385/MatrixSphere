@@ -1,42 +1,13 @@
-
 lib/
-├── core/
-│   ├── constants/
-│   │   └── transaction_constants.dart
-│   └── transaction_config.dart
 ├── data/
-│   └── transaction_remote_datasource.dart
+│   └── transaction_rtdb_datasource.dart
 ├── logic/
-│   └── transaction_profile_logic.dart
+│   └── cubit/
+│       ├── transaction_cubit.dart
+│       └── transaction_state.dart
 ├── models/
-│   ├── attendance_rule_model.dart
-│   └── transaction_profile_model.dart
-├── services/
-│   ├── transaction_location_service.dart
-│   └── transaction_service.dart
-├── src/
-│   └── transaction_profile_exports.dart
-├── presentations/
-│   └── features/
-│       └──transaction/
-│           ├── form/
-│           │   └── transaction_form_controller.dart
-│           ├── widgets/
-│           │   ├── transaction_profile_appbar.dart
-│           │   ├── transaction_profile_body.dart
-│           │   ├── edit_transaction_appbar.dart
-│           │   └── edit_transaction_body.dart
-│           ├── transaction_screen.dart
-│           └── edit_transaction_screen.dart
-├── utils/
-│   ├── transaction_image_helper.dart
-│   ├── rtdb_map_utils.dart
-│   ├── transaction_image_helper.dart
-│   └── rtdb_map_utils.dart
-└── widgets/
-    ├── transaction_info_form_card.dart
-    ├── transaction_media_form_card.dart
-    ├── enviroment_work_hours_card.dart
-    ├── header_profile.dart
-    ├── matrix_work_hours_summary_card.dart
-    └── work_hours_form_card.dart
+│   └── transaction_models.dart
+└── presentations/
+    └── features/
+        └── transaction/
+            └── transaction_screen.dart

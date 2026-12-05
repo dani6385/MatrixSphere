@@ -1,15 +1,19 @@
+// lib/presentations/screens/transaction_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../data/transaction_rtdb_datasource.dart';
 import '../../../logic/cubit/transaction_cubit.dart';
 import '../../../logic/cubit/transaction_state.dart';
+import 'package:seller_sphere/navigations/app_extractor.dart';
 
 class TransactionScreen extends StatelessWidget {
   final String sellerId;
+  final VoidCallback? onOpenSettings;
 
   const TransactionScreen({
     super.key,
     required this.sellerId,
+    this.onOpenSettings,
   });
 
   @override
@@ -19,13 +23,22 @@ class TransactionScreen extends StatelessWidget {
         datasource: TransactionRtdbDatasource(),
         sellerId: sellerId,
       )..startListening(),
-      child: const _TransactionView(),
+      child: _TransactionView(
+        sellerId: sellerId,
+        onOpenSettings: onOpenSettings,
+      ),
     );
   }
 }
 
 class _TransactionView extends StatefulWidget {
-  const _TransactionView();
+  final String sellerId;
+  final VoidCallback? onOpenSettings;
+
+  const _TransactionView({
+    required this.sellerId,
+    this.onOpenSettings,
+  });
 
   @override
   State<_TransactionView> createState() => _TransactionViewState();
@@ -47,6 +60,14 @@ class _TransactionViewState extends State<_TransactionView>
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _openProductScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProductScreen(sellerId: widget.sellerId),
+      ),
+    );
   }
 
   Future<void> _openScanDialog(TransactionState state) async {
@@ -145,6 +166,56 @@ class _TransactionViewState extends State<_TransactionView>
                 Tab(icon: Icon(Icons.point_of_sale), text: 'Transaction'),
                 Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Order'),
               ],
+            ),
+          ),
+          drawer: Drawer(
+            child: SafeArea(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  DrawerHeader(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        const Icon(Icons.storefront, size: 32),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Menu Seller',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          'ID: ${widget.sellerId}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.inventory_2_outlined),
+                    title: const Text('Kelola Produk'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _openProductScreen();
+                    },
+                  ),
+                  if (widget.onOpenSettings != null)
+                    ListTile(
+                      leading: const Icon(Icons.settings_outlined),
+                      title: const Text('Pengaturan Aplikasi'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        widget.onOpenSettings?.call();
+                      },
+                    ),
+                ],
+              ),
             ),
           ),
           body: TabBarView(

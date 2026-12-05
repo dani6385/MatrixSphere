@@ -1,0 +1,9 @@
+lib/
+├── data/
+│   └── product_rtdb_datasource.dart
+├── models/
+│   └── product_item_model.dart
+└── presentations/
+    └── features/
+        └── product/
+            └── product_screen.dart
