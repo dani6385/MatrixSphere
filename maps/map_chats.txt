@@ -1,26 +1,27 @@
 lib/
-├── ui/
-│   └── features/
-│       └── chats/
-│           ├── widgets/
-│           │   ├── chat_input_bar.dart
-│           │   ├── chat_message_bubble.dart
-│           │   └── chat_target_selector.dart
-│           ├── chats_room_screen.dart
-│           └── chats_screen.dart
-├── shared_core/lib/
+├── config/
 │   └── chats_config.dart
-├── share_models/lib/
-│   ├── chat_message_model.dart
-│   ├── chat_target_model.dart
-│   └── chat_thread_summary_model.dart
-├── shared_services/lib/
-│   └── chats_notification_handler.dart
-│   └── chats_rtdb_service.dart
-├── shared_data/lib/
+├── data/
 │   └── repositories/
 │       └── chats_repository.dart
-├── shared_logic/lib/
+├── logic/
 │   └── cubit/
 │       ├── chats_cubit.dart
 │       └── chats_state.dart
+├── models/
+│   ├── chat_message_model.dart
+│   ├── chat_target_model.dart
+│   └── chat_thread_summary_model.dart
+├── services/
+│   ├── chats_notification_handler.dart
+│   └── chats_rtdb_service.dart
+└── presentations/
+    └── features/
+        └── chats/
+            ├── widgets/
+            │   ├── chat_input_bar.dart
+            │   ├── chat_message_bubble.dart
+            │   ├── chat_target_selector.dart
+            │   └── chat_time_formater.dart
+            ├── chats_room_screen.dart
+            └── chats_screen.dart

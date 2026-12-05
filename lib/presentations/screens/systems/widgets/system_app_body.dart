@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/models/system_overview_model.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/seller_violation_section.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_activity_list_section.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_approval_section.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_metrics_section.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_section_card.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/worker_attendance_section.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/seller_violation_section.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_activity_list_section.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_approval_section.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_metrics_section.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_section_card.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/worker_attendance_section.dart';
 
 class SystemAppBody extends StatelessWidget {
   final SystemActorScope actorScope;

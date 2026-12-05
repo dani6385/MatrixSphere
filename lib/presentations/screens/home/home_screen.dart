@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:matrix_sphere/logic/cubit/system_cubit.dart';
 import 'package:matrix_sphere/models/system_overview_model.dart';
-import 'package:matrix_sphere/ui/screens/home/widgets/app_main_drawer_items.dart';
-import 'package:matrix_sphere/ui/screens/home/widgets/app_end_drawer.dart';
-import 'package:matrix_sphere/ui/screens/home/widgets/home_appbar.dart';
+import 'package:matrix_sphere/presentations/screens/home/widgets/app_main_drawer_items.dart';
+import 'package:matrix_sphere/presentations/screens/home/widgets/app_end_drawer.dart';
+import 'package:matrix_sphere/presentations/screens/home/widgets/home_appbar.dart';
 import 'package:shared_services/shared_services.dart';
 
 class HomeScreen extends StatelessWidget {

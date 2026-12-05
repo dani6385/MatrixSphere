@@ -1,6 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:matrix_sphere/config/constants/company_constants.dart';
+import 'package:matrix_sphere/core/constants/company_constants.dart';
 import 'package:shared_services/shared_services.dart';
 
 class CompanyRemoteDataSource {

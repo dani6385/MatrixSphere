@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:matrix_sphere/config/constants/company_constants.dart';
+import 'package:matrix_sphere/core/constants/company_constants.dart';
 import 'package:matrix_sphere/models/attendance_rule_model.dart';
 import 'package:matrix_sphere/models/company_profile_model.dart';
 import 'package:matrix_sphere/utils/company_image_helper.dart';

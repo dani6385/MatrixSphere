@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'package:matrix_sphere/ui/auth/reset/reset_password_screen.dart';
+import 'package:matrix_sphere/presentations/auth/reset/reset_password_screen.dart';
+
 import 'app_extractor.dart';
 
 List<RouteBase> authRoutes({

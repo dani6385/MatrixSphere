@@ -5,7 +5,7 @@ lib/
 │   └── cubit/
 │       ├── notifications_cubit.dart
 │       └── notifications_state.dart
-└── ui/
+└── presentations/
     └── features/
         └── notifications/
             └── notification_screen.dart

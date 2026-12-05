@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/config/company_config.dart';
+import 'package:matrix_sphere/core/company_config.dart';
 import 'package:matrix_sphere/logic/company_profile_logic.dart';
 import 'package:matrix_sphere/models/attendance_rule_model.dart';
 import 'package:matrix_sphere/models/company_profile_model.dart';

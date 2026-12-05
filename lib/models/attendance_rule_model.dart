@@ -1,5 +1,5 @@
-import 'package:matrix_sphere/config/company_config.dart';
-import 'package:matrix_sphere/config/constants/company_constants.dart';
+import 'package:matrix_sphere/core/company_config.dart';
+import 'package:matrix_sphere/core/constants/company_constants.dart';
 import 'package:matrix_sphere/utils/rtdb_map_utils.dart';
 //import 'package:shared_utils/shared_utils.dart';
 

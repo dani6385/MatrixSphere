@@ -3,11 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:matrix_sphere/logic/cubit/system_cubit.dart';
 import 'package:matrix_sphere/logic/cubit/system_state.dart';
 import 'package:matrix_sphere/models/system_overview_model.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_activity_list_section.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_bar.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_body.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_end_drawer.dart';
-import 'package:matrix_sphere/ui/screens/systems/widgets/system_app_main_drawer.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_activity_list_section.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_app_bar.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_app_body.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_app_end_drawer.dart';
+import 'package:matrix_sphere/presentations/screens/systems/widgets/system_app_main_drawer.dart';
 
 class SystemScreen extends StatelessWidget {
   final SystemActorScope actorScope;

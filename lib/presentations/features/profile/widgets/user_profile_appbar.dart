@@ -1,7 +1,7 @@
 // lib/features/profile/widgets/user_profile_appbar.dart
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/models/user_profile_model.dart';
-import 'package:matrix_sphere/ui/features/profile/edit_user_profile_screen.dart';
+import 'package:matrix_sphere/presentations/features/profile/edit_user_profile_screen.dart';
 //import '../form/edit_profile_form_args.dart';
 
 class UserProfileAppBar extends StatelessWidget implements PreferredSizeWidget {

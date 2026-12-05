@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/config/company_config.dart';
+import 'package:matrix_sphere/core/company_config.dart';
 
 
 class CompanyProfileAppBar extends StatelessWidget

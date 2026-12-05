@@ -3,10 +3,10 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/models/company_profile_model.dart';
-import 'package:matrix_sphere/ui/screens/attendance/widgets/app_drawer.dart';
-import 'package:matrix_sphere/ui/screens/attendance/widgets/app_enddrawer.dart';
+import 'package:matrix_sphere/presentations/screens/attendance/widgets/app_drawer.dart';
+import 'package:matrix_sphere/presentations/screens/attendance/widgets/app_enddrawer.dart';
 import 'package:shared_ui/shared_ui.dart';
-import 'package:matrix_sphere/ui/screens/attendance/widgets/attendance_appbar.dart';
+import 'package:matrix_sphere/presentations/screens/attendance/widgets/attendance_appbar.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 

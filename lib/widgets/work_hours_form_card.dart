@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../ui/features/company/form/company_profile_form_controller.dart';
+import '../presentations/features/company/form/company_profile_form_controller.dart';
 
 class WorkHoursFormCard extends StatelessWidget {
   final CompanyProfileFormController form;
