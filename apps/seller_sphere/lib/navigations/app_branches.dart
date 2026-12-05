@@ -9,7 +9,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.home,
         name: 'home',
-        builder: (context, state) => const HomeScreen(),
+        builder: (context, state) => const HomeScreen(sellerId: '',),
       ),
     ],
   ),
