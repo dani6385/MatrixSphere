@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_core/shared_core.dart';
-import 'package:shared_logics/shared_logics.dart';
-import 'package:shared_models/shared_models.dart';
-
+import 'package:matrix_sphere/logic/cubit/notifications_cubit.dart';
+import 'package:matrix_sphere/logic/cubit/notifications_state.dart';
+import 'package:matrix_sphere/models/app_notification_model.dart';
+import 'package:matrix_sphere/utils/chat_time_formatter.dart';
 
 class NotificationScreen extends StatelessWidget {
   final void Function(AppNotificationModel item)? onNotificationTap;

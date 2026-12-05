@@ -24,10 +24,8 @@ dependencies:
   google_sign_in: any
   http: any
   image_picker: any
-  shared_core: any
-  shared_models: any
   shared_preferences: any
-  shared_utils: any
+  
 
 dev_dependencies:
   flutter_test:

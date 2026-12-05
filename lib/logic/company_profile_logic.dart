@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/services/company_location_service.dart';
+import 'package:matrix_sphere/services/company_service.dart';
 import 'package:shared_services/shared_services.dart';
 
 class CompanyProfileLogic {

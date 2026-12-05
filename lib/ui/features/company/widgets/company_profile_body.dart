@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-
-import 'package:shared_core/shared_core.dart';
-import 'package:shared_logics/shared_logics.dart';
-import 'package:shared_services/shared_services.dart';
-import 'package:shared_models/shared_models.dart';
+import 'package:matrix_sphere/config/company_config.dart';
+import 'package:matrix_sphere/logic/company_profile_logic.dart';
+import 'package:matrix_sphere/models/attendance_rule_model.dart';
+import 'package:matrix_sphere/models/company_profile_model.dart';
+import 'package:matrix_sphere/services/company_service.dart';
 import '../../../../widgets/header_profile.dart';
 import '../../../../widgets/info_tile.dart';
 import '../../../../widgets/matrix_work_hours_summary_card.dart';

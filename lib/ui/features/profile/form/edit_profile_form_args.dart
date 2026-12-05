@@ -1,7 +1,7 @@
 // lib/form/edit_profile_form_args.dart
 
-import 'package:shared_core/shared_core.dart';
-import 'package:shared_models/shared_models.dart';
+import 'package:matrix_sphere/core/constants/profile_constants.dart';
+import 'package:matrix_sphere/models/user_profile_model.dart';
 
 class EditProfileFormArgs {
   final String uid;

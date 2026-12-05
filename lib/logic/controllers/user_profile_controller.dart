@@ -1,8 +1,8 @@
 // lib/logic/controllers/user_profile_controller.dart
 import 'package:flutter/foundation.dart';
-import 'package:shared_data/shared_data.dart';
-import 'package:shared_models/shared_models.dart';
-import 'package:shared_services/shared_services.dart';
+import 'package:matrix_sphere/data/repositories/user_profile_repository.dart';
+import 'package:matrix_sphere/models/user_profile_model.dart';
+import 'package:matrix_sphere/services/profile_rtdb_service.dart';
 
 class UserProfileController {
   final ProfileRtdbService _service;

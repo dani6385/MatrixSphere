@@ -1,7 +1,9 @@
 // lib/ui/features/company/company_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_logics/shared_logics.dart';
+import 'package:matrix_sphere/logic/company_profile_logic.dart';
+import 'package:matrix_sphere/logic/cubit/company_profile_cubit.dart';
+import 'package:matrix_sphere/logic/cubit/company_profile_state.dart';
 import 'widgets/company_profile_appbar.dart';
 import 'widgets/company_profile_body.dart';
 

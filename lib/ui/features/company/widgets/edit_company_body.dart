@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import 'package:shared_services/shared_services.dart';
+import 'package:matrix_sphere/services/company_service.dart';
 import '../form/company_profile_form_controller.dart';
 import '../../../../widgets/company_info_form_card.dart';
 import '../../../../widgets/company_media_form_card.dart';

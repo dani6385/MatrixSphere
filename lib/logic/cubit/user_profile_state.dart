@@ -2,10 +2,10 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_logics/shared_logics.dart';
-import 'package:shared_data/shared_data.dart';
-import 'package:shared_models/shared_models.dart';
-import 'package:shared_services/shared_services.dart';
+import 'package:matrix_sphere/data/repositories/user_profile_repository.dart';
+import 'package:matrix_sphere/logic/cubit/user_profile_cubit.dart';
+import 'package:matrix_sphere/models/user_profile_model.dart';
+import 'package:matrix_sphere/services/profile_rtdb_service.dart';
 
 class UserProfileCubit extends Cubit<UserProfileState> {
   final ProfileRtdbService _service;

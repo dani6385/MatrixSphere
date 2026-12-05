@@ -48,21 +48,11 @@ dependencies:
   go_router: ^18.1.5
   google_nav_bar: ^5.0.7
   logger: ^2.8.0
-  shared_core:
-    path: packages/shared_core
-  shared_data:
-    path: packages/shared_data
-  shared_logics:
-    path: packages/shared_logics
-  shared_models:
-    path: packages/shared_models
   shared_preferences: ^2.5.6
   shared_services:
     path: packages/shared_services
   shared_ui:
     path: packages/shared_ui
-  shared_utils:
-    path: packages/shared_utils
   url_launcher: ^6.3.3
 
 dev_dependencies:
@@ -124,13 +114,8 @@ flutter:
 workspace:
   #- apps/admin_mikrotik
   - apps/seller_sphere
-  - packages/shared_core
-  - packages/shared_data
-  - packages/shared_logics
-  - packages/shared_models
   - packages/shared_services
   - packages/shared_ui
-  - packages/shared_utils
 
 melos:
   scripts:

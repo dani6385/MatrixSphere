@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:shared_models/shared_models.dart';
+import 'package:matrix_sphere/models/chat_target_model.dart';
 
 class ChatTargetSelector extends StatelessWidget {
   final ChatTargetType activeTab;

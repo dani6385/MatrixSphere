@@ -1,5 +1,5 @@
 // lib/logic/cubit/user_profile_state.dart
-import 'package:shared_models/shared_models.dart';
+import 'package:matrix_sphere/models/user_profile_model.dart';
 
 enum UserProfileStatus {
   initial,

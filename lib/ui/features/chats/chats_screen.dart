@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_logics/shared_logics.dart';
-import 'package:shared_models/shared_models.dart';
+import 'package:matrix_sphere/logic/cubit/chats_cubit.dart';
+import 'package:matrix_sphere/logic/cubit/chats_state.dart';
+import 'package:matrix_sphere/models/chat_target_model.dart';
+import 'package:matrix_sphere/models/chat_thread_summary_model.dart';
+import 'package:matrix_sphere/utils/chat_time_formatter.dart';
 import 'chat_room_screen.dart';
-import 'package:shared_core/shared_core.dart';
 
 class ChatsScreen extends StatelessWidget {
   const ChatsScreen({super.key});

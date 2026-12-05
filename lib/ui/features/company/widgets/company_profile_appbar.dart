@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/config/company_config.dart';
 
-import 'package:shared_core/shared_core.dart';
 
 class CompanyProfileAppBar extends StatelessWidget
     implements PreferredSizeWidget {

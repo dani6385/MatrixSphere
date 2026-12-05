@@ -1,4 +1,6 @@
-import 'package:shared_models/shared_models.dart';
+import 'package:matrix_sphere/models/chat_message_model.dart';
+import 'package:matrix_sphere/models/chat_target_model.dart';
+import 'package:matrix_sphere/models/chat_thread_summary_model.dart';
 
 class ChatsState {
   final ChatTargetType activeTab;

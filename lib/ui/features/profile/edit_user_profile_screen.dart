@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:shared_core/shared_core.dart';
-import 'package:shared_data/shared_data.dart';
-import 'package:shared_services/shared_services.dart';
-import 'package:shared_utils/shared_utils.dart';
+import 'package:matrix_sphere/config/profile_config.dart';
+import 'package:matrix_sphere/data/repositories/user_profile_repository.dart';
+import 'package:matrix_sphere/services/profile_rtdb_service.dart';
+import 'package:matrix_sphere/utils/tenure_calculator.dart';
 import 'form/edit_profile_form_args.dart';
 
 class EditProfileScreen extends StatefulWidget {

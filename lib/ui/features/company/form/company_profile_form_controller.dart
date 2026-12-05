@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/models/attendance_rule_model.dart';
+import 'package:matrix_sphere/models/company_profile_model.dart';
 
-import 'package:shared_models/shared_models.dart';
 
 class CompanyProfileFormController {
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();

@@ -2,13 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:matrix_sphere/logic/company_profile_logic.dart';
+import 'package:matrix_sphere/services/company_location_service.dart';
+import 'package:matrix_sphere/utils/company_image_helper.dart';
 import 'package:shared_services/shared_services.dart';
-
-import 'package:shared_logics/shared_logics.dart';
 import 'widgets/edit_company_appbar.dart';
 import 'widgets/edit_company_body.dart';
 import 'form/company_profile_form_controller.dart';
-import 'package:shared_utils/shared_utils.dart';
 
 class EditCompanyScreen extends StatefulWidget {
   const EditCompanyScreen({super.key});

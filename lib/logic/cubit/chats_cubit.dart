@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_data/shared_data.dart';
-import 'package:shared_models/shared_models.dart';
-import 'package:shared_services/shared_services.dart';
+import 'package:matrix_sphere/data/repositories/chats_repository.dart';
+import 'package:matrix_sphere/models/chat_message_model.dart';
+import 'package:matrix_sphere/models/chat_target_model.dart';
+import 'package:matrix_sphere/models/chat_thread_summary_model.dart';
+import 'package:matrix_sphere/services/chats_rtdb_service.dart';
 import 'chats_state.dart';
 
 class ChatsCubit extends Cubit<ChatsState> {
