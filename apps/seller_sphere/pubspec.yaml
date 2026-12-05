@@ -35,6 +35,7 @@ dependencies:
     sdk: flutter
   flutter_bloc: any
   go_router: any
+  image_picker: any
   logger: any
   matrix_sphere: ^1.0.0+1
   shared_services: any

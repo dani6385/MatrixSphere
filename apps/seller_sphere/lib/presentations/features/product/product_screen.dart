@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_ui/shared_ui.dart';
+import 'package:shared_services/shared_services.dart';
 import '../../../data/product_rtdb_datasource.dart';
 import '../../../models/product_item_model.dart';
 
@@ -14,19 +18,21 @@ class ProductScreen extends StatefulWidget {
 }
 
 class _ProductScreenState extends State<ProductScreen> {
+  static const int _maxProductImages = 5;
+
   late final ProductRtdbDatasource _datasource;
+  final ImagePicker _imagePicker = ImagePicker();
+  final ImgbbService _imgbbService = ImgbbService();
   final TextEditingController _searchController = TextEditingController();
 
   String _searchQuery = '';
   ProductItemModel? _selectedForEdit;
   String? _activeShopId;
-  //bool _isResolvingShop = true;
 
   @override
   void initState() {
     super.initState();
     _datasource = widget.datasource ?? ProductRtdbDatasource();
-    // 2. Panggil resolver saat layar pertama kali dibuka
     _loadShopId();
   }
 
@@ -75,7 +81,6 @@ class _ProductScreenState extends State<ProductScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      //setState(() => _isResolvingShop = false);
       _showSnack('Gagal memuat shopId: $e');
     }
   }
@@ -208,132 +213,279 @@ class _ProductScreenState extends State<ProductScreen> {
     );
     final formKey = GlobalKey<FormState>();
 
+    final List<String> imageUrls = List<String>.from(
+      existingProduct?.imageUrls.take(_maxProductImages) ?? const [],
+    );
+    bool isUploadingImage = false;
+
+    Future<void> pickAndUploadImages(
+      BuildContext sheetContext,
+      StateSetter setSheetState,
+    ) async {
+      final remaining = _maxProductImages - imageUrls.length;
+      if (remaining <= 0) {
+        _showSnack('Maksimal $_maxProductImages gambar produk.');
+        return;
+      }
+
+      final List<XFile> pickedFiles = await _imagePicker.pickMultiImage(
+        imageQuality: 80,
+      );
+      if (pickedFiles.isEmpty) return;
+
+      final selectedFiles = pickedFiles.take(remaining).toList();
+      if (pickedFiles.length > remaining) {
+        _showSnack(
+          'Hanya $remaining gambar yang ditambahkan (batas maksimal $_maxProductImages gambar).',
+        );
+      }
+
+      setSheetState(() => isUploadingImage = true);
+      try {
+        for (final file in selectedFiles) {
+          final ImgbbUploadResult result =
+              await _imgbbService.uploadFile(File(file.path));
+          final String uploadedUrl = result.displayUrl.isNotEmpty
+              ? result.displayUrl
+              : result.url;
+          if (uploadedUrl.trim().isNotEmpty) {
+            imageUrls.add(uploadedUrl.trim());
+          }
+        }
+      } catch (e) {
+        _showSnack('Gagal mengunggah gambar: $e');
+      } finally {
+        if (sheetContext.mounted) {
+          setSheetState(() => isUploadingImage = false);
+        }
+      }
+    }
+
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 16,
-          ),
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    isEditing ? 'Edit Barang' : 'Tambah Barang Baru',
-                    style: Theme.of(sheetContext).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: codeController,
-                    decoration: const InputDecoration(
-                      labelText: 'Kode QR / SKU',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.qr_code),
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Kode QR / SKU wajib diisi'
-                        : null,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Barang',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.inventory_2_outlined),
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Nama barang wajib diisi'
-                        : null,
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.of(sheetContext).viewInsets.bottom + 16,
+              ),
+              child: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: priceController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Harga (Rp)',
-                            border: OutlineInputBorder(),
-                          ),
-                          validator: (v) {
-                            final p = int.tryParse((v ?? '').trim());
-                            if (p == null || p < 0) return 'Harga tidak valid';
-                            return null;
-                          },
-                        ),
+                      Text(
+                        isEditing ? 'Edit Barang' : 'Tambah Barang Baru',
+                        style: Theme.of(sheetContext).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          controller: stockController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Jumlah / Stok',
-                            border: OutlineInputBorder(),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: codeController,
+                        decoration: const InputDecoration(
+                          labelText: 'Kode QR / SKU',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.qr_code),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Kode QR / SKU wajib diisi'
+                            : null,
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: nameController,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama Barang',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.inventory_2_outlined),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Nama barang wajib diisi'
+                            : null,
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: priceController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Harga (Rp)',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: (v) {
+                                final p = int.tryParse((v ?? '').trim());
+                                if (p == null || p < 0) {
+                                  return 'Harga tidak valid';
+                                }
+                                return null;
+                              },
+                            ),
                           ),
-                          validator: (v) {
-                            final s = int.tryParse((v ?? '').trim());
-                            if (s == null || s < 0) return 'Stok tidak valid';
-                            return null;
-                          },
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextFormField(
+                              controller: stockController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Jumlah / Stok',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: (v) {
+                                final s = int.tryParse((v ?? '').trim());
+                                if (s == null || s < 0) {
+                                  return 'Stok tidak valid';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Foto Produk (${imageUrls.length}/$_maxProductImages)',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          TextButton.icon(
+                            onPressed: isUploadingImage ||
+                                    imageUrls.length >= _maxProductImages
+                                ? null
+                                : () => pickAndUploadImages(
+                                      sheetContext,
+                                      setSheetState,
+                                    ),
+                            icon: const Icon(
+                              Icons.add_photo_alternate_outlined,
+                            ),
+                            label: const Text('Pilih Foto'),
+                          ),
+                        ],
+                      ),
+                      if (isUploadingImage)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: LinearProgressIndicator(),
+                        ),
+                      if (imageUrls.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 84,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: imageUrls.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, idx) {
+                              final url = imageUrls[idx];
+                              return Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(
+                                      url,
+                                      width: 84,
+                                      height: 84,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => Container(
+                                        width: 84,
+                                        height: 84,
+                                        color: Colors.grey.shade300,
+                                        child: const Icon(Icons.broken_image),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 2,
+                                    right: 2,
+                                    child: InkWell(
+                                      onTap: () => setSheetState(
+                                        () => imageUrls.removeAt(idx),
+                                      ),
+                                      child: Container(
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black54,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        padding: const EdgeInsets.all(2),
+                                        child: const Icon(
+                                          Icons.close,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: isUploadingImage
+                            ? null
+                            : () async {
+                                if (!(formKey.currentState?.validate() ??
+                                    false)) {
+                                  return;
+                                }
+
+                                final shopId = _activeShopId;
+                                if (shopId == null || shopId.isEmpty) {
+                                  _showSnack(
+                                    'Shop belum siap. Silakan coba lagi.',
+                                  );
+                                  return;
+                                }
+
+                                final model = ProductItemModel(
+                                  id: existingProduct?.id ?? '',
+                                  shopId: shopId,
+                                  code: codeController.text.trim(),
+                                  name: nameController.text.trim(),
+                                  price: int.parse(priceController.text.trim()),
+                                  stock: int.parse(stockController.text.trim()),
+                                  imageUrls:
+                                      imageUrls.take(_maxProductImages).toList(),
+                                );
+
+                                try {
+                                  if (isEditing) {
+                                    await _datasource.updateProduct(model);
+                                  } else {
+                                    await _datasource.addProduct(model);
+                                  }
+                                  if (sheetContext.mounted) {
+                                    Navigator.pop(sheetContext, true);
+                                  }
+                                } catch (e) {
+                                  _showSnack('Gagal menyimpan barang: $e');
+                                }
+                              },
+                        icon: const Icon(Icons.save_outlined),
+                        label: Text(
+                          isEditing ? 'Simpan Perubahan' : 'Simpan Barang',
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: () async {
-                      if (!(formKey.currentState?.validate() ?? false)) return;
-
-                      final shopId = _activeShopId;
-                      if (shopId == null || shopId.isEmpty) {
-                        _showSnack('Shop belum siap. Silakan coba lagi.');
-                        return;
-                      }
-
-                      final model = ProductItemModel(
-                        id: existingProduct?.id ?? '',
-                        shopId:
-                            shopId, // wajib sesuai shops/{shopId}/ownerUid == auth.uid
-                        code: codeController.text.trim(),
-                        name: nameController.text.trim(),
-                        price: int.parse(priceController.text.trim()),
-                        stock: int.parse(stockController.text.trim()),
-                      );
-
-                      try {
-                        if (isEditing) {
-                          await _datasource.updateProduct(model);
-                        } else {
-                          await _datasource.addProduct(model);
-                        }
-                        if (sheetContext.mounted) {
-                          Navigator.pop(sheetContext, true);
-                        }
-                      } catch (e) {
-                        _showSnack('Gagal menyimpan barang: $e');
-                      }
-                    },
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(
-                      isEditing ? 'Simpan Perubahan' : 'Simpan Barang',
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -467,7 +619,23 @@ class _ProductScreenState extends State<ProductScreen> {
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final item = filtered[index];
+                          final leadingThumb = item.imageUrls.isNotEmpty
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.network(
+                                    item.imageUrls.first,
+                                    width: 44,
+                                    height: 44,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const Icon(
+                                      Icons.inventory_2_outlined,
+                                    ),
+                                  ),
+                                )
+                              : const Icon(Icons.inventory_2_outlined);
+
                           return ListTile(
+                            leading: leadingThumb,
                             title: Text(
                               item.name,
                               style: const TextStyle(
