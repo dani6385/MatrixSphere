@@ -5,7 +5,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-import '../models/attendance_paths.dart';
+import '../../../../models/attendance_paths.dart';
 
 /// Admin pedagang dapat mengisi Jam Mulai & Jam Selesai lewat `TextField`
 /// agar pekerja di bawah pedagang tersebut mengikuti jam kerja tokonya.

@@ -33,6 +33,7 @@ dependencies:
   firebase_database: any
   flutter:
     sdk: flutter
+  flutter_bloc: any
   go_router: any
   logger: any
   matrix_sphere: ^1.0.0+1
