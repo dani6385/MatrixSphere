@@ -1,6 +1,7 @@
 // lib/presentations/screens/transaction_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../../data/transaction_rtdb_datasource.dart';
 import '../../../logic/cubit/transaction_cubit.dart';
 import '../../../logic/cubit/transaction_state.dart';
@@ -35,10 +36,7 @@ class _TransactionView extends StatefulWidget {
   final String sellerId;
   final VoidCallback? onOpenSettings;
 
-  const _TransactionView({
-    required this.sellerId,
-    this.onOpenSettings,
-  });
+  const _TransactionView({required this.sellerId, this.onOpenSettings});
 
   @override
   State<_TransactionView> createState() => _TransactionViewState();
@@ -71,65 +69,13 @@ class _TransactionViewState extends State<_TransactionView>
   }
 
   Future<void> _openScanDialog(TransactionState state) async {
-    final scanController = TextEditingController();
-    final scannedCode = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Scan Barcode / SKU Produk'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Masukkan/scan kode SKU produk:',
-                style: TextStyle(fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: scanController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Kode SKU / Barcode',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.qr_code_scanner),
-                ),
-                onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
-              ),
-              if (state.catalog.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: state.catalog.take(2).map((p) {
-                    return ActionChip(
-                      label: Text('Simulasi ${p.sku}'),
-                      onPressed: () => Navigator.pop(dialogContext, p.sku),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
-            ),
-            FilledButton.icon(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, scanController.text.trim()),
-              icon: const Icon(Icons.check),
-              label: const Text('Proses'),
-            ),
-          ],
-        );
-      },
-    );
+  final scannedCode = await Navigator.of(context).push<String>(
+    MaterialPageRoute(builder: (_) => const BarcodeScanPage()),
+  );
 
-    if (!mounted || scannedCode == null || scannedCode.isEmpty) return;
-    context.read<TransactionCubit>().addProductByScanCode(scannedCode);
-  }
+  if (!mounted || scannedCode == null || scannedCode.isEmpty) return;
+  context.read<TransactionCubit>().addProductByScanCode(scannedCode);
+}
 
   String _formatCurrency(int amount) {
     final str = amount.toString();
@@ -238,7 +184,12 @@ class _TransactionViewState extends State<_TransactionView>
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            6,
+            16,
+            MediaQuery.of(context).padding.bottom + 76,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -281,7 +232,10 @@ class _TransactionViewState extends State<_TransactionView>
           child: products.isEmpty
               ? const Center(child: Text('Produk tidak ditemukan.'))
               : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   itemCount: products.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
@@ -324,8 +278,8 @@ class _TransactionViewState extends State<_TransactionView>
                   child: Text(
                     'Item Transaksi (${cartItems.length})',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 Expanded(
@@ -354,13 +308,17 @@ class _TransactionViewState extends State<_TransactionView>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      icon: const Icon(Icons.remove_circle_outline),
+                                      icon: const Icon(
+                                        Icons.remove_circle_outline,
+                                      ),
                                       onPressed: () =>
                                           cubit.updateQty(entry.product.id, -1),
                                     ),
                                     Text('${entry.qty}'),
                                     IconButton(
-                                      icon: const Icon(Icons.add_circle_outline),
+                                      icon: const Icon(
+                                        Icons.add_circle_outline,
+                                      ),
                                       onPressed: () =>
                                           cubit.updateQty(entry.product.id, 1),
                                     ),
@@ -372,35 +330,46 @@ class _TransactionViewState extends State<_TransactionView>
                         ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    6,
+                    16,
+                    MediaQuery.of(context).padding.bottom + 76,
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Total Transaksi', style: TextStyle(fontSize: 12)),
+                          const Text(
+                            'Total Transaksi',
+                            style: TextStyle(fontSize: 12),
+                          ),
                           Text(
                             'Rp ${_formatCurrency(state.totalCartAmount)}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
                       FilledButton.icon(
-                        onPressed:
-                            state.isSubmitting ? null : cubit.submitTransaction,
+                        onPressed: state.isSubmitting
+                            ? null
+                            : cubit.submitTransaction,
                         icon: state.isSubmitting
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.check_circle_outline),
                         label: Text(
-                          state.isSubmitting ? 'Menyimpan...' : 'Simpan Transaksi',
+                          state.isSubmitting
+                              ? 'Menyimpan...'
+                              : 'Simpan Transaksi',
                         ),
                       ),
                     ],

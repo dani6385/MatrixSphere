@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../../data/product_rtdb_datasource.dart';
 import '../../../models/product_item_model.dart';
 
@@ -66,78 +67,18 @@ class _ProductScreenState extends State<ProductScreen> {
   /// Alur Scan QR:
   /// - Jika belum ada -> buka form tambah barang dengan kode QR terisi
   /// - Jika sudah ada -> panggil barang ke mode edit & buka input penambahan jumlah
-  Future<void> _onScanQrPressed(List<ProductItemModel> currentProducts) async {
-    final qrController = TextEditingController();
-    final scannedCode = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Scan QR / Barcode Barang'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Scan QR barang atau masukkan kode QR/SKU:',
-                style: TextStyle(fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: qrController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Kode QR / SKU',
-                  hintText: 'Contoh: QR-PRD-001',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.qr_code_2),
-                ),
-                onSubmitted: (val) => Navigator.pop(dialogContext, val.trim()),
-              ),
-              if (currentProducts.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                const Text(
-                  'Uji cepat barang yang sudah ada:',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: currentProducts.take(2).map((p) {
-                    return ActionChip(
-                      label: Text('Ada: ${p.code}'),
-                      onPressed: () => Navigator.pop(dialogContext, p.code),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
-            ),
-            FilledButton.icon(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, qrController.text.trim()),
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('Proses QR'),
-            ),
-          ],
-        );
-      },
+  Future<void> _onScanBarcodePressed(List<ProductItemModel> currentProducts) async {
+    final scannedCode = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const BarcodeScanPage()),
     );
 
-    if (!mounted || scannedCode == null || scannedCode.isEmpty) return;
+    if (!mounted || scannedCode == null || scannedCode.trim().isEmpty) return;
 
     final existing = _findByCode(currentProducts, scannedCode);
     if (existing == null) {
-      // Barang belum ada -> buka form tambah barang dengan kode QR terisi
       _showSnack('Kode "$scannedCode" belum terdaftar. Silakan tambah barang.');
-      await _openAddOrEditSheet(initialCode: scannedCode);
+      await _openAddOrEditSheet(initialCode: scannedCode.trim());
     } else {
-      // Barang sudah ada -> panggil barang lalu buka input jumlah stok masuk
       setState(() => _selectedForEdit = existing);
       await _openAddQuantityDialog(existing);
     }
@@ -387,6 +328,8 @@ class _ProductScreenState extends State<ProductScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomSafePadding = MediaQuery.of(context).padding.bottom + 88;
+
     return StreamBuilder<List<ProductItemModel>>(
       stream: _datasource.watchProducts(widget.sellerId),
       builder: (context, snapshot) {
@@ -405,7 +348,7 @@ class _ProductScreenState extends State<ProductScreen> {
             actions: [
               IconButton(
                 tooltip: 'Scan QR',
-                onPressed: () => _onScanQrPressed(allProducts),
+                onPressed: () => _onScanBarcodePressed(allProducts),
                 icon: const Icon(Icons.qr_code_scanner),
               ),
             ],
@@ -448,7 +391,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     SizedBox(
                       height: 48,
                       child: FilledButton.tonalIcon(
-                        onPressed: () => _onScanQrPressed(allProducts),
+                        onPressed: () => _onScanBarcodePressed(allProducts),
                         icon: const Icon(Icons.qr_code_scanner),
                         label: const Text('Scan QR'),
                       ),
@@ -486,7 +429,12 @@ class _ProductScreenState extends State<ProductScreen> {
                             ),
                           )
                         : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+                            padding: EdgeInsets.fromLTRB(
+                                16,
+                                4,
+                                16,
+                                bottomSafePadding,
+                              ),
                             itemCount: filtered.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),
