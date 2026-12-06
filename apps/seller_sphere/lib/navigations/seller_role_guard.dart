@@ -7,11 +7,9 @@ class SellerRoleGuard {
   final RtdbService _rtdbService;
   final FirebaseAuth _auth;
 
-  SellerRoleGuard({
-    RtdbService? rtdbService,
-    FirebaseAuth? auth,
-  })  : _rtdbService = rtdbService ?? RtdbService(),
-        _auth = auth ?? FirebaseAuth.instance;
+  SellerRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
+    : _rtdbService = rtdbService ?? RtdbService(),
+      _auth = auth ?? FirebaseAuth.instance;
 
   /// Mengembalikan `true` jika diizinkan masuk ke Seller Sphere,
   /// atau `false` jika ditolak (otomatis signOut).
@@ -24,9 +22,9 @@ class SellerRoleGuard {
 
     final uid = user.uid;
 
-    // 1. Cek apakah UID berada di node member/shop/$uid
-    final shopMemberMap = await _rtdbService.getMap('member/shop/$uid');
-    if (shopMemberMap != null) {
+    // 1. Cek apakah UID terdaftar sebagai akun Shop di `shop_sphere/$uid`
+    final shopProfile = await _rtdbService.getMap('shop_sphere/$uid');
+    if (shopProfile != null) {
       await _auth.signOut();
       onRejected?.call(
         messageOnReject ??
@@ -39,8 +37,15 @@ class SellerRoleGuard {
     final sellerProfile = await _rtdbService.getMap('seller_sphere/$uid');
     if (sellerProfile == null) {
       await _auth.signOut();
+      onRejected?.call('Akun ini belum terdaftar sebagai Seller.');
+      return false;
+    }
+    // 3. Pastikan `shopId` pada profil seller terisi (sesuai validasi `shopId` di rule_rtdb.json)
+    final shopId = sellerProfile['shopId']?.toString().trim() ?? '';
+    if (shopId.isEmpty) {
+      await _auth.signOut();
       onRejected?.call(
-        'Akun ini belum terdaftar sebagai Seller.',
+        messageOnReject ?? 'Profil Seller belum memiliki shopId yang valid.',
       );
       return false;
     }
