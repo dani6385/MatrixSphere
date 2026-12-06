@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/presentations/auth/reset/reset_password_screen.dart';
+
 import 'app_extractor.dart';
 
 List<RouteBase> authRoutes({
@@ -13,7 +14,12 @@ List<RouteBase> authRoutes({
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => LoginScreen(),
+      builder: (context, state) => LoginScreen(
+        onLoginSuccess: () {
+          if (!context.mounted) return;
+          context.go('/home');
+        },
+      ),
     ),
     /*
     // Halaman pilihan metode masuk (opsional)
