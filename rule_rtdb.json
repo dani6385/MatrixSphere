@@ -6,24 +6,6 @@
       ".read": "auth != null",
       ".write": "auth != null"
     },
-    "seller_sphere": {
-      "$uid": {
-        ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid",
-        "shopId": {
-          ".validate": "newData.isString() && newData.val().length > 0"
-        },
-        "$other": {
-          ".validate": "true"
-        }
-      }
-    },
-    "shop_sphere": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
-      }
-    },
     "members": {
       ".read": "auth != null",
       ".write": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || auth.token.admin === true || auth.token.isAdmin === true)",
@@ -34,17 +16,24 @@
         }
       },
       "seller_sphere": {
-        ".read": "auth != null",
         "$uid": {
-          ".read": "auth != null",
-          ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)"
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid",
+          "shopId": {
+            ".validate": "newData.isString() && newData.val().length > 0"
+          },
+          "$other": {
+            ".validate": "true"
+          }
         }
       },
       "shop_sphere": {
-        ".read": "auth != null",
-        "$uid": {
-          ".read": "auth != null",
-          ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)"
+        "$key": {
+          ".read": "auth != null && (auth.uid == $key || data.child('sellerUid').val() == auth.uid || data.child('uid').val() == auth.uid)",
+          ".write": "auth != null && (auth.uid == $key || data.child('sellerUid').val() == auth.uid || data.child('uid').val() == auth.uid || newData.child('sellerUid').val() == auth.uid || newData.child('uid').val() == auth.uid)",
+          "$other": {
+            ".validate": "true"
+          }
         }
       },
       "admin_mikrotik": {

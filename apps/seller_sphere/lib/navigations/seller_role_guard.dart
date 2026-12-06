@@ -22,30 +22,48 @@ class SellerRoleGuard {
 
     final uid = user.uid;
 
-    // 1. Cek apakah UID terdaftar sebagai akun Shop di `shop_sphere/$uid`
-    final shopProfile = await _rtdbService.getMap('shop_sphere/$uid');
-    if (shopProfile != null) {
+    // 1. Ambil profil penjual langsung dari `seller_sphere/$uid`
+    final sellerProfile = await _rtdbService.getMap('seller_sphere/$uid');
+
+    if (sellerProfile == null) {
       await _auth.signOut();
       onRejected?.call(
-        messageOnReject ??
-            'Akun ini terdaftar sebagai Shop dan tidak memiliki akses ke Seller Sphere.',
+        messageOnReject ?? 'Akun ini belum terdaftar sebagai Seller.',
       );
       return false;
     }
 
-    // 2. Opsional: pastikan UID memang terdaftar sebagai seller di seller_sphere/$uid
-    final sellerProfile = await _rtdbService.getMap('seller_sphere/$uid');
-    if (sellerProfile == null) {
+    // 2. Pastikan UID pada data valid
+    final profileUid = (sellerProfile['uid'] ?? uid).toString().trim();
+    if (profileUid.isEmpty) {
       await _auth.signOut();
-      onRejected?.call('Akun ini belum terdaftar sebagai Seller.');
+      onRejected?.call(messageOnReject ?? 'UID penjual tidak valid.');
       return false;
     }
-    // 3. Pastikan `shopId` pada profil seller terisi (sesuai validasi `shopId` di rule_rtdb.json)
-    final shopId = sellerProfile['shopId']?.toString().trim() ?? '';
-    if (shopId.isEmpty) {
+
+    // 3. Pastikan `shopUid` (atau `shopId`) tersedia
+    final shopUid =
+        (sellerProfile['shopUid'] ?? sellerProfile['shopId'])
+            ?.toString()
+            .trim() ??
+        '';
+    if (shopUid.isEmpty) {
+      await _auth.signOut();
+      onRejected?.call(messageOnReject ?? 'Shop UID belum terisi pada Seller.');
+      return false;
+    }
+
+    // 4. Pastikan sudah diverifikasi oleh Matrix Sphere
+    final isVerifiedBool = sellerProfile['isVerifiedByMatrix'] == true;
+    final status =
+        sellerProfile['verificationStatus']?.toString().trim().toLowerCase() ??
+        '';
+    final isVerifiedByMatrix = isVerifiedBool || status == 'verified';
+
+    if (!isVerifiedByMatrix) {
       await _auth.signOut();
       onRejected?.call(
-        messageOnReject ?? 'Profil Seller belum memiliki shopId yang valid.',
+        messageOnReject ?? 'Akun Seller belum diverifikasi oleh Matrix Sphere.',
       );
       return false;
     }
