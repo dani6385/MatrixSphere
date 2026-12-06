@@ -7,11 +7,9 @@ class MatrixRoleGuard {
   final RtdbService _rtdbService;
   final FirebaseAuth _auth;
 
-  MatrixRoleGuard({
-    RtdbService? rtdbService,
-    FirebaseAuth? auth,
-  })  : _rtdbService = rtdbService ?? RtdbService(),
-        _auth = auth ?? FirebaseAuth.instance;
+  MatrixRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
+    : _rtdbService = rtdbService ?? RtdbService(),
+      _auth = auth ?? FirebaseAuth.instance;
 
   /// Mengembalikan `true` jika diizinkan masuk ke Seller Sphere,
   /// atau `false` jika ditolak (otomatis signOut).
@@ -23,24 +21,38 @@ class MatrixRoleGuard {
     if (user == null) return false;
 
     final uid = user.uid;
-
-    // 1. Cek apakah UID berada di node member/shop/$uid
-    final shopMemberMap = await _rtdbService.getMap('member/shop/$uid');
-    if (shopMemberMap != null) {
+    // 1. Cek profil anggota di matrix_members/$uid (sesuai rule_rtdb.json)
+    final memberProfile = await _rtdbService.getMap('matrix_members/$uid');
+    if (memberProfile == null) {
       await _auth.signOut();
       onRejected?.call(
         messageOnReject ??
-            'Akun ini terdaftar sebagai Shop dan tidak memiliki akses ke Seller Sphere.',
+            'Akun ini tidak terdaftar sebagai anggota Matrix Sphere.',
       );
       return false;
     }
+    // 2. Pastikan role anggota Matrix valid
+    final role = memberProfile['role']?.toString().trim() ?? '';
+    if (role.isEmpty) {
+      await _auth.signOut();
+      onRejected?.call(messageOnReject ?? 'Role anggota Matrix belum diatur.');
+      return false;
+    }
+    // 3. Wajib memiliki UID Shop (cek field di profil matrix_members/$uid atau node shop_sphere/$uid)
+    final shopUidFromMember =
+        (memberProfile['shopUid'] ?? memberProfile['shopId'])
+            ?.toString()
+            .trim() ??
+        '';
 
-    // 2. Opsional: pastikan UID memang terdaftar sebagai seller di seller_sphere/$uid
-    final sellerProfile = await _rtdbService.getMap('seller_sphere/$uid');
-    if (sellerProfile == null) {
+    final shopProfile = await _rtdbService.getMap('shop_sphere/$uid');
+    final hasValidShopUid = shopUidFromMember.isNotEmpty || shopProfile != null;
+
+    if (!hasValidShopUid) {
       await _auth.signOut();
       onRejected?.call(
-        'Akun ini belum terdaftar sebagai Seller.',
+        messageOnReject ??
+            'Karyawan Matrix wajib memiliki UID Shop yang aktif untuk masuk.',
       );
       return false;
     }
