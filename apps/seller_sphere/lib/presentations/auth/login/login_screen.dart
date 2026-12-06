@@ -1,19 +1,20 @@
+// lib/presentation/auth/login/login_screen.dart
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/presentations/auth/login/login_appbar.dart';
-import 'package:matrix_sphere/presentations/auth/login/login_body.dart';
+import 'login_body.dart';
 import 'package:matrix_sphere/presentations/auth/login/login_logic.dart';
 
 /// Kerangka layar utama Login yang menggabungkan `LoginAppBar`, `LoginBody`,
 /// dan `LoginLogic`.
 class LoginScreen extends StatefulWidget {
   /// `true` untuk Matrix Sphere (hanya login), `false` untuk anak aplikasi.
-  final bool isMatrixSphere;
+  final bool isSellerSphere;
   final bool enableShopRegistration;
   final bool showAppBar;
 
   const LoginScreen({
     super.key,
-    this.isMatrixSphere = true,
+    this.isSellerSphere = true,
     this.enableShopRegistration = true,
     this.showAppBar = false,
   });
@@ -46,7 +47,8 @@ class _LoginScreenState extends State<LoginScreen> with LoginLogic<LoginScreen> 
         isPasswordObscured: isPasswordObscured,
         isLoading: isLoading,
         rememberMe: rememberMe,
-        isMatrixSphere: widget.isMatrixSphere,
+        //isSellerSphere: widget.isSellerSphere,
+        isSellerSphere: widget.isSellerSphere,
         enableShopRegistration: widget.enableShopRegistration,
         onTogglePasswordVisibility: togglePasswordVisibility,
         onRememberMeChanged: updateRememberMe,
