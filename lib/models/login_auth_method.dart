@@ -1,0 +1,1 @@
+enum LoginAuthMethod { credentials, google, facebook, instagram, whatsapp }

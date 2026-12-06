@@ -1,0 +1,27 @@
+lib/
+├── config/
+│   └── login_config.dart
+├── core/
+│   └── login_constants/
+├── data/
+│   └── repositories/
+│       └── login_repository.dart
+├── logic/
+│   └── controller/
+│       └── login_controller.dart
+├── models/
+│   └── login_auth_method.dart
+├── services/
+│   └── login_auth_service.dart
+├── ui/
+│   └── login_styles.dart
+└── presentations/
+    └── auth/
+        └── login/
+            ├── login_appbar.dart
+            ├── login_body.dart
+            └── login_screen.dart
+├── utils/
+│   └── login_validators.dart
+├── widgets/
+│   └── provider_badge.dart

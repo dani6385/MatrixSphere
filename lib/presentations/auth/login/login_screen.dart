@@ -1,59 +1,90 @@
-// lib/presentation/auth/login/login_screen.dart
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/logic/controllers/login_controller.dart';
 
 import 'login_appbar.dart';
 import 'login_body.dart';
-import 'login_logic.dart';
 
-/// Kerangka layar utama Login yang menggabungkan `LoginAppBar`, `LoginBody`,
-/// dan `LoginLogic`.
 class LoginScreen extends StatefulWidget {
-  /// `true` untuk Matrix Sphere (hanya login), `false` untuk anak aplikasi.
-  final bool isMatrixSphere;
-  final bool enableShopRegistration;
-  final bool showAppBar;
+  final VoidCallback onLoginSuccess;
+  final Future<User?> Function(String identifier, String password)?
+      onEmailPasswordLogin;
+  final Future<User?> Function()? onGoogleLogin;
+  final Future<User?> Function()? onFacebookLogin;
+  final Future<User?> Function()? onInstagramLogin;
+  final Future<User?> Function()? onWhatsAppLogin;
+  final LoginController? controller;
 
   const LoginScreen({
     super.key,
-    this.isMatrixSphere = true,
-    this.enableShopRegistration = true,
-    this.showAppBar = false,
+    required this.onLoginSuccess,
+    this.onEmailPasswordLogin,
+    this.onGoogleLogin,
+    this.onFacebookLogin,
+    this.onInstagramLogin,
+    this.onWhatsAppLogin,
+    this.controller,
   });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with LoginLogic<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> {
+  late final LoginController _controller;
+  late final bool _ownsController;
+
   @override
   void initState() {
     super.initState();
-    loadSavedCredentials();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? LoginController();
+    _controller.init();
   }
 
   @override
   void dispose() {
-    disposeLoginControllers();
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: widget.showAppBar ? const LoginAppBar() : null,
-      body: LoginBody(
-        formKey: formKey,
-        emailController: emailController,
-        passwordController: passwordController,
-        isPasswordObscured: isPasswordObscured,
-        isLoading: isLoading,
-        rememberMe: rememberMe,
-        isMatrixSphere: widget.isMatrixSphere,
-        enableShopRegistration: widget.enableShopRegistration,
-        onTogglePasswordVisibility: togglePasswordVisibility,
-        onRememberMeChanged: updateRememberMe,
-        onSubmitLogin: submitLogin,
-      ),
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: const LoginAppBar(),
+          body: LoginBody(
+            controller: _controller,
+            onSubmitEmailPassword: () => _controller.submitEmailPassword(
+              onSuccess: widget.onLoginSuccess,
+              onError: _showError,
+              customHandler: widget.onEmailPasswordLogin,
+            ),
+            onSubmitGoogle: () => _controller.submitGoogle(
+              onSuccess: widget.onLoginSuccess,
+              onError: _showError,
+              customHandler: widget.onGoogleLogin,
+            ),
+          ),
+        );
+      },
     );
   }
 }

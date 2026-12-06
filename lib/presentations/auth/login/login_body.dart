@@ -1,163 +1,179 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/config/login_config.dart';
+import 'package:matrix_sphere/core/constants/login_constants.dart';
+import 'package:matrix_sphere/logic/controllers/login_controller.dart';
+import 'package:matrix_sphere/models/login_auth_method.dart';
+import 'package:matrix_sphere/ui/login_styles.dart';
+import 'package:matrix_sphere/utils/login_validators.dart';
+import 'package:matrix_sphere/widgets/provider_badge.dart';
+import 'package:shared_services/shared_services.dart';
 
-import '../../../../navigations/app_navigation.dart';
-import 'login_form_widgets.dart';
-
-/// Kerangka body halaman login.
-/// Menerima controller dan callback dari `LoginScreen` agar fokus pada layout UI.
 class LoginBody extends StatelessWidget {
-  final GlobalKey<FormState> formKey;
-  final TextEditingController emailController;
-  final TextEditingController passwordController;
-  final bool isPasswordObscured;
-  final bool isLoading;
-  final bool rememberMe;
-  final bool isMatrixSphere;
-  final bool enableShopRegistration;
-  final VoidCallback onTogglePasswordVisibility;
-  final ValueChanged<bool?> onRememberMeChanged;
-  final VoidCallback onSubmitLogin;
+  final LoginController controller;
+  final VoidCallback onSubmitEmailPassword;
+  final VoidCallback onSubmitGoogle;
 
   const LoginBody({
     super.key,
-    required this.formKey,
-    required this.emailController,
-    required this.passwordController,
-    required this.isPasswordObscured,
-    required this.isLoading,
-    required this.rememberMe,
-    required this.isMatrixSphere,
-    required this.enableShopRegistration,
-    required this.onTogglePasswordVisibility,
-    required this.onRememberMeChanged,
-    required this.onSubmitLogin,
+    required this.controller,
+    required this.onSubmitEmailPassword,
+    required this.onSubmitGoogle,
   });
 
   @override
   Widget build(BuildContext context) {
-    final bool isChildApp = !isMatrixSphere;
+    final theme = Theme.of(context);
+    final isBusy = controller.isBusy;
+    final savedHint = controller.savedEmailHint;
 
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: LoginConfig.maxFormWidth),
             child: Form(
-              key: formKey,
+              key: controller.formKey,
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Header Login
-                  const LoginHeader(),
-                  const SizedBox(height: 32),
-
-                  // 2. Input Email & Password (dengan toggle lihat/sembunyi password)
-                  LoginInputFields(
-                    emailController: emailController,
-                    passwordController: passwordController,
-                    isPasswordObscured: isPasswordObscured,
-                    onTogglePasswordVisibility: onTogglePasswordVisibility,
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 3. Checkbox "Ingat Saya" + tautan "Lupa Password" (khusus anak aplikasi)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Checkbox(
-                            value: rememberMe,
-                            onChanged: isLoading ? null : onRememberMeChanged,
-                          ),
-                          const Text('Ingat Saya'),
-                        ],
-                      ),
-                      if (isChildApp)
-                        TextButton(
-                          onPressed: isLoading
-                              ? null
-                              : () => AppNavigation.openForgotPassword(context),
-                          child: const Text('Lupa Password?'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 4. Tombol Utama "Masuk"
-                  ElevatedButton(
-                    onPressed: isLoading ? null : onSubmitLogin,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                  Container(
+                    width: 78,
+                    height: 78,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
                     ),
-                    child: isLoading
-                        ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : const Text(
-                            'Masuk',
-                            style: TextStyle(fontSize: 16),
-                          ),
+                    child: Icon(
+                      Icons.lock_person_rounded,
+                      size: 40,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
-
-                  // 5. Opsi khusus Anak Aplikasi (tidak muncul pada Matrix Sphere)
-                  if (isChildApp) ...[
-                    const SizedBox(height: 12),
-
-                    // Metode Login
-                    OutlinedButton.icon(
-                      onPressed: isLoading
-                          ? null
-                          : () => AppNavigation.goToLoginOption(context),
-                      icon: const Icon(Icons.login_outlined),
-                      label: const Text('Metode Login Lainnya'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                  const SizedBox(height: 20),
+                  Text(
+                    LoginConstants.title,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    LoginConstants.subtitle,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  if (savedHint != null && savedHint.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Colors.blue.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Text(
+                        '${LoginConstants.savedSessionPrefix}$savedHint',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.blue.shade800,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
+                  ],
+                  const SizedBox(height: 24),
+                  TextFormField(
+                    controller: controller.identifierController,
+                    enabled: !isBusy,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    decoration: LoginStyles.inputDecoration(
+                      label: LoginConstants.emailLabel,
+                      hint: LoginConstants.emailHint,
+                      prefixIcon: Icons.email_outlined,
+                    ),
+                    validator: LoginValidators.validateEmail,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: controller.passwordController,
+                    enabled: !isBusy,
+                    obscureText: controller.obscurePassword,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => onSubmitEmailPassword(),
+                    decoration: LoginStyles.inputDecoration(
+                      label: LoginConstants.passwordLabel,
+                      hint: LoginConstants.passwordHint,
+                      prefixIcon: Icons.key_outlined,
+                      suffixIcon: IconButton(
+                        onPressed: controller.togglePasswordVisibility,
+                        icon: Icon(
+                          controller.obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                    ),
+                    validator: (value) => LoginValidators.validatePassword(
+                      value,
+                      minLength: LoginConfig.minPasswordLength,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  AwakenButton(
+                    label: LoginConstants.submitLabel,
+                    isLoading:
+                        controller.activeMethod == LoginAuthMethod.credentials,
+                    onPressed: isBusy ? null : onSubmitEmailPassword,
+                    icon: const Icon(
+                      Icons.login_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (LoginConfig.enableGoogleLogin) ...[
                     const SizedBox(height: 24),
-                    const Divider(),
-                    const SizedBox(height: 12),
-
-                    const Text(
-                      'Belum punya akun?',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey),
+                    Row(
+                      children: [
+                        Expanded(child: Divider(color: Colors.grey.shade400)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            LoginConstants.dividerLabel,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade600,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: Divider(color: Colors.grey.shade400)),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-
-                    // User Register
-                    TextButton.icon(
-                      onPressed: isLoading
-                          ? null
-                          : () => AppNavigation.openUserRegistration(context),
-                      icon: const Icon(Icons.person_add_alt_1_outlined),
-                      label: const Text('Daftar Pengguna Baru'),
-                    ),
-
-                    // Shop Register
-                    if (enableShopRegistration)
-                      TextButton.icon(
-                        onPressed: isLoading
-                            ? null
-                            : () => AppNavigation.openShopRegistration(context),
-                        icon: const Icon(Icons.storefront_outlined),
-                        label: const Text('Daftar Toko'),
+                    const SizedBox(height: 18),
+                    AwakenButton(
+                      label: LoginConstants.googleLabel,
+                      isLoading:
+                          controller.activeMethod == LoginAuthMethod.google,
+                      onPressed: isBusy ? null : onSubmitGoogle,
+                      primaryColor: LoginStyles.googlePrimaryColor,
+                      glowColor: LoginStyles.googleGlowColor,
+                      icon: const ProviderBadge(
+                        text: 'G',
+                        backgroundColor: Colors.white,
+                        textColor: LoginStyles.googlePrimaryColor,
                       ),
+                    ),
                   ],
                 ],
               ),

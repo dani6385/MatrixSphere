@@ -1,35 +1,27 @@
 import 'package:flutter/material.dart';
 
-/// Kerangka AppBar opsional untuk halaman login.
-/// Mengimplementasikan `PreferredSizeWidget` agar bisa dipasang pada `Scaffold.appBar`.
 class LoginAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
-  final bool showBackButton;
-  final VoidCallback? onBackPressed;
+  final List<Widget>? actions;
 
   const LoginAppBar({
     super.key,
     this.title = '',
-    this.showBackButton = false,
-    this.onBackPressed,
+    this.actions,
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize =>
+      title.isEmpty ? Size.zero : const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
+    if (title.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return AppBar(
-      elevation: 0,
-      backgroundColor: Colors.transparent,
-      automaticallyImplyLeading: showBackButton,
-      leading: showBackButton
-          ? IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: onBackPressed ?? () => Navigator.of(context).maybePop(),
-            )
-          : null,
-      title: title.isNotEmpty ? Text(title) : null,
+      title: Text(title),
+      actions: actions,
     );
   }
 }
