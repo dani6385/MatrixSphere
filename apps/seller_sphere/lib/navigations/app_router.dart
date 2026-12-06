@@ -122,12 +122,12 @@ final GoRouter appRouter = GoRouter(
     );
 
     // Jika belum login dan mencoba membuka halaman selain login -> arahkan ke login
-    if (!allowed) {
-      return isLoggingIn ? null : AppRoutes.login;
+    if (!allowed && !isLoggingIn) {
+      return AppRoutes.login;
     }
 
     // Jika sudah login tapi masih berada di halaman login -> arahkan ke home
-    if (isLoggingIn) {
+    if (isLoggingIn && isLoggingIn) {
       return AppRoutes.home;
     }
 
