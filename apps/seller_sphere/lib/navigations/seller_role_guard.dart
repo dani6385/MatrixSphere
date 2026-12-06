@@ -22,8 +22,10 @@ class SellerRoleGuard {
 
     final uid = user.uid;
 
-    // 1. Ambil profil penjual langsung dari `seller_sphere/$uid`
-    final sellerProfile = await _rtdbService.getMap('seller_sphere/$uid');
+    // 1. Ambil profil penjual dari `members/seller_sphere/$uid`
+    final sellerProfile = await _rtdbService.getMap(
+      'members/seller_sphere/$uid',
+    );
 
     if (sellerProfile == null) {
       await _auth.signOut();
@@ -33,15 +35,21 @@ class SellerRoleGuard {
       return false;
     }
 
-    // 2. Pastikan UID pada data valid
+    // 2. Pastikan UID pada data valid dan sesuai dengan user yang login
     final profileUid = (sellerProfile['uid'] ?? uid).toString().trim();
     if (profileUid.isEmpty) {
       await _auth.signOut();
       onRejected?.call(messageOnReject ?? 'UID penjual tidak valid.');
       return false;
     }
-
-    // 3. Pastikan `shopUid` (atau `shopId`) tersedia
+    // 3. Pastikan akun seller aktif
+    final isActive = sellerProfile['isActive'] == true;
+    if (!isActive) {
+      await _auth.signOut();
+      onRejected?.call(messageOnReject ?? 'Akun Seller sedang tidak aktif.');
+      return false;
+    }
+    // 4. Pastikan `shopUid` (atau `shopId`) tersedia
     final shopUid =
         (sellerProfile['shopUid'] ?? sellerProfile['shopId'])
             ?.toString()
@@ -53,7 +61,7 @@ class SellerRoleGuard {
       return false;
     }
 
-    // 4. Pastikan sudah diverifikasi oleh Matrix Sphere
+    // 5. Pastikan sudah diverifikasi oleh Matrix Sphere
     final isVerifiedBool = sellerProfile['isVerifiedByMatrix'] == true;
     final status =
         sellerProfile['verificationStatus']?.toString().trim().toLowerCase() ??
@@ -64,6 +72,27 @@ class SellerRoleGuard {
       await _auth.signOut();
       onRejected?.call(
         messageOnReject ?? 'Akun Seller belum diverifikasi oleh Matrix Sphere.',
+      );
+      return false;
+    }
+    // 6. Pastikan data toko di `members/shop_sphere/$shopUid` ada dan aktif
+    final shopProfile = await _rtdbService.getMap(
+      'members/shop_sphere/$shopUid',
+    );
+    if (shopProfile == null) {
+      await _auth.signOut();
+      onRejected?.call(
+        messageOnReject ?? 'Data toko tidak ditemukan pada sistem.',
+      );
+      return false;
+    }
+
+    final shopActive = shopProfile['isActive'] == true;
+    final shopSellerUid = shopProfile['sellerUid']?.toString().trim() ?? '';
+    if (!shopActive || (shopSellerUid.isNotEmpty && shopSellerUid != uid)) {
+      await _auth.signOut();
+      onRejected?.call(
+        messageOnReject ?? 'Toko tidak aktif atau tidak sesuai dengan Seller.',
       );
       return false;
     }
