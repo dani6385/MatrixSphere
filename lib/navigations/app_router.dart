@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
+import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 import 'app_branches.dart';
 import 'app_navigator.dart';
@@ -20,18 +21,83 @@ final Logger logger = Logger();
 /// seperti ShopProfileScreen melalui `parentNavigatorKey: rootNavigatorKey`.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+class _MatrixAccessNotifier extends ChangeNotifier {
+  final MatrixRoleGuard _guard;
+
+  String? _checkedUid;
+  bool? _isAllowed;
+  bool _isChecking = false;
+  String? _rejectMessage;
+
+  _MatrixAccessNotifier({MatrixRoleGuard? guard})
+    : _guard = guard ?? MatrixRoleGuard();
+
+  bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
+  String? get rejectMessage => _rejectMessage;
+
+  void reset() {
+    final hadState = _checkedUid != null || _isAllowed != null || _isChecking;
+    _checkedUid = null;
+    _isAllowed = null;
+    _isChecking = false;
+    if (hadState) notifyListeners();
+  }
+
+  Future<void> verify(String uid) async {
+    if (_isChecking && _checkedUid == uid) return;
+    _isChecking = true;
+    _checkedUid = uid;
+    _rejectMessage = null;
+
+    try {
+      final allowed = await _guard.verifyMatrixAccess(
+        onRejected: (msg) {
+          _rejectMessage = msg;
+          logger.w('Akses Seller Sphere ditolak untuk $uid: $msg');
+        },
+      );
+      _isAllowed = allowed;
+    } catch (e, stack) {
+      logger.e(
+        'Gagal memverifikasi role seller: $e',
+        error: e,
+        stackTrace: stack,
+      );
+      _isAllowed = false;
+      await FirebaseAuth.instance.signOut();
+    } finally {
+      _isChecking = false;
+      notifyListeners();
+    }
+  }
+}
+
+final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
+
+/// Notifier publik opsional jika halaman Login ingin membaca alasan penolakan.
+String? consumeSellerRejectMessage() {
+  final msg = _matrixAccessNotifier._rejectMessage;
+  _matrixAccessNotifier._rejectMessage = null;
+  return msg;
+}
+
+final Listenable _routerRefreshListenable = Listenable.merge([
+  RefreshStream(FirebaseAuth.instance.authStateChanges()),
+  _matrixAccessNotifier,
+]);
+
 /// Mendengarkan perubahan status login/logout dari FirebaseAuth
 /// agar GoRouter otomatis mengevaluasi ulang fungsi `redirect`.
-final RefreshStream _authChanges = RefreshStream(
+/*final RefreshStream _authChanges = RefreshStream(
   FirebaseAuth.instance.authStateChanges(),
-);
+);*/
 
 /// Konfigurasi utama GoRouter untuk aplikasi Matrix Sphere.
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.login,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
-  refreshListenable: _authChanges,
+  refreshListenable: _routerRefreshListenable,
   observers: [analyticsService.observer],
 
   // Pengecekan akses otomatis setiap kali rute berubah atau status auth berubah
