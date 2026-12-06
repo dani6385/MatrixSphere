@@ -1,3 +1,4 @@
+// matrixsphere/apps/seller_sphere/lib/navigations/app_router.dart
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -58,14 +59,20 @@ class _SellerAccessNotifier extends ChangeNotifier {
         },
       );
       _isAllowed = allowed;
+      if (!allowed && FirebaseAuth.instance.currentUser?.uid == uid) {
+        await FirebaseAuth.instance.signOut();
+      }
     } catch (e, stack) {
       logger.e(
         'Gagal memverifikasi role seller: $e',
         error: e,
         stackTrace: stack,
       );
+      _rejectMessage = 'Terjadi kesalahan saat memverifikasi status akun.';
       _isAllowed = false;
-      await FirebaseAuth.instance.signOut();
+      if (FirebaseAuth.instance.currentUser?.uid == uid) {
+        await FirebaseAuth.instance.signOut();
+      }
     } finally {
       _isChecking = false;
       notifyListeners();
@@ -122,12 +129,12 @@ final GoRouter appRouter = GoRouter(
     );
 
     // Jika belum login dan mencoba membuka halaman selain login -> arahkan ke login
-    if (!allowed && !isLoggingIn) {
+    if (!allowed) {
       return AppRoutes.login;
     }
 
     // Jika sudah login tapi masih berada di halaman login -> arahkan ke home
-    if (isLoggingIn && isLoggingIn) {
+    if (isLoggingIn) {
       return AppRoutes.home;
     }
 
@@ -182,6 +189,6 @@ final GoRouter appRouter = GoRouter(
 
     // 3. Rute layar penuh di atas rootNavigatorKey (misal: shopProfile)
     ...fullScreen(rootNavigatorKey: rootNavigatorKey),
-    ...sellerRoutes(rootNavigatorKey: rootNavigatorKey)
+    ...sellerRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );
