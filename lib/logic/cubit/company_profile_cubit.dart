@@ -1,17 +1,16 @@
-// lib/logic/cubit/company_profile_cubit.dart
+// matrixsphere/lib/logic/cubit/company_profile_cubit.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:matrix_sphere/logic/company_profile_logic.dart';
 import 'package:matrix_sphere/logic/cubit/company_profile_state.dart';
-
 import 'package:matrix_sphere/models/company_profile_model.dart';
 import 'package:matrix_sphere/services/company_service.dart';
 
 class CompanyProfileCubit extends Cubit<CompanyProfileState> {
   final CompanyService _companyService;
   final CompanyProfileLogic _logic;
-  StreamSubscription<CompanyProfileModel>? _subscription;
+  StreamSubscription<CompanyProfileBundle>? _subscription;
 
   CompanyProfileCubit({
     CompanyService? companyService,
@@ -39,14 +38,15 @@ class CompanyProfileCubit extends Cubit<CompanyProfileState> {
     _subscription?.cancel();
 
     _subscription = _companyService.watchCompanyBundle().listen(
-      (CompanyProfileModel company) {
+      (CompanyProfileBundle bundle) {
+        final CompanyProfileModel company = bundle.company;
         emit(
           state.copyWith(
             status: CompanyProfileStatus.loaded,
             company: company,
           ),
         );
-      } as void Function(CompanyProfileBundle event)?,
+      },
       onError: (Object error, StackTrace stackTrace) {
         emit(
           state.copyWith(
@@ -55,7 +55,7 @@ class CompanyProfileCubit extends Cubit<CompanyProfileState> {
           ),
         );
       },
-    ) as StreamSubscription<CompanyProfileModel>?;
+    );
   }
 
   void navigateToEdit(BuildContext context) {
