@@ -17,7 +17,7 @@ class LoginController extends ChangeNotifier {
   String? _savedEmailHint;
 
   LoginController({LoginRepository? repository})
-      : _repository = repository ?? LoginRepository();
+    : _repository = repository ?? LoginRepository();
 
   bool get obscurePassword => _obscurePassword;
   LoginAuthMethod? get activeMethod => _activeMethod;
@@ -95,6 +95,41 @@ class LoginController extends ChangeNotifier {
       // Dibatalkan pengguna
     } on FirebaseAuthException catch (e) {
       onError('Autentikasi Google gagal: ${e.message ?? e.code}');
+    } catch (e) {
+      onError('$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      _activeMethod = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> submitfacebook({
+    required VoidCallback onSuccess,
+    required void Function(String message) onError,
+    Future<User?> Function()? customHandler,
+  }) async {
+    if (isBusy) return;
+
+    _activeMethod = LoginAuthMethod.google;
+    notifyListeners();
+
+    try {
+      final user = await _repository.loginWithFacebook(
+        customHandler: customHandler,
+      );
+      if (user is User) {
+        await _repository.saveSession(
+          user,
+          fallbackEmail: identifierController.text.trim(),
+        );
+        onSuccess();
+      } else {
+        onError('Autentikasi Facebook dibatalkan');
+      }
+    } on AuthCancelledException {
+      // Dibatalkan pengguna
+    } on FirebaseAuthException catch (e) {
+      onError('Autentikasi Facebook gagal: ${e.message ?? e.code}');
     } catch (e) {
       onError('$e'.replaceFirst('Exception: ', ''));
     } finally {

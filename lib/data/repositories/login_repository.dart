@@ -6,7 +6,7 @@ class LoginRepository {
   final LoginAuthService _authService;
 
   LoginRepository({LoginAuthService? authService})
-      : _authService = authService ?? LoginAuthService();
+    : _authService = authService ?? LoginAuthService();
 
   Future<String?> loadSavedEmail() async {
     final saved = await AuthPrefsService.getSavedUser();
@@ -35,9 +35,13 @@ class LoginRepository {
     );
   }
 
-  Future<User> loginWithGoogle({
+  Future<User> loginWithGoogle({Future<User?> Function()? customHandler}) {
+    return _authService.signInGoogle(customHandler: customHandler);
+  }
+
+  Future<Object?> loginWithFacebook({
     Future<User?> Function()? customHandler,
-  }) {
+  }) async {
     return _authService.signInGoogle(customHandler: customHandler);
   }
 }

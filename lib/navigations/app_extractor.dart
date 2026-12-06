@@ -1,4 +1,4 @@
-export 'package:matrix_sphere/presentations/auth/login/login_screen.dart';
+export 'package:matrix_sphere/presentations/auth/login/matrix_login_screen.dart';
 export 'package:matrix_sphere/presentations/auth/reset/reset_password_screen.dart';
 
 export 'package:matrix_sphere/presentations/screens/home/home_screen.dart';

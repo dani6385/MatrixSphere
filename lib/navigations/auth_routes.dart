@@ -12,7 +12,7 @@ List<RouteBase> authRoutes({
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => LoginScreen(
+      builder: (context, state) => MatrixLoginScreen(
         onLoginSuccess: () {
           if (!context.mounted) return;
           context.go('/home');

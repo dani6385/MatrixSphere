@@ -5,7 +5,7 @@ import 'package:matrix_sphere/logic/controllers/login_controller.dart';
 import 'login_appbar.dart';
 import 'login_body.dart';
 
-class LoginScreen extends StatefulWidget {
+class MatrixLoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
   final Future<User?> Function(String identifier, String password)?
       onEmailPasswordLogin;
@@ -15,7 +15,7 @@ class LoginScreen extends StatefulWidget {
   final Future<User?> Function()? onWhatsAppLogin;
   final LoginController? controller;
 
-  const LoginScreen({
+  const MatrixLoginScreen({
     super.key,
     required this.onLoginSuccess,
     this.onEmailPasswordLogin,
@@ -27,10 +27,10 @@ class LoginScreen extends StatefulWidget {
   });
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<MatrixLoginScreen> createState() => _MatrixLoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
   late final LoginController _controller;
   late final bool _ownsController;
 
