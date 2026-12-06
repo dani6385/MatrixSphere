@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:logger/logger.dart';
-
 import 'auth_storage_service.dart';
 
 /// Kerangka mixin logika untuk halaman login.
