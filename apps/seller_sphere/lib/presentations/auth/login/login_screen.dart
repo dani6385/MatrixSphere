@@ -381,7 +381,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         textColor: const Color(0xFF1565C0),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    /*const SizedBox(height: 12),
 
                     // Login via Facebook
                     AwakenButton(
@@ -401,7 +401,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         textColor: Color(0xFF1877F2),
                       ),
                     ),
-                    /*const SizedBox(height: 12),
+                    const SizedBox(height: 12),
                     // Login via Instagram
                     AwakenButton(
                       label: 'Masuk dengan Instagram',
