@@ -1,19 +1,20 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
-
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:seller_sphere/navigations/app_branches.dart';
 import 'package:seller_sphere/navigations/auth_routes.dart';
+import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
-/// Logger global untuk memantau alur navigasi dan redirect di terminal.
 final Logger logger = Logger();
 
 /// Kunci global untuk navigator utama (root).
@@ -21,36 +22,111 @@ final Logger logger = Logger();
 /// seperti ShopProfileScreen melalui `parentNavigatorKey: rootNavigatorKey`.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+class _SellerAccessNotifier extends ChangeNotifier {
+  final SellerRoleGuard _guard;
+  String? _checkedUid;
+  bool? _isAllowed;
+  bool _isChecking = false;
+  String? _rejectMessage;
+
+  _SellerAccessNotifier({SellerRoleGuard? guard})
+    : _guard = guard ?? SellerRoleGuard();
+
+  bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
+  bool get isChecking => _isChecking;
+
+  void reset() {
+    final hadState = _checkedUid != null || _isAllowed != null || _isChecking;
+    _checkedUid = null;
+    _isAllowed = null;
+    _isChecking = false;
+    if (hadState) notifyListeners();
+  }
+
+  Future<void> verifyUid(String uid) async {
+    if (_isChecking && _checkedUid == uid) return;
+    _isChecking = true;
+    _checkedUid = uid;
+    _rejectMessage = null;
+
+    try {
+      final allowed = await _guard.verifySellerAccess(
+        onRejected: (msg) {
+          _rejectMessage = msg;
+          logger.w('Akses Seller Sphere ditolak untuk $uid: $msg');
+        },
+      );
+      _isAllowed = allowed;
+    } catch (e, stack) {
+      logger.e(
+        'Gagal memverifikasi role seller: $e',
+        error: e,
+        stackTrace: stack,
+      );
+      _isAllowed = false;
+      await FirebaseAuth.instance.signOut();
+    } finally {
+      _isChecking = false;
+      notifyListeners();
+    }
+  }
+}
+
+final _SellerAccessNotifier _sellerAccessNotifier = _SellerAccessNotifier();
+
+/// Notifier publik opsional jika halaman Login ingin membaca alasan penolakan.
+String? consumeSellerRejectMessage() {
+  final msg = _sellerAccessNotifier._rejectMessage;
+  _sellerAccessNotifier._rejectMessage = null;
+  return msg;
+}
+
+/// Menggabungkan perubahan auth Firebase dan hasil pengecekan role RTDB.
+final Listenable _routerRefreshListenable = Listenable.merge([
+  RefreshStream(FirebaseAuth.instance.authStateChanges()),
+  _sellerAccessNotifier,
+]);
+
 /// Mendengarkan perubahan status login/logout dari FirebaseAuth
 /// agar GoRouter otomatis mengevaluasi ulang fungsi `redirect`.
-final RefreshStream _authChanges = RefreshStream(
+/*final RefreshStream _authChanges = RefreshStream(
   FirebaseAuth.instance.authStateChanges(),
-);
+);*/
 
 /// Konfigurasi utama GoRouter untuk aplikasi Matrix Sphere.
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.login,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
-  refreshListenable: _authChanges,
+  refreshListenable: _routerRefreshListenable,
   observers: [analyticsService.observer],
 
   // Pengecekan akses otomatis setiap kali rute berubah atau status auth berubah
   redirect: (BuildContext context, GoRouterState state) {
-    final bool loggedIn = FirebaseAuth.instance.currentUser != null;
+    final user = FirebaseAuth.instance.currentUser;
+    //final bool loggedIn = FirebaseAuth.instance.currentUser != null;
     final bool isLoggingIn = state.matchedLocation == AppRoutes.login;
-
+    if (user == null) {
+      _sellerAccessNotifier.reset();
+      return isLoggingIn ? null : AppRoutes.login;
+    }
+    final bool? allowed = _sellerAccessNotifier.allowanceFor(user.uid);
+    if (allowed == null) {
+      unawaited(_sellerAccessNotifier.verifyUid(user.uid));
+      // Tahan di halaman login selama pengecekan role berlangsung
+      return isLoggingIn ? null : AppRoutes.login;
+    }
     logger.i(
-      '--- REDIRECT CHECK --- LoggedIn: $loggedIn | Location: ${state.matchedLocation}',
+      '--- REDIRECT CHECK --- LoggedIn: $isLoggingIn | Location: ${state.matchedLocation}',
     );
 
     // Jika belum login dan mencoba membuka halaman selain login -> arahkan ke login
-    if (!loggedIn && !isLoggingIn) {
+    if (!allowed && !isLoggingIn) {
       return AppRoutes.login;
     }
 
     // Jika sudah login tapi masih berada di halaman login -> arahkan ke home
-    if (loggedIn && isLoggingIn) {
+    if (isLoggingIn && isLoggingIn) {
       return AppRoutes.home;
     }
 
