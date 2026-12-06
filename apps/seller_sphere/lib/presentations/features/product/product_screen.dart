@@ -29,6 +29,7 @@ class _ProductScreenState extends State<ProductScreen> {
   ProductItemModel? _selectedForEdit;
   String? _activeShopId;
   String? _shopError;
+  bool _isLoadingShop = true;
 
   @override
   void initState() {
@@ -72,22 +73,62 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   Future<void> _loadShopId() async {
-    try {
-      final resolvedId = await _datasource.resolveOwnedShopId(
-        sellerId: widget.sellerId,
-      );
+    if (mounted) {
+      setState(() {
+        _isLoadingShop = true;
+        _shopError = null;
+      });
+    }
+
+    if (widget.sellerId.trim().isEmpty) {
       if (!mounted) return;
       setState(() {
-        _activeShopId = resolvedId;
+        _isLoadingShop = false;
+        _shopError = 'Seller ID kosong. Silakan login ulang.';
+      });
+      return;
+    }
+
+    try {
+      final resolvedId = await _datasource.resolveOwnedShopId(
+        sellerId: widget.sellerId.trim(),
+      );
+      if (!mounted) return;
+      if (resolvedId == null || resolvedId.trim().isEmpty) {
+        setState(() {
+          _isLoadingShop = false;
+          _activeShopId = null;
+          _shopError =
+              'Toko (shopId) untuk seller "${widget.sellerId}" belum ditemukan.';
+        });
+        return;
+      }
+
+      setState(() {
+        _isLoadingShop = false;
+        _activeShopId = resolvedId.trim();
         _shopError = null;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _isLoadingShop = false;
         _shopError = 'Gagal memuat shopId: $e';
       });
       _showSnack('Gagal memuat shopId: $e');
     }
+  }
+
+  bool _ensureShopReady() {
+    if (_isLoadingShop) {
+      _showSnack('Sedang memuat data toko...');
+      return false;
+    }
+    if (_activeShopId == null || _activeShopId!.isEmpty) {
+      _showSnack(_shopError ?? 'Shop belum siap. Silakan coba lagi.');
+      return false;
+    }
+    return true;
   }
 
   /// Alur Scan QR:
@@ -96,6 +137,8 @@ class _ProductScreenState extends State<ProductScreen> {
   Future<void> _onScanBarcodePressed(
     List<ProductItemModel> currentProducts,
   ) async {
+    if (!_ensureShopReady()) return;
+
     final scannedCode = await Navigator.of(
       context,
     ).push<String>(MaterialPageRoute(builder: (_) => const BarcodeScanPage()));
@@ -114,6 +157,8 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   Future<void> _openAddQuantityDialog(ProductItemModel product) async {
+    if (!_ensureShopReady()) return;
+
     final qtyController = TextEditingController(text: '1');
     final formKey = GlobalKey<FormState>();
 
@@ -207,6 +252,8 @@ class _ProductScreenState extends State<ProductScreen> {
     ProductItemModel? existingProduct,
     String? initialCode,
   }) async {
+    if (!_ensureShopReady()) return;
+
     final isEditing = existingProduct != null;
     final codeController = TextEditingController(
       text: existingProduct?.code ?? initialCode ?? '',
@@ -226,6 +273,7 @@ class _ProductScreenState extends State<ProductScreen> {
       existingProduct?.imageUrls.take(_maxProductImages) ?? const [],
     );
     bool isUploadingImage = false;
+    bool isSaving = false;
 
     Future<void> pickAndUploadImages(
       BuildContext sheetContext,
@@ -277,6 +325,8 @@ class _ProductScreenState extends State<ProductScreen> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
+            final isBusy = isUploadingImage || isSaving;
+
             return Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
@@ -299,6 +349,7 @@ class _ProductScreenState extends State<ProductScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: codeController,
+                        enabled: !isBusy,
                         decoration: const InputDecoration(
                           labelText: 'Kode QR / SKU',
                           border: OutlineInputBorder(),
@@ -311,6 +362,7 @@ class _ProductScreenState extends State<ProductScreen> {
                       const SizedBox(height: 10),
                       TextFormField(
                         controller: nameController,
+                        enabled: !isBusy,
                         decoration: const InputDecoration(
                           labelText: 'Nama Barang',
                           border: OutlineInputBorder(),
@@ -326,6 +378,7 @@ class _ProductScreenState extends State<ProductScreen> {
                           Expanded(
                             child: TextFormField(
                               controller: priceController,
+                              enabled: !isBusy,
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
                                 labelText: 'Harga (Rp)',
@@ -344,6 +397,7 @@ class _ProductScreenState extends State<ProductScreen> {
                           Expanded(
                             child: TextFormField(
                               controller: stockController,
+                              enabled: !isBusy,
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
                                 labelText: 'Jumlah / Stok',
@@ -370,8 +424,7 @@ class _ProductScreenState extends State<ProductScreen> {
                           ),
                           TextButton.icon(
                             onPressed:
-                                isUploadingImage ||
-                                    imageUrls.length >= _maxProductImages
+                                isBusy || imageUrls.length >= _maxProductImages
                                 ? null
                                 : () => pickAndUploadImages(
                                     sheetContext,
@@ -384,7 +437,7 @@ class _ProductScreenState extends State<ProductScreen> {
                           ),
                         ],
                       ),
-                      if (isUploadingImage)
+                      if (isBusy)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: LinearProgressIndicator(),
@@ -421,9 +474,11 @@ class _ProductScreenState extends State<ProductScreen> {
                                     top: 2,
                                     right: 2,
                                     child: InkWell(
-                                      onTap: () => setSheetState(
-                                        () => imageUrls.removeAt(idx),
-                                      ),
+                                      onTap: isBusy
+                                          ? null
+                                          : () => setSheetState(
+                                              () => imageUrls.removeAt(idx),
+                                            ),
                                       child: Container(
                                         decoration: const BoxDecoration(
                                           color: Colors.black54,
@@ -446,7 +501,7 @@ class _ProductScreenState extends State<ProductScreen> {
                       ],
                       const SizedBox(height: 16),
                       FilledButton.icon(
-                        onPressed: isUploadingImage
+                        onPressed: isBusy
                             ? null
                             : () async {
                                 if (!(formKey.currentState?.validate() ??
@@ -474,6 +529,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                       .toList(),
                                 );
 
+                                setSheetState(() => isSaving = true);
                                 try {
                                   if (isEditing) {
                                     await _datasource.updateProduct(model);
@@ -484,6 +540,9 @@ class _ProductScreenState extends State<ProductScreen> {
                                     Navigator.pop(sheetContext, true);
                                   }
                                 } catch (e) {
+                                  if (sheetContext.mounted) {
+                                    setSheetState(() => isSaving = false);
+                                  }
                                   if (!mounted) return;
                                   _showSnack('Gagal menyimpan barang: $e');
                                 }
@@ -517,9 +576,10 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   Widget build(BuildContext context) {
     final bottomSafePadding = MediaQuery.of(context).padding.bottom + 88;
+    final shopReady = !_isLoadingShop && _activeShopId != null && _activeShopId!.isNotEmpty;
 
     return StreamBuilder<List<ProductItemModel>>(
-      stream: _activeShopId == null
+      stream: !shopReady
           ? null
           : _datasource.watchProductsByShop(_activeShopId!),
       builder: (context, snapshot) {
@@ -538,13 +598,15 @@ class _ProductScreenState extends State<ProductScreen> {
             actions: [
               IconButton(
                 tooltip: 'Scan QR',
-                onPressed: () => _onScanBarcodePressed(allProducts),
+                onPressed: shopReady
+                    ? () => _onScanBarcodePressed(allProducts)
+                    : null,
                 icon: const Icon(Icons.qr_code_scanner),
               ),
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _openAddOrEditSheet(),
+            onPressed: shopReady ? () => _openAddOrEditSheet() : null,
             icon: const Icon(Icons.add),
             label: const Text('Tambah Barang'),
           ),
@@ -581,7 +643,9 @@ class _ProductScreenState extends State<ProductScreen> {
                     SizedBox(
                       height: 48,
                       child: FilledButton.tonalIcon(
-                        onPressed: () => _onScanBarcodePressed(allProducts),
+                        onPressed: shopReady
+                            ? () => _onScanBarcodePressed(allProducts)
+                            : null,
                         icon: const Icon(Icons.qr_code_scanner),
                         label: const Text('Scan QR'),
                       ),
@@ -612,96 +676,149 @@ class _ProductScreenState extends State<ProductScreen> {
                   ),
                 ),
               Expanded(
-                child: _shopError != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(_shopError!, textAlign: TextAlign.center),
-                        ),
-                      )
-                    : snapshot.hasError
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            'Gagal memuat barang: ${snapshot.error}',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      )
-                    : snapshot.connectionState == ConnectionState.waiting &&
-                          allProducts.isEmpty
+                child: _isLoadingShop
                     ? const Center(child: CircularProgressIndicator())
-                    : filtered.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Belum ada barang. Tekan "Tambah Barang" atau "Scan QR".',
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          4,
-                          16,
-                          bottomSafePadding,
-                        ),
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final item = filtered[index];
-                          final leadingThumb = item.imageUrls.isNotEmpty
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Image.network(
-                                    item.imageUrls.first,
-                                    width: 44,
-                                    height: 44,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) =>
-                                        const Icon(Icons.inventory_2_outlined),
+                    : _shopError != null
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _shopError!,
+                                    textAlign: TextAlign.center,
                                   ),
-                                )
-                              : const Icon(Icons.inventory_2_outlined);
-
-                          return ListTile(
-                            leading: leadingThumb,
-                            title: Text(
-                              item.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                                  const SizedBox(height: 12),
+                                  FilledButton.icon(
+                                    onPressed: _loadShopId,
+                                    icon: const Icon(Icons.refresh),
+                                    label: const Text('Coba Lagi'),
+                                  ),
+                                ],
                               ),
                             ),
-                            subtitle: Text(
-                              'QR: ${item.code} • Stok: ${item.stock}',
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Rp ${_formatCurrency(item.price)}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
+                          )
+                        : snapshot.hasError
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Gagal memuat barang: ${snapshot.error}',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      FilledButton.icon(
+                                        onPressed: _loadShopId,
+                                        icon: const Icon(Icons.refresh),
+                                        label: const Text('Muat Ulang'),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(width: 4),
-                                IconButton(
-                                  tooltip: 'Tambah Jumlah',
-                                  icon: const Icon(Icons.add_circle_outline),
-                                  onPressed: () => _openAddQuantityDialog(item),
-                                ),
-                                IconButton(
-                                  tooltip: 'Edit Barang',
-                                  icon: const Icon(Icons.edit_outlined),
-                                  onPressed: () {
-                                    setState(() => _selectedForEdit = item);
-                                    _openAddOrEditSheet(existingProduct: item);
-                                  },
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                              )
+                            : snapshot.connectionState ==
+                                        ConnectionState.waiting &&
+                                    allProducts.isEmpty
+                                ? const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : filtered.isEmpty
+                                    ? const Center(
+                                        child: Text(
+                                          'Belum ada barang. Tekan "Tambah Barang" atau "Scan QR".',
+                                        ),
+                                      )
+                                    : ListView.separated(
+                                        padding: EdgeInsets.fromLTRB(
+                                          16,
+                                          4,
+                                          16,
+                                          bottomSafePadding,
+                                        ),
+                                        itemCount: filtered.length,
+                                        separatorBuilder: (_, _) =>
+                                            const Divider(height: 1),
+                                        itemBuilder: (context, index) {
+                                          final item = filtered[index];
+                                          final leadingThumb =
+                                              item.imageUrls.isNotEmpty
+                                                  ? ClipRRect(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            6,
+                                                          ),
+                                                      child: Image.network(
+                                                        item.imageUrls.first,
+                                                        width: 44,
+                                                        height: 44,
+                                                        fit: BoxFit.cover,
+                                                        errorBuilder:
+                                                            (_, _, _) =>
+                                                                const Icon(
+                                                          Icons
+                                                              .inventory_2_outlined,
+                                                        ),
+                                                      ),
+                                                    )
+                                                  : const Icon(
+                                                      Icons.inventory_2_outlined,
+                                                    );
+
+                                          return ListTile(
+                                            leading: leadingThumb,
+                                            title: Text(
+                                              item.name,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            subtitle: Text(
+                                              'QR: ${item.code} • Stok: ${item.stock}',
+                                            ),
+                                            trailing: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  'Rp ${_formatCurrency(item.price)}',
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                IconButton(
+                                                  tooltip: 'Tambah Jumlah',
+                                                  icon: const Icon(
+                                                    Icons.add_circle_outline,
+                                                  ),
+                                                  onPressed: () =>
+                                                      _openAddQuantityDialog(
+                                                        item,
+                                                      ),
+                                                ),
+                                                IconButton(
+                                                  tooltip: 'Edit Barang',
+                                                  icon: const Icon(
+                                                    Icons.edit_outlined,
+                                                  ),
+                                                  onPressed: () {
+                                                    setState(
+                                                      () => _selectedForEdit =
+                                                          item,
+                                                    );
+                                                    _openAddOrEditSheet(
+                                                      existingProduct: item,
+                                                    );
+                                                  },
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      ),
               ),
             ],
           ),
