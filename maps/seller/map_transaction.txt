@@ -1,13 +1,18 @@
 lib/
-├── data/
-│   └── transaction_rtdb_datasource.dart
 ├── logic/
 │   └── cubit/
 │       ├── transaction_cubit.dart
 │       └── transaction_state.dart
-├── models/
-│   └── transaction_models.dart
 └── presentations/
-    └── features/
-        └── transaction/
-            └── transaction_screen.dart
+    ├── features/
+    │   └── transaction/
+    │       ├── widgets/
+    │       │   ├── transaction_body.dart
+    │       │   ├── transaction_drawer.dart
+    │       │   ├── transaction_search_card.dart
+    │       │   ├── transaction_product_catalog_card.dart
+    │       │   ├── transaction_cart_summary_card.dart
+    │       │   └── order_tab_cards.dart
+    │       └── transaction_screen.dart
+    └── screens/
+        └── transaction_screen.dart   # opsional jika masih dipakai sebagai entry/re-export
