@@ -30,14 +30,14 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.analytics,
-        name: 'analytics',
+        name: 'transactions',
         builder: (context, state) => const TransactionScreen(sellerId: '',),
       ),
     ],
   ),
 
   // Branch 3: Transaksi & Proyek / Transactions
-  StatefulShellBranch(
+  /*StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.transactions,
@@ -48,7 +48,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   ),
 
   // Branch 4: Kehadiran / Attendance
-  /*StatefulShellBranch(
+  StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.attendance,

@@ -28,6 +28,7 @@ class _ProductScreenState extends State<ProductScreen> {
   String _searchQuery = '';
   ProductItemModel? _selectedForEdit;
   String? _activeShopId;
+  String? _shopError;
 
   @override
   void initState() {
@@ -78,9 +79,13 @@ class _ProductScreenState extends State<ProductScreen> {
       if (!mounted) return;
       setState(() {
         _activeShopId = resolvedId;
+        _shopError = null;
       });
     } catch (e) {
       if (!mounted) return;
+      setState(() {
+        _shopError = 'Gagal memuat shopId: $e';
+      });
       _showSnack('Gagal memuat shopId: $e');
     }
   }
@@ -100,6 +105,7 @@ class _ProductScreenState extends State<ProductScreen> {
     final existing = _findByCode(currentProducts, scannedCode);
     if (existing == null) {
       _showSnack('Kode "$scannedCode" belum terdaftar. Silakan tambah barang.');
+      if (!mounted) return;
       await _openAddOrEditSheet(initialCode: scannedCode.trim());
     } else {
       setState(() => _selectedForEdit = existing);
@@ -158,6 +164,7 @@ class _ProductScreenState extends State<ProductScreen> {
             TextButton(
               onPressed: () async {
                 Navigator.pop(dialogContext);
+                if (!mounted) return;
                 await _openAddOrEditSheet(existingProduct: product);
               },
               child: const Text('Edit Detail'),
@@ -186,10 +193,12 @@ class _ProductScreenState extends State<ProductScreen> {
         product: product,
         additionalQty: addedQty,
       );
+      if (!mounted) return;
       _showSnack(
         'Stok "${product.name}" ditambah +$addedQty (total: ${product.stock + addedQty}).',
       );
     } catch (e) {
+      if (!mounted) return;
       _showSnack('Gagal menambah jumlah barang: $e');
     }
   }
@@ -243,8 +252,9 @@ class _ProductScreenState extends State<ProductScreen> {
       setSheetState(() => isUploadingImage = true);
       try {
         for (final file in selectedFiles) {
-          final ImgbbUploadResult result =
-              await _imgbbService.uploadFile(File(file.path));
+          final ImgbbUploadResult result = await _imgbbService.uploadFile(
+            File(file.path),
+          );
           final String uploadedUrl = result.displayUrl.isNotEmpty
               ? result.displayUrl
               : result.url;
@@ -359,13 +369,14 @@ class _ProductScreenState extends State<ProductScreen> {
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           TextButton.icon(
-                            onPressed: isUploadingImage ||
+                            onPressed:
+                                isUploadingImage ||
                                     imageUrls.length >= _maxProductImages
                                 ? null
                                 : () => pickAndUploadImages(
-                                      sheetContext,
-                                      setSheetState,
-                                    ),
+                                    sheetContext,
+                                    setSheetState,
+                                  ),
                             icon: const Icon(
                               Icons.add_photo_alternate_outlined,
                             ),
@@ -458,8 +469,9 @@ class _ProductScreenState extends State<ProductScreen> {
                                   name: nameController.text.trim(),
                                   price: int.parse(priceController.text.trim()),
                                   stock: int.parse(stockController.text.trim()),
-                                  imageUrls:
-                                      imageUrls.take(_maxProductImages).toList(),
+                                  imageUrls: imageUrls
+                                      .take(_maxProductImages)
+                                      .toList(),
                                 );
 
                                 try {
@@ -472,6 +484,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                     Navigator.pop(sheetContext, true);
                                   }
                                 } catch (e) {
+                                  if (!mounted) return;
                                   _showSnack('Gagal menyimpan barang: $e');
                                 }
                               },
@@ -490,6 +503,7 @@ class _ProductScreenState extends State<ProductScreen> {
       },
     );
 
+    if (!mounted) return;
     if (saved == true) {
       setState(() => _selectedForEdit = null);
       _showSnack(
@@ -598,9 +612,25 @@ class _ProductScreenState extends State<ProductScreen> {
                   ),
                 ),
               Expanded(
-                child:
-                    snapshot.connectionState == ConnectionState.waiting &&
-                        allProducts.isEmpty
+                child: _shopError != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(_shopError!, textAlign: TextAlign.center),
+                        ),
+                      )
+                    : snapshot.hasError
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            'Gagal memuat barang: ${snapshot.error}',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : snapshot.connectionState == ConnectionState.waiting &&
+                          allProducts.isEmpty
                     ? const Center(child: CircularProgressIndicator())
                     : filtered.isEmpty
                     ? const Center(
@@ -627,9 +657,8 @@ class _ProductScreenState extends State<ProductScreen> {
                                     width: 44,
                                     height: 44,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => const Icon(
-                                      Icons.inventory_2_outlined,
-                                    ),
+                                    errorBuilder: (_, _, _) =>
+                                        const Icon(Icons.inventory_2_outlined),
                                   ),
                                 )
                               : const Icon(Icons.inventory_2_outlined);

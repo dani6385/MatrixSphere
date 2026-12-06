@@ -12,8 +12,20 @@ class TransactionDrawer extends StatelessWidget {
     required this.onOpenProductScreen,
   });
 
+  void _closeAndRun(BuildContext context, VoidCallback action) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      action();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final safeSellerId = sellerId.trim().isEmpty ? '-' : sellerId.trim();
+
     return Drawer(
       child: SafeArea(
         child: ListView(
@@ -34,7 +46,7 @@ class TransactionDrawer extends StatelessWidget {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    'ID: $sellerId',
+                    'ID: $safeSellerId',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ],
@@ -43,19 +55,13 @@ class TransactionDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.inventory_2_outlined),
               title: const Text('Kelola Produk'),
-              onTap: () {
-                Navigator.of(context, rootNavigator: true).pop();
-                onOpenProductScreen();
-              },
+              onTap: () => _closeAndRun(context, onOpenProductScreen),
             ),
             if (onOpenSettings != null)
               ListTile(
                 leading: const Icon(Icons.settings_outlined),
                 title: const Text('Pengaturan Aplikasi'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onOpenSettings?.call();
-                },
+                onTap: () => _closeAndRun(context, onOpenSettings!),
               ),
           ],
         ),
