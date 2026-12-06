@@ -13,6 +13,7 @@ import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:seller_sphere/navigations/app_branches.dart';
 import 'package:seller_sphere/navigations/auth_routes.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
+import 'package:seller_sphere/navigations/seller_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 final Logger logger = Logger();
@@ -181,5 +182,6 @@ final GoRouter appRouter = GoRouter(
 
     // 3. Rute layar penuh di atas rootNavigatorKey (misal: shopProfile)
     ...fullScreen(rootNavigatorKey: rootNavigatorKey),
+    ...sellerRoutes(rootNavigatorKey: rootNavigatorKey)
   ],
 );

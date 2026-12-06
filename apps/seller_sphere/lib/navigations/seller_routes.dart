@@ -4,7 +4,7 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 
 import 'app_extractor.dart';
 
-List<RouteBase> fullScreen({
+List<RouteBase> sellerRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
@@ -19,9 +19,12 @@ List<RouteBase> fullScreen({
     ),*/
     GoRoute(
       path: AppRoutes.product,
-      name: 'userProfile',
+      name: 'sellerProducts',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => ProductScreen(sellerId: '',),
+      builder: (context, state) {
+        final sellerId = state.extra as String? ?? '';
+        return ProductScreen(sellerId: sellerId);
+      },
     ),
     /*GoRoute(
       path: AppRoutes.editUserProfile,
@@ -115,5 +118,5 @@ List<RouteBase> fullScreen({
 List<RouteBase> buildFullscreenRoutes(
   GlobalKey<NavigatorState> rootNavigatorKey,
 ) {
-  return fullScreen(rootNavigatorKey: rootNavigatorKey);
+  return sellerRoutes(rootNavigatorKey: rootNavigatorKey);
 }

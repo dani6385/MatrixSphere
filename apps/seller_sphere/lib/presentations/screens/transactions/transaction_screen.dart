@@ -61,7 +61,7 @@ class _TransactionViewState extends State<_TransactionView>
   }
 
   void _openProductScreen() {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => ProductScreen(sellerId: widget.sellerId),
       ),
@@ -147,7 +147,7 @@ class _TransactionViewState extends State<_TransactionView>
                     leading: const Icon(Icons.inventory_2_outlined),
                     title: const Text('Kelola Produk'),
                     onTap: () {
-                      Navigator.of(context).pop();
+                      Navigator.of(context, rootNavigator: true).pop();
                       _openProductScreen();
                     },
                   ),

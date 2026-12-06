@@ -1,0 +1,15 @@
+/lib/navigations
+└── app_branches.dart
+└── app_extractor.dart
+└── app_navigation.dart
+└── app_navigator.dart
+└── app_router.dart
+└── app_routes.dart
+└── auth_routes.dart
+└── bottom_navbar.dart
+└── context_navigation.dart
+└── fullscreen_routes.dart
+└── globalscafold.dart
+└── matrix_role_guard.dart
+└── refresh_stream.dart
+└── shell_route.dart
