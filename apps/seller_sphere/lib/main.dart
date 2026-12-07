@@ -10,9 +10,13 @@ void main() async {
 
   // 2. Menginisialisasi Firebase agar FirebaseAuth di appRouter tidak error saat aplikasi dibuka
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await crashlyticsService.initialize();
-  await crashlyticsService.setCustomKey('app_name', 'matrix_sphere');
-
+  try {
+    await crashlyticsService.initialize();
+    await crashlyticsService.setCustomKey('app_name', 'seller_sphere');
+    await crashlyticsService.setCustomKey('module', 'seller_sphere');
+  } catch (e, stack) {
+    debugPrint('Gagal menginisialisasi Crashlytics: $e\n$stack');
+  }
   // 3. Menjalankan aplikasi utama
   runApp(const SellerSphere());
 }

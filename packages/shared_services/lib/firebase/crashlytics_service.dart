@@ -37,6 +37,9 @@ class CrashlyticsService {
 
     // Tangkap error asinkron di luar Flutter widget tree
     PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+      if (kDebugMode) {
+        debugPrint('[ASYNC ERROR] $error\n$stack');
+      }
       if (shouldCollect) {
         _crashlytics.recordError(error, stack, fatal: true);
       }
