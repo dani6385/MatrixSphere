@@ -5,18 +5,12 @@ import 'package:shared_services/shared_services.dart';
 class LoginAuthService {
   final AuthService _authService;
   final FirebaseAuth _firebaseAuth;
-  final GoogleAuthProviderHandler _googleHandler;
 
   LoginAuthService({
     AuthService? authService,
     FirebaseAuth? firebaseAuth,
-    GoogleAuthProviderHandler? googleHandler,
   })  : _authService = authService ?? AuthService(),
-        _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
-        _googleHandler = googleHandler ??
-            GoogleAuthProviderHandler(
-              auth: firebaseAuth ?? FirebaseAuth.instance,
-            );
+        _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
 
   Future<User> signInEmailPassword({
     required String email,
@@ -59,7 +53,7 @@ Future<User> signInGoogle({
       return user;
     }
 
-    final result = await _googleHandler.signIn();
-    return result.user;
+    return await _authService.signInWithGoogle();
+    
   }
 }
