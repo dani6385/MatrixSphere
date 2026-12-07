@@ -1,6 +1,7 @@
 // lib/logic/cubit/transaction_cubit.dart
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_services/shared_services.dart';
 import '../../data/transaction_rtdb_datasource.dart';
 import '../../models/transaction_models.dart';
 import 'transaction_state.dart';
@@ -23,12 +24,46 @@ class TransactionCubit extends Cubit<TransactionState> {
 
     _productsSub = _datasource.watchProducts(_sellerId).listen(
       (products) => emit(state.copyWith(catalog: products, clearMessages: true)),
-      onError: (e) => emit(state.copyWith(errorMessage: 'Gagal memuat produk: $e')),
+      onError: (Object e, StackTrace stack) {
+        final isPermissionDenied =
+            e.toString().toLowerCase().contains('permission-denied');
+        unawaited(
+          crashlyticsService.recordError(
+            e,
+            stack,
+            reason: isPermissionDenied
+                ? 'rtdb_permission_denied_watch_products'
+                : 'rtdb_watch_products_failed',
+            information: [
+              'cubit: TransactionCubit',
+              'sellerId: $_sellerId',
+            ],
+          ),
+        );
+        emit(state.copyWith(errorMessage: 'Gagal memuat produk: $e'));
+      },
     );
 
     _ordersSub = _datasource.watchOrders(_sellerId).listen(
       (orders) => emit(state.copyWith(orders: orders, clearMessages: true)),
-      onError: (e) => emit(state.copyWith(errorMessage: 'Gagal memuat order: $e')),
+      onError: (Object e, StackTrace stack) {
+        final isPermissionDenied =
+            e.toString().toLowerCase().contains('permission-denied');
+        unawaited(
+          crashlyticsService.recordError(
+            e,
+            stack,
+            reason: isPermissionDenied
+                ? 'rtdb_permission_denied_watch_orders'
+                : 'rtdb_watch_orders_failed',
+            information: [
+              'cubit: TransactionCubit',
+              'sellerId: $_sellerId',
+            ],
+          ),
+        );
+        emit(state.copyWith(errorMessage: 'Gagal memuat order: $e'));
+      },
     );
   }
 
@@ -116,7 +151,21 @@ class TransactionCubit extends Cubit<TransactionState> {
         searchQuery: '',
         feedbackMessage: 'Transaksi berhasil disimpan ke Realtime Database.',
       ));
-    } catch (e) {
+    } catch (e, stack) {
+      final isPermissionDenied =
+          e.toString().toLowerCase().contains('permission-denied');
+      await crashlyticsService.recordError(
+        e,
+        stack,
+        reason: isPermissionDenied
+            ? 'rtdb_permission_denied_submit_transaction'
+            : 'rtdb_submit_transaction_failed',
+        information: [
+          'cubit: TransactionCubit',
+          'sellerId: $_sellerId',
+          'itemCount: ${items.length}',
+        ],
+      );
       emit(state.copyWith(
         isSubmitting: false,
         errorMessage: 'Gagal menyimpan transaksi: $e',
