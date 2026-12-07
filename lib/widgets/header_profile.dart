@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/models/attendance_rule_model.dart';
 import 'package:matrix_sphere/models/company_profile_model.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class HeaderProfile extends StatelessWidget {
   final CompanyProfileModel company;
@@ -38,7 +39,7 @@ class HeaderProfile extends StatelessWidget {
     final bool hasImage = trimmedUrl.isNotEmpty;
 
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Theme.of(context).scaffoldBackgroundColor,
@@ -74,6 +75,7 @@ class HeaderProfile extends StatelessWidget {
             alignment: Alignment.topCenter,
             children: [
               Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
                 height: bannerHeight,
                 width: double.infinity,
                 decoration: BoxDecoration(
@@ -96,6 +98,7 @@ class HeaderProfile extends StatelessWidget {
                           company.bannerUrl!,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
                             color: colorScheme.surfaceContainerHighest,
                             child: Center(
                               child: Icon(
@@ -107,6 +110,7 @@ class HeaderProfile extends StatelessWidget {
                           ),
                         )
                       : Container(
+                        padding: const EdgeInsets.all(AppSpacing.md),
                           color: colorScheme.surfaceContainerHighest,
                           child: Center(
                             child: Icon(
@@ -170,7 +174,7 @@ class HeaderProfile extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(10),

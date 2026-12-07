@@ -3,6 +3,7 @@ import 'package:matrix_sphere/config/profile_config.dart';
 import 'package:matrix_sphere/data/repositories/user_profile_repository.dart';
 import 'package:matrix_sphere/services/profile_rtdb_service.dart';
 import 'package:matrix_sphere/utils/tenure_calculator.dart';
+import 'package:shared_ui/shared_ui.dart';
 import 'form/edit_profile_form_args.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -266,6 +267,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Stack(
             children: [
               Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
                 height: 140,
                 width: double.infinity,
                 color: colors.surfaceContainerHighest,

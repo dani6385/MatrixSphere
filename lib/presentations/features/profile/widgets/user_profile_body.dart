@@ -1,6 +1,7 @@
 // lib/features/profile/widgets/user_profile_body.dart
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/models/user_profile_model.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 
 class UserProfileBody extends StatelessWidget {
@@ -128,6 +129,7 @@ class _HeaderSection extends StatelessWidget {
       alignment: Alignment.bottomCenter,
       children: [
         Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
           height: 140,
           width: double.infinity,
           decoration: BoxDecoration(

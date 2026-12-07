@@ -3,6 +3,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 /// Halaman `UserManagement` (`user_management.dart`) untuk memberikan dan
 /// mengubah jabatan karyawan pada lingkungan **Matrix Sphere**.
@@ -79,7 +80,7 @@ class UserManagement extends StatelessWidget {
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
                   color: isMatrixAdmin
                       ? Colors.blue.withValues(alpha: 0.08)

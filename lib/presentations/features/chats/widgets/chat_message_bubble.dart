@@ -1,6 +1,7 @@
 // lib/ui/features/chats/widgets/chat_message_bubble.dart
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/models/chat_message_model.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class ChatMessageBubble extends StatelessWidget {
   final ChatMessageModel message;
@@ -23,7 +24,7 @@ class ChatMessageBubble extends StatelessWidget {
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.all(AppSpacing.md),
         constraints: BoxConstraints(
           maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),

@@ -47,43 +47,39 @@ class AppColors {
   static const Color black = Color(0xFF000000);
   static const Color white = Color(0xFFFFFFFF);
 }
-
 // ==========================================
-  // 1. WARNA MEREK UTAMA (Brand Identity)
-  // ==========================================
+// KONSTANTA KOMPATIBILITAS UNTUK THEME & STYLES
+// ==========================================
 const Color kBrandPrimary = AppColors.primary;
 const Color kBrandSecondary = AppColors.secondary;
 const Color kBrandTertiary = AppColors.tertiary;
-const Color kAccent = AppColors.accent;  
+const Color kAccent = AppColors.accent;
 
-// ==========================================
-  // 2. TEMA GELAP (Professional Dark Mode)
-  // ==========================================
 const Color kDarkBackground = AppColors.darkBackground;
 const Color kDarkSurface = AppColors.darkSurface;
 const Color kDarkAppBar = AppColors.darkAppBar;
 const Color kDarkBorder = AppColors.darkBorder;
 const Color kDarkTextPrimary = AppColors.darkTextPrimary;
 const Color kDarkTextSecondary = AppColors.darkTextSecondary;
-// ==========================================
-// 3. TEMA TERANG (Clean Light Mode)
-// ==========================================
+
 const Color kLightBackground = AppColors.lightBackground;
 const Color kLightSurface = AppColors.lightSurface;
 const Color kLightAppBar = AppColors.lightAppBar;
 const Color kLightBorder = AppColors.lightBorder;
 const Color kLightTextPrimary = AppColors.lightTextPrimary;
 const Color kLightTextSecondary = AppColors.lightTextSecondary;
-// ==========================================
-// 4. WARNA STATUS & UMPAN BALIK (Feedback)
-// ==========================================
+
 const Color kSuccess = AppColors.success;
 const Color kWarning = AppColors.warning;
 const Color kError = AppColors.error;
 const Color kInfo = AppColors.info;
 
-
-
+// Konstanta pendukung komponen existing (AppStyles / AppTheme)
+const Color kBrandWhite = AppColors.white;
+const Color kDarkSecondary = Colors.black12;
+const Color kDarkDivider = AppColors.darkBorder;
+const Color kSemanticError = AppColors.error;
+const Color kSemanticSuccess = AppColors.success;
 // Sisa alias lama pendukung
 const Color darkBlueBackground = Color(0xFF0D1B2A);
 const Color kBlueSecondary = kBrandSecondary;
@@ -105,9 +101,7 @@ const Color kAccentBlue = Color(0xFF2979FF);
 const Color kAccentPurple = Color(0xFF7C4DFF);
 const Color kAlertRed = AppColors.error;
 const Color kBrandBlack = Color(0xFF2D3238);
-const Color kBrandWhite = Color(0xFFFFFFFF);
 const Color kDarkOutline = Color(0xFF475569);
-const Color kDarkSecondary = Colors.black12;
 const Color kElectricBlue = Color(0xFF2E5BFF);
 const Color kInfoColor = AppColors.info;
 const Color kNeonBlue = Color(0xFF007AFF);
@@ -119,6 +113,4 @@ const Color kSoftTeal = Color(0xFF388E3C);
 const Color kTransparent = Colors.transparent;
 const Color kVividOrchid = Color(0xFFD000C8);
 const Color kWarmOrange = Color(0xFFF57C00);
-const Color kDarkDivider = Color(0xFF24292E);
-const Color kSemanticError = AppColors.error;
-const Color kSemanticSuccess = AppColors.success;
+const Color kGreyShade = Color(0xFFE0E0E0);

@@ -463,9 +463,10 @@ class _ProductScreenState extends State<ProductScreen> {
                                       height: 84,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, _, _) => Container(
-                                        width: 84,
-                                        height: 84,
-                                        color: Colors.grey.shade300,
+                                        padding: const EdgeInsets.all(
+                                          AppSpacing.md,
+                                        ),
+                                        color: kGreyShade,
                                         child: const Icon(Icons.broken_image),
                                       ),
                                     ),
@@ -484,7 +485,9 @@ class _ProductScreenState extends State<ProductScreen> {
                                           color: Colors.black54,
                                           shape: BoxShape.circle,
                                         ),
-                                        padding: const EdgeInsets.all(2),
+                                        padding: const EdgeInsets.all(
+                                          AppSpacing.md,
+                                        ),
                                         child: const Icon(
                                           Icons.close,
                                           size: 16,
@@ -576,7 +579,8 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   Widget build(BuildContext context) {
     final bottomSafePadding = MediaQuery.of(context).padding.bottom + 88;
-    final shopReady = !_isLoadingShop && _activeShopId != null && _activeShopId!.isNotEmpty;
+    final shopReady =
+        !_isLoadingShop && _activeShopId != null && _activeShopId!.isNotEmpty;
 
     return StreamBuilder<List<ProductItemModel>>(
       stream: !shopReady
@@ -679,146 +683,117 @@ class _ProductScreenState extends State<ProductScreen> {
                 child: _isLoadingShop
                     ? const Center(child: CircularProgressIndicator())
                     : _shopError != null
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    _shopError!,
-                                    textAlign: TextAlign.center,
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_shopError!, textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              FilledButton.icon(
+                                onPressed: _loadShopId,
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Coba Lagi'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : snapshot.hasError
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Gagal memuat barang: ${snapshot.error}',
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 12),
+                              FilledButton.icon(
+                                onPressed: _loadShopId,
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Muat Ulang'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : snapshot.connectionState == ConnectionState.waiting &&
+                          allProducts.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : filtered.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Belum ada barang. Tekan "Tambah Barang" atau "Scan QR".',
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          4,
+                          16,
+                          bottomSafePadding,
+                        ),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final item = filtered[index];
+                          final leadingThumb = item.imageUrls.isNotEmpty
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.network(
+                                    item.imageUrls.first,
+                                    width: 44,
+                                    height: 44,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) =>
+                                        const Icon(Icons.inventory_2_outlined),
                                   ),
-                                  const SizedBox(height: 12),
-                                  FilledButton.icon(
-                                    onPressed: _loadShopId,
-                                    icon: const Icon(Icons.refresh),
-                                    label: const Text('Coba Lagi'),
-                                  ),
-                                ],
+                                )
+                              : const Icon(Icons.inventory_2_outlined);
+
+                          return ListTile(
+                            leading: leadingThumb,
+                            title: Text(
+                              item.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          )
-                        : snapshot.hasError
-                            ? Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'Gagal memuat barang: ${snapshot.error}',
-                                        textAlign: TextAlign.center,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      FilledButton.icon(
-                                        onPressed: _loadShopId,
-                                        icon: const Icon(Icons.refresh),
-                                        label: const Text('Muat Ulang'),
-                                      ),
-                                    ],
+                            subtitle: Text(
+                              'QR: ${item.code} • Stok: ${item.stock}',
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Rp ${_formatCurrency(item.price)}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                              )
-                            : snapshot.connectionState ==
-                                        ConnectionState.waiting &&
-                                    allProducts.isEmpty
-                                ? const Center(
-                                    child: CircularProgressIndicator(),
-                                  )
-                                : filtered.isEmpty
-                                    ? const Center(
-                                        child: Text(
-                                          'Belum ada barang. Tekan "Tambah Barang" atau "Scan QR".',
-                                        ),
-                                      )
-                                    : ListView.separated(
-                                        padding: EdgeInsets.fromLTRB(
-                                          16,
-                                          4,
-                                          16,
-                                          bottomSafePadding,
-                                        ),
-                                        itemCount: filtered.length,
-                                        separatorBuilder: (_, _) =>
-                                            const Divider(height: 1),
-                                        itemBuilder: (context, index) {
-                                          final item = filtered[index];
-                                          final leadingThumb =
-                                              item.imageUrls.isNotEmpty
-                                                  ? ClipRRect(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            6,
-                                                          ),
-                                                      child: Image.network(
-                                                        item.imageUrls.first,
-                                                        width: 44,
-                                                        height: 44,
-                                                        fit: BoxFit.cover,
-                                                        errorBuilder:
-                                                            (_, _, _) =>
-                                                                const Icon(
-                                                          Icons
-                                                              .inventory_2_outlined,
-                                                        ),
-                                                      ),
-                                                    )
-                                                  : const Icon(
-                                                      Icons.inventory_2_outlined,
-                                                    );
-
-                                          return ListTile(
-                                            leading: leadingThumb,
-                                            title: Text(
-                                              item.name,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            subtitle: Text(
-                                              'QR: ${item.code} • Stok: ${item.stock}',
-                                            ),
-                                            trailing: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Text(
-                                                  'Rp ${_formatCurrency(item.price)}',
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 4),
-                                                IconButton(
-                                                  tooltip: 'Tambah Jumlah',
-                                                  icon: const Icon(
-                                                    Icons.add_circle_outline,
-                                                  ),
-                                                  onPressed: () =>
-                                                      _openAddQuantityDialog(
-                                                        item,
-                                                      ),
-                                                ),
-                                                IconButton(
-                                                  tooltip: 'Edit Barang',
-                                                  icon: const Icon(
-                                                    Icons.edit_outlined,
-                                                  ),
-                                                  onPressed: () {
-                                                    setState(
-                                                      () => _selectedForEdit =
-                                                          item,
-                                                    );
-                                                    _openAddOrEditSheet(
-                                                      existingProduct: item,
-                                                    );
-                                                  },
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        },
-                                      ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  tooltip: 'Tambah Jumlah',
+                                  icon: const Icon(Icons.add_circle_outline),
+                                  onPressed: () => _openAddQuantityDialog(item),
+                                ),
+                                IconButton(
+                                  tooltip: 'Edit Barang',
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () {
+                                    setState(() => _selectedForEdit = item);
+                                    _openAddOrEditSheet(existingProduct: item);
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
