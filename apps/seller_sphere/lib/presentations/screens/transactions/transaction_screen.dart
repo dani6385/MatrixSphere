@@ -1,6 +1,8 @@
+// matrixsphere/apps/seller_sphere/lib/presentations/screens/transactions/transaction_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:seller_sphere/navigations/app_extractor.dart';
+import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 import '../../../data/transaction_rtdb_datasource.dart';
 import '../../../logic/cubit/transaction_cubit.dart';
@@ -47,11 +49,11 @@ class _TransactionViewState extends State<_TransactionView>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
-
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    crashlyticsService.setCustomKey('screen', 'TransactionScreen');
   }
 
   @override
@@ -62,6 +64,7 @@ class _TransactionViewState extends State<_TransactionView>
   }
 
   void _openProductScreen() {
+    crashlyticsService.log('Buka ProductScreen dari TransactionScreen');
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => ProductScreen(sellerId: widget.sellerId),
@@ -70,12 +73,32 @@ class _TransactionViewState extends State<_TransactionView>
   }
 
   Future<void> _openScanDialog() async {
-    final scannedCode = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const BarcodeScanPage()),
-    );
+    try {
+      final scannedCode = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => const BarcodeScanPage()),
+      );
 
-    if (!mounted || scannedCode == null || scannedCode.isEmpty) return;
-    context.read<TransactionCubit>().addProductByScanCode(scannedCode);
+      if (!mounted || scannedCode == null || scannedCode.isEmpty) return;
+      crashlyticsService.log('Scan kode transaksi: $scannedCode');
+      context.read<TransactionCubit>().addProductByScanCode(scannedCode);
+    } catch (e, stack) {
+      await crashlyticsService.recordError(
+        e,
+        stack,
+        reason: 'transaction_scan_failed',
+        information: [
+          'screen: TransactionScreen',
+          'sellerId: ${widget.sellerId}',
+          'tabIndex: ${_tabController.index}',
+        ],
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Gagal memproses scan kode: $e')),
+        );
+    }
   }
 
   String _formatCurrency(int amount) {
@@ -92,6 +115,18 @@ class _TransactionViewState extends State<_TransactionView>
   Widget build(BuildContext context) {
     return BlocConsumer<TransactionCubit, TransactionState>(
       listener: (context, state) {
+        if (state.errorMessage != null && state.errorMessage!.isNotEmpty) {
+          crashlyticsService.recordError(
+            Exception(state.errorMessage),
+            StackTrace.current,
+            reason: 'transaction_cubit_error',
+            information: [
+              'screen: TransactionScreen',
+              'sellerId: ${widget.sellerId}',
+              'tabIndex: ${_tabController.index}',
+            ],
+          );
+        }
         final msg = state.errorMessage ?? state.feedbackMessage;
         if (msg != null) {
           ScaffoldMessenger.of(context)
