@@ -229,7 +229,10 @@ class _EnvironmentWorkHoursCardState extends State<EnvironmentWorkHoursCard> {
 
                   // Ringkasan jam kerja aktif tersimpan di lingkungan ini
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.surfaceContainerHighest.withValues(
                         alpha: 0.45,

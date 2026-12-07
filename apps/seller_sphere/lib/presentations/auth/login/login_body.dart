@@ -8,7 +8,6 @@ import 'package:matrix_sphere/widgets/provider_badge.dart';
 import 'package:seller_sphere/config/login_config.dart';
 
 import 'package:shared_services/shared_services.dart';
-import 'package:shared_ui/shared_ui.dart';
 
 class SellerLoginBody extends StatelessWidget {
   final bool isBusy;
@@ -66,7 +65,6 @@ class SellerLoginBody extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
                     width: 78,
                     height: 78,
                     decoration: BoxDecoration(
@@ -98,7 +96,10 @@ class SellerLoginBody extends StatelessWidget {
                   if (savedHint != null && savedHint.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     Container(
-                      padding: const EdgeInsets.all(AppSpacing.md),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.blue.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),

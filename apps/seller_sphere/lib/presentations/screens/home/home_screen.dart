@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/presentations/features/company/company_profile.dart';
 import 'package:shared_services/firebase/rtdb_service.dart';
 import 'package:seller_sphere/navigations/app_extractor.dart';
-import 'package:shared_ui/shared_ui.dart';
 
 class HomeScreen extends StatefulWidget {
   final String sellerId;
@@ -126,32 +125,23 @@ class _CompanyDrawer extends StatelessWidget {
           final raw = snapshot.data?.snapshot.value;
           final companyMap = raw is Map ? raw : const <dynamic, dynamic>{};
 
-          final companyName =
-              _readFirstString(companyMap, [
-                'companyName',
-                'name',
-                'storeName',
-              ]) ??
+          final companyName = _readFirstString(
+                companyMap,
+                ['companyName', 'name', 'storeName'],
+              ) ??
               (sellerName?.trim().isNotEmpty == true
                   ? sellerName!.trim()
                   : 'Seller Sphere');
 
-          final bannerUrl = _readFirstString(companyMap, [
-            'bannerUrl',
-            'banner_url',
-            'coverUrl',
-            'cover_url',
-            'banner',
-          ]);
+          final bannerUrl = _readFirstString(
+            companyMap,
+            ['bannerUrl', 'banner_url', 'coverUrl', 'cover_url', 'banner'],
+          );
 
-          final photoUrl = _readFirstString(companyMap, [
-            'logoUrl',
-            'logo_url',
-            'photoUrl',
-            'photo_url',
-            'avatarUrl',
-            'logo',
-          ]);
+          final photoUrl = _readFirstString(
+            companyMap,
+            ['logoUrl', 'logo_url', 'photoUrl', 'photo_url', 'avatarUrl', 'logo'],
+          );
 
           return ListView(
             padding: EdgeInsets.fromLTRB(0, 0, 0, bottomPadding),
@@ -167,13 +157,11 @@ class _CompanyDrawer extends StatelessWidget {
                         bannerUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
                           color: colorScheme.primaryContainer,
                         ),
                       )
                     else
                       Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
                         color: colorScheme.primaryContainer,
                       ),
 
@@ -206,9 +194,8 @@ class _CompanyDrawer extends StatelessWidget {
                                 CircleAvatar(
                                   radius: 28,
                                   backgroundColor: colorScheme.surface,
-                                  backgroundImage: photoUrl != null
-                                      ? NetworkImage(photoUrl)
-                                      : null,
+                                  backgroundImage:
+                                      photoUrl != null ? NetworkImage(photoUrl) : null,
                                   child: photoUrl == null
                                       ? Icon(
                                           Icons.storefront,
@@ -220,8 +207,7 @@ class _CompanyDrawer extends StatelessWidget {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_ui/shared_ui.dart';
 
 class CompanyMediaFormCard extends StatelessWidget {
   final String bannerUrl;
@@ -25,7 +24,6 @@ class CompanyMediaFormCard extends StatelessWidget {
     final ColorScheme colorScheme = theme.colorScheme;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
