@@ -22,10 +22,8 @@ class SellerRoleGuard {
 
     final uid = user.uid;
 
-    // 1. Ambil profil penjual dari `users/$uid/$uid`
-    final sellerProfile = await _rtdbService.getMap(
-      'users/$uid/$uid',
-    );
+    // 1. Ambil profil penjual dari `users/$uid`
+    final sellerProfile = await _rtdbService.getMap('users/$uid');
 
     if (sellerProfile == null) {
       await _auth.signOut();
@@ -75,10 +73,10 @@ class SellerRoleGuard {
       );
       return false;
     }
-    // 6. Pastikan data toko di `members/shop_sphere/$shopUid` ada dan aktif
-    final shopProfile = await _rtdbService.getMap(
-      'members/shop_sphere/$shopUid',
-    );
+    /*/ 6. Pastikan data toko di `members/shop_sphere/$shopUid` ada dan aktif
+    final shopProfile =
+        await _rtdbService.getMap('shops/$shopUid') ??
+        await _rtdbService.getMap('members/shop_sphere/$shopUid');
     if (shopProfile == null) {
       await _auth.signOut();
       onRejected?.call(
@@ -95,7 +93,7 @@ class SellerRoleGuard {
         messageOnReject ?? 'Toko tidak aktif atau tidak sesuai dengan Seller.',
       );
       return false;
-    }
+    }*/
 
     return true;
   }

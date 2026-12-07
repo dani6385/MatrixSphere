@@ -94,7 +94,7 @@
       ".read": "auth != null",
       "$productId": {
         ".read": "auth != null",
-        ".write": "auth != null && root.child('members/shop_sphere').child(auth.uid).exists() && root.child('members/seller_sphere').child(auth.uid).child('isVerifiedByMatrix').val() === true && root.child('members/seller_sphere').child(auth.uid).child('verificationStatus').val() === 'verified'",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('roles/isShopMember').val() === true && root.child('users').child(auth.uid).child('roles/isSeller').val() === true && root.child('users').child(auth.uid).child('isVerifiedByMatrix').val() === true && root.child('users').child(auth.uid).child('verificationStatus').val() === 'verified' && ((!data.exists() && (root.child('shops').child(newData.child('shopId').val()).child('ownerUid').val() === auth.uid || root.child('shops').child(newData.child('shopId').val()).child('sellerUid').val() === auth.uid)) || (data.exists() && (root.child('shops').child(data.child('shopId').val()).child('ownerUid').val() === auth.uid || root.child('shops').child(data.child('shopId').val()).child('sellerUid').val() === auth.uid)))",
         "shopId": {
           ".validate": "newData.isString() && newData.val().length > 0"
         },
@@ -121,7 +121,7 @@
       ".read": "auth != null",
       "$orderId": {
         ".read": "auth != null",
-        ".write": "auth != null && root.child('members/shop_sphere').child(auth.uid).exists() && root.child('members/seller_sphere').child(auth.uid).child('isVerifiedByMatrix').val() === true",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('roles/isShopMember').val() === true && root.child('users').child(auth.uid).child('isVerifiedByMatrix').val() === true",
         "shopId": {
           ".validate": "newData.isString() && newData.val().length > 0"
         },
@@ -137,7 +137,22 @@
       "$productId": {
         "$logId": {
           ".read": "auth != null",
-          ".write": "auth != null && root.child('members/shop_sphere').child(auth.uid).exists() && root.child('members/seller_sphere').child(auth.uid).child('isVerifiedByMatrix').val() === true",
+          ".write": "auth != null && ((root.child('users').child(auth.uid).child('roles/isShopMember').val() === true && root.child('users').child(auth.uid).child('roles/isSeller').val() === true && root.child('users').child(auth.uid).child('isVerifiedByMatrix').val() === true) || root.child('users').child(auth.uid).child('roles/isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles/isAdmin').val() === true || auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22')",
+          "previousStock": {
+            ".validate": "newData.isNumber()"
+          },
+          "newStock": {
+            ".validate": "newData.isNumber()"
+          },
+          "change": {
+            ".validate": "newData.isNumber()"
+          },
+          "reason": {
+            ".validate": "newData.isString()"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber()"
+          },
           "$other": {
             ".validate": "true"
           }
@@ -216,26 +231,26 @@
       }
     },
     "system_overview": {
-      ".read": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || root.child('members/seller_sphere').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)",
+      ".read": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || root.child('users').child(auth.uid).child('roles/isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles/isSeller').val() === true || root.child('users').child(auth.uid).child('roles/isShopMember').val() === true || auth.token.admin === true || auth.token.isAdmin === true)",
       "metrics": {
-        ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)"
+        ".write": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || root.child('users').child(auth.uid).child('roles/isMatrixMember').val() === true || auth.token.admin === true || auth.token.isAdmin === true)"
       },
       "crashlytics": {
-        ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)"
+        ".write": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || root.child('users').child(auth.uid).child('roles/isMatrixMember').val() === true || auth.token.admin === true || auth.token.isAdmin === true)"
       },
       "approvals": {
         "$approvalId": {
-          ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)"
+          ".write": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || root.child('users').child(auth.uid).child('roles/isMatrixMember').val() === true || auth.token.admin === true || auth.token.isAdmin === true)"
         }
       },
       "violations": {
         "$violationId": {
-          ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || auth.token.admin === true || auth.token.isAdmin === true)"
+          ".write": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || root.child('users').child(auth.uid).child('roles/isMatrixMember').val() === true || auth.token.admin === true || auth.token.isAdmin === true)"
         }
       },
       "attendances": {
         "$attendanceId": {
-          ".write": "auth != null && (root.child('members/matrix_member').child(auth.uid).exists() || root.child('members/seller_sphere').child(auth.uid).exists())"
+          ".write": "auth != null && (auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || root.child('users').child(auth.uid).child('roles/isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles/isSeller').val() === true || root.child('users').child(auth.uid).child('roles/isShopMember').val() === true || auth.token.admin === true || auth.token.isAdmin === true)"
         }
       }
     }

@@ -1,6 +1,8 @@
+// matrixsphare/apps/seller_sphere/lib/logic/controllers/login_controler.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/logic/controllers/login_controller.dart';
+import 'package:matrix_sphere/models/login_auth_method.dart';
 import 'package:matrix_sphere/presentations/auth/login/login_appbar.dart';
 import 'login_body.dart';
 
@@ -83,8 +85,8 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
               onError: _showError,
               customHandler: widget.onGoogleLogin,
             ),
-            isBusy: false,
-            isLoadingGoogle: false,
+            isBusy: _controller.isBusy,
+            isLoadingGoogle: _controller.activeMethod == LoginAuthMethod.google,
             isLoadingFacebook: false,
             isLoadingInstagram: false,
             isLoadingWhatsapp: false,
