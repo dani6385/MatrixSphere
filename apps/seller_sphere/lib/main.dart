@@ -4,7 +4,6 @@ import 'package:shared_services/shared_services.dart';
 import 'services/firebase_options.dart';
 import 'navigations/app_router.dart';
 
-
 void main() async {
   // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
   WidgetsFlutterBinding.ensureInitialized();
