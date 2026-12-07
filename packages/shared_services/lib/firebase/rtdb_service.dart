@@ -150,12 +150,12 @@ class RtdbService {
     });
   }
 
-  /// Watches raw real-time [DatabaseEvent] on `/members/matrix_member/$uid`.
+  /// Watches raw real-time [DatabaseEvent] on `/users/$uid`.
   /// Uses [uid] if provided, or falls back to [currentUid].
   async.Stream<DatabaseEvent>? watchMatrixMemberEvent({String? uid}) {
     final String? targetUid = uid ?? currentUid;
     if (targetUid == null || targetUid.isEmpty) return null;
-    return _database.ref('members/matrix_member/$targetUid').onValue;
+    return _database.ref('users/$targetUid').onValue;
   }
 
   /// Overwrites data at [path] using `set()`.

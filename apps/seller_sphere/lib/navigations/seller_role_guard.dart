@@ -22,9 +22,9 @@ class SellerRoleGuard {
 
     final uid = user.uid;
 
-    // 1. Ambil profil penjual dari `members/seller_sphere/$uid`
+    // 1. Ambil profil penjual dari `users/$uid/$uid`
     final sellerProfile = await _rtdbService.getMap(
-      'members/seller_sphere/$uid',
+      'users/$uid/$uid',
     );
 
     if (sellerProfile == null) {

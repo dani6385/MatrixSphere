@@ -87,7 +87,7 @@ class SystemRtdbService {
     final subs = <async.StreamSubscription?>[];
 
     final memberSub = _rtdb
-        .watchMap('members/matrix_member/$uid')
+        .watchMap('users/$uid')
         .listen(
           (data) {
             state['current_matrix_member'] = data ?? <String, dynamic>{};
@@ -95,7 +95,7 @@ class SystemRtdbService {
           },
           onError: (Object e, StackTrace st) {
             _logger.w(
-              'Stream members/matrix_member/$uid error: $e',
+              'Stream users/$uid error: $e',
               error: e,
               stackTrace: st,
             );
@@ -248,7 +248,7 @@ class SystemRtdbService {
     final entries = await Future.wait([
       _safeGet('company_profile'),
       _safeGet('members'),
-      _safeGet('members/matrix_member/$uid'),
+      _safeGet('users/$uid'),
       _safeGet('app_errors'),
       _safeGet('attendance/matrix'),
       _safeGet('system'),

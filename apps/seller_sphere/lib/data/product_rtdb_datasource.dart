@@ -8,13 +8,13 @@ class ProductRtdbDatasource {
       : _rtdbService = rtdbService ?? RtdbService();
 
   /// Mengambil shopId milik seller yang sedang login dari
-  /// `members/seller_sphere/$uid/shopId` (atau `shopUid`).
+  /// `users/$uid/$uid/shopId` (atau `shopUid`).
   Future<String?> resolveOwnedShopId({String? sellerId}) async {
     final uid = (sellerId ?? _rtdbService.currentUid)?.trim();
     if (uid == null || uid.isEmpty) return null;
 
     final sellerProfile = await _rtdbService.getMap(
-      'members/seller_sphere/$uid',
+      'users/$uid/$uid',
     );
     final directShopId = (sellerProfile?['shopId'] ??
             sellerProfile?['shopUid'])

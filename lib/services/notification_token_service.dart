@@ -14,7 +14,7 @@ class NotificationTokenService {
     if (uid.isEmpty || cleanToken.isEmpty) return;
 
     await rtdbService
-        .ref('members/matrix_member/$uid/fcmToken')
+        .ref('users/$uid/fcmToken')
         .set(cleanToken);
   }
 

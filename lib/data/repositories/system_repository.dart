@@ -42,7 +42,7 @@ class SystemRepository {
     final violations = _parseViolations(violationsRaw);
 
     // 1. Absensi Matrix Sphere: pakai node attendances jika ada,
-    // jika belum ada otomatis bangun daftar pekerja dari members/matrix_member
+    // jika belum ada otomatis bangun daftar pekerja dari users
     final parsedAttendances = _parseAttendances(attendancesRaw);
     final matrixAttendancesFromLog = parsedAttendances
         .where((item) => item.employerScope.toLowerCase() == 'matrix sphere')
@@ -105,7 +105,7 @@ class SystemRepository {
     );
   }
 
-  /// Membaca profil pekerja di `members/matrix_member` saat log absensi harian belum tercatat
+  /// Membaca profil pekerja di `users` saat log absensi harian belum tercatat
   List<WorkerAttendanceItem> _buildMemberFallbackAttendances({
     required Map<String, dynamic> membersMap,
     required Map<String, dynamic> companyProfile,

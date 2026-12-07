@@ -73,7 +73,7 @@ class CompanyService {
 
       return _rtdb
           .watchValue<Map<String, dynamic>>(
-            'members/matrix_member/$uid',
+            'users/$uid',
             fromMap: (json, _) => json,
           )
           .map((Map<String, dynamic>? data) {
