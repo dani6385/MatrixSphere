@@ -1,15 +1,22 @@
+// matrixsphere/lib/services/login_auth_service.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_services/shared_services.dart';
 
 class LoginAuthService {
   final AuthService _authService;
   final FirebaseAuth _firebaseAuth;
+  final GoogleAuthProviderHandler _googleHandler;
 
   LoginAuthService({
     AuthService? authService,
     FirebaseAuth? firebaseAuth,
+    GoogleAuthProviderHandler? googleHandler,
   })  : _authService = authService ?? AuthService(),
-        _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
+        _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+        _googleHandler = googleHandler ??
+            GoogleAuthProviderHandler(
+              auth: firebaseAuth ?? FirebaseAuth.instance,
+            );
 
   Future<User> signInEmailPassword({
     required String email,
@@ -41,8 +48,7 @@ class LoginAuthService {
       return user;
     }
   }
-
-  Future<User> signInGoogle({
+Future<User> signInGoogle({
     Future<User?> Function()? customHandler,
   }) async {
     if (customHandler != null) {
@@ -53,8 +59,7 @@ class LoginAuthService {
       return user;
     }
 
-    throw Exception(
-      'Hubungkan GoogleAuthService.signInWithGoogle() pada LoginAuthService.signInGoogle().',
-    );
+    final result = await _googleHandler.signIn();
+    return result.user;
   }
 }

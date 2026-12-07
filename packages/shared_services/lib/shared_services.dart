@@ -9,3 +9,4 @@ export 'package:shared_services/firebase/rtdb_service.dart';
 export 'package:shared_services/widgets/awaken_button.dart';
 export 'package:shared_services/services/imgbb_service.dart';
 export 'package:shared_services/services/image_picker_service.dart';
+export 'package:shared_services/auth/providers/google_auth_provider_handler.dart';

@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'auth_prefs_service.dart';
 import 'providers/user_password.dart';
-import 'providers/google_service_button.dart';
+import 'providers/google_auth_provider_handler.dart';
 import 'providers/facebook_service_button.dart';
 import 'providers/instagram_service_button.dart';
 import 'providers/whatsapp_service_button.dart';
