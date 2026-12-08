@@ -86,13 +86,17 @@ class AppRoutes {
   static const String auditLog = '/audit-log';
   static const String billing = '/billing';
   static const String calendar = '/calendar';
+  static const String cart = '/carts';
   static const String contacts = '/contacts';
+  static const String explore = '/explore';
   static const String files = '/files';
   static const String helpCenter = '/help-center';
   static const String integrations = '/integrations';
   static const String marketing = '/marketing';
   static const String messages = '/messages';
   static const String notifications = '/notifications';
+  static const String orders = '/orders';
+  static const String product = '/product';
   static const String reports = '/reports';
   static const String returns = '/returns';
   static const String reviews = '/reviews';
@@ -101,25 +105,16 @@ class AppRoutes {
   static const String settings = '/settings';
   static const String simulation = '/simulation';
   static const String stream = '/stream';
+  static const String streaming = '/streaming';
   static const String subscription = '/subscription';
   static const String support = '/support';
   static const String tasks = '/tasks';
   static const String team = '/team';
   static const String templates = '/templates';
+  static const String userManagement = '/user-management';
   static const String users = '/users';
   static const String vendors = '/vendors';
   static const String webhooks = '/webhooks';
+  static const String wishlist = '/wishlist';
   static const String workCalendar = '/work-calendar';
-
-  static const String userManagement = '/user-management';
-
-  static const String streaming = '/streaming';
-
-  static const String product = '/product';
-
-  static const String orders = '/orders';
-
-  static const String explore = '/explore';
-
-  static const String cart = '/carts';
 }

@@ -1,18 +1,17 @@
-// matrixsphere/lib/navigations/app_router.dart
+// shop_sphere/lib/navigations/app_router.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'package:matrixsphere/navigations/app_branches.dart';
-import 'package:matrixsphere/navigations/app_navigator.dart';
-import 'package:matrixsphere/navigations/app_routes.dart';
-import 'package:matrixsphere/navigations/auth_routes.dart';
-import 'package:matrixsphere/navigations/context_navigation.dart';
-import 'package:matrixsphere/navigations/fullscreen_routes.dart';
-import 'package:matrixsphere/navigations/matrix_role_guard.dart';
-import 'package:matrixsphere/navigations/refresh_stream.dart';
-import 'package:matrixsphere/navigations/shell_route.dart';
-//import 'package:shared_services/shared_services.dart';
+import 'package:matrix_sphere/navigations/app_branches.dart';
+import 'package:matrix_sphere/navigations/app_navigator.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/navigations/auth_routes.dart';
+import 'package:matrix_sphere/navigations/context_navigation.dart';
+import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
+import 'package:matrix_sphere/navigations/refresh_stream.dart';
+import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'package:shop_sphere/navigations/shop_role_guard.dart';
 
 /// Logger global untuk memantau alur navigasi dan redirect di terminal.
 final Logger logger = Logger();
@@ -22,16 +21,16 @@ final Logger logger = Logger();
 /// seperti ShopProfileScreen melalui `parentNavigatorKey: rootNavigatorKey`.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-class _MatrixAccessNotifier extends ChangeNotifier {
-  final MatrixRoleGuard _guard;
+class _ShopAccessNotifier extends ChangeNotifier {
+  final ShopRoleGuard _guard;
 
   String? _checkedUid;
   bool? _isAllowed;
   bool _isChecking = false;
   String? _rejectMessage;
 
-  _MatrixAccessNotifier({MatrixRoleGuard? guard})
-    : _guard = guard ?? MatrixRoleGuard();
+  _ShopAccessNotifier({ShopRoleGuard? guard})
+    : _guard = guard ?? ShopRoleGuard();
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   String? get rejectMessage => _rejectMessage;
@@ -51,7 +50,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
     _rejectMessage = null;
 
     try {
-      final allowed = await _guard.verifyMatrixAccess(
+      final allowed = await _guard.verifyShopAccess(
         onRejected: (msg) {
           _rejectMessage = msg;
           logger.w('Akses Seller Sphere ditolak untuk $uid: $msg');
@@ -73,18 +72,18 @@ class _MatrixAccessNotifier extends ChangeNotifier {
   }
 }
 
-final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
+final _ShopAccessNotifier _shopAccessNotifier = _ShopAccessNotifier();
 
 /// Notifier publik opsional jika halaman Login ingin membaca alasan penolakan.
 String? consumeSellerRejectMessage() {
-  final msg = _matrixAccessNotifier._rejectMessage;
-  _matrixAccessNotifier._rejectMessage = null;
+  final msg = _shopAccessNotifier._rejectMessage;
+  _shopAccessNotifier._rejectMessage = null;
   return msg;
 }
 
 final Listenable _routerRefreshListenable = Listenable.merge([
   RefreshStream(FirebaseAuth.instance.authStateChanges()),
-  _matrixAccessNotifier,
+  _shopAccessNotifier,
 ]);
 
 /// Mendengarkan perubahan status login/logout dari FirebaseAuth
@@ -93,7 +92,7 @@ final Listenable _routerRefreshListenable = Listenable.merge([
   FirebaseAuth.instance.authStateChanges(),
 );*/
 
-/// Konfigurasi utama GoRouter untuk aplikasi Matrix Sphere.
+/// Konfigurasi utama GoRouter untuk aplikasi shop Sphere.
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.login,
   debugLogDiagnostics: true,

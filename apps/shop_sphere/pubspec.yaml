@@ -39,7 +39,9 @@ dependencies:
   firebase_auth: any
   go_router: any
   logger: any
-  matrixsphere: any
+  matrix_sphere: any
+  google_nav_bar: ^5.0.7
+  shared_ui: ^0.0.1
 
 dev_dependencies:
   flutter_test:
