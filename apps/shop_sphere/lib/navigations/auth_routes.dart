@@ -13,42 +13,7 @@ List<RouteBase> authRoutes({
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => ShopLoginScreen(
-        onCredentialsLogin: (userOrEmail, password) async {
-          // Jika input berupa email, bisa langsung signInWithEmailAndPassword
-          // Jika input berupa username, resolve dulu ke email/UID di database sebelum sign in
-          return LoginResult(
-            method: 'credentials',
-            identifier: userOrEmail,
-            payload: {'role': 'member'},
-          );
-        },
-        onPhoneLogin: (phone) async {
-          return null;
-        
-          // Panggil FirebaseAuth.instance.verifyPhoneNumber(...)
-        },
-        onGoogleLogin: () async {
-          return null;
-        
-          // Panggil GoogleSignIn() -> FirebaseAuth.signInWithCredential(...)
-        },
-        onFacebookLogin: () async {
-          return null;
-        
-          // Panggil FacebookAuth.instance.login() -> FirebaseAuth.signInWithCredential(...)
-        },
-        onWhatsAppLogin: () async {
-          return null;
-        
-          // Kirim OTP via WhatsApp Cloud API / Fonnte / Twilio -> verifikasi Custom Token Firebase
-        },
-        onTikTokLogin: () async {
-          return null;
-        
-          // Jalankan TikTok Login Kit OAuth -> tukar authCode di backend -> Firebase Custom Token
-        },
-      ),
+      builder: (context, state) => ShopLoginScreen(),
     ),
 
     /*/ Halaman pilihan metode masuk (opsional)

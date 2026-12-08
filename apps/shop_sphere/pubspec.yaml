@@ -42,6 +42,7 @@ dependencies:
   matrix_sphere: any
   google_nav_bar: any
   shared_ui: any
+  firebase_database: ^13.1.0
 
 dev_dependencies:
   flutter_test:
