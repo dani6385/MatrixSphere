@@ -20,9 +20,10 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.home,
         name: 'shop_home',
-        builder: (context, state) => ShopHomeScreen(
-          userId: _currentUserId(state),
-        ),
+        builder: (context, state) {
+          final uid = _currentUserId(state);
+          return ShopHomeScreen(userId: uid);
+        },
       ),
     ],
   ),
@@ -33,9 +34,10 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.explore,
         name: 'shop_explore',
-        builder: (context, state) => ShopExploreScreen(
-          userId: _currentUserId(state),
-        ),
+        builder: (context, state) {
+          final uid = _currentUserId(state);
+          return ShopExploreScreen(userId: uid);
+        },
       ),
     ],
   ),
@@ -44,11 +46,13 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.wishlist, // Pastikan rute ini ditambahkan di app_routes.dart
+        path: AppRoutes
+            .wishlist, // Pastikan rute ini ditambahkan di app_routes.dart
         name: 'shop_wishlist',
-        builder: (context, state) => ShopWishlistScreen(
-          userId: _currentUserId(state),
-        ),
+        builder: (context, state) {
+          final uid = _currentUserId(state);
+          return ShopWishlistScreen(userId: uid);
+        },
       ),
     ],
   ),
@@ -59,9 +63,10 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.cart,
         name: 'shop_cart',
-        builder: (context, state) => ShopCartScreen(
-          userId: _currentUserId(state),
-        ),
+        builder: (context, state) {
+          final uid = _currentUserId(state);
+          return ShopCartScreen(userId: uid);
+        },
       ),
     ],
   ),
@@ -72,9 +77,10 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.orders,
         name: 'shop_orders',
-        builder: (context, state) => ShopOrderScreen(
-          userId: _currentUserId(state),
-        ),
+        builder: (context, state) {
+          final uid = _currentUserId(state);
+          return ShopOrderScreen(userId: uid);
+        },
       ),
     ],
   ),
