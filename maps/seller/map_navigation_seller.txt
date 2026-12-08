@@ -1,7 +1,0 @@
-/lib/navigations
-├── app_branches.dart
-├── app_extractor.dart
-├── app_router.dart
-├── auth_routes.dart
-├── seller_role_guard.dart
-└── seller_routes.dart
