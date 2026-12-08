@@ -1,4 +1,4 @@
-// lib/ui/screens/user_profile_screen.dart
+// matrixsphere/lib/ui/screens/user_profile_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:matrix_sphere/core/constants/profile_constants.dart';

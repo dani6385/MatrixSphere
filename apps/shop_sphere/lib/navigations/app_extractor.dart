@@ -13,3 +13,5 @@ export 'package:shop_sphere/presentations/screens/home/shop_home_screen.dart';
 export 'package:shop_sphere/presentations/screens/explores/shop_explore_screen.dart';
 export 'package:shop_sphere/presentations/screens/carts/shop_cart_screen.dart';
 export 'package:shop_sphere/presentations/screens/orders/shop_order_screen.dart';
+
+export 'package:shop_sphere/presentations/features/profile/user_profile_screen.dart';

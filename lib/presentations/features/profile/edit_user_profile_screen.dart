@@ -1,3 +1,4 @@
+// matrixsphere/lib/presentations/screens/edit_user_profile_screen.dart
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/config/profile_config.dart';
 import 'package:matrix_sphere/data/repositories/user_profile_repository.dart';
@@ -62,17 +63,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final EditProfileFormArgs args = widget.args;
     _targetUid = _service.resolveUid(args.uid);
     _nameController = TextEditingController(text: args.initialName);
-    _employeeIdController = TextEditingController(
-      text: args.initialEmployeeId,
-    );
+    _employeeIdController = TextEditingController(text: args.initialEmployeeId);
     _emailController = TextEditingController(text: args.initialEmail);
     _phoneController = TextEditingController(text: args.initialPhone);
-    _departmentController = TextEditingController(
-      text: args.initialDepartment,
-    );
-    _roleController = TextEditingController(
-      text: args.initialRole,
-    );
+    _departmentController = TextEditingController(text: args.initialDepartment);
+    _roleController = TextEditingController(text: args.initialRole);
     _addressController = TextEditingController(text: args.initialAddress);
 
     _photoUrl = args.initialPhotoUrl.trim();
@@ -85,7 +80,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ? args.initialEmploymentStatus
         : ProfileConfig.employmentStatusOptions.first;
 
-    _selectedStartDate = args.initialStartDate ?? DateTime(2026, 11, 24);
+    _selectedStartDate = args.initialStartDate ?? DateTime.now();
     _loadExistingProfileData();
   }
 
@@ -93,6 +88,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final String? uid = _targetUid;
     if (uid == null || uid.isEmpty) return;
 
+    // Memuat data dari users/$uid melalui repository
     final Map<dynamic, dynamic>? data = await _repository.loadExistingMember(
       uid,
     );
@@ -146,7 +142,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _pickAndUploadMedia({required bool isBanner}) async {
     if (_isUploadingPhoto || _isUploadingBanner || _isSaving) return;
 
-    final String uid = _targetUid ?? 'member';
+    final String? uid = _targetUid;
+    if (uid == null || uid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('UID pengguna tidak ditemukan.')),
+      );
+      return;
+    }
 
     setState(() {
       if (isBanner) {
@@ -226,6 +228,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isSaving = true);
 
     try {
+      // Menyimpan ke users/$uid melalui repository
       await _repository.saveWorkerProfile(
         uid: uid,
         name: _nameController.text,
