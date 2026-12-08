@@ -24,18 +24,28 @@ List<RouteBase> authRoutes({
           );
         },
         onPhoneLogin: (phone) async {
+          return null;
+        
           // Panggil FirebaseAuth.instance.verifyPhoneNumber(...)
         },
         onGoogleLogin: () async {
+          return null;
+        
           // Panggil GoogleSignIn() -> FirebaseAuth.signInWithCredential(...)
         },
         onFacebookLogin: () async {
+          return null;
+        
           // Panggil FacebookAuth.instance.login() -> FirebaseAuth.signInWithCredential(...)
         },
         onWhatsAppLogin: () async {
+          return null;
+        
           // Kirim OTP via WhatsApp Cloud API / Fonnte / Twilio -> verifikasi Custom Token Firebase
         },
         onTikTokLogin: () async {
+          return null;
+        
           // Jalankan TikTok Login Kit OAuth -> tukar authCode di backend -> Firebase Custom Token
         },
       ),
