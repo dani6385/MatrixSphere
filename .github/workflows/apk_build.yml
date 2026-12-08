@@ -1,4 +1,4 @@
-name: Project Android Build (APK Only)
+name: Project Monorepo Android Build (APK Only)
 
 on:
   push:

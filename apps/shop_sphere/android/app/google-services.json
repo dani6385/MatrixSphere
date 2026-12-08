@@ -167,6 +167,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "359008687014-0b040pkfe3tr3a0ie262t95mc8qvbb37.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.shop.sphere",
+            "certificate_hash": "ee93c0cdf4320cb6ffbdae283c16f578a6571115"
+          }
+        },
+        {
           "client_id": "359008687014-4dopusuard517c1ale40cumspsg7eonm.apps.googleusercontent.com",
           "client_type": 3
         }
