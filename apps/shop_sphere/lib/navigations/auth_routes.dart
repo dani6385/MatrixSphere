@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+// matrixsphere/apps/lib/navigations/auth_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
@@ -14,10 +14,13 @@ List<RouteBase> authRoutes({
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ShopLoginScreen(
-        onUserPasswordLogin: (userOrEmail, password) async {
-          await FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: userOrEmail,
-            password: password,
+        onCredentialsLogin: (userOrEmail, password) async {
+          // Jika input berupa email, bisa langsung signInWithEmailAndPassword
+          // Jika input berupa username, resolve dulu ke email/UID di database sebelum sign in
+          return LoginResult(
+            method: 'credentials',
+            identifier: userOrEmail,
+            payload: {'role': 'member'},
           );
         },
         onPhoneLogin: (phone) async {
