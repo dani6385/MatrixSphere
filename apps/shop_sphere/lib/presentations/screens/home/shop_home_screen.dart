@@ -4,14 +4,12 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class ShopHomeScreen extends StatefulWidget {
   final String userId;
 
-  const ShopHomeScreen({
-    super.key,
-    required this.userId,
-  });
+  const ShopHomeScreen({super.key, required this.userId});
 
   @override
   State<ShopHomeScreen> createState() => _ShopHomeScreenState();
@@ -92,10 +90,7 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
         error: e,
         stackTrace: stack,
         reason: 'shop_home_init_profile_failed',
-        information: [
-          'screen: ShopHomeScreen',
-          'userId: $uid',
-        ],
+        information: ['screen: ShopHomeScreen', 'userId: $uid'],
       );
       if (!mounted) return;
       setState(() {
@@ -191,12 +186,15 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
                     ? raw.map((k, v) => MapEntry(k.toString(), v))
                     : <String, dynamic>{};
 
-                final displayName = (map['displayName'] ?? '').toString().trim();
+                final displayName = (map['displayName'] ?? '')
+                    .toString()
+                    .trim();
                 final phone = (map['phone'] ?? '').toString().trim();
                 final address = (map['address'] ?? '').toString().trim();
                 final verificationStatus =
                     (map['verificationStatus'] ?? 'unverified').toString();
-                final isProfileComplete = displayName.isNotEmpty &&
+                final isProfileComplete =
+                    displayName.isNotEmpty &&
                     phone.isNotEmpty &&
                     address.isNotEmpty;
 
@@ -370,6 +368,10 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
                           }).toList(),
                         );
                       },
+                    ),
+                    const SizedBox(height: 8),
+                    const AppVersionText(
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                   ],
                 );

@@ -1,4 +1,4 @@
-name: Consolidated Monorepo Android Build (APK Only)
+name: Project Android Build (APK Only)
 
 on:
   push:
@@ -127,6 +127,7 @@ jobs:
         run: |
           TARGET_DIR="${{ steps.vars.outputs.dir }}"
           PUBSPEC_PATH="$TARGET_DIR/pubspec.yaml"
+          RUN_NUM="${{ github.run_number }}"
           
           if [ -f "$PUBSPEC_PATH" ]; then
             echo "Memproses file pubspec.yaml di: $PUBSPEC_PATH"
@@ -139,24 +140,12 @@ jobs:
             VERSION_NAME=$(echo $VERSION_LINE | cut -d ' ' -f 2 | cut -d '+' -f 1)
             BUILD_NUM=$(echo $VERSION_LINE | cut -d '+' -f 2)
             
-            # Jika file pubspec tidak memiliki build number (hanya 1.0.0), berikan nilai default 1
-            if [ -z "$BUILD_NUM" ] || [ "$BUILD_NUM" = "$VERSION_NAME" ]; then
-              BUILD_NUM=1
-              NEW_VERSION="$VERSION_NAME+$BUILD_NUM"
-            else
-              # Memecah major, minor, patch dari version name
-              IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
-              
-              # Menaikkan angka patch sebesar 1 (misal: 0 jadi 1)
-              NEW_PATCH=$((PATCH + 1))
-              NEW_BUILD=$((BUILD_NUM + 1))
-              
-              NEW_VERSION="$MAJOR.$MINOR.$NEW_PATCH+$NEW_BUILD"
-            fi
-            
-            echo "Versi baru otomatis: $NEW_VERSION"
-            
-            # Memperbarui file pubspec.yaml secara otomatis di sistem build runner
+            VERSION_LINE=$(grep '^version:' "$PUBSPEC_PATH")
+            VERSION_NAME=$(echo "$VERSION_LINE" | awk '{print $2}' | cut -d '+' -f 1)
+            [ -z "$VERSION_NAME" ] && VERSION_NAME="1.0.0"
+
+            NEW_VERSION="${VERSION_NAME}+${RUN_NUM}"
+            echo "Versi baru dari workflow run #$RUN_NUM: $NEW_VERSION"
             sed -i "s/^version: .*/version: $NEW_VERSION/" "$PUBSPEC_PATH"
           else
             echo "Peringatan: pubspec.yaml tidak ditemukan di $PUBSPEC_PATH"
