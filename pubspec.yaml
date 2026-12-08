@@ -34,10 +34,18 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  firebase_core: ^5.2.0
+  shared_services: ^0.0.1
+  go_router: ^18.2.0
+  firebase_auth: ^7.1.0
+  logger: ^2.8.0
+  google_nav_bar: ^5.0.7
+  shared_ui: ^0.0.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  melos: ^8.2.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -87,3 +95,14 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+workspace:
+  #- apps/admin_mikrotik
+  #- apps/seller_sphere
+  - apps/shop_sphere
+  - packages/shared_services
+  - packages/shared_ui
+
+melos:
+  scripts:
+    analyze:
+      exec: flutter analyze
