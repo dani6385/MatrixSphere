@@ -11,4 +11,4 @@ PRODUCT_NAME = seller_sphere
 PRODUCT_BUNDLE_IDENTIFIER = com.seller.sphere
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 com.shop.sphere. All rights reserved.
