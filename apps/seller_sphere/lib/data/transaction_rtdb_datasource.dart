@@ -4,10 +4,14 @@ import 'package:shared_services/shared_services.dart';
 import '../models/transaction_models.dart';
 
 class TransactionRtdbDatasource {
+  static const String _appKey = 'seller_sphere';
+  static const String _appTitle = 'Seller Sphere';
+  static const String _packageName = 'com.seller.sphere';
+
   final DatabaseReference _db;
 
   TransactionRtdbDatasource({DatabaseReference? db})
-    : _db = db ?? FirebaseDatabase.instance.ref();
+      : _db = db ?? FirebaseDatabase.instance.ref();
 
   Stream<List<SellerProductItem>> watchProducts(String sellerId) {
     final path = 'seller_products/$sellerId';
@@ -27,36 +31,36 @@ class TransactionRtdbDatasource {
           return list;
         })
         .transform(
-          StreamTransformer<
-            List<SellerProductItem>,
-            List<SellerProductItem>
-          >.fromHandlers(
-            handleError:
-                (
-                  Object error,
-                  StackTrace stack,
-                  EventSink<List<SellerProductItem>> sink,
-                ) {
-                  final isPermissionDenied = error
-                      .toString()
-                      .toLowerCase()
-                      .contains('permission-denied');
-                  unawaited(
-                    crashlyticsService.recordError(
-                      error,
-                      stack,
-                      reason: isPermissionDenied
-                          ? 'rtdb_permission_denied_watch_products'
-                          : 'rtdb_watch_products_failed',
-                      information: [
-                        'datasource: TransactionRtdbDatasource',
-                        'path: $path',
-                        'sellerId: $sellerId',
-                      ],
-                    ),
-                  );
-                  sink.addError(error, stack);
-                },
+          StreamTransformer<List<SellerProductItem>,
+              List<SellerProductItem>>.fromHandlers(
+            handleError: (
+              Object error,
+              StackTrace stack,
+              EventSink<List<SellerProductItem>> sink,
+            ) {
+              final isPermissionDenied =
+                  error.toString().toLowerCase().contains('permission-denied');
+              unawaited(
+                reportAppError(
+                  crashlytics: crashlyticsService,
+                  rtdb: crashReportRtdbService,
+                  appKey: _appKey,
+                  appTitle: _appTitle,
+                  packageName: _packageName,
+                  error: error,
+                  stackTrace: stack,
+                  reason: isPermissionDenied
+                      ? 'rtdb_permission_denied_watch_products'
+                      : 'rtdb_watch_products_failed',
+                  information: [
+                    'datasource: TransactionRtdbDatasource',
+                    'path: $path',
+                    'sellerId: $sellerId',
+                  ],
+                ),
+              );
+              sink.addError(error, stack);
+            },
           ),
         );
   }
@@ -79,36 +83,36 @@ class TransactionRtdbDatasource {
           return list;
         })
         .transform(
-          StreamTransformer<
-            List<SellerOrderSummary>,
-            List<SellerOrderSummary>
-          >.fromHandlers(
-            handleError:
-                (
-                  Object error,
-                  StackTrace stack,
-                  EventSink<List<SellerOrderSummary>> sink,
-                ) {
-                  final isPermissionDenied = error
-                      .toString()
-                      .toLowerCase()
-                      .contains('permission-denied');
-                  unawaited(
-                    crashlyticsService.recordError(
-                      error,
-                      stack,
-                      reason: isPermissionDenied
-                          ? 'rtdb_permission_denied_watch_orders'
-                          : 'rtdb_watch_orders_failed',
-                      information: [
-                        'datasource: TransactionRtdbDatasource',
-                        'path: $path',
-                        'sellerId: $sellerId',
-                      ],
-                    ),
-                  );
-                  sink.addError(error, stack);
-                },
+          StreamTransformer<List<SellerOrderSummary>,
+              List<SellerOrderSummary>>.fromHandlers(
+            handleError: (
+              Object error,
+              StackTrace stack,
+              EventSink<List<SellerOrderSummary>> sink,
+            ) {
+              final isPermissionDenied =
+                  error.toString().toLowerCase().contains('permission-denied');
+              unawaited(
+                reportAppError(
+                  crashlytics: crashlyticsService,
+                  rtdb: crashReportRtdbService,
+                  appKey: _appKey,
+                  appTitle: _appTitle,
+                  packageName: _packageName,
+                  error: error,
+                  stackTrace: stack,
+                  reason: isPermissionDenied
+                      ? 'rtdb_permission_denied_watch_orders'
+                      : 'rtdb_watch_orders_failed',
+                  information: [
+                    'datasource: TransactionRtdbDatasource',
+                    'path: $path',
+                    'sellerId: $sellerId',
+                  ],
+                ),
+              );
+              sink.addError(error, stack);
+            },
           ),
         );
   }
@@ -141,12 +145,16 @@ class TransactionRtdbDatasource {
         },
       });
     } catch (e, stack) {
-      final isPermissionDenied = e.toString().toLowerCase().contains(
-        'permission-denied',
-      );
-      await crashlyticsService.recordError(
-        e,
-        stack,
+      final isPermissionDenied =
+          e.toString().toLowerCase().contains('permission-denied');
+      await reportAppError(
+        crashlytics: crashlyticsService,
+        rtdb: crashReportRtdbService,
+        appKey: _appKey,
+        appTitle: _appTitle,
+        packageName: _packageName,
+        error: e,
+        stackTrace: stack,
         reason: isPermissionDenied
             ? 'rtdb_permission_denied_save_transaction'
             : 'rtdb_save_transaction_failed',
@@ -172,12 +180,16 @@ class TransactionRtdbDatasource {
           return Transaction.success(nextStock < 0 ? 0 : nextStock);
         });
       } catch (e, stack) {
-        final isPermissionDenied = e.toString().toLowerCase().contains(
-          'permission-denied',
-        );
-        await crashlyticsService.recordError(
-          e,
-          stack,
+        final isPermissionDenied =
+            e.toString().toLowerCase().contains('permission-denied');
+        await reportAppError(
+          crashlytics: crashlyticsService,
+          rtdb: crashReportRtdbService,
+          appKey: _appKey,
+          appTitle: _appTitle,
+          packageName: _packageName,
+          error: e,
+          stackTrace: stack,
           reason: isPermissionDenied
               ? 'rtdb_permission_denied_update_stock'
               : 'rtdb_update_stock_failed',
