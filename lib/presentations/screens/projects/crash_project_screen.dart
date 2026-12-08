@@ -23,104 +23,17 @@ class CrashProjectScreen extends StatefulWidget {
 
 class _CrashProjectScreenState extends State<CrashProjectScreen> {
   MonitoredApp? _selectedFilter;
-  MonitoredApp _targetApp = MonitoredApp.sellerSphere;
-  final TextEditingController _reasonController =
-      TextEditingController(text: 'rtdb_permission_denied');
-  final TextEditingController _messageController = TextEditingController(
-    text: 'Uji laporan error tersimpan ke RTDB dari matrix_sphere',
-  );
-  bool _isFatal = false;
-  bool _isSending = false;
-
   late final Stream<List<CrashReportRecord>> _reportsStream;
 
   @override
   void initState() {
     super.initState();
+    crashlyticsService.setCustomKey('app_name', 'matrix_sphere');
     crashlyticsService.setCustomKey('screen', 'CrashProjectScreen');
     _reportsStream = crashReportRtdbService.watchReportsForApps(
       MonitoredApp.values.map((e) => e.keyName).toList(),
       limitPerApp: 30,
     );
-  }
-
-  @override
-  void dispose() {
-    _reasonController.dispose();
-    _messageController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _saveAndRecordReport() async {
-    final reason = _reasonController.text.trim().isEmpty
-        ? 'manual_project_error'
-        : _reasonController.text.trim();
-    final message = _messageController.text.trim().isEmpty
-        ? 'Error tidak disebutkan'
-        : _messageController.text.trim();
-
-    setState(() => _isSending = true);
-    try {
-      final stack = StackTrace.current;
-
-      // 1. Kirim ke Firebase Crashlytics
-      await crashlyticsService.setCustomKey('monitored_app', _targetApp.keyName);
-      await crashlyticsService.setCustomKey(
-        'monitored_package',
-        _targetApp.packageName,
-      );
-      await crashlyticsService.log('[${_targetApp.keyName}] $reason: $message');
-      await crashlyticsService.recordError(
-        Exception(message),
-        stack,
-        reason: '${_targetApp.keyName}_$reason',
-        fatal: _isFatal,
-        information: [
-          'app_name: ${_targetApp.keyName}',
-          'package: ${_targetApp.packageName}',
-          'source: CrashProjectScreen',
-        ],
-      );
-
-      // 2. Simpan ke Realtime Database agar tampil lintas sesi/perangkat
-      await crashReportRtdbService.saveReport(
-        appKey: _targetApp.keyName,
-        appTitle: _targetApp.title,
-        packageName: _targetApp.packageName,
-        reason: reason,
-        message: message,
-        stackTrace: stack,
-        fatal: _isFatal,
-      );
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Laporan ${_targetApp.title} tersimpan ke RTDB & Crashlytics.',
-            ),
-          ),
-        );
-    } catch (e, stack) {
-      await crashlyticsService.recordError(
-        e,
-        stack,
-        reason: 'rtdb_save_crash_report_failed',
-        information: ['targetApp: ${_targetApp.keyName}'],
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Gagal menyimpan laporan ke RTDB: $e')),
-        );
-    } finally {
-      if (mounted) {
-        setState(() => _isSending = false);
-      }
-    }
   }
 
   @override
@@ -155,7 +68,7 @@ class _CrashProjectScreenState extends State<CrashProjectScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               const Text(
-                'Aplikasi Terpantau (RTDB)',
+                'Aplikasi Terpantau',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
@@ -219,78 +132,6 @@ class _CrashProjectScreenState extends State<CrashProjectScreen> {
                     ),
                   );
                 }).toList(),
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Catat Laporan Error ke RTDB & Crashlytics',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<MonitoredApp>(
-                        initialValue: _targetApp,
-                        decoration: const InputDecoration(
-                          labelText: 'Aplikasi Sumber',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: MonitoredApp.values
-                            .map(
-                              (app) => DropdownMenuItem(
-                                value: app,
-                                child: Text('${app.title} (${app.keyName})'),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _targetApp = val);
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _reasonController,
-                        decoration: const InputDecoration(
-                          labelText: 'Reason / Kode Error',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _messageController,
-                        decoration: const InputDecoration(
-                          labelText: 'Detail Pesan Error',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Tandai sebagai Fatal'),
-                        value: _isFatal,
-                        onChanged: (val) => setState(() => _isFatal = val),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _isSending ? null : _saveAndRecordReport,
-                          icon: const Icon(Icons.cloud_upload),
-                          label: Text(
-                            _isSending
-                                ? 'Menyimpan...'
-                                : 'Simpan ke RTDB & Crashlytics',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
               const SizedBox(height: 16),
               Row(

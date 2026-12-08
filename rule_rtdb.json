@@ -13,8 +13,35 @@
     "users": {
       ".read": "auth != null",
       "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true || auth.token.isAdmin === true || auth.uid === 'mjS1Y9Ll3JRQCMGSTK2oIBVIHT22' || root.child('members/matrix_member').child(auth.uid).exists())"
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('isMatrixMember').val() === true)",
+        ".write": "auth != null && auth.uid === $uid",
+        "isMatrixMember": {
+          ".write": false
+        },
+        "isSeller": {
+          ".write": false
+        },
+        "isShopMember": {
+          ".write": false
+        },
+        "isVerifiedByMatrix": {
+          ".write": false
+        },
+        "verificationStatus": {
+          ".write": false
+        }
+      }
+    },
+    "crash_reports": {
+      "$appKey": {
+        ".indexOn": [
+          "createdAt"
+        ],
+        ".read": "auth != null && root.child('users').child(auth.uid).child('isMatrixMember').val() === true && root.child('users').child(auth.uid).child('isVerifiedByMatrix').val() === true",
+        ".write": "auth != null && root.child('users').child(auth.uid).exists() && (root.child('users').child(auth.uid).child('isMatrixMember').val() === true || root.child('users').child(auth.uid).child('isSeller').val() === true || root.child('users').child(auth.uid).child('isShopMember').val() === true)",
+        "$reportId": {
+          ".validate": "newData.hasChildren(['appKey', 'reason', 'message', 'createdAt']) && newData.child('appKey').isString() && newData.child('reason').isString() && newData.child('message').isString()"
+        }
       }
     },
     "approval": {

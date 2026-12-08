@@ -82,9 +82,14 @@ class _TransactionViewState extends State<_TransactionView>
       crashlyticsService.log('Scan kode transaksi: $scannedCode');
       context.read<TransactionCubit>().addProductByScanCode(scannedCode);
     } catch (e, stack) {
-      await crashlyticsService.recordError(
-        e,
-        stack,
+      await reportAppError(
+        crashlytics: crashlyticsService,
+        rtdb: crashReportRtdbService,
+        appKey: 'seller_sphere',
+        appTitle: 'Seller Sphere',
+        packageName: 'com.seller.sphere',
+        error: e,
+        stackTrace: stack,
         reason: 'transaction_scan_failed',
         information: [
           'screen: TransactionScreen',
@@ -116,9 +121,14 @@ class _TransactionViewState extends State<_TransactionView>
     return BlocConsumer<TransactionCubit, TransactionState>(
       listener: (context, state) {
         if (state.errorMessage != null && state.errorMessage!.isNotEmpty) {
-          crashlyticsService.recordError(
-            Exception(state.errorMessage),
-            StackTrace.current,
+          reportAppError(
+            crashlytics: crashlyticsService,
+            rtdb: crashReportRtdbService,
+            appKey: 'seller_sphere',
+            appTitle: 'Seller Sphere',
+            packageName: 'com.seller.sphere',
+            error: Exception(state.errorMessage),
+            stackTrace: StackTrace.current,
             reason: 'transaction_cubit_error',
             information: [
               'screen: TransactionScreen',
