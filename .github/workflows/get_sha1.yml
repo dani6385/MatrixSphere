@@ -10,7 +10,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/seller_sphere
+        working-directory: apps/shop_sphere
 
     steps:
       - name: Checkout Repository
