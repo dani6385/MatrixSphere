@@ -12,19 +12,26 @@ import 'providers/tiktok_auth_provider_handler.dart';
 
 class AuthService {
   final FirebaseAuth _auth;
+  final FirebaseDatabase _database;
+  final UserPasswordAuthProviderHandler userPassword;
   final GoogleAuthProviderHandler google;
   final FacebookAuthProviderHandler facebook;
   final InstagramAuthProviderHandler instagram;
   final WhatsAppAuthProviderHandler whatsapp;
-  final UserPasswordAuthProviderHandler userPassword;
   final PhoneAuthProviderHandler phone;
   final MicrosoftAuthProviderHandler microsoft;
   final TikTokAuthProviderHandler tiktok;
 
+  /// Creates an [AuthService] instance.
+  ///
+  /// [defaultWebClientId] is only used for Google sign-in and should be provided if you use Google authentication.
   AuthService({
     FirebaseAuth? auth,
-    String? defaultWebClientId,
+    FirebaseDatabase? database,
+    // Provider-specific parameters:
+    String? defaultWebClientId, // Used only for Google sign-in
   })  : _auth = auth ?? FirebaseAuth.instance,
+        _database = database ?? FirebaseDatabase.instance,
         google = GoogleAuthProviderHandler(
           auth: auth,
           defaultWebClientId: defaultWebClientId ??
@@ -38,6 +45,136 @@ class AuthService {
         microsoft = MicrosoftAuthProviderHandler(auth: auth),
         tiktok = TikTokAuthProviderHandler(auth: auth);
 
+  DatabaseReference get _usersRef => _database.ref().child('users');
+  DatabaseReference get _usernamesRef => _database.ref().child('usernames');
+
+  /// Mengubah username menjadi email terdaftar. Jika input sudah berupa email, dikembalikan langsung.
+  Future<String?> resolveEmailFromIdentifier(String usernameOrEmail) async {
+    final trimmed = usernameOrEmail.trim();
+    if (trimmed.isEmpty) return null;
+
+    if (trimmed.contains('@')) {
+      return trimmed.toLowerCase();
+    }
+
+    final normalizedUsername = trimmed.toLowerCase();
+
+    // Cek node index usernames/<usernameLower> -> uid
+    final usernameSnap = await _usernamesRef.child(normalizedUsername).get();
+    if (usernameSnap.exists && usernameSnap.value != null) {
+      final uid = usernameSnap.value.toString();
+      final userSnap = await _usersRef.child(uid).child('email').get();
+      if (userSnap.exists && userSnap.value != null) {
+        return userSnap.value.toString().trim().toLowerCase();
+      }
+    }
+
+    // Fallback query ke node users berdasarkan usernameLower
+    final querySnap = await _usersRef
+        .orderByChild('usernameLower')
+        .equalTo(normalizedUsername)
+        .limitToFirst(1)
+        .get();
+
+    if (querySnap.exists && querySnap.value != null) {
+      final map = Map<dynamic, dynamic>.from(querySnap.value as Map);
+      final firstUser = Map<dynamic, dynamic>.from(map.values.first as Map);
+      final email = firstUser['email']?.toString().trim().toLowerCase();
+      if (email != null && email.isNotEmpty) {
+        return email;
+      }
+    }
+
+    return null;
+  }
+
+  /// Login menggunakan username ATAU email + password.
+  Future<User> signInWithUsernameOrEmailPassword({
+    required String usernameOrEmail,
+    required String password,
+  }) async {
+    final rawInput = usernameOrEmail.trim();
+    final isEmailInput = rawInput.contains('@');
+
+    final resolvedEmail = isEmailInput
+        ? rawInput.toLowerCase()
+        : await resolveEmailFromIdentifier(rawInput);
+
+    // Jika input username tidak ditemukan di database, anggap belum terdaftar
+    if (resolvedEmail == null || resolvedEmail.isEmpty) {
+      throw AccountNotRegisteredException(
+        method: 'credentials',
+        identifier: rawInput,
+        email: isEmailInput ? rawInput.toLowerCase() : null,
+      );
+    }
+
+    try {
+      final user = await userPassword.signIn(
+        email: resolvedEmail,
+        password: password,
+      );
+
+      await AuthPrefsService.saveUserSession(
+        uid: user.uid,
+        name: user.displayName ?? rawInput,
+        email: user.email ?? resolvedEmail,
+        photoUrl: user.photoURL,
+      );
+
+      return user;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found') {
+        throw AccountNotRegisteredException(
+          method: 'credentials',
+          identifier: rawInput,
+          email: resolvedEmail,
+        );
+      }
+      if (e.code == 'invalid-credential' || e.code == 'wrong-password') {
+        final existsInDb = await checkAccountRegistered(email: resolvedEmail);
+        if (!existsInDb) {
+          throw AccountNotRegisteredException(
+            method: 'credentials',
+            identifier: rawInput,
+            email: resolvedEmail,
+          );
+        }
+        throw Exception('Password salah.');
+      }
+      rethrow;
+    }
+  }
+
+  /// Simpan data profil & mapping username saat registrasi sukses.
+  Future<void> saveRegisteredUserProfile({
+    required String uid,
+    required String fullName,
+    required String username,
+    required String email,
+    required String phone,
+    String provider = 'credentials',
+  }) async {
+    final cleanUsername = username.trim();
+    final cleanUsernameLower = cleanUsername.toLowerCase();
+    final cleanEmail = email.trim().toLowerCase();
+
+    await _usersRef.child(uid).set({
+      'uid': uid,
+      'fullName': fullName.trim(),
+      'username': cleanUsername,
+      'usernameLower': cleanUsernameLower,
+      'email': cleanEmail,
+      'phone': phone.trim(),
+      'provider': provider,
+      'updatedAt': ServerValue.timestamp,
+    });
+
+    if (cleanUsernameLower.isNotEmpty) {
+      await _usernamesRef.child(cleanUsernameLower).set(uid);
+    }
+  }
+
   Future<User> signInWithEmailPassword({
     required String email,
     required String password,
@@ -48,7 +185,8 @@ class AuthService {
   }
 
   Future<User> signInWithGoogle({String? overrideWebClientId}) async {
-    final result = await google.signIn(overrideWebClientId: overrideWebClientId);
+    final result =
+        await google.signIn(overrideWebClientId: overrideWebClientId);
     await _persistSession(result.user, fallbackEmail: result.email);
     return result.user;
   }
@@ -149,6 +287,7 @@ class AuthService {
     await facebook.signOut();
     await _auth.signOut();
   }
+
   Future<bool> checkAccountRegistered({
     String? uid,
     String? username,
@@ -200,11 +339,33 @@ class AuthService {
     required String field,
     required String value,
   }) async {
-    final snapshot = await ref
-        .orderByChild(field)
-        .equalTo(value)
-        .limitToFirst(1)
-        .get();
+    final snapshot =
+        await ref.orderByChild(field).equalTo(value).limitToFirst(1).get();
     return snapshot.exists;
   }
+}
+
+/// Dilempar ketika autentikasi berhasil terverifikasi,
+/// namun akun belum terdaftar di database aplikasi.
+class AccountNotRegisteredException implements Exception {
+  final String message;
+  final String? method;
+  final String? identifier;
+  final String? name;
+  final String? email;
+  final String? phone;
+  final Map<String, dynamic>? extraData;
+
+  const AccountNotRegisteredException({
+    this.message = 'Akun belum terdaftar. Silakan lengkapi pendaftaran.',
+    this.method,
+    this.identifier,
+    this.name,
+    this.email,
+    this.phone,
+    this.extraData,
+  });
+
+  @override
+  String toString() => message;
 }

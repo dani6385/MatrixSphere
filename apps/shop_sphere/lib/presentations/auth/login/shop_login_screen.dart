@@ -142,30 +142,18 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     String userOrEmail,
     String password,
   ) async {
-    final input = userOrEmail.trim();
-    final exists = await _authService.checkAccountRegistered(
-      email: input.contains('@') ? input : null,
-      username: !input.contains('@') ? input : null,
-    );
-
-    if (!exists) {
-      throw AccountNotRegisteredException(
-        method: 'credentials',
-        identifier: input,
-        email: input.contains('@') ? input : null,
-      );
-    }
-
-    // Lanjut login jika akun terdaftar
-    final user = await _authService.signInWithEmailPassword(
-      email: input,
-      password: password,
-    );
+    final user = await _authService.signInWithUsernameOrEmailPassword(
+    usernameOrEmail: userOrEmail,
+    password: password,
+  );
 
     return LoginResult(
       method: 'credentials',
-      identifier: user.email ?? input,
-      isRegistered: true,
+      identifier: user.email ?? userOrEmail.trim(),
+    name: user.displayName,
+    email: user.email,
+    phone: user.phoneNumber,
+    isRegistered: true,
     );
   }
 
