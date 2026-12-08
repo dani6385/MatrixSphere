@@ -42,7 +42,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.transactions,
         name: 'transactions',
-        builder: (context, state) => const ProjectScreen(),
+        builder: (context, state) => const CrashProjectScreen(),
       ),
     ],
   ),

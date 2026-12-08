@@ -5,7 +5,7 @@ export 'package:matrix_sphere/presentations/screens/home/home_screen.dart';
 export 'package:matrix_sphere/presentations/screens/systems/system_screen.dart';
 export 'package:matrix_sphere/presentations/screens/analytics/analytic_screen.dart';
 export 'package:matrix_sphere/presentations/screens/approvals/approval_screen.dart';
-export 'package:matrix_sphere/presentations/screens/projects/project_screen.dart';
+export 'package:matrix_sphere/presentations/screens/projects/crash_project_screen.dart';
 export 'package:matrix_sphere/presentations/screens/attendance/atendance_screen.dart';
 
 export 'package:matrix_sphere/presentations/features/company/company_profile.dart';

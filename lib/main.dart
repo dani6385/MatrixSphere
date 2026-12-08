@@ -7,12 +7,16 @@ import 'navigations/app_router.dart';
 void main() async {
   // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
   WidgetsFlutterBinding.ensureInitialized();
-
-  // 2. Menginisialisasi Firebase agar FirebaseAuth di appRouter tidak error saat aplikasi dibuka
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await crashlyticsService.initialize();
-  await crashlyticsService.setCustomKey('app_name', 'matrix_sphere');
-
+  try {
+    // 2. Menginisialisasi Firebase agar FirebaseAuth di appRouter tidak error saat aplikasi dibuka
+    // Set enableInDebug: true jika ingin menguji pengiriman laporan saat mode debug (flutter run)
+    await crashlyticsService.initialize(enableInDebug: true);
+    await crashlyticsService.setCustomKey('app_name', 'matrix_sphere');
+    await crashlyticsService.setCustomKey('module', 'matrix_sphere');
+  } catch (e, stack) {
+    debugPrint('Gagal inisialisasi Crashlytics: $e\n$stack');
+  }
   // 3. Menjalankan aplikasi utama
   runApp(const MatrixSphere());
 }
