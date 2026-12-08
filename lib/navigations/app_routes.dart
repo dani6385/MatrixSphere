@@ -116,4 +116,10 @@ class AppRoutes {
   static const String streaming = '/streaming';
 
   static const String product = '/product';
+
+  static const String orders = '/orders';
+
+  static const String explore = '/explore';
+
+  static const String cart = '/carts';
 }
