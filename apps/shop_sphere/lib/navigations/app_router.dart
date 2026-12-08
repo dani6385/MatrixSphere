@@ -11,7 +11,7 @@ import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
-import 'package:shop_sphere/navigations/shop_role_guard.dart';
+import 'shop_role_guard.dart';
 
 /// Logger global untuk memantau alur navigasi dan redirect di terminal.
 final Logger logger = Logger();

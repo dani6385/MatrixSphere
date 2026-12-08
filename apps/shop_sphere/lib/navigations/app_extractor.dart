@@ -1,4 +1,6 @@
-
+// export auth
+export 'package:shop_sphere/presentations/auth/login_screen.dart';
+//export bottom navbar
 export 'package:shop_sphere/presentations/screens/home/shop_home_screen.dart';
 export 'package:shop_sphere/presentations/screens/explores/shop_explore_screen.dart';
 export 'package:shop_sphere/presentations/screens/wishlists/shop_wishlist_screen.dart';
