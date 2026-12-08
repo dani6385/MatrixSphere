@@ -17,8 +17,6 @@ import 'shop_role_guard.dart';
 final Logger logger = Logger();
 
 /// Kunci global untuk navigator utama (root).
-/// Dibuat publik (tanpa garis bawah) agar bisa dipakai oleh rute fullscreen
-/// seperti ShopProfileScreen melalui `parentNavigatorKey: rootNavigatorKey`.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 class _ShopAccessNotifier extends ChangeNotifier {
@@ -30,16 +28,21 @@ class _ShopAccessNotifier extends ChangeNotifier {
   String? _rejectMessage;
 
   _ShopAccessNotifier({ShopRoleGuard? guard})
-    : _guard = guard ?? ShopRoleGuard();
+      : _guard = guard ?? ShopRoleGuard();
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
+  bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
 
   void reset() {
-    final hadState = _checkedUid != null || _isAllowed != null || _isChecking;
+    final hadState = _checkedUid != null ||
+        _isAllowed != null ||
+        _isChecking ||
+        _rejectMessage != null;
     _checkedUid = null;
     _isAllowed = null;
     _isChecking = false;
+    _rejectMessage = null;
     if (hadState) notifyListeners();
   }
 
@@ -53,13 +56,13 @@ class _ShopAccessNotifier extends ChangeNotifier {
       final allowed = await _guard.verifyShopAccess(
         onRejected: (msg) {
           _rejectMessage = msg;
-          logger.w('Akses Seller Sphere ditolak untuk $uid: $msg');
+          logger.w('Akses toko ditolak untuk $uid: $msg');
         },
       );
       _isAllowed = allowed;
     } catch (e, stack) {
       logger.e(
-        'Gagal memverifikasi role seller: $e',
+        'Gagal memverifikasi akses toko: $e',
         error: e,
         stackTrace: stack,
       );
@@ -75,7 +78,7 @@ class _ShopAccessNotifier extends ChangeNotifier {
 final _ShopAccessNotifier _shopAccessNotifier = _ShopAccessNotifier();
 
 /// Notifier publik opsional jika halaman Login ingin membaca alasan penolakan.
-String? consumeSellerRejectMessage() {
+String? consumeShopRejectMessage() {
   final msg = _shopAccessNotifier._rejectMessage;
   _shopAccessNotifier._rejectMessage = null;
   return msg;
@@ -86,44 +89,51 @@ final Listenable _routerRefreshListenable = Listenable.merge([
   _shopAccessNotifier,
 ]);
 
-/// Mendengarkan perubahan status login/logout dari FirebaseAuth
-/// agar GoRouter otomatis mengevaluasi ulang fungsi `redirect`.
-/*final RefreshStream _authChanges = RefreshStream(
-  FirebaseAuth.instance.authStateChanges(),
-);*/
-
-/// Konfigurasi utama GoRouter untuk aplikasi shop Sphere.
+/// Konfigurasi utama GoRouter untuk aplikasi Shop Sphere.
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.login,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: _routerRefreshListenable,
-  //observers: [analyticsService.observer],
 
-  // Pengecekan akses otomatis setiap kali rute berubah atau status auth berubah
   redirect: (BuildContext context, GoRouterState state) {
-    final bool loggedIn = FirebaseAuth.instance.currentUser != null;
-    final bool isLoggingIn = state.matchedLocation == AppRoutes.login;
+    final User? currentUser = FirebaseAuth.instance.currentUser;
+    final bool loggedIn = currentUser != null;
+    final String location = state.matchedLocation;
+
+    final bool isAuthRoute =
+        location == AppRoutes.login || location == AppRoutes.userRegistration;
 
     logger.i(
-      '--- REDIRECT CHECK --- LoggedIn: $loggedIn | Location: ${state.matchedLocation}',
+      '--- REDIRECT CHECK --- LoggedIn: $loggedIn | Location: $location',
     );
 
-    // Jika belum login dan mencoba membuka halaman selain login -> arahkan ke login
-    if (!loggedIn && !isLoggingIn) {
+    if (!loggedIn) {
+      _shopAccessNotifier.reset();
+      return isAuthRoute ? null : AppRoutes.login;
+    }
+
+    final String uid = currentUser.uid;
+    final bool? allowed = _shopAccessNotifier.allowanceFor(uid);
+
+    if (allowed == null) {
+      if (!_shopAccessNotifier.isCheckingFor(uid)) {
+        _shopAccessNotifier.verify(uid);
+      }
+      return null;
+    }
+
+    if (!allowed) {
       return AppRoutes.login;
     }
 
-    // Jika sudah login tapi masih berada di halaman login -> arahkan ke home
-    if (loggedIn && isLoggingIn) {
+    if (isAuthRoute) {
       return AppRoutes.home;
     }
 
-    // Biarkan navigasi berjalan normal
     return null;
   },
 
-  // Tampilan cadangan jika pengguna membuka alamat path yang tidak terdaftar
   errorBuilder: (BuildContext context, GoRouterState state) {
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
@@ -155,12 +165,9 @@ final GoRouter appRouter = GoRouter(
     );
   },
 
-  // Daftar seluruh rute aplikasi
   routes: [
-    // 1. Rute autentikasi (Login, Register, dll.)
     ...authRoutes(rootNavigatorKey: rootNavigatorKey),
 
-    // 2. Cangkang navigasi utama (Bottom Navbar + Drawer di AppNavigator)
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);
@@ -168,7 +175,6 @@ final GoRouter appRouter = GoRouter(
       branches: appBranches,
     ),
 
-    // 3. Rute layar penuh di atas rootNavigatorKey (misal: shopProfile)
     ...fullScreen(rootNavigatorKey: rootNavigatorKey),
   ],
 );
