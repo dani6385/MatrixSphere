@@ -143,17 +143,17 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     String password,
   ) async {
     final user = await _authService.signInWithUsernameOrEmailPassword(
-    usernameOrEmail: userOrEmail,
-    password: password,
-  );
+      usernameOrEmail: userOrEmail,
+      password: password,
+    );
 
     return LoginResult(
       method: 'credentials',
       identifier: user.email ?? userOrEmail.trim(),
-    name: user.displayName,
-    email: user.email,
-    phone: user.phoneNumber,
-    isRegistered: true,
+      name: user.displayName,
+      email: user.email,
+      phone: user.phoneNumber,
+      isRegistered: true,
     );
   }
 
@@ -435,26 +435,124 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
                       SizedBox(
                         height: 52,
-                        child: FilledButton.icon(
-                          onPressed: _isLoading ? null : _submitPhoneLogin,
-                          icon: const Icon(
-                            Icons.phone_android_rounded,
-                            size: 20,
-                          ),
-                          label: const Text(
-                            'Lanjutkan dengan Nomor HP',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                        key: _credentialsFormKey,
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _userController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              enabled: !_isLoading,
+                              decoration: InputDecoration(
+                                labelText: 'User / Email',
+                                hintText: 'Masukkan user atau email',
+                                prefixIcon: const Icon(
+                                  Icons.person_outline_rounded,
+                                  color: _lilacPrimary,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: Colors.grey.shade300,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: _lilacPrimary,
+                                    width: 1.6,
+                                  ),
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'User atau email wajib diisi';
+                                }
+                                return null;
+                              },
                             ),
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _lilacSoft,
-                            foregroundColor: const Color(0xFF4A3678),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              enabled: !_isLoading,
+                              onFieldSubmitted: (_) =>
+                                  _submitCredentialsLogin(),
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                hintText: 'Masukkan password',
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  color: _lilacPrimary,
+                                ),
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: Colors.grey.shade300,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: _lilacPrimary,
+                                    width: 1.6,
+                                  ),
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Password wajib diisi';
+                                }
+                                if (value.length < 6) {
+                                  return 'Password minimal 6 karakter';
+                                }
+                                return null;
+                              },
                             ),
-                          ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 50,
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: _isLoading
+                                    ? null
+                                    : _submitCredentialsLogin,
+                                icon: const Icon(Icons.login_rounded, size: 20),
+                                label: const Text(
+                                  'Masuk dengan User & Password',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _lilacPrimary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
 
@@ -475,8 +573,8 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         ),
                         label: Text(
                           _showCredentialsForm
-                              ? 'Sembunyikan Login User & Password'
-                              : 'Masuk dengan User & Password',
+                              ? 'Masuk Dengan Nomor HP'
+                              : 'Tuliskan No HP Anda',
                           style: const TextStyle(
                             color: _lilacPrimary,
                             fontWeight: FontWeight.w600,
@@ -487,128 +585,26 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                       if (_showCredentialsForm) ...[
                         const SizedBox(height: 4),
                         Form(
-                          key: _credentialsFormKey,
-                          child: Column(
-                            children: [
-                              TextFormField(
-                                controller: _userController,
-                                keyboardType: TextInputType.emailAddress,
-                                textInputAction: TextInputAction.next,
-                                enabled: !_isLoading,
-                                decoration: InputDecoration(
-                                  labelText: 'User / Email',
-                                  hintText: 'Masukkan user atau email',
-                                  prefixIcon: const Icon(
-                                    Icons.person_outline_rounded,
-                                    color: _lilacPrimary,
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: BorderSide(
-                                      color: Colors.grey.shade300,
-                                    ),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: const BorderSide(
-                                      color: _lilacPrimary,
-                                      width: 1.6,
-                                    ),
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'User atau email wajib diisi';
-                                  }
-                                  return null;
-                                },
+                          child: FilledButton.icon(
+                            onPressed: _isLoading ? null : _submitPhoneLogin,
+                            icon: const Icon(
+                              Icons.phone_android_rounded,
+                              size: 20,
+                            ),
+                            label: const Text(
+                              'Lanjutkan dengan Nomor HP',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
                               ),
-                              const SizedBox(height: 12),
-                              TextFormField(
-                                controller: _passwordController,
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                enabled: !_isLoading,
-                                onFieldSubmitted: (_) =>
-                                    _submitCredentialsLogin(),
-                                decoration: InputDecoration(
-                                  labelText: 'Password',
-                                  hintText: 'Masukkan password',
-                                  prefixIcon: const Icon(
-                                    Icons.lock_outline_rounded,
-                                    color: _lilacPrimary,
-                                  ),
-                                  suffixIcon: IconButton(
-                                    onPressed: () => setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
-                                    ),
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                      color: Colors.grey.shade600,
-                                    ),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: BorderSide(
-                                      color: Colors.grey.shade300,
-                                    ),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: const BorderSide(
-                                      color: _lilacPrimary,
-                                      width: 1.6,
-                                    ),
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Password wajib diisi';
-                                  }
-                                  if (value.length < 6) {
-                                    return 'Password minimal 6 karakter';
-                                  }
-                                  return null;
-                                },
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _lilacSoft,
+                              foregroundColor: const Color(0xFF4A3678),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
                               ),
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                height: 50,
-                                width: double.infinity,
-                                child: ElevatedButton.icon(
-                                  onPressed: _isLoading
-                                      ? null
-                                      : _submitCredentialsLogin,
-                                  icon: const Icon(
-                                    Icons.login_rounded,
-                                    size: 20,
-                                  ),
-                                  label: const Text(
-                                    'Masuk dengan User & Password',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: _lilacPrimary,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ],

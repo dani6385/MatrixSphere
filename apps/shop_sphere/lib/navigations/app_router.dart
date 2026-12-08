@@ -28,14 +28,15 @@ class _ShopAccessNotifier extends ChangeNotifier {
   String? _rejectMessage;
 
   _ShopAccessNotifier({ShopRoleGuard? guard})
-      : _guard = guard ?? ShopRoleGuard();
+    : _guard = guard ?? ShopRoleGuard();
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
 
   void reset() {
-    final hadState = _checkedUid != null ||
+    final hadState =
+        _checkedUid != null ||
         _isAllowed != null ||
         _isChecking ||
         _rejectMessage != null;
@@ -115,6 +116,7 @@ final GoRouter appRouter = GoRouter(
 
     final String uid = currentUser.uid;
     final bool? allowed = _shopAccessNotifier.allowanceFor(uid);
+    logger.i('ShopAccess for $uid -> allowed: $allowed');
 
     if (allowed == null) {
       if (!_shopAccessNotifier.isCheckingFor(uid)) {
@@ -124,6 +126,9 @@ final GoRouter appRouter = GoRouter(
     }
 
     if (!allowed) {
+      logger.w(
+        'Redirect ditahan di login karena allowed == false untuk uid: $uid',
+      );
       return AppRoutes.login;
     }
 
