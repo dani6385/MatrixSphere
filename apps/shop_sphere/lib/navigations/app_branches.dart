@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 //import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/presentations/features/profile/user_profile_screen.dart';
+//import 'package:matrix_sphere/src/profile_feature.dart';
 import 'app_extractor.dart';
 
 String _currentUserId(GoRouterState state) {
@@ -72,9 +74,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.profile,
         name: 'shop_profile',
-        builder: (context, state) => ShopProfileScreen(
-          userId: _currentUserId(state),
-        ),
+        builder: (context, state) => UserProfileScreen(),
       ),
     ],
   ),
