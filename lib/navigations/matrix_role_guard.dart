@@ -21,42 +21,63 @@ class MatrixRoleGuard {
     if (user == null) return false;
 
     final uid = user.uid;
+    final email = (user.email ?? '').trim().toLowerCase();
     // 1. Cek profil anggota di matrix_members/$uid (sesuai rule_rtdb.json)
-    final memberProfile = await _rtdbService.getMap('matrix_members/$uid');
-    if (memberProfile == null) {
+    final userProfile = await _rtdbService.getMap('users/$uid');
+    if (userProfile == null) {
       await _auth.signOut();
       onRejected?.call(
-        messageOnReject ??
-            'Akun ini tidak terdaftar sebagai anggota Matrix Sphere.',
+        messageOnReject ?? 'Profil pengguna di users/$uid tidak ditemukan.',
       );
       return false;
     }
-    // 2. Pastikan role anggota Matrix valid
-    final role = memberProfile['role']?.toString().trim() ?? '';
-    if (role.isEmpty) {
+    // 2. Cek status aktif akun
+    final isActive = userProfile['isActive'] != false;
+    if (!isActive) {
       await _auth.signOut();
-      onRejected?.call(messageOnReject ?? 'Role anggota Matrix belum diatur.');
+      onRejected?.call(messageOnReject ?? 'Akun sedang dinonaktifkan.');
       return false;
     }
-    // 3. Wajib memiliki UID Shop (cek field di profil matrix_members/$uid atau node shop_sphere/$uid)
-    final shopUidFromMember =
-        (memberProfile['shopUid'] ?? memberProfile['shopId'])
-            ?.toString()
-            .trim() ??
-        '';
+    // 3. Cek blokir eksplisit atau daftar blokir admin (opsional)
+    final isBlockedFlag =
+        userProfile['isMatrixBlocked'] == true ||
+        userProfile['matrixAccess'] == 'blocked';
+    final blockedByUid = await _rtdbService.getMap(
+      'matrix_access_control/blocked_uids/$uid',
+    );
+    final emailKey = email.replaceAll('.', ',');
+    final blockedByEmail = emailKey.isNotEmpty
+        ? await _rtdbService.getMap(
+            'matrix_access_control/blocked_emails/$emailKey',
+          )
+        : null;
 
-    final shopProfile = await _rtdbService.getMap('shop_sphere/$uid');
-    final hasValidShopUid = shopUidFromMember.isNotEmpty || shopProfile != null;
-
-    if (!hasValidShopUid) {
+    if (isBlockedFlag || blockedByUid != null || blockedByEmail != null) {
       await _auth.signOut();
       onRejected?.call(
         messageOnReject ??
-            'Karyawan Matrix wajib memiliki UID Shop yang aktif untuk masuk.',
+            'Akses ke Matrix Sphere diblokir. Hubungi admin untuk persetujuan.',
       );
       return false;
     }
+    // 4. Periksa persetujuan admin pada users/$uid/roles
+    final rolesMap = userProfile['roles'] is Map
+        ? Map<String, dynamic>.from(userProfile['roles'] as Map)
+        : <String, dynamic>{};
 
+    final isMatrixMember =
+        rolesMap['isMatrixMember'] == true ||
+        userProfile['matrixApproved'] == true ||
+        userProfile['matrixAccess'] == 'approved';
+
+    if (!isMatrixMember) {
+      await _auth.signOut();
+      onRejected?.call(
+        messageOnReject ??
+            'Akun ini belum mendapat persetujuan admin untuk masuk ke Matrix Sphere.',
+      );
+      return false;
+    }
     return true;
   }
 }
