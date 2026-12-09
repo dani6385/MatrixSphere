@@ -129,24 +129,32 @@ jobs:
           PUBSPEC_PATH="$TARGET_DIR/pubspec.yaml"
           RUN_NUM="${{ github.run_number }}"
           
-          if [ -f "$PUBSPEC_PATH" ]; then
+          if [ -f "$PUBSPEC_PATH" ];
             echo "Memproses file pubspec.yaml di: $PUBSPEC_PATH"
             
             # Membaca baris versi saat ini (contoh: version: 1.0.0+1)
-            VERSION_LINE=$(grep '^version:' "$PUBSPEC_PATH")
+            VERSION_LINE=$(grep '^version:' "$PUBSPEC_PATH"| head -n 1)
             echo "Versi lama: $VERSION_LINE"
             
             # Memisahkan nama versi (1.0.0) dan build number (1)
-            VERSION_NAME=$(echo $VERSION_LINE | cut -d ' ' -f 2 | cut -d '+' -f 1)
-            BUILD_NUM=$(echo $VERSION_LINE | cut -d '+' -f 2)
-            
-            VERSION_LINE=$(grep '^version:' "$PUBSPEC_PATH")
-            VERSION_NAME=$(echo "$VERSION_LINE" | awk '{print $2}' | cut -d '+' -f 1)
-            [ -z "$VERSION_NAME" ] && VERSION_NAME="1.0.0"
+            RAW_VERSION=$(echo "$VERSION_LINE" | awk '{print $2}' | tr -d '"' | tr -d "'")
+            CURRENT_NAME=$(echo "$RAW_VERSION" | cut -d '+' -f 1)
+            [ -z "$CURRENT_NAME" ] && CURRENT_NAME="1.1.1"
 
-            NEW_VERSION="${VERSION_NAME}+${RUN_NUM}"
+            MAJOR=$(echo "$CURRENT_NAME" | cut -d '.' -f 1)
+            MINOR=$(echo "$CURRENT_NAME" | cut -d '.' -f 2)
+            PATCH=$(echo "$CURRENT_NAME" | cut -d '.' -f 3)
+
+            [ -z "$MAJOR" ] && MAJOR="1"
+            [ -z "$MINOR" ] && MINOR="1"
+            [ -z "$PATCH" ] && PATCH="1"
+
+            NEXT_PATCH=$((PATCH + 1))
+            NEW_VERSION_NAME="${MAJOR}.${MINOR}.${NEXT_PATCH}"
+            NEW_VERSION="${NEW_VERSION_NAME}+${RUN_NUM}"
+
             echo "Versi baru dari workflow run #$RUN_NUM: $NEW_VERSION"
-            sed -i "s/^version: .*/version: $NEW_VERSION/" "$PUBSPEC_PATH"
+            sed -i "s/^version:.*/version: $NEW_VERSION/" "$PUBSPEC_PATH"
           else
             echo "Peringatan: pubspec.yaml tidak ditemukan di $PUBSPEC_PATH"
           fi
