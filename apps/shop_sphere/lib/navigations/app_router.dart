@@ -11,6 +11,7 @@ import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'shop_fullscreen_routes.dart';
 import 'shop_role_guard.dart';
 
 /// Logger global untuk memantau alur navigasi dan redirect di terminal..
@@ -177,5 +178,6 @@ final GoRouter appRouter = GoRouter(
     ),
 
     ...fullScreen(rootNavigatorKey: rootNavigatorKey),
+    ...shopFullScreen(rootNavigatorKey: rootNavigatorKey),
   ],
 );

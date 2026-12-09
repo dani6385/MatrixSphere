@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'app_extractor.dart';
 
-List<RouteBase> fullScreen({
+List<RouteBase> shopFullScreen({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
@@ -115,5 +115,5 @@ List<RouteBase> fullScreen({
 List<RouteBase> buildFullscreenRoutes(
   GlobalKey<NavigatorState> rootNavigatorKey,
 ) {
-  return fullScreen(rootNavigatorKey: rootNavigatorKey);
+  return shopFullScreen(rootNavigatorKey: rootNavigatorKey);
 }
