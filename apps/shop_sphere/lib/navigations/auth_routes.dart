@@ -1,7 +1,7 @@
 // matrixsphere/apps/lib/navigations/auth_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
+//import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'app_extractor.dart';
 
@@ -15,8 +15,9 @@ List<RouteBase> authRoutes({
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ShopLoginScreen(
-        onLoginSuccess: (context, result) {
-          AppNavigation.goToHome(context);
+        onLoginSuccess: (ctx, result) {
+          final targetContext = rootNavigatorKey.currentContext ?? ctx;
+          GoRouter.of(targetContext).go(AppRoutes.home);
         },
       ),
     ),

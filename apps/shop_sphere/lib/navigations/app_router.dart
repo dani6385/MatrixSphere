@@ -91,8 +91,9 @@ final Listenable _routerRefreshListenable = Listenable.merge([
 ]);
 
 /// Konfigurasi utama GoRouter untuk aplikasi Shop Sphere.
+/// Konfigurasi utama GoRouter untuk aplikasi Shop Sphere.
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.login,
+  initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: _routerRefreshListenable,
@@ -111,7 +112,8 @@ final GoRouter appRouter = GoRouter(
 
     if (!loggedIn) {
       _shopAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.login;
+      // Non-user tetap diizinkan membuka home / rute publik, kecuali rute auth tetap aman
+      return null;
     }
 
     final String uid = currentUser.uid;
@@ -125,13 +127,7 @@ final GoRouter appRouter = GoRouter(
       return null;
     }
 
-    if (!allowed) {
-      logger.w(
-        'Redirect ditahan di login karena allowed == false untuk uid: $uid',
-      );
-      return AppRoutes.login;
-    }
-
+    // Jika sudah login dan sedang di halaman login/register, lempar ke home
     if (isAuthRoute) {
       return AppRoutes.home;
     }

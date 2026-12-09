@@ -1,62 +1,126 @@
-// lib/navigations/seller_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
-//import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
+
+class ShopAccessResult {
+  final bool isAuthenticated;
+  final bool hasShopAccess;
+  final String? shopUid;
+  final String? role;
+  final String? rejectMessage;
+
+  const ShopAccessResult({
+    required this.isAuthenticated,
+    required this.hasShopAccess,
+    this.shopUid,
+    this.role,
+    this.rejectMessage,
+  });
+
+  const ShopAccessResult.guest()
+      : isAuthenticated = false,
+        hasShopAccess = false,
+        shopUid = null,
+        role = null,
+        rejectMessage = null;
+}
 
 class ShopRoleGuard {
   final RtdbService _rtdbService;
   final FirebaseAuth _auth;
 
   ShopRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
-    : _rtdbService = rtdbService ?? RtdbService(),
-      _auth = auth ?? FirebaseAuth.instance;
+      : _rtdbService = rtdbService ?? RtdbService(),
+        _auth = auth ?? FirebaseAuth.instance;
 
-  /// Mengembalikan `true` jika diizinkan masuk ke Seller Sphere,
-  /// atau `false` jika ditolak (otomatis signOut).
+  /// Membaca `users/$uid` untuk mengambil `role` dan `shopUid` untuk kebutuhan modul lain.
+  /// Mengembalikan `true` jika memenuhi syarat akses toko (`shopUid` aktif),
+  /// atau `false` jika belum memenuhi syarat akses toko (tanpa memaksa logout jika hanya user biasa).
   Future<bool> verifyShopAccess({
     String? messageOnReject,
     void Function(String message)? onRejected,
+    bool signOutOnReject = false,
+  }) async {
+    final result = await evaluateShopAccess(
+      messageOnReject: messageOnReject,
+      onRejected: onRejected,
+      signOutOnReject: signOutOnReject,
+    );
+    return result.hasShopAccess;
+  }
+
+  Future<ShopAccessResult> evaluateShopAccess({
+    String? messageOnReject,
+    void Function(String message)? onRejected,
+    bool signOutOnReject = false,
   }) async {
     final user = _auth.currentUser;
-    if (user == null) return false;
+    if (user == null) {
+      return const ShopAccessResult.guest();
+    }
 
     final uid = user.uid;
-    // 1. Cek profil anggota di shop_members/$uid (sesuai rule_rtdb.json)
-    final memberProfile = await _rtdbService.getMap('shop_members/$uid');
-    if (memberProfile == null) {
-      await _auth.signOut();
-      onRejected?.call(
-        messageOnReject ??
-            'Akun ini tidak terdaftar sebagai anggota shop Sphere.',
+    final userProfile = await _rtdbService.getMap('users/$uid');
+    if (userProfile == null) {
+      final msg = messageOnReject ??
+          'Data profil di users/$uid belum ditemukan.';
+      if (signOutOnReject) {
+        await _auth.signOut();
+      }
+      onRejected?.call(msg);
+      return ShopAccessResult(
+        isAuthenticated: !signOutOnReject,
+        hasShopAccess: false,
+        rejectMessage: msg,
       );
-      return false;
     }
-    // 2. Pastikan role anggota shop valid
-    final role = memberProfile['role']?.toString().trim() ?? '';
+
+    final role = userProfile['role']?.toString().trim() ?? '';
+    final shopUidFromUser =
+        (userProfile['shopUid'] ?? userProfile['shopId'])?.toString().trim() ?? '';
+
+    String resolvedShopUid = shopUidFromUser;
+    if (resolvedShopUid.isEmpty) {
+      final shopProfile = await _rtdbService.getMap('shop_sphere/$uid');
+      if (shopProfile != null) {
+        resolvedShopUid =
+            (shopProfile['shopUid'] ?? shopProfile['id'] ?? uid).toString().trim();
+      }
+    }
+
     if (role.isEmpty) {
-      await _auth.signOut();
-      onRejected?.call(messageOnReject ?? 'Role anggota Shop belum diatur.');
-      return false;
-    }
-    // 3. Wajib memiliki UID Shop (cek field di profil shop_members/$uid atau node shop_sphere/$uid)
-    final shopUidFromMember =
-        (memberProfile['shopUid'] ?? memberProfile['shopId'])
-            ?.toString()
-            .trim() ??
-        '';
-
-    final shopProfile = await _rtdbService.getMap('shop_sphere/$uid');
-    final hasValidShopUid = shopUidFromMember.isNotEmpty || shopProfile != null;
-
-    if (!hasValidShopUid) {
-      await _auth.signOut();
-      onRejected?.call(
-        messageOnReject ??
-            'Karyawan Shop wajib memiliki UID Shop yang aktif untuk masuk.',
+      final msg = messageOnReject ?? 'Role pada users/$uid belum diatur.';
+      if (signOutOnReject) {
+        await _auth.signOut();
+      }
+      onRejected?.call(msg);
+      return ShopAccessResult(
+        isAuthenticated: !signOutOnReject,
+        hasShopAccess: false,
+        shopUid: resolvedShopUid.isNotEmpty ? resolvedShopUid : null,
+        rejectMessage: msg,
       );
-      return false;
     }
 
-    return true;
+    if (resolvedShopUid.isEmpty) {
+      final msg = messageOnReject ??
+          'UID Shop belum tersedia pada users/$uid untuk akses modul toko.';
+      if (signOutOnReject) {
+        await _auth.signOut();
+      }
+      onRejected?.call(msg);
+      return ShopAccessResult(
+        isAuthenticated: !signOutOnReject,
+        hasShopAccess: false,
+        role: role,
+        rejectMessage: msg,
+      );
+    }
+
+    return ShopAccessResult(
+      isAuthenticated: true,
+      hasShopAccess: true,
+      shopUid: resolvedShopUid,
+      role: role,
+    );
   }
 }

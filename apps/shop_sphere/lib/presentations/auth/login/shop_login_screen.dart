@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shared_services/shared_services.dart';
 
 /// Dilempar ketika proses autentikasi berhasil terverifikasi (mis. OTP/OAuth/User),
@@ -66,10 +65,9 @@ class RegistrationPrefillData {
 }
 
 class ShopLoginScreen extends StatefulWidget {
-  final String homeRoute;
   final Future<LoginResult?> Function(String phoneNumber)? onPhoneLogin;
   final Future<LoginResult?> Function(String usernameOrEmail, String password)?
-      onCredentialsLogin;
+  onCredentialsLogin;
   final Future<LoginResult?> Function()? onGoogleLogin;
   final Future<LoginResult?> Function()? onFacebookLogin;
   final Future<LoginResult?> Function()? onWhatsAppLogin;
@@ -77,11 +75,10 @@ class ShopLoginScreen extends StatefulWidget {
   final Future<LoginResult?> Function()? onMicrosoftLogin;
   final void Function(BuildContext context, LoginResult result)? onLoginSuccess;
   final void Function(BuildContext context, RegistrationPrefillData prefill)?
-      onNavigateToRegister;
+  onNavigateToRegister;
 
   const ShopLoginScreen({
     super.key,
-    this.homeRoute = '/home',
     this.onPhoneLogin,
     this.onCredentialsLogin,
     this.onGoogleLogin,
@@ -188,7 +185,8 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       final LoginResult? result = await action();
       if (!mounted) return;
 
-      final finalResult = result ??
+      final finalResult =
+          result ??
           LoginResult(
             method: method,
             identifier: fallbackIdentifier,
@@ -216,13 +214,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
             : 'Login via ${finalResult.method} berhasil',
         backgroundColor: const Color(0xFF2E7D32),
       );
-
-      if (widget.onLoginSuccess != null) {
-        widget.onLoginSuccess!(context, finalResult);
-      } else {
-        // Fallback navigasi langsung ke home jika onLoginSuccess tidak diberikan
-        GoRouter.maybeOf(context)?.go(widget.homeRoute);
-      }
+      widget.onLoginSuccess?.call(context, finalResult);
     } on AccountNotRegisteredException catch (e) {
       if (!mounted) return;
       _redirectToRegistration(
@@ -263,8 +255,10 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
           builder: (context, setModalState) {
             void submitFromPopup() {
               if (!(_phoneFormKey.currentState?.validate() ?? false)) return;
-              final raw =
-                  _phoneController.text.trim().replaceFirst(RegExp(r'^0+'), '');
+              final raw = _phoneController.text.trim().replaceFirst(
+                RegExp(r'^0+'),
+                '',
+              );
               final fullPhone = '$_selectedCountryCode$raw';
 
               Navigator.of(dialogContext).pop();
@@ -291,8 +285,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                     left: 20,
                     right: 20,
                     top: 20,
-                    bottom:
-                        MediaQuery.of(dialogContext).viewInsets.bottom + 20,
+                    bottom: MediaQuery.of(dialogContext).viewInsets.bottom + 20,
                   ),
                   child: Material(
                     color: Colors.white,
@@ -360,8 +353,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                                 onFieldSubmitted: (_) => submitFromPopup(),
                                 decoration: InputDecoration(
                                   labelText: 'Nomor HP',
-                                  labelStyle:
-                                      const TextStyle(color: _lilacPrimary),
+                                  labelStyle: const TextStyle(
+                                    color: _lilacPrimary,
+                                  ),
                                   hintText: '81313795676',
                                   hintStyle: const TextStyle(
                                     color: Color(0xFFBDBDBD),
@@ -439,8 +433,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                                   if (text.isEmpty) {
                                     return 'Masukkan nomor HP Anda';
                                   }
-                                  if (!RegExp(r'^[0-9]{8,13}$')
-                                      .hasMatch(text)) {
+                                  if (!RegExp(
+                                    r'^[0-9]{8,13}$',
+                                  ).hasMatch(text)) {
                                     return 'Format nomor HP tidak valid';
                                   }
                                   return null;
@@ -667,10 +662,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                                 onPressed: _isLoading
                                     ? null
                                     : _submitCredentialsLogin,
-                                icon: const Icon(
-                                  Icons.login_rounded,
-                                  size: 20,
-                                ),
+                                icon: const Icon(Icons.login_rounded, size: 20),
                                 label: const Text(
                                   'Masuk dengan User & Password',
                                   style: TextStyle(
@@ -751,9 +743,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         onPressed: _isLoading
                             ? null
                             : () => _handleAuthAction(
-                                  method: 'whatsapp',
-                                  action: widget.onWhatsAppLogin,
-                                ),
+                                method: 'whatsapp',
+                                action: widget.onWhatsAppLogin,
+                              ),
                       ),
                       const SizedBox(height: 12),
 
@@ -770,9 +762,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         onPressed: _isLoading
                             ? null
                             : () => _handleAuthAction(
-                                  method: 'google',
-                                  action: widget.onGoogleLogin,
-                                ),
+                                method: 'google',
+                                action: widget.onGoogleLogin,
+                              ),
                       ),
                       const SizedBox(height: 12),
 
@@ -788,9 +780,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         onPressed: _isLoading
                             ? null
                             : () => _handleAuthAction(
-                                  method: 'facebook',
-                                  action: widget.onFacebookLogin,
-                                ),
+                                method: 'facebook',
+                                action: widget.onFacebookLogin,
+                              ),
                       ),
                       const SizedBox(height: 12),
 
@@ -806,9 +798,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         onPressed: _isLoading
                             ? null
                             : () => _handleAuthAction(
-                                  method: 'tiktok',
-                                  action: widget.onTikTokLogin,
-                                ),
+                                method: 'tiktok',
+                                action: widget.onTikTokLogin,
+                              ),
                       ),
 
                       const SizedBox(height: 14),
@@ -827,11 +819,11 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                             onTap: _isLoading
                                 ? null
                                 : () => widget.onNavigateToRegister?.call(
-                                      context,
-                                      const RegistrationPrefillData(
-                                        method: 'manual',
-                                      ),
+                                    context,
+                                    const RegistrationPrefillData(
+                                      method: 'manual',
                                     ),
+                                  ),
                             child: const Text(
                               'Daftar Sekarang',
                               style: TextStyle(
