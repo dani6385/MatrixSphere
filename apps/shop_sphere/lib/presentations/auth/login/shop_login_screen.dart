@@ -67,7 +67,7 @@ class RegistrationPrefillData {
 class ShopLoginScreen extends StatefulWidget {
   final Future<LoginResult?> Function(String phoneNumber)? onPhoneLogin;
   final Future<LoginResult?> Function(String usernameOrEmail, String password)?
-  onCredentialsLogin;
+      onCredentialsLogin;
   final Future<LoginResult?> Function()? onGoogleLogin;
   final Future<LoginResult?> Function()? onFacebookLogin;
   final Future<LoginResult?> Function()? onWhatsAppLogin;
@@ -75,7 +75,7 @@ class ShopLoginScreen extends StatefulWidget {
   final Future<LoginResult?> Function()? onMicrosoftLogin;
   final void Function(BuildContext context, LoginResult result)? onLoginSuccess;
   final void Function(BuildContext context, RegistrationPrefillData prefill)?
-  onNavigateToRegister;
+      onNavigateToRegister;
 
   const ShopLoginScreen({
     super.key,
@@ -120,24 +120,28 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     super.dispose();
   }
 
-  void _redirectToRegistration(RegistrationPrefillData prefill) {
+  void _showInfoSnackBar(String message, {Color backgroundColor = const Color(0xFF4A3678)}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
+        SnackBar(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: Color(0xFF6A4FB8),
-          content: Text(
-            'Akun belum terdaftar, mengalihkan ke halaman registrasi...',
-          ),
+          backgroundColor: backgroundColor,
+          content: Text(message),
         ),
       );
+  }
 
+  void _redirectToRegistration(RegistrationPrefillData prefill) {
+    if (!mounted) return;
+    _showInfoSnackBar(
+      'Akun belum terdaftar, mengalihkan ke halaman registrasi...',
+      backgroundColor: const Color(0xFF6A4FB8),
+    );
     widget.onNavigateToRegister?.call(context, prefill);
   }
 
-  // Fallback internal jika onCredentialsLogin tidak dilempar dari luar
   Future<LoginResult?> _handleDefaultCredentialsLogin(
     String userOrEmail,
     String password,
@@ -157,7 +161,6 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     );
   }
 
-  // Gunakan widget.onCredentialsLogin jika ada, jika tidak pakai _handleDefaultCredentialsLogin
   Future<LoginResult?> _runCredentialsLogin(
     String userOrEmail,
     String password,
@@ -180,8 +183,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       final LoginResult? result = await action();
       if (!mounted) return;
 
-      final finalResult =
-          result ??
+      final finalResult = result ??
           LoginResult(
             method: method,
             identifier: fallbackIdentifier,
@@ -189,7 +191,6 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
             email: fallbackEmail,
           );
 
-      // Jika callback mengembalikan isRegistered == false, arahkan ke RegistrationScreen
       if (!finalResult.isRegistered) {
         _redirectToRegistration(
           RegistrationPrefillData(
@@ -204,20 +205,12 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         return;
       }
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFF2E7D32),
-            content: Text(
-              finalResult.identifier != null &&
-                      finalResult.identifier!.isNotEmpty
-                  ? 'Login berhasil (${finalResult.identifier})'
-                  : 'Login via ${finalResult.method} berhasil',
-            ),
-          ),
-        );
+      _showInfoSnackBar(
+        finalResult.identifier != null && finalResult.identifier!.isNotEmpty
+            ? 'Login berhasil (${finalResult.identifier})'
+            : 'Login via ${finalResult.method} berhasil',
+        backgroundColor: const Color(0xFF2E7D32),
+      );
 
       widget.onLoginSuccess?.call(context, finalResult);
     } on AccountNotRegisteredException catch (e) {
@@ -234,15 +227,10 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.red.shade700,
-            content: Text('Gagal login: $e'),
-          ),
-        );
+      _showInfoSnackBar(
+        'Gagal login: $e',
+        backgroundColor: Colors.red.shade700,
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -255,13 +243,19 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     final raw = _phoneController.text.trim().replaceFirst(RegExp(r'^0+'), '');
     final fullPhone = '$_selectedCountryCode$raw';
 
+    // Tampilkan snackbar input nomor HP
+    _showInfoSnackBar(
+      'Memproses nomor HP: $fullPhone',
+      backgroundColor: _lilacPrimary,
+    );
+
+    if (widget.onPhoneLogin == null) return;
+
     _handleAuthAction(
       method: 'phone',
       fallbackIdentifier: fullPhone,
       fallbackPhone: fullPhone,
-      action: widget.onPhoneLogin != null
-          ? () => widget.onPhoneLogin!(fullPhone)
-          : null,
+      action: () => widget.onPhoneLogin!(fullPhone),
     );
   }
 
@@ -330,9 +324,166 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                           color: const Color(0xFF6E6E6E),
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 20),
 
-                      // Form Nomor HP
+                      // Toggle Form User & Password
+                      TextButton.icon(
+                        onPressed: _isLoading
+                            ? null
+                            : () => setState(
+                                  () => _showCredentialsForm =
+                                      !_showCredentialsForm,
+                                ),
+                        icon: Icon(
+                          _showCredentialsForm
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.key_rounded,
+                          color: _lilacPrimary,
+                        ),
+                        label: Text(
+                          _showCredentialsForm
+                              ? 'Sembunyikan Login User & Password'
+                              : 'Masuk dengan User & Password',
+                          style: const TextStyle(
+                            color: _lilacPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+
+                      // 1. Form User & Password di atas
+                      if (_showCredentialsForm) ...[
+                        const SizedBox(height: 4),
+                        Form(
+                          key: _credentialsFormKey,
+                          child: Column(
+                            children: [
+                              TextFormField(
+                                controller: _userController,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                enabled: !_isLoading,
+                                decoration: InputDecoration(
+                                  labelText: 'User / Email',
+                                  hintText: 'Masukkan user atau email',
+                                  prefixIcon: const Icon(
+                                    Icons.person_outline_rounded,
+                                    color: _lilacPrimary,
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                      color: Colors.grey.shade300,
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(
+                                      color: _lilacPrimary,
+                                      width: 1.6,
+                                    ),
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'User atau email wajib diisi';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _passwordController,
+                                obscureText: _obscurePassword,
+                                textInputAction: TextInputAction.done,
+                                enabled: !_isLoading,
+                                onFieldSubmitted: (_) =>
+                                    _submitCredentialsLogin(),
+                                decoration: InputDecoration(
+                                  labelText: 'Password',
+                                  hintText: 'Masukkan password',
+                                  prefixIcon: const Icon(
+                                    Icons.lock_outline_rounded,
+                                    color: _lilacPrimary,
+                                  ),
+                                  suffixIcon: IconButton(
+                                    onPressed: () => setState(
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
+                                    ),
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                      color: Colors.grey.shade300,
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(
+                                      color: _lilacPrimary,
+                                      width: 1.6,
+                                    ),
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Password wajib diisi';
+                                  }
+                                  if (value.length < 6) {
+                                    return 'Password minimal 6 karakter';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                height: 50,
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : _submitCredentialsLogin,
+                                  icon: const Icon(
+                                    Icons.login_rounded,
+                                    size: 20,
+                                  ),
+                                  label: const Text(
+                                    'Masuk dengan User & Password',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: _lilacPrimary,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 18),
+
+                      // 2. Form Nomor HP di bawah User & Password
                       Form(
                         key: _phoneFormKey,
                         child: TextFormField(
@@ -435,179 +586,28 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
                       SizedBox(
                         height: 52,
-                        key: _credentialsFormKey,
-                        child: Column(
-                          children: [
-                            TextFormField(
-                              controller: _userController,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              enabled: !_isLoading,
-                              decoration: InputDecoration(
-                                labelText: 'User / Email',
-                                hintText: 'Masukkan user atau email',
-                                prefixIcon: const Icon(
-                                  Icons.person_outline_rounded,
-                                  color: _lilacPrimary,
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide(
-                                    color: Colors.grey.shade300,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: const BorderSide(
-                                    color: _lilacPrimary,
-                                    width: 1.6,
-                                  ),
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'User atau email wajib diisi';
-                                }
-                                return null;
-                              },
+                        child: FilledButton.icon(
+                          onPressed: _isLoading ? null : _submitPhoneLogin,
+                          icon: const Icon(
+                            Icons.phone_android_rounded,
+                            size: 20,
+                          ),
+                          label: const Text(
+                            'Lanjutkan dengan Nomor HP',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
                             ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _passwordController,
-                              obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              enabled: !_isLoading,
-                              onFieldSubmitted: (_) =>
-                                  _submitCredentialsLogin(),
-                              decoration: InputDecoration(
-                                labelText: 'Password',
-                                hintText: 'Masukkan password',
-                                prefixIcon: const Icon(
-                                  Icons.lock_outline_rounded,
-                                  color: _lilacPrimary,
-                                ),
-                                suffixIcon: IconButton(
-                                  onPressed: () => setState(
-                                    () => _obscurePassword = !_obscurePassword,
-                                  ),
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                    color: Colors.grey.shade600,
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide(
-                                    color: Colors.grey.shade300,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: const BorderSide(
-                                    color: _lilacPrimary,
-                                    width: 1.6,
-                                  ),
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Password wajib diisi';
-                                }
-                                if (value.length < 6) {
-                                  return 'Password minimal 6 karakter';
-                                }
-                                return null;
-                              },
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _lilacSoft,
+                            foregroundColor: const Color(0xFF4A3678),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 50,
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: _isLoading
-                                    ? null
-                                    : _submitCredentialsLogin,
-                                icon: const Icon(Icons.login_rounded, size: 20),
-                                label: const Text(
-                                  'Masuk dengan User & Password',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: _lilacPrimary,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      TextButton.icon(
-                        onPressed: _isLoading
-                            ? null
-                            : () => setState(
-                                () => _showCredentialsForm =
-                                    !_showCredentialsForm,
-                              ),
-                        icon: Icon(
-                          _showCredentialsForm
-                              ? Icons.keyboard_arrow_up_rounded
-                              : Icons.key_rounded,
-                          color: _lilacPrimary,
-                        ),
-                        label: Text(
-                          _showCredentialsForm
-                              ? 'Masuk Dengan Nomor HP'
-                              : 'Tuliskan No HP Anda',
-                          style: const TextStyle(
-                            color: _lilacPrimary,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-
-                      if (_showCredentialsForm) ...[
-                        const SizedBox(height: 4),
-                        Form(
-                          child: FilledButton.icon(
-                            onPressed: _isLoading ? null : _submitPhoneLogin,
-                            icon: const Icon(
-                              Icons.phone_android_rounded,
-                              size: 20,
-                            ),
-                            label: const Text(
-                              'Lanjutkan dengan Nomor HP',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _lilacSoft,
-                              foregroundColor: const Color(0xFF4A3678),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
 
                       const SizedBox(height: 20),
 
@@ -641,9 +641,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         onPressed: _isLoading
                             ? null
                             : () => _handleAuthAction(
-                                method: 'whatsapp',
-                                action: widget.onWhatsAppLogin,
-                              ),
+                                  method: 'whatsapp',
+                                  action: widget.onWhatsAppLogin,
+                                ),
                       ),
                       const SizedBox(height: 12),
 
@@ -660,9 +660,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         onPressed: _isLoading
                             ? null
                             : () => _handleAuthAction(
-                                method: 'google',
-                                action: widget.onGoogleLogin,
-                              ),
+                                  method: 'google',
+                                  action: widget.onGoogleLogin,
+                                ),
                       ),
                       const SizedBox(height: 12),
 
@@ -678,9 +678,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         onPressed: _isLoading
                             ? null
                             : () => _handleAuthAction(
-                                method: 'facebook',
-                                action: widget.onFacebookLogin,
-                              ),
+                                  method: 'facebook',
+                                  action: widget.onFacebookLogin,
+                                ),
                       ),
                       const SizedBox(height: 12),
 
@@ -696,14 +696,13 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         onPressed: _isLoading
                             ? null
                             : () => _handleAuthAction(
-                                method: 'tiktok',
-                                action: widget.onTikTokLogin,
-                              ),
+                                  method: 'tiktok',
+                                  action: widget.onTikTokLogin,
+                                ),
                       ),
 
                       const SizedBox(height: 14),
 
-                      // Link langsung ke RegistrationScreen jika pengguna ingin daftar manual
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -718,11 +717,11 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                             onTap: _isLoading
                                 ? null
                                 : () => widget.onNavigateToRegister?.call(
-                                    context,
-                                    const RegistrationPrefillData(
-                                      method: 'manual',
+                                      context,
+                                      const RegistrationPrefillData(
+                                        method: 'manual',
+                                      ),
                                     ),
-                                  ),
                             child: const Text(
                               'Daftar Sekarang',
                               style: TextStyle(
