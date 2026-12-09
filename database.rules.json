@@ -64,6 +64,34 @@
                 ".read": "auth != null",
                 ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
             }
+        },
+        "seller_sphere": {
+            "$uid": {
+                ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+                ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
+            }
+        },
+        "orders": {
+            "$shopId": {
+                ".read": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+                ".write": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+                ".indexOn": [
+                    "createdAt",
+                    "status",
+                    "updatedAt"
+                ]
+            }
+        },
+        "products": {
+            "$shopId": {
+                ".read": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+                ".write": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+                ".indexOn": [
+                    "createdAt",
+                    "name",
+                    "updatedAt"
+                ]
+            }
         }
     }
 }
