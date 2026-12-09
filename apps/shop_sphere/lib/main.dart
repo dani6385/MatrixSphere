@@ -1,24 +1,50 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_services/shared_services.dart';
 import 'services/firebase_options.dart';
 import 'navigations/app_router.dart';
 
-void main() async {
-  // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
-  WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  try {
-    // 2. Menginisialisasi Firebase agar FirebaseAuth di appRouter tidak error saat aplikasi dibuka
-    // Set enableInDebug: true jika ingin menguji pengiriman laporan saat mode debug (flutter run)
-    await crashlyticsService.initialize(enableInDebug: true);
-    await crashlyticsService.setCustomKey('app_name', 'shop_sphere');
-    await crashlyticsService.setCustomKey('module', 'shop_sphere');
-  } catch (e, stack) {
-    debugPrint('Gagal inisialisasi Crashlytics: $e\n$stack');
-  }
-  // 3. Menjalankan aplikasi utama
-  runApp(const ShopSphere());
+void main() {
+  runZonedGuarded(
+    () async {
+      // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
+      WidgetsFlutterBinding.ensureInitialized();
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+
+      try {
+        // 2. Inisialisasi Crashlytics bawaan dan set metadata aplikasi
+        await crashlyticsService.initialize(enableInDebug: true);
+        await crashlyticsService.setCustomKey('app_name', 'shop_sphere');
+        await crashlyticsService.setCustomKey('module', 'shop_sphere');
+
+        // 3. Inisialisasi telemetri terpusat (log & crash ke RTDB + Crashlytics)
+        await AppTelemetryService.instance.initializeForApp(
+          MatrixAppSource.shopSphere,
+          isReleaseMode: true, // set false jika tidak ingin kirim di mode debug
+        );
+      } catch (e, stack) {
+        debugPrint('Gagal inisialisasi Crashlytics / Telemetry: $e\n$stack');
+      }
+
+      // 4. Menjalankan aplikasi utama
+      runApp(const ShopSphere());
+    },
+    (error, stackTrace) {
+      debugPrint('Uncaught error di ShopSphere: $error\n$stackTrace');
+      unawaited(
+        AppTelemetryService.instance.recordCrash(
+          app: MatrixAppSource.shopSphere,
+          error: error,
+          stackTrace: stackTrace,
+          reason: 'Uncaught Zone Error (ShopSphere)',
+          fatal: true,
+        ),
+      );
+    },
+  );
 }
 
 class ShopSphere extends StatelessWidget {
@@ -29,10 +55,9 @@ class ShopSphere extends StatelessWidget {
     // Menggunakan MaterialApp.router agar navigasi dikendalikan sepenuhnya oleh go_router
     return MaterialApp.router(
       title: 'ShopSphere',
-      debugShowCheckedModeBanner:
-          false, // Menghilangkan pita "DEBUG" di pojok kanan atas
-      theme: ThemeData.light(), // Tema terang Anda
-      darkTheme: ThemeData.dark(), // Tema gelap Anda
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.light(),
+      darkTheme: ThemeData.dark(),
       themeMode: ThemeMode.system,
       routerConfig: appRouter,
     );
