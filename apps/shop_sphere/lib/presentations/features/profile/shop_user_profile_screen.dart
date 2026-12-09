@@ -19,9 +19,7 @@ class ShopUserProfileData {
   final String verificationStatus;
   final String verifiedAt;
   final String verifiedBy;
-  final String? shopId;
   final Map<String, bool> roles;
-  final ShopStoreProfile? shopProfile;
 
   const ShopUserProfileData({
     required this.uid,
@@ -37,15 +35,12 @@ class ShopUserProfileData {
     required this.verificationStatus,
     required this.verifiedAt,
     required this.verifiedBy,
-    required this.shopId,
     required this.roles,
-    required this.shopProfile,
   });
 
-  factory ShopUserProfileData.fromRtdb({
+  factory ShopUserProfileData.fromMap({
     required String uid,
     required Map<dynamic, dynamic> userMap,
-    Map<dynamic, dynamic>? shopMap,
   }) {
     String pickString(List<dynamic> sources, {String fallback = ''}) {
       for (final item in sources) {
@@ -65,99 +60,22 @@ class ShopUserProfileData {
       });
     }
 
-    final shop = shopMap != null ? ShopStoreProfile.fromMap(shopMap) : null;
-    final resolvedShopId = pickString([
-      userMap['shopId'],
-      userMap['shopUid'],
-      shop?.shopId,
-    ]);
-
     return ShopUserProfileData(
       uid: pickString([userMap['uid']], fallback: uid),
-      name: pickString([userMap['name'], shop?.shopName], fallback: 'Pengguna'),
-      email: pickString([userMap['email'], shop?.email]),
-      phone: pickString([userMap['phone'], shop?.phone]),
-      address: pickString([userMap['address'], shop?.address, shop?.pickupAddress]),
-      photoUrl: pickString([userMap['photoUrl'], shop?.photoUrl]),
-      bannerUrl: pickString([userMap['bannerUrl'], shop?.bannerUrl]),
-      role: pickString([userMap['role']], fallback: 'Pengguna'),
+      name: pickString([userMap['name']], fallback: 'Pengguna'),
+      email: pickString([userMap['email']]),
+      phone: pickString([userMap['phone']]),
+      address: pickString([userMap['address']]),
+      photoUrl: pickString([userMap['photoUrl']]),
+      bannerUrl: pickString([userMap['bannerUrl']]),
+      role: pickString([userMap['role']], fallback: 'Anggota'),
       isActive: userMap['isActive'] != false,
       isVerifiedByMatrix: userMap['isVerifiedByMatrix'] == true,
-      verificationStatus: pickString([userMap['verificationStatus']], fallback: '-'),
+      verificationStatus:
+          pickString([userMap['verificationStatus']], fallback: '-'),
       verifiedAt: pickString([userMap['verifiedAt']], fallback: '-'),
       verifiedBy: pickString([userMap['verifiedBy']], fallback: '-'),
-      shopId: resolvedShopId.isEmpty ? null : resolvedShopId,
       roles: parsedRoles,
-      shopProfile: shop,
-    );
-  }
-}
-
-class ShopStoreProfile {
-  final String shopId;
-  final String shopName;
-  final String ownerUid;
-  final String sellerUid;
-  final String email;
-  final String phone;
-  final String address;
-  final String pickupAddress;
-  final double? latitude;
-  final double? longitude;
-  final String photoUrl;
-  final String bannerUrl;
-  final bool isActive;
-  final String updatedAt;
-
-  const ShopStoreProfile({
-    required this.shopId,
-    required this.shopName,
-    required this.ownerUid,
-    required this.sellerUid,
-    required this.email,
-    required this.phone,
-    required this.address,
-    required this.pickupAddress,
-    required this.latitude,
-    required this.longitude,
-    required this.photoUrl,
-    required this.bannerUrl,
-    required this.isActive,
-    required this.updatedAt,
-  });
-
-  factory ShopStoreProfile.fromMap(Map<dynamic, dynamic> map) {
-    String pickString(List<dynamic> sources, {String fallback = ''}) {
-      for (final item in sources) {
-        final value = item?.toString().trim() ?? '';
-        if (value.isNotEmpty) return value;
-      }
-      return fallback;
-    }
-
-    final coords = map['pickupCoordinates'];
-    double? lat;
-    double? lng;
-    if (coords is Map) {
-      lat = (coords['latitude'] as num?)?.toDouble();
-      lng = (coords['longitude'] as num?)?.toDouble();
-    }
-
-    return ShopStoreProfile(
-      shopId: pickString([map['shopId']], fallback: '-'),
-      shopName: pickString([map['shopName']], fallback: 'Toko'),
-      ownerUid: pickString([map['ownerUid']], fallback: '-'),
-      sellerUid: pickString([map['sellerUid']], fallback: '-'),
-      email: pickString([map['email']], fallback: '-'),
-      phone: pickString([map['phone']], fallback: '-'),
-      address: pickString([map['address']], fallback: '-'),
-      pickupAddress: pickString([map['pickupAddress']], fallback: '-'),
-      latitude: lat,
-      longitude: lng,
-      photoUrl: pickString([map['photoUrl']]),
-      bannerUrl: pickString([map['bannerUrl']]),
-      isActive: map['isActive'] != false,
-      updatedAt: pickString([map['updatedAt']], fallback: '-'),
     );
   }
 }
@@ -177,41 +95,107 @@ class ShopUserProfileScreen extends StatefulWidget {
 class _ShopUserProfileScreenState extends State<ShopUserProfileScreen> {
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
-  Future<ShopUserProfileData?> _loadProfile(String uid) async {
-    final userSnapshot = await _database.ref('users/$uid').get();
-    if (!userSnapshot.exists || userSnapshot.value is! Map) {
-      return null;
+  ShopUserProfileData? _profile;
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  String get _activeUid {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (widget.targetUid != null && widget.targetUid!.trim().isNotEmpty) {
+      return widget.targetUid!.trim();
+    }
+    return currentUser?.uid.trim() ?? '';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchProfile(showLoading: true);
+  }
+
+  Future<void> _fetchProfile({bool showLoading = false}) async {
+    final uid = _activeUid;
+    if (uid.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _profile = null;
+        _isLoading = false;
+        _errorMessage = null;
+      });
+      return;
     }
 
-    final userMap = Map<dynamic, dynamic>.from(userSnapshot.value as Map);
-    final candidateShopId = (userMap['shopId'] ?? userMap['shopUid'])
-            ?.toString()
-            .trim() ??
-        '';
+    if (showLoading && mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
-    Map<dynamic, dynamic>? shopMap;
-    if (candidateShopId.isNotEmpty) {
-      final shopSnapshot = await _database.ref('shops/$candidateShopId').get();
-      if (shopSnapshot.exists && shopSnapshot.value is Map) {
-        shopMap = Map<dynamic, dynamic>.from(shopSnapshot.value as Map);
+    try {
+      final snapshot = await _database.ref('users/$uid').get();
+      if (!mounted) return;
+
+      if (!snapshot.exists || snapshot.value is! Map) {
+        setState(() {
+          _profile = null;
+          _isLoading = false;
+          _errorMessage =
+              'Data profil untuk UID "$uid" tidak ditemukan di node users/.';
+        });
+        return;
       }
-    }
 
-    return ShopUserProfileData.fromRtdb(
-      uid: uid,
-      userMap: userMap,
-      shopMap: shopMap,
+      final map = Map<dynamic, dynamic>.from(snapshot.value as Map);
+      setState(() {
+        _profile = ShopUserProfileData.fromMap(uid: uid, userMap: map);
+        _isLoading = false;
+        _errorMessage = null;
+      });
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      final isPermDenied = e.code == 'permission-denied' ||
+          (e.message?.toLowerCase().contains('permission denied') ?? false);
+      setState(() {
+        _isLoading = false;
+        _errorMessage = isPermDenied
+            ? 'Akses profil ditolak oleh aturan RTDB untuk UID "$uid".'
+            : 'Gagal memuat profil dari RTDB: ${e.message ?? e.code}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Gagal memuat profil dari RTDB: $e';
+      });
+    }
+  }
+
+  Future<void> _openEditProfileSheet(ShopUserProfileData profile) async {
+    final updated = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => _EditShopUserProfileSheet(
+        database: _database,
+        profile: profile,
+      ),
     );
+
+    if (updated == true && mounted) {
+      await _fetchProfile(showLoading: false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil berhasil diperbarui.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    final activeUid = (widget.targetUid?.trim().isNotEmpty == true)
-        ? widget.targetUid!.trim()
-        : (currentUser?.uid ?? '');
+    final uid = _activeUid;
 
-    if (activeUid.isEmpty) {
+    if (uid.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('Profil Pengguna')),
         body: Center(
@@ -240,51 +224,247 @@ class _ShopUserProfileScreenState extends State<ShopUserProfileScreen> {
       );
     }
 
+    final profile = _profile;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profil Pengguna'),
         actions: [
-          IconButton(
-            tooltip: 'Muat Ulang',
-            onPressed: () => setState(() {}),
-            icon: const Icon(Icons.refresh_rounded),
+          if (profile != null)
+            IconButton(
+              tooltip: 'Edit Profil',
+              onPressed: () => _openEditProfileSheet(profile),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          Builder(
+            builder: (scaffoldContext) => IconButton(
+              tooltip: 'Menu Profil',
+              onPressed: () => Scaffold.of(scaffoldContext).openEndDrawer(),
+              icon: const Icon(Icons.menu_rounded),
+            ),
           ),
         ],
       ),
-      body: FutureBuilder<ShopUserProfileData?>(
-        future: _loadProfile(activeUid),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  'Gagal memuat profil dari RTDB: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
-
-          final profile = snapshot.data;
-          if (profile == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  'Data profil untuk UID "$activeUid" tidak ditemukan di node users/.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
-
-          return _ProfileContentView(profile: profile);
+      endDrawer: _ProfileEndDrawer(
+        uid: uid,
+        profile: profile,
+        onEditProfile: profile == null
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                _openEditProfileSheet(profile);
+              },
+        onRefresh: () {
+          Navigator.of(context).pop();
+          _fetchProfile(showLoading: true);
         },
+        onLogout: () async {
+          Navigator.of(context).pop();
+          await FirebaseAuth.instance.signOut();
+          if (context.mounted) {
+            context.go(AppRoutes.login);
+          }
+        },
+      ),
+      body: RefreshIndicator(
+        onRefresh: () => _fetchProfile(showLoading: false),
+        child: _buildBody(uid, profile),
+      ),
+    );
+  }
+
+  Widget _buildBody(String uid, ShopUserProfileData? profile) {
+    if (_isLoading && profile == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_errorMessage != null && profile == null) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          const SizedBox(height: 80),
+          const Icon(Icons.lock_outline_rounded, size: 46),
+          const SizedBox(height: 12),
+          Text(
+            _errorMessage!,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: FilledButton.icon(
+              onPressed: () => _fetchProfile(showLoading: true),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Muat Ulang'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (profile == null) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          const SizedBox(height: 80),
+          Text(
+            'Data profil untuk UID "$uid" tidak ditemukan.',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      );
+    }
+
+    return _ProfileContentView(
+      profile: profile,
+      onEditTap: () => _openEditProfileSheet(profile),
+    );
+  }
+}
+
+class _ProfileEndDrawer extends StatelessWidget {
+  final String uid;
+  final ShopUserProfileData? profile;
+  final VoidCallback? onEditProfile;
+  final VoidCallback onRefresh;
+  final VoidCallback onLogout;
+
+  const _ProfileEndDrawer({
+    required this.uid,
+    required this.profile,
+    required this.onEditProfile,
+    required this.onRefresh,
+    required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final authUser = FirebaseAuth.instance.currentUser;
+    final displayName = (profile?.name.isNotEmpty == true)
+        ? profile!.name
+        : (authUser?.displayName?.isNotEmpty == true
+            ? authUser!.displayName!
+            : 'Pengguna');
+    final email = (profile?.email.isNotEmpty == true)
+        ? profile!.email
+        : (authUser?.email ?? 'UID: $uid');
+    final photoUrl = (profile?.photoUrl.isNotEmpty == true)
+        ? profile!.photoUrl
+        : (authUser?.photoURL ?? '');
+    final bannerUrl = profile?.bannerUrl ?? '';
+
+    return Drawer(
+      child: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 195,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (bannerUrl.isNotEmpty)
+                    Image.network(
+                      bannerUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: theme.colorScheme.primaryContainer,
+                      ),
+                    )
+                  else
+                    Container(color: theme.colorScheme.primaryContainer),
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.15),
+                          Colors.black.withValues(alpha: 0.72),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          backgroundColor: theme.colorScheme.surface,
+                          child: CircleAvatar(
+                            radius: 26,
+                            backgroundColor: theme.colorScheme.primary,
+                            backgroundImage:
+                                photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+                            child: photoUrl.isEmpty
+                                ? const Icon(
+                                    Icons.person_rounded,
+                                    color: Colors.white,
+                                    size: 28,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Edit Profil'),
+              subtitle: const Text('Ubah data & foto profil'),
+              enabled: onEditProfile != null,
+              onTap: onEditProfile,
+            ),
+            ListTile(
+              leading: const Icon(Icons.refresh_rounded),
+              title: const Text('Muat Ulang Profil'),
+              onTap: onRefresh,
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.logout_rounded, color: Colors.red),
+              title: const Text(
+                'Keluar',
+                style: TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onTap: onLogout,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -292,8 +472,12 @@ class _ShopUserProfileScreenState extends State<ShopUserProfileScreen> {
 
 class _ProfileContentView extends StatelessWidget {
   final ShopUserProfileData profile;
+  final VoidCallback onEditTap;
 
-  const _ProfileContentView({required this.profile});
+  const _ProfileContentView({
+    required this.profile,
+    required this.onEditTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -304,6 +488,7 @@ class _ProfileContentView extends StatelessWidget {
         .toList();
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 32),
       children: [
         Stack(
@@ -339,9 +524,18 @@ class _ProfileContentView extends StatelessWidget {
                 ),
               ),
             ),
+            Positioned(
+              right: 16,
+              bottom: -20,
+              child: FilledButton.tonalIcon(
+                onPressed: onEditTap,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit Profil'),
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 48),
+        const SizedBox(height: 50),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
@@ -382,7 +576,10 @@ class _ProfileContentView extends StatelessWidget {
                 title: 'Informasi Pribadi',
                 rows: [
                   _InfoItem('UID', profile.uid),
-                  _InfoItem('Email', profile.email.isEmpty ? '-' : profile.email),
+                  _InfoItem(
+                    'Email',
+                    profile.email.isEmpty ? '-' : profile.email,
+                  ),
                   _InfoItem(
                     'No. Telepon',
                     profile.phone.isEmpty ? '-' : profile.phone,
@@ -400,67 +597,177 @@ class _ProfileContentView extends StatelessWidget {
                   _InfoItem('Waktu Verifikasi', profile.verifiedAt),
                 ],
               ),
-              if (profile.shopProfile != null || profile.shopId != null) ...[
-                const SizedBox(height: 14),
-                _SectionCard(
-                  title: 'Informasi Toko (Shop Sphere)',
-                  rows: [
-                    _InfoItem(
-                      'Shop ID',
-                      profile.shopProfile?.shopId ?? profile.shopId ?? '-',
-                    ),
-                    _InfoItem(
-                      'Nama Toko',
-                      profile.shopProfile?.shopName ?? '-',
-                    ),
-                    _InfoItem(
-                      'Owner UID',
-                      profile.shopProfile?.ownerUid ?? '-',
-                    ),
-                    _InfoItem(
-                      'Seller UID',
-                      profile.shopProfile?.sellerUid ?? '-',
-                    ),
-                    _InfoItem(
-                      'Email Toko',
-                      profile.shopProfile?.email ?? '-',
-                    ),
-                    _InfoItem(
-                      'Telepon Toko',
-                      profile.shopProfile?.phone ?? '-',
-                    ),
-                    _InfoItem(
-                      'Alamat Toko',
-                      profile.shopProfile?.address ?? '-',
-                    ),
-                    _InfoItem(
-                      'Alamat Pickup',
-                      profile.shopProfile?.pickupAddress ?? '-',
-                    ),
-                    _InfoItem(
-                      'Koordinat Pickup',
-                      (profile.shopProfile?.latitude != null &&
-                              profile.shopProfile?.longitude != null)
-                          ? '${profile.shopProfile!.latitude}, ${profile.shopProfile!.longitude}'
-                          : '-',
-                    ),
-                    _InfoItem(
-                      'Status Toko',
-                      (profile.shopProfile?.isActive ?? true)
-                          ? 'Aktif'
-                          : 'Nonaktif',
-                    ),
-                    _InfoItem(
-                      'Terakhir Diperbarui',
-                      profile.shopProfile?.updatedAt ?? '-',
-                    ),
-                  ],
-                ),
-              ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _EditShopUserProfileSheet extends StatefulWidget {
+  final FirebaseDatabase database;
+  final ShopUserProfileData profile;
+
+  const _EditShopUserProfileSheet({
+    required this.database,
+    required this.profile,
+  });
+
+  @override
+  State<_EditShopUserProfileSheet> createState() =>
+      _EditShopUserProfileSheetState();
+}
+
+class _EditShopUserProfileSheetState extends State<_EditShopUserProfileSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _addressController;
+  late final TextEditingController _photoUrlController;
+  late final TextEditingController _bannerUrlController;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.profile.name);
+    _phoneController = TextEditingController(text: widget.profile.phone);
+    _addressController = TextEditingController(text: widget.profile.address);
+    _photoUrlController = TextEditingController(text: widget.profile.photoUrl);
+    _bannerUrlController = TextEditingController(text: widget.profile.bannerUrl);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _addressController.dispose();
+    _photoUrlController.dispose();
+    _bannerUrlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveProfile() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSaving = true);
+    try {
+      await widget.database.ref('users/${widget.profile.uid}').update({
+        'name': _nameController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'address': _addressController.text.trim(),
+        'photoUrl': _photoUrlController.text.trim(),
+        'bannerUrl': _bannerUrlController.text.trim(),
+        'updatedAt': DateTime.now().millisecondsSinceEpoch,
+      });
+
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan profil: ${e.message ?? e.code}'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyimpan profil: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: bottomInset + 20,
+      ),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Edit Profil Pengguna',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Lengkap',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Nama tidak boleh kosong';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'No. Telepon',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _addressController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Alamat',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _photoUrlController,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'URL Foto Profil',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _bannerUrlController,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'URL Banner Profil',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: _isSaving ? null : _saveProfile,
+                child: _isSaving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Simpan Perubahan'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
