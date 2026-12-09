@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/presentations/auth/login/login_screen.dart';
 
 List<RouteBase> authRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
@@ -12,10 +12,7 @@ List<RouteBase> authRoutes({
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) {
-        AppNavigation.goToHome(context);
-        return const SizedBox.shrink();
-      },
+      builder: (context, state) => const LoginScreen(),
     ),
 
     /*/ Halaman pilihan metode masuk (opsional)

@@ -104,19 +104,20 @@ final GoRouter appRouter = GoRouter(
   // Pengecekan akses otomatis setiap kali rute berubah atau status auth berubah
   redirect: (BuildContext context, GoRouterState state) {
     final bool loggedIn = FirebaseAuth.instance.currentUser != null;
-    final bool isLoggingIn = state.matchedLocation == AppRoutes.login;
+    final String location = state.matchedLocation;
+    final bool isLoggingIn = location == AppRoutes.login;
 
     logger.i(
       '--- REDIRECT CHECK --- LoggedIn: $loggedIn | Location: ${state.matchedLocation}',
     );
 
     // Jika belum login dan mencoba membuka halaman selain login -> arahkan ke login
-    if (!loggedIn && !isLoggingIn) {
+    if (!loggedIn) {
       return AppRoutes.login;
     }
 
     // Jika sudah login tapi masih berada di halaman login -> arahkan ke home
-    if (loggedIn && isLoggingIn) {
+    if (isLoggingIn) {
       return AppRoutes.home;
     }
 
