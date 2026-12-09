@@ -1,0 +1,27 @@
+matrixsphere/
+└── lib/
+    ├── config/
+    │   └── login_config.dart
+    ├── core/
+    │   └── login_core.dart
+    ├── data/
+    │   └── login_data.dart
+    ├── logic/
+    │   └── login_logic.dart
+    ├── models/
+    │   └── login_models.dart
+    ├── service/
+    │   └── login_service.dart
+    ├── ui/
+    │   └── login_ui.dart
+    ├── utils/
+    │   └── login_utils.dart
+    └── widgets/
+        ├── login_widgets.dart
+        └── login_methods.dart
+
+matrixsphere/apps/<project>/lib/presentations/auth/login/
+├── widgets/
+│   ├── app_bar.dart
+│   └── app_body.dart
+└── login_screen.dart
