@@ -7,7 +7,7 @@ List<RouteBase> authRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
-    // Halaman masuk utama
+    // Halaman masuk utama skip login screen
     GoRoute(
       path: AppRoutes.login,
       name: 'login',
