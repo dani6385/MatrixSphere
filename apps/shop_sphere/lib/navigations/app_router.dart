@@ -13,7 +13,7 @@ import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'shop_role_guard.dart';
 
-/// Logger global untuk memantau alur navigasi dan redirect di terminal.
+/// Logger global untuk memantau alur navigasi dan redirect di terminal..
 final Logger logger = Logger();
 
 /// Kunci global untuk navigator utama (root).
