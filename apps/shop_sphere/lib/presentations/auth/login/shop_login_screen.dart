@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_services/shared_services.dart';
 
 /// Dilempar ketika proses autentikasi berhasil terverifikasi (mis. OTP/OAuth/User),
@@ -65,6 +66,7 @@ class RegistrationPrefillData {
 }
 
 class ShopLoginScreen extends StatefulWidget {
+  final String homeRoute;
   final Future<LoginResult?> Function(String phoneNumber)? onPhoneLogin;
   final Future<LoginResult?> Function(String usernameOrEmail, String password)?
       onCredentialsLogin;
@@ -79,6 +81,7 @@ class ShopLoginScreen extends StatefulWidget {
 
   const ShopLoginScreen({
     super.key,
+    this.homeRoute = '/home',
     this.onPhoneLogin,
     this.onCredentialsLogin,
     this.onGoogleLogin,
@@ -105,7 +108,6 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
   String _selectedCountryCode = '+62';
   bool _obscurePassword = true;
-  bool _showCredentialsForm = true;
   bool _isLoading = false;
 
   static const Color _lilacPrimary = Color(0xFF9B7EF8);
@@ -120,7 +122,10 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     super.dispose();
   }
 
-  void _showInfoSnackBar(String message, {Color backgroundColor = const Color(0xFF4A3678)}) {
+  void _showInfoSnackBar(
+    String message, {
+    Color backgroundColor = const Color(0xFF4A3678),
+  }) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -212,7 +217,12 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         backgroundColor: const Color(0xFF2E7D32),
       );
 
-      widget.onLoginSuccess?.call(context, finalResult);
+      if (widget.onLoginSuccess != null) {
+        widget.onLoginSuccess!(context, finalResult);
+      } else {
+        // Fallback navigasi langsung ke home jika onLoginSuccess tidak diberikan
+        GoRouter.maybeOf(context)?.go(widget.homeRoute);
+      }
     } on AccountNotRegisteredException catch (e) {
       if (!mounted) return;
       _redirectToRegistration(
@@ -238,24 +248,253 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     }
   }
 
-  void _submitPhoneLogin() {
-    if (!(_phoneFormKey.currentState?.validate() ?? false)) return;
-    final raw = _phoneController.text.trim().replaceFirst(RegExp(r'^0+'), '');
-    final fullPhone = '$_selectedCountryCode$raw';
+  /// Menampilkan pop-up overlay untuk input Nomor HP di atas halaman ShopLoginScreen
+  Future<void> _showPhoneLoginPopup() async {
+    if (_isLoading) return;
 
-    // Tampilkan snackbar input nomor HP
-    _showInfoSnackBar(
-      'Memproses nomor HP: $fullPhone',
-      backgroundColor: _lilacPrimary,
-    );
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Tutup pop-up nomor HP',
+      barrierColor: Colors.black.withValues(alpha: 0.6),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            void submitFromPopup() {
+              if (!(_phoneFormKey.currentState?.validate() ?? false)) return;
+              final raw =
+                  _phoneController.text.trim().replaceFirst(RegExp(r'^0+'), '');
+              final fullPhone = '$_selectedCountryCode$raw';
 
-    if (widget.onPhoneLogin == null) return;
+              Navigator.of(dialogContext).pop();
 
-    _handleAuthAction(
-      method: 'phone',
-      fallbackIdentifier: fullPhone,
-      fallbackPhone: fullPhone,
-      action: () => widget.onPhoneLogin!(fullPhone),
+              _showInfoSnackBar(
+                'Memproses nomor HP: $fullPhone',
+                backgroundColor: _lilacPrimary,
+              );
+
+              if (widget.onPhoneLogin != null) {
+                _handleAuthAction(
+                  method: 'phone',
+                  fallbackIdentifier: fullPhone,
+                  fallbackPhone: fullPhone,
+                  action: () => widget.onPhoneLogin!(fullPhone),
+                );
+              }
+            }
+
+            return SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    left: 20,
+                    right: 20,
+                    top: 20,
+                    bottom:
+                        MediaQuery.of(dialogContext).viewInsets.bottom + 20,
+                  ),
+                  child: Material(
+                    color: Colors.white,
+                    elevation: 16,
+                    borderRadius: BorderRadius.circular(22),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Padding(
+                        padding: const EdgeInsets.all(22),
+                        child: Form(
+                          key: _phoneFormKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: const BoxDecoration(
+                                      color: _lilacBadgeBg,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.phone_android_rounded,
+                                      color: _lilacPrimary,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  const Expanded(
+                                    child: Text(
+                                      'Masuk dengan Nomor HP',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF222222),
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () =>
+                                        Navigator.of(dialogContext).pop(),
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      color: Color(0xFF757575),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Masukkan nomor HP aktif Anda untuk menerima kode verifikasi OTP.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF6E6E6E),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              TextFormField(
+                                controller: _phoneController,
+                                autofocus: true,
+                                keyboardType: TextInputType.phone,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => submitFromPopup(),
+                                decoration: InputDecoration(
+                                  labelText: 'Nomor HP',
+                                  labelStyle:
+                                      const TextStyle(color: _lilacPrimary),
+                                  hintText: '81313795676',
+                                  hintStyle: const TextStyle(
+                                    color: Color(0xFFBDBDBD),
+                                  ),
+                                  prefixIcon: Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: 14,
+                                      right: 8,
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
+                                        value: _selectedCountryCode,
+                                        style: const TextStyle(
+                                          color: Color(0xFF333333),
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        items: const [
+                                          DropdownMenuItem(
+                                            value: '+62',
+                                            child: Text('+62'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: '+60',
+                                            child: Text('+60'),
+                                          ),
+                                          DropdownMenuItem(
+                                            value: '+65',
+                                            child: Text('+65'),
+                                          ),
+                                        ],
+                                        onChanged: (val) {
+                                          if (val != null) {
+                                            setState(
+                                              () => _selectedCountryCode = val,
+                                            );
+                                            setModalState(
+                                              () => _selectedCountryCode = val,
+                                            );
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(
+                                      color: _lilacSoft,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(
+                                      color: _lilacPrimary,
+                                      width: 1.8,
+                                    ),
+                                  ),
+                                  errorBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                      color: Colors.red.shade400,
+                                    ),
+                                  ),
+                                  focusedErrorBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: BorderSide(
+                                      color: Colors.red.shade600,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                                validator: (value) {
+                                  final text = value?.trim() ?? '';
+                                  if (text.isEmpty) {
+                                    return 'Masukkan nomor HP Anda';
+                                  }
+                                  if (!RegExp(r'^[0-9]{8,13}$')
+                                      .hasMatch(text)) {
+                                    return 'Format nomor HP tidak valid';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 18),
+                              SizedBox(
+                                height: 50,
+                                child: ElevatedButton.icon(
+                                  onPressed: submitFromPopup,
+                                  icon: const Icon(
+                                    Icons.send_rounded,
+                                    size: 19,
+                                  ),
+                                  label: const Text(
+                                    'Kirim Kode OTP',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: _lilacPrimary,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutBack,
+            ),
+            child: child,
+          ),
+        );
+      },
     );
   }
 
@@ -304,7 +543,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                         child: const Icon(
                           Icons.storefront_rounded,
                           size: 34,
-                          color: _lilacSoft,
+                          color: _lilacPrimary,
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -324,270 +563,141 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                           color: const Color(0xFF6E6E6E),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 24),
 
-                      // Toggle Form User & Password
-                      TextButton.icon(
-                        onPressed: _isLoading
-                            ? null
-                            : () => setState(
-                                  () => _showCredentialsForm =
-                                      !_showCredentialsForm,
-                                ),
-                        icon: Icon(
-                          _showCredentialsForm
-                              ? Icons.keyboard_arrow_up_rounded
-                              : Icons.key_rounded,
-                          color: _lilacPrimary,
-                        ),
-                        label: Text(
-                          _showCredentialsForm
-                              ? 'Sembunyikan Login User & Password'
-                              : 'Masuk dengan User & Password',
-                          style: const TextStyle(
-                            color: _lilacPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-
-                      // 1. Form User & Password di atas
-                      if (_showCredentialsForm) ...[
-                        const SizedBox(height: 4),
-                        Form(
-                          key: _credentialsFormKey,
-                          child: Column(
-                            children: [
-                              TextFormField(
-                                controller: _userController,
-                                keyboardType: TextInputType.emailAddress,
-                                textInputAction: TextInputAction.next,
-                                enabled: !_isLoading,
-                                decoration: InputDecoration(
-                                  labelText: 'User / Email',
-                                  hintText: 'Masukkan user atau email',
-                                  prefixIcon: const Icon(
-                                    Icons.person_outline_rounded,
-                                    color: _lilacPrimary,
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: BorderSide(
-                                      color: Colors.grey.shade300,
-                                    ),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: const BorderSide(
-                                      color: _lilacPrimary,
-                                      width: 1.6,
-                                    ),
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'User atau email wajib diisi';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 12),
-                              TextFormField(
-                                controller: _passwordController,
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                enabled: !_isLoading,
-                                onFieldSubmitted: (_) =>
-                                    _submitCredentialsLogin(),
-                                decoration: InputDecoration(
-                                  labelText: 'Password',
-                                  hintText: 'Masukkan password',
-                                  prefixIcon: const Icon(
-                                    Icons.lock_outline_rounded,
-                                    color: _lilacPrimary,
-                                  ),
-                                  suffixIcon: IconButton(
-                                    onPressed: () => setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
-                                    ),
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                      color: Colors.grey.shade600,
-                                    ),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: BorderSide(
-                                      color: Colors.grey.shade300,
-                                    ),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: const BorderSide(
-                                      color: _lilacPrimary,
-                                      width: 1.6,
-                                    ),
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return 'Password wajib diisi';
-                                  }
-                                  if (value.length < 6) {
-                                    return 'Password minimal 6 karakter';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                height: 50,
-                                width: double.infinity,
-                                child: ElevatedButton.icon(
-                                  onPressed: _isLoading
-                                      ? null
-                                      : _submitCredentialsLogin,
-                                  icon: const Icon(
-                                    Icons.login_rounded,
-                                    size: 20,
-                                  ),
-                                  label: const Text(
-                                    'Masuk dengan User & Password',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: _lilacPrimary,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 18),
-
-                      // 2. Form Nomor HP di bawah User & Password
+                      // Form User & Password tampil langsung tanpa toggle buka/tutup
                       Form(
-                        key: _phoneFormKey,
-                        child: TextFormField(
-                          controller: _phoneController,
-                          keyboardType: TextInputType.phone,
-                          enabled: !_isLoading,
-                          decoration: InputDecoration(
-                            labelText: 'Nomor HP',
-                            labelStyle: const TextStyle(color: _lilacSoft),
-                            hintText: '81313795676',
-                            hintStyle: const TextStyle(
-                              color: Color(0xFFD6D6D6),
-                            ),
-                            prefixIcon: Padding(
-                              padding: const EdgeInsets.only(
-                                left: 14,
-                                right: 8,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: _selectedCountryCode,
-                                      style: const TextStyle(
-                                        color: Color(0xFFD6D6D6),
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                      items: const [
-                                        DropdownMenuItem(
-                                          value: '+62',
-                                          child: Text('+62'),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: '+60',
-                                          child: Text('+60'),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: '+65',
-                                          child: Text('+65'),
-                                        ),
-                                      ],
-                                      onChanged: _isLoading
-                                          ? null
-                                          : (val) {
-                                              if (val != null) {
-                                                setState(
-                                                  () => _selectedCountryCode =
-                                                      val,
-                                                );
-                                              }
-                                            },
-                                    ),
+                        key: _credentialsFormKey,
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _userController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              enabled: !_isLoading,
+                              decoration: InputDecoration(
+                                labelText: 'User / Email',
+                                hintText: 'Masukkan user atau email',
+                                prefixIcon: const Icon(
+                                  Icons.person_outline_rounded,
+                                  color: _lilacPrimary,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: Colors.grey.shade300,
                                   ),
-                                ],
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: _lilacPrimary,
+                                    width: 1.6,
+                                  ),
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'User atau email wajib diisi';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              enabled: !_isLoading,
+                              onFieldSubmitted: (_) =>
+                                  _submitCredentialsLogin(),
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                hintText: 'Masukkan password',
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  color: _lilacPrimary,
+                                ),
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: Colors.grey.shade300,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: _lilacPrimary,
+                                    width: 1.6,
+                                  ),
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Password wajib diisi';
+                                }
+                                if (value.length < 6) {
+                                  return 'Password minimal 6 karakter';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              height: 50,
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: _isLoading
+                                    ? null
+                                    : _submitCredentialsLogin,
+                                icon: const Icon(
+                                  Icons.login_rounded,
+                                  size: 20,
+                                ),
+                                label: const Text(
+                                  'Masuk dengan User & Password',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _lilacPrimary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
                               ),
                             ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                color: _lilacSoft,
-                                width: 1.5,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                color: _lilacPrimary,
-                                width: 1.8,
-                              ),
-                            ),
-                            errorBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: Colors.red.shade400,
-                              ),
-                            ),
-                            focusedErrorBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: Colors.red.shade600,
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          validator: (value) {
-                            final text = value?.trim() ?? '';
-                            if (text.isEmpty) {
-                              return 'Masukkan nomor HP Anda';
-                            }
-                            if (!RegExp(r'^[0-9]{8,13}$').hasMatch(text)) {
-                              return 'Format nomor HP tidak valid';
-                            }
-                            return null;
-                          },
+                          ],
                         ),
                       ),
+
                       const SizedBox(height: 14),
 
+                      // Tombol pembuka Pop-up Nomor HP
                       SizedBox(
                         height: 52,
                         child: FilledButton.icon(
-                          onPressed: _isLoading ? null : _submitPhoneLogin,
+                          onPressed: _isLoading ? null : _showPhoneLoginPopup,
                           icon: const Icon(
                             Icons.phone_android_rounded,
                             size: 20,
