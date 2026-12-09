@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:shop_sphere/presentations/features/profile/shop_edit_screen.dart';
 
 class ShopUserProfileData {
   final String uid;
@@ -172,25 +173,21 @@ class _ShopUserProfileScreenState extends State<ShopUserProfileScreen> {
     }
   }
 
-  Future<void> _openEditProfileSheet(ShopUserProfileData profile) async {
-    final updated = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) => _EditShopUserProfileSheet(
-        database: _database,
-        profile: profile,
-      ),
-    );
+  Future<void> _openEditProfileScreen(ShopUserProfileData profile) async {
+  final updated = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      builder: (_) => ShopEditScreen(profile: profile),
+    ),
+  );
 
-    if (updated == true && mounted) {
-      await _fetchProfile(showLoading: false);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profil berhasil diperbarui.')),
-      );
-    }
+  if (updated == true && mounted) {
+    await _fetchProfile(showLoading: false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profil berhasil diperbarui.')),
+    );
   }
+}
 
   void _handleBack(BuildContext context) {
     if (Navigator.of(context).canPop()) {
@@ -294,7 +291,7 @@ class _ShopUserProfileScreenState extends State<ShopUserProfileScreen> {
     return _ProfileContentView(
       profile: profile,
       onBack: () => _handleBack(context),
-      onEditTap: () => _openEditProfileSheet(profile),
+      onEditTap: () => _openEditProfileScreen(profile),
     );
   }
 }
