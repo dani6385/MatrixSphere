@@ -13,6 +13,7 @@ dependencies:
   crypto: any
   firebase_analytics: any
   firebase_auth: any
+  firebase_core: any
   firebase_crashlytics: any
   firebase_database: any
   firebase_messaging: any
