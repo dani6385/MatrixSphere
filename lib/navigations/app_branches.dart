@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'app_routes.dart';
-//import 'app_extractor.dart';
+import 'app_extractor.dart';
 
 final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   // Branch 0: Beranda / Home (rute default di dalam shell)
@@ -9,7 +9,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.home,
         name: 'home',
-        //builder: (context, state) => const HomeScreen(),
+        builder: (context, state) => const MatrixHomeScreen(),
       ),
     ],
   ),
@@ -20,7 +20,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.system,
         name: 'Systems',
-        //builder: (context, state) => const SystemScreen(),
+        builder: (context, state) => const MatrixSystemScreen(),
       ),
     ],
   ),
@@ -31,7 +31,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.analytics,
         name: 'analytics',
-        //builder: (context, state) => const AnalyticScreen(),
+        builder: (context, state) => const MatrixAnalyticsScreen(),
       ),
     ],
   ),
@@ -42,7 +42,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.transactions,
         name: 'transactions',
-        //builder: (context, state) => const CrashProjectScreen(),
+        builder: (context, state) => const MatrixProjectScreen(),
       ),
     ],
   ),
@@ -53,7 +53,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.attendance,
         name: 'attendance',
-        //builder: (context, state) => const AttendanceScreen(),
+        builder: (context, state) => const MatrixAttendanceScreen(),
       ),
     ],
   ),

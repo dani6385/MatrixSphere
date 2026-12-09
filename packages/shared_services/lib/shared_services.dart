@@ -2,3 +2,5 @@
 export 'package:shared_services/firebase/crashlytics_service.dart';
 export 'package:shared_services/firebase/rtdb_service.dart';
 export 'package:shared_services/services/auth_services.dart';
+export 'package:shared_services/widgets/crash_reports.dart';
+export 'package:shared_services/firebase/crash_report_rtdb_service.dart';
