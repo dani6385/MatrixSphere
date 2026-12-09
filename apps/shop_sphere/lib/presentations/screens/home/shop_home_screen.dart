@@ -3,8 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'package:shop_sphere/navigations/app_extractor.dart';
 
 class _DrawerProfileHeaderData {
   final String name;
@@ -23,10 +23,7 @@ class _DrawerProfileHeaderData {
 class ShopHomeScreen extends StatelessWidget {
   final String userId;
 
-  const ShopHomeScreen({
-    super.key,
-    required this.userId,
-  });
+  const ShopHomeScreen({super.key, required this.userId});
 
   Future<_DrawerProfileHeaderData> _loadHeaderData(
     String uid,
@@ -88,11 +85,7 @@ class ShopHomeScreen extends StatelessWidget {
 
   void _openUserProfile(BuildContext context, String uid) {
     Navigator.of(context).pop();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ShopUserProfileScreen(targetUid: uid),
-      ),
-    );
+    AppNavigation.pushToUserProfile<void>(context, targetUid: uid);
   }
 
   @override
@@ -134,8 +127,9 @@ class ShopHomeScreen extends StatelessWidget {
                         context.go(AppRoutes.login);
                       }
                     : () => _openUserProfile(context, activeUid),
-                futureData:
-                    isGuest ? null : _loadHeaderData(activeUid, currentUser),
+                futureData: isGuest
+                    ? null
+                    : _loadHeaderData(activeUid, currentUser),
               ),
               const SizedBox(height: 8),
               if (isGuest) ...[
@@ -186,9 +180,7 @@ class ShopHomeScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: const Center(
-        child: Text('Shop Home Screen'),
-      ),
+      body: const Center(child: Text('Shop Home Screen')),
     );
   }
 }
@@ -264,10 +256,7 @@ class _ShopEndDrawerHeader extends StatelessWidget {
                       'Ketuk untuk masuk ke akun Shop Sphere',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ],
                 ),
@@ -304,9 +293,8 @@ class _ShopEndDrawerHeader extends StatelessWidget {
                   Image.network(
                     bannerUrl,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      color: theme.colorScheme.primaryContainer,
-                    ),
+                    errorBuilder: (_, _, _) =>
+                        Container(color: theme.colorScheme.primaryContainer),
                   )
                 else
                   Container(color: theme.colorScheme.primaryContainer),

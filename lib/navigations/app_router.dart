@@ -13,6 +13,7 @@ import 'fullscreen_routes.dart';
 import 'auth_routes.dart';
 import 'refresh_stream.dart';
 import 'shell_route.dart';
+//import 'matrix_role_guard.dart';
 
 /// Logger global untuk memantau alur navigasi dan redirect di terminal.
 final Logger logger = Logger();
@@ -82,11 +83,6 @@ String? consumeSellerRejectMessage() {
   return msg;
 }
 
-final Listenable _routerRefreshListenable = Listenable.merge([
-  RefreshStream(FirebaseAuth.instance.authStateChanges()),
-  _matrixAccessNotifier,
-]);
-
 /// Mendengarkan perubahan status login/logout dari FirebaseAuth
 /// agar GoRouter otomatis mengevaluasi ulang fungsi `redirect`.
 /*final RefreshStream _authChanges = RefreshStream(
@@ -98,7 +94,7 @@ final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.login,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
-  refreshListenable: _routerRefreshListenable,
+  refreshListenable: RefreshStream(FirebaseAuth.instance.authStateChanges()),
   //observers: [analyticsService.observer],
 
   // Pengecekan akses otomatis setiap kali rute berubah atau status auth berubah
@@ -106,7 +102,10 @@ final GoRouter appRouter = GoRouter(
     final bool loggedIn = FirebaseAuth.instance.currentUser != null;
     final String location = state.matchedLocation;
     final bool isLoggingIn = location == AppRoutes.login;
-
+    final user = FirebaseAuth.instance.currentUser;
+    final isGoingToLogin =
+        state.matchedLocation == AppRoutes.login ||
+        state.matchedLocation == AppRoutes.loginOption;
     logger.i(
       '--- REDIRECT CHECK --- LoggedIn: $loggedIn | Location: ${state.matchedLocation}',
     );
@@ -122,6 +121,12 @@ final GoRouter appRouter = GoRouter(
     }
 
     // Biarkan navigasi berjalan normal
+    if (user == null && !isGoingToLogin) {
+      return AppRoutes.login;
+    }
+    if (user != null && isGoingToLogin) {
+      return AppRoutes.home;
+    }
     return null;
   },
 

@@ -86,26 +86,24 @@ String? consumeShopRejectMessage() {
   return msg;
 }
 
-final Listenable _routerRefreshListenable = Listenable.merge([
-  RefreshStream(FirebaseAuth.instance.authStateChanges()),
-  _shopAccessNotifier,
-]);
-
 /// Konfigurasi utama GoRouter untuk aplikasi Shop Sphere.
 /// Konfigurasi utama GoRouter untuk aplikasi Shop Sphere.
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
-  refreshListenable: _routerRefreshListenable,
+  refreshListenable: RefreshStream(FirebaseAuth.instance.authStateChanges()),
 
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final bool loggedIn = currentUser != null;
     final String location = state.matchedLocation;
-
     final bool isAuthRoute =
         location == AppRoutes.login || location == AppRoutes.userRegistration;
+    final user = FirebaseAuth.instance.currentUser;
+    final isGoingToLogin =
+        state.matchedLocation == AppRoutes.login ||
+        state.matchedLocation == AppRoutes.loginOption;
 
     logger.i(
       '--- REDIRECT CHECK --- LoggedIn: $loggedIn | Location: $location',
@@ -132,7 +130,12 @@ final GoRouter appRouter = GoRouter(
     if (isAuthRoute) {
       return AppRoutes.home;
     }
-
+    if (user == null && !isGoingToLogin) {
+      return AppRoutes.login;
+    }
+    if (user != null && isGoingToLogin) {
+      return AppRoutes.home;
+    }
     return null;
   },
 
