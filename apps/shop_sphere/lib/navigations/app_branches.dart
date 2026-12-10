@@ -1,21 +1,18 @@
 //matrixsphere/apps/navigations/app_branches.dart
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'app_extractor.dart';
 
-String _currentUserId(GoRouterState state) {
+/*String _currentUserId(GoRouterState state) {
   final extraUid = state.extra is Map<String, dynamic>
       ? (state.extra as Map<String, dynamic>)['userId']?.toString()
       : null;
   final authUid = FirebaseAuth.instance.currentUser?.uid;
   if (extraUid != null && extraUid.isNotEmpty) return extraUid;
   return authUid ?? '';
-}
+}*/
 
 final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   // Branch 0: Beranda / Katalog Toko
-  StatefulShellBranch(
+  /*StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.home,
@@ -83,5 +80,5 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         },
       ),
     ],
-  ),
+  ),*/
 ];

@@ -1,4 +1,4 @@
-// export auth
+/*/ export auth
 export 'package:shop_sphere/presentations/auth/login/shop_login_screen.dart';
 export 'package:shop_sphere/presentations/auth/registrations/registration_screen.dart';
 //export bottom navbar
@@ -9,3 +9,4 @@ export 'package:shop_sphere/presentations/screens/carts/shop_cart_screen.dart';
 export 'package:shop_sphere/presentations/screens/orders/shop_orders_screen.dart';
 // export features
 export 'package:shop_sphere/presentations/features/profile/shop_user_profile_screen.dart';
+*/
