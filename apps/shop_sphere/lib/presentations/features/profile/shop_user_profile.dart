@@ -3,8 +3,8 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 
-import 'profile_appbar.dart';
-import 'profile_body.dart';
+import 'widgets/profile_appbar.dart';
+import 'widgets/profile_body.dart';
 import 'shop_edit_profile.dart';
 
 class ShopUserProfile extends StatelessWidget {

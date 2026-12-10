@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
-
-import 'profile_form.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_services/shared_services.dart';
+import 'package:shop_sphere/presentations/features/profile/widgets/profile_form.dart';
 
 class ShopEditProfile extends StatefulWidget {
   final User user;
@@ -22,6 +24,7 @@ class ShopEditProfile extends StatefulWidget {
 
 class _ShopEditProfileState extends State<ShopEditProfile> {
   bool _isSaving = false;
+  bool _isUploadingImage = false;
 
   String _pickString(List<String> keys, {String fallback = ''}) {
     for (final key in keys) {
@@ -31,6 +34,80 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
       }
     }
     return fallback;
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red.shade700 : null,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<ImageSource?> _askImageSource() async {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih dari Galeri'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Ambil Foto dari Kamera'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<String?> _pickResizeAndUpload({
+    required String prefix,
+    required int imageQuality,
+    required double maxWidth,
+    required double maxHeight,
+  }) async {
+    final source = await _askImageSource();
+    if (source == null || !mounted) return null;
+
+    setState(() => _isUploadingImage = true);
+    try {
+      // 1. Perkecil ukuran & kualitas gambar langsung saat pemilihan
+      final File? resizedFile = await imagePickerService.pickSingleImage(
+        source: source,
+        imageQuality: imageQuality,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
+      if (resizedFile == null) return null;
+
+      // 2. Upload ke ImgBB
+      final fileName =
+          '${prefix}_${widget.user.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ImgbbUploadResult uploadResult = await imgbbService.uploadFile(
+        resizedFile,
+        fileName: fileName,
+      );
+
+      _showSnack('Gambar berhasil diupload ke ImgBB.');
+      return uploadResult.displayUrl.isNotEmpty
+          ? uploadResult.displayUrl
+          : uploadResult.url;
+    } catch (e) {
+      _showSnack('Gagal memproses/upload gambar: $e', isError: true);
+      return null;
+    } finally {
+      if (mounted) setState(() => _isUploadingImage = false);
+    }
   }
 
   Future<void> _saveProfile(ProfileFormData formData) async {
@@ -58,22 +135,10 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
       });
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profil berhasil diperbarui.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _showSnack('Profil berhasil diperbarui.');
       Navigator.of(context).pop();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan profil: $e'),
-          backgroundColor: Colors.red.shade700,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _showSnack('Gagal menyimpan profil: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -107,6 +172,19 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
       body: ProfileForm(
         initialValues: initialValues,
         isSaving: _isSaving,
+        isUploadingImage: _isUploadingImage,
+        onPickAndUploadPhoto: () => _pickResizeAndUpload(
+          prefix: 'avatar',
+          imageQuality: 75,
+          maxWidth: 512,
+          maxHeight: 512,
+        ),
+        onPickAndUploadBanner: () => _pickResizeAndUpload(
+          prefix: 'banner',
+          imageQuality: 75,
+          maxWidth: 1280,
+          maxHeight: 720,
+        ),
         onSubmit: _saveProfile,
       ),
     );

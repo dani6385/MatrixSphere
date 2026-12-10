@@ -23,13 +23,19 @@ class ProfileFormData {
 class ProfileForm extends StatefulWidget {
   final ProfileFormData initialValues;
   final bool isSaving;
+  final bool isUploadingImage;
   final Future<void> Function(ProfileFormData data) onSubmit;
+  final Future<String?> Function()? onPickAndUploadPhoto;
+  final Future<String?> Function()? onPickAndUploadBanner;
 
   const ProfileForm({
     super.key,
     required this.initialValues,
     required this.onSubmit,
     this.isSaving = false,
+    this.isUploadingImage = false,
+    this.onPickAndUploadPhoto,
+    this.onPickAndUploadBanner,
   });
 
   @override
@@ -49,18 +55,24 @@ class _ProfileFormState extends State<ProfileForm> {
   @override
   void initState() {
     super.initState();
-    _nameController =
-        TextEditingController(text: widget.initialValues.displayName);
-    _usernameController =
-        TextEditingController(text: widget.initialValues.username);
-    _phoneController =
-        TextEditingController(text: widget.initialValues.phoneNumber);
-    _photoUrlController =
-        TextEditingController(text: widget.initialValues.photoUrl);
-    _bannerUrlController =
-        TextEditingController(text: widget.initialValues.bannerUrl);
-    _addressController =
-        TextEditingController(text: widget.initialValues.address);
+    _nameController = TextEditingController(
+      text: widget.initialValues.displayName,
+    );
+    _usernameController = TextEditingController(
+      text: widget.initialValues.username,
+    );
+    _phoneController = TextEditingController(
+      text: widget.initialValues.phoneNumber,
+    );
+    _photoUrlController = TextEditingController(
+      text: widget.initialValues.photoUrl,
+    );
+    _bannerUrlController = TextEditingController(
+      text: widget.initialValues.bannerUrl,
+    );
+    _addressController = TextEditingController(
+      text: widget.initialValues.address,
+    );
     _bioController = TextEditingController(text: widget.initialValues.bio);
   }
 
@@ -75,6 +87,24 @@ class _ProfileFormState extends State<ProfileForm> {
     _bioController.dispose();
     super.dispose();
   }
+
+  Future<void> _handlePickPhoto() async {
+    if (widget.onPickAndUploadPhoto == null || _isBusy) return;
+    final uploadedUrl = await widget.onPickAndUploadPhoto!.call();
+    if (uploadedUrl != null && uploadedUrl.isNotEmpty && mounted) {
+      setState(() => _photoUrlController.text = uploadedUrl);
+    }
+  }
+
+  Future<void> _handlePickBanner() async {
+    if (widget.onPickAndUploadBanner == null || _isBusy) return;
+    final uploadedUrl = await widget.onPickAndUploadBanner!.call();
+    if (uploadedUrl != null && uploadedUrl.isNotEmpty && mounted) {
+      setState(() => _bannerUrlController.text = uploadedUrl);
+    }
+  }
+
+  bool get _isBusy => widget.isSaving || widget.isUploadingImage;
 
   Future<void> _handleSave() async {
     if (!_formKey.currentState!.validate() || widget.isSaving) return;
@@ -93,11 +123,87 @@ class _ProfileFormState extends State<ProfileForm> {
 
   @override
   Widget build(BuildContext context) {
+    final photoPreview = _photoUrlController.text.trim();
+    final bannerPreview = _bannerUrlController.text.trim();
+
     return Form(
       key: _formKey,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.isUploadingImage) ...[
+            const LinearProgressIndicator(),
+            const SizedBox(height: 8),
+            const Text(
+              'Mengompres & mengupload gambar ke ImgBB...',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          // Preview & Tombol Upload Foto Profil
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 32,
+                backgroundImage: photoPreview.isNotEmpty
+                    ? NetworkImage(photoPreview)
+                    : null,
+                child: photoPreview.isEmpty
+                    ? const Icon(Icons.person, size: 32)
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _isBusy ? null : _handlePickPhoto,
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text('Pilih & Upload Foto Profil'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _photoUrlController,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'URL Foto Profil (ImgBB)',
+              prefixIcon: Icon(Icons.image_outlined),
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 18),
+          // Preview & Tombol Upload Banner
+          if (bannerPreview.isNotEmpty) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                bannerPreview,
+                height: 120,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          OutlinedButton.icon(
+            onPressed: _isBusy ? null : _handlePickBanner,
+            icon: const Icon(Icons.panorama_outlined),
+            label: const Text('Pilih & Upload Banner Profil'),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _bannerUrlController,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'URL Banner Profil (ImgBB)',
+              prefixIcon: Icon(Icons.link),
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 18),
           TextFormField(
             controller: _nameController,
             decoration: const InputDecoration(
