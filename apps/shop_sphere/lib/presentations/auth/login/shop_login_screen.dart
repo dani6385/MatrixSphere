@@ -1,10 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:shared_services/shared_services.dart';
 
 class ShopLoginScreen extends StatefulWidget {
   final VoidCallback? onOpenLogin;
@@ -28,7 +29,6 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
   final _passwordController = TextEditingController();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -64,13 +64,14 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     if (user == null || !mounted) return;
     _showMessage(
       'Selamat datang, ${user.displayName ?? user.email ?? user.phoneNumber ?? "User"}!',
-    );if (widget.onLoginSuccess != null) {
-    widget.onLoginSuccess!.call(context, credential);
-  } else {
-    // Fallback otomatis ke home screen jika onLoginSuccess tidak dikirim dari route
-    AppNavigation.goToHome(context);
+    );
+    if (widget.onLoginSuccess != null) {
+      widget.onLoginSuccess!.call(context, credential);
+    } else {
+      // Fallback otomatis ke home screen jika onLoginSuccess tidak dikirim dari route
+      AppNavigation.goToHome(context);
+    }
   }
-}
 
   // =========================================================================
   // 1. LOGIN USERNAME / EMAIL & PASSWORD
@@ -83,21 +84,30 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       String input = _identifierController.text.trim();
       String emailToUse = input;
 
-      // Jika input tidak mengandung '@', anggap sebagai username dan cari emailnya di Firestore
+      // Jika input tidak mengandung '@', cari email berdasarkan username di RTDB (/users)
       if (!input.contains('@')) {
-        final query = await _firestore
-            .collection('users')
-            .where('username', isEqualTo: input.toLowerCase())
-            .limit(1)
-            .get();
+        final matchedUsers = await rtdbService.getList<Map<String, dynamic>>(
+          'users',
+          orderByChild: 'username',
+          equalTo: input.toLowerCase(),
+          fromMap: (json, key) => <String, dynamic>{...json, 'uid': key},
+        );
 
-        if (query.docs.isEmpty) {
+        if (matchedUsers.isEmpty) {
           throw FirebaseAuthException(
             code: 'user-not-found',
             message: 'Username tidak ditemukan.',
           );
         }
-        emailToUse = query.docs.first.data()['email'] as String;
+
+        final resolvedEmail = matchedUsers.first['email']?.toString().trim();
+        if (resolvedEmail == null || resolvedEmail.isEmpty) {
+          throw FirebaseAuthException(
+            code: 'invalid-email',
+            message: 'Email pada akun username ini belum terdaftar.',
+          );
+        }
+        emailToUse = resolvedEmail;
       }
 
       final credential = await _auth.signInWithEmailAndPassword(
@@ -105,10 +115,24 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         password: _passwordController.text,
       );
 
+      // Pastikan node /users/{uid} tetap terupdate saat login berhasil
+      final user = credential.user;
+      if (user != null) {
+        await rtdbService.upsertUserProfile(user.uid, {
+          'email': user.email ?? emailToUse,
+          'lastLoginAt': ServerValue.timestamp,
+        });
+      }
+
       _onLoginSuccess(credential);
     } on FirebaseAuthException catch (e) {
       _showMessage(e.message ?? 'Gagal login.', isError: true);
-    } catch (e) {
+    } catch (e, stack) {
+      await rtdbService.logAppError(
+        source: 'ShopLoginScreen._loginWithEmailOrUsername',
+        error: e,
+        stackTrace: stack,
+      );
       _showMessage('Terjadi kesalahan: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
