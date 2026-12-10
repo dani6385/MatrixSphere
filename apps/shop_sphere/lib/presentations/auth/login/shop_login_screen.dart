@@ -38,6 +38,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
   @override
   void initState() {
     super.initState();
+    AppTelemetryService.instance.setCurrentRoute('/login');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.onOpenLogin?.call();
     });
@@ -64,7 +65,19 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
   void _onLoginSuccess(UserCredential? credential) {
     final user = credential?.user;
     if (user == null || !mounted) return;
-
+    unawaited(
+      AppTelemetryService.instance.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Login berhasil pada ShopLoginScreen',
+        extra: {
+          'uid': user.uid,
+          'provider': user.providerData.isNotEmpty
+              ? user.providerData.first.providerId
+              : 'unknown',
+        },
+      ),
+    );
     unawaited(crashlyticsService.setUserIdentifier(user.uid));
     unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
     unawaited(
@@ -79,6 +92,27 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     } else {
       // Fallback otomatis ke home screen jika onLoginSuccess tidak dikirim dari route
       AppNavigation.goToHome(context);
+    }
+  }
+
+  Future<void> _saveShopLoginCrashReport({
+    required String reason,
+    required Object error,
+    StackTrace? stackTrace,
+    bool fatal = false,
+  }) async {
+    try {
+      await crashReportRtdbService.saveReport(
+        appKey: 'shop_sphere',
+        appTitle: 'Shop Sphere',
+        packageName: 'com.shop.sphere',
+        reason: reason,
+        message: error.toString(),
+        stackTrace: stackTrace,
+        fatal: fatal,
+      );
+    } catch (_) {
+      // Hindari error sekunder jika pencatatan ke RTDB gagal
     }
   }
 
@@ -136,13 +170,38 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
       _onLoginSuccess(credential);
     } on FirebaseAuthException catch (e, stack) {
+      await AppTelemetryService.instance.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.warning,
+        message: 'Auth gagal: ${e.code}',
+        error: e,
+        stackTrace: stack,
+        extra: {'code': e.code},
+      );
       await crashlyticsService.recordError(
         e,
         stack,
         reason: 'shop_login_email_username_auth_exception',
       );
+      await _saveShopLoginCrashReport(
+        reason: 'shop_login_email_username_auth_exception',
+        error: e,
+        stackTrace: stack,
+      );
       _showMessage(e.message ?? 'Gagal login.', isError: true);
     } catch (e, stack) {
+      await AppTelemetryService.instance.recordCrash(
+        app: MatrixAppSource.shopSphere,
+        error: e,
+        stackTrace: stack,
+        reason: 'ShopLoginScreen._loginWithEmailOrUsername',
+        fatal: false,
+      );
+      await _saveShopLoginCrashReport(
+        reason: 'shop_login_email_username_unexpected_error',
+        error: e,
+        stackTrace: stack,
+      );
       await rtdbService.logAppError(
         source: 'ShopLoginScreen._loginWithEmailOrUsername',
         error: e,
@@ -308,7 +367,17 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
       final userCredential = await _auth.signInWithCredential(credential);
       _onLoginSuccess(userCredential);
-    } on GoogleSignInException catch (e) {
+    } on GoogleSignInException catch (e, stack) {
+      await crashlyticsService.recordError(
+        e,
+        stack,
+        reason: 'shop_login_google_failed',
+      );
+      await _saveShopLoginCrashReport(
+        reason: 'shop_login_google_failed',
+        error: e,
+        stackTrace: stack,
+      );
       if (e.code != GoogleSignInExceptionCode.canceled) {
         _showMessage(
           'Google Sign-In gagal: ${e.description ?? e.code.name}',
@@ -320,6 +389,11 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         e,
         stack,
         reason: 'shop_login_google_failed',
+      );
+      await _saveShopLoginCrashReport(
+        reason: 'shop_login_google_failed',
+        error: e,
+        stackTrace: stack,
       );
       _showMessage('Google Sign-In gagal: $e', isError: true);
     } finally {
@@ -354,6 +428,11 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         stack,
         reason: 'shop_login_facebook_failed',
       );
+      await _saveShopLoginCrashReport(
+        reason: 'shop_login_facebook_failed',
+        error: e,
+        stackTrace: stack,
+      );
       _showMessage('Facebook Sign-In error: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -385,7 +464,12 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       await crashlyticsService.recordError(
         e,
         stack,
-        reason: 'shop_login_cutom_token_failed',
+        reason: 'shop_login_custom_token_failed',
+      );
+      await _saveShopLoginCrashReport(
+        reason: 'shop_login_custom_token_failed',
+        error: e,
+        stackTrace: stack,
       );
       _showMessage('Gagal login dengan $providerName: $e', isError: true);
     } finally {
