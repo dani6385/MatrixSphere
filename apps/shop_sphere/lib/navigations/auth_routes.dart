@@ -14,9 +14,13 @@ List<RouteBase> authRoutes({
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => ShopLoginScreen(
-        onLoginSuccess: (ctx, result) {
-          final targetContext = rootNavigatorKey.currentContext ?? ctx;
+      builder: (context, state) => ShopEndDrawer(
+        onOpenLogin: () {
+          final targetContext = rootNavigatorKey.currentContext ?? context;
+          GoRouter.of(targetContext).go(AppRoutes.login);
+        },
+        onLogoutSuccess: () {
+          final targetContext = rootNavigatorKey.currentContext ?? context;
           GoRouter.of(targetContext).go(AppRoutes.home);
         },
       ),
