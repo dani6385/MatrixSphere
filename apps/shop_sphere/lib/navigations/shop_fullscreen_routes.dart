@@ -12,7 +12,7 @@ List<RouteBase> shopFullScreen({
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
     // =========================================================================
     GoRoute(
-      path: AppRoutes.profile,
+      path: AppRoutes.userProfile,
       name: 'profile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ShopUserProfile(),
