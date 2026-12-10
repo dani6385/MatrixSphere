@@ -1,5 +1,7 @@
 //matrixsphere/apps/navigations/app_branches.dart
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'app_extractor.dart';
 
 /*String _currentUserId(GoRouterState state) {
   final extraUid = state.extra is Map<String, dynamic>
@@ -12,14 +14,14 @@ import 'package:go_router/go_router.dart';
 
 final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   // Branch 0: Beranda / Katalog Toko
-  /*StatefulShellBranch(
+  StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.home,
         name: 'shop_home',
         builder: (context, state) {
-          final uid = _currentUserId(state);
-          return ShopHomeScreen(userId: uid);
+          //final uid = _currentUserId(state);
+          return ShopHomeScreen();
         },
       ),
     ],
@@ -32,8 +34,8 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         path: AppRoutes.explore,
         name: 'shop_explore',
         builder: (context, state) {
-          final uid = _currentUserId(state);
-          return ShopExploreScreen(userId: uid);
+          //final uid = _currentUserId(state);
+          return ShopExploreScreen();
         },
       ),
     ],
@@ -47,8 +49,8 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
             .wishlist, // Pastikan rute ini ditambahkan di app_routes.dart
         name: 'shop_wishlist',
         builder: (context, state) {
-          final uid = _currentUserId(state);
-          return ShopWishlistScreen(userId: uid);
+          //final uid = _currentUserId(state);
+          return ShopWishlistScreen();
         },
       ),
     ],
@@ -61,8 +63,8 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         path: AppRoutes.cart,
         name: 'shop_cart',
         builder: (context, state) {
-          final uid = _currentUserId(state);
-          return ShopCartScreen(userId: uid);
+          //final uid = _currentUserId(state);
+          return ShopCartScreen();
         },
       ),
     ],
@@ -75,10 +77,10 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         path: AppRoutes.orders,
         name: 'shop_orders',
         builder: (context, state) {
-          final uid = _currentUserId(state);
-          return ShopOrderScreen(userId: uid);
+          //final uid = _currentUserId(state);
+          return ShopOrderScreen();
         },
       ),
     ],
-  ),*/
+  ),
 ];
