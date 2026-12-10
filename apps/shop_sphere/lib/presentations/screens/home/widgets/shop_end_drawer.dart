@@ -135,19 +135,6 @@ class ShopEndDrawer extends StatelessWidget {
           const Divider(),
         ] else ...[
           ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: const Text('Profil Saya'),
-            subtitle: Text(
-              user!.email ?? user.phoneNumber ?? 'Akun Terhubung',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              // Arahkan ke halaman profil
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.shopping_bag_outlined),
             title: const Text('Pesanan Saya'),
             onTap: () {
@@ -205,63 +192,77 @@ class ShopEndDrawer extends StatelessWidget {
                 )
               : null,
         ),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: bannerUrl != null
-                  ? [
-                      Colors.black.withValues(alpha: 0.25),
-                      Colors.black.withValues(alpha: 0.72),
-                    ]
-                  : [primaryColor.withValues(alpha: 0.85), primaryColor],
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: Colors.white,
-                child: avatarUrl != null
-                    ? ClipOval(
-                        child: Image.network(
-                          avatarUrl,
-                          width: 56,
-                          height: 56,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              Icon(Icons.person, size: 32, color: primaryColor),
-                        ),
-                      )
-                    : Icon(
-                        isLoggedIn ? Icons.person : Icons.person_outline,
-                        size: 32,
-                        color: primaryColor,
-                      ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: isLoggedIn
+                ? () {
+                    Navigator.pop(context);
+                    AppNavigation.openProfile(context);
+                  }
+                : null,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: bannerUrl != null
+                      ? [
+                          Colors.black.withValues(alpha: 0.25),
+                          Colors.black.withValues(alpha: 0.72),
+                        ]
+                      : [primaryColor.withValues(alpha: 0.85), primaryColor],
                 ),
               ),
-              Text(
-                subtitleText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: Colors.white,
+                    child: avatarUrl != null
+                        ? ClipOval(
+                            child: Image.network(
+                              avatarUrl,
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.person,
+                                size: 32,
+                                color: primaryColor,
+                              ),
+                            ),
+                          )
+                        : Icon(
+                            isLoggedIn ? Icons.person : Icons.person_outline,
+                            size: 32,
+                            color: primaryColor,
+                          ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    subtitleText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
