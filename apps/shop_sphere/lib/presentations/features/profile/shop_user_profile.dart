@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
@@ -9,10 +11,7 @@ import 'widgets/profile_body.dart';
 class ShopUserProfile extends StatelessWidget {
   final String usersPath;
 
-  const ShopUserProfile({
-    super.key,
-    this.usersPath = 'users',
-  });
+  const ShopUserProfile({super.key, this.usersPath = 'users'});
 
   String? _extractBannerUrl(Map<String, dynamic> data) {
     final raw = data['bannerUrl'] ?? data['banerurl'] ?? data['banner_url'];
@@ -52,10 +51,17 @@ class ShopUserProfile extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     try {
+      await crashlyticsService.log('ShopUserProfile: mulai logout');
       await FirebaseAuth.instance.signOut();
+      await crashlyticsService.setUserIdentifier('');
       if (!context.mounted) return;
       AppNavigation.goToHome(context);
     } catch (e, stack) {
+      await crashlyticsService.recordError(
+        e,
+        stack,
+        reason: 'shop_user_profile_logout_failed',
+      );
       await rtdbService.logAppError(
         source: 'ShopUserProfile._logout',
         error: e,
@@ -77,6 +83,7 @@ class ShopUserProfile extends StatelessWidget {
     User user,
     Map<String, dynamic> data,
   ) {
+    unawaited(crashlyticsService.log('ShopUserProfile: buka ShopEditProfile'));
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ShopEditProfile(
@@ -124,15 +131,28 @@ class ShopUserProfile extends StatelessWidget {
           return StreamBuilder<Map<String, dynamic>?>(
             stream: rtdbService.watchMap('$usersPath/${user.uid}'),
             builder: (context, dbSnapshot) {
+              unawaited(crashlyticsService.setUserIdentifier(user.uid));
+              unawaited(
+                crashlyticsService.setCustomKey('app_name', 'shop_sphere'),
+              );
               if (dbSnapshot.connectionState == ConnectionState.waiting &&
                   !dbSnapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-
+              if (dbSnapshot.hasError) {
+                unawaited(
+                  crashlyticsService.recordError(
+                    dbSnapshot.error!,
+                    dbSnapshot.stackTrace,
+                    reason: 'shop_user_profile_watch_user_error',
+                  ),
+                );
+              }
               final Map<String, dynamic> data =
                   dbSnapshot.data ?? const <String, dynamic>{};
               final String displayName = _resolveDisplayName(user, data);
-              final String subtitle = user.email ??
+              final String subtitle =
+                  user.email ??
                   user.phoneNumber ??
                   'ID: ${user.uid.substring(0, 8)}...';
 
