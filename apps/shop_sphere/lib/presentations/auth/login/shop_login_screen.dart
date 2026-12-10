@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class ShopLoginScreen extends StatefulWidget {
   final VoidCallback? onOpenLogin;
@@ -31,7 +32,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
   bool _isLoading = false;
   bool _obscurePassword = true;
-  
+
   @override
   void initState() {
     super.initState();
@@ -63,9 +64,13 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     if (user == null || !mounted) return;
     _showMessage(
       'Selamat datang, ${user.displayName ?? user.email ?? user.phoneNumber ?? "User"}!',
-    );
-    widget.onLoginSuccess?.call(context, credential);
+    );if (widget.onLoginSuccess != null) {
+    widget.onLoginSuccess!.call(context, credential);
+  } else {
+    // Fallback otomatis ke home screen jika onLoginSuccess tidak dikirim dari route
+    AppNavigation.goToHome(context);
   }
+}
 
   // =========================================================================
   // 1. LOGIN USERNAME / EMAIL & PASSWORD
@@ -401,13 +406,13 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
                   children: [
                     // Header Toko
                     Icon(
-                      Icons.storefront_rounded,
+                      Icons.account_balance_rounded,
                       size: 64,
                       color: primaryColor,
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'Masuk ke Toko',
+                      'Masuk',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 26,
