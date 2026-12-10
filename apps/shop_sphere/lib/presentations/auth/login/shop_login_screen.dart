@@ -6,9 +6,16 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class ShopLoginScreen extends StatefulWidget {
+  final VoidCallback? onOpenLogin;
+  final VoidCallback? onLogoutSuccess;
   final void Function(BuildContext context, UserCredential? credential)?
   onLoginSuccess;
-  const ShopLoginScreen({super.key, this.onLoginSuccess});
+  const ShopLoginScreen({
+    super.key,
+    this.onOpenLogin,
+    this.onLogoutSuccess,
+    this.onLoginSuccess,
+  });
 
   @override
   State<ShopLoginScreen> createState() => _ShopLoginScreenState();
@@ -24,6 +31,14 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
   bool _isLoading = false;
   bool _obscurePassword = true;
+  
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.onOpenLogin?.call();
+    });
+  }
 
   @override
   void dispose() {
