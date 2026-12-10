@@ -42,7 +42,11 @@ dependencies:
   matrix_sphere: any
   google_nav_bar: any
   shared_ui: any
-  firebase_database: ^13.1.0
+  firebase_database: any
+  cloud_firestore: any
+  flutter_facebook_auth: any
+  font_awesome_flutter: any
+  google_sign_in: any
 
 dev_dependencies:
   flutter_test:

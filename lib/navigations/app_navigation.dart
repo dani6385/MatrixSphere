@@ -25,9 +25,12 @@ class AppNavigation {
   // 2. AUTENTIKASI (AUTH)
   // ===========================================================================
 
-  /*static void goToLogin(BuildContext context) {
-    context.go(AppRoutes.login);
-  }*/
+  static Future<T?> pushToLogin<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.login, extra: targetUid);
+  }
 
   static void goToLoginOption(BuildContext context) {
     context.go(AppRoutes.loginOption);
@@ -82,14 +85,11 @@ class AppNavigation {
   }
 
   static Future<T?> pushToUserProfile<T extends Object?>(
-  BuildContext context, {
-  String? targetUid,
-}) {
-  return context.push<T>(
-    AppRoutes.userProfile,
-    extra: targetUid,
-  );
-}
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.userProfile, extra: targetUid);
+  }
 
   static void openCompanyProfile(BuildContext context) {
     context.push(AppRoutes.companyProfile);
@@ -147,14 +147,16 @@ class AppNavigation {
   static void openResetPassword(BuildContext context) {
     context.push(AppRoutes.resetPassword);
   }
-static void openHelpCenter(BuildContext context) {
+
+  static void openHelpCenter(BuildContext context) {
     context.push(AppRoutes.helpCenter);
   }
-  
+
   static void openSettings(BuildContext context) {
     context.push(AppRoutes.settings);
   }
-/*
+
+  /*
   static Future<void> openSettings(BuildContext context) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
