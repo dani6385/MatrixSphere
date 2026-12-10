@@ -1,47 +1,91 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-
+import 'package:shared_services/shared_services.dart';
+import 'shop_edit_profile.dart';
 import 'widgets/profile_appbar.dart';
 import 'widgets/profile_body.dart';
-import 'shop_edit_profile.dart';
 
 class ShopUserProfile extends StatelessWidget {
-  final String rtdbRootPath;
+  final String usersPath;
 
   const ShopUserProfile({
     super.key,
-    this.rtdbRootPath = 'users',
+    this.usersPath = 'users',
   });
-
-  Map<String, dynamic> _parseRtdbMap(Object? rawValue) {
-    if (rawValue is Map) {
-      return rawValue.map((key, value) => MapEntry(key.toString(), value));
-    }
-    return <String, dynamic>{};
-  }
 
   String? _extractBannerUrl(Map<String, dynamic> data) {
     final raw = data['bannerUrl'] ?? data['banerurl'] ?? data['banner_url'];
-    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+    if (raw is String && raw.trim().isNotEmpty) {
+      return raw.trim();
+    }
     return null;
   }
 
   String? _extractAvatarUrl(User? user, Map<String, dynamic> data) {
     final raw = data['photoUrl'] ?? data['photoURL'] ?? data['avatarUrl'];
-    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+    if (raw is String && raw.trim().isNotEmpty) {
+      return raw.trim();
+    }
     if (user?.photoURL != null && user!.photoURL!.trim().isNotEmpty) {
       return user.photoURL!.trim();
     }
     return null;
   }
 
-  Future<void> _logout(BuildContext context) async {
-    await FirebaseAuth.instance.signOut();
-    if (context.mounted) {
-      AppNavigation.goToHome(context);
+  String _resolveDisplayName(User user, Map<String, dynamic> data) {
+    final rtdbName = data['displayName'];
+    if (rtdbName is String && rtdbName.trim().isNotEmpty) {
+      return rtdbName.trim();
     }
+    if (user.displayName != null && user.displayName!.trim().isNotEmpty) {
+      return user.displayName!.trim();
+    }
+    if (user.email != null && user.email!.trim().isNotEmpty) {
+      return user.email!.trim();
+    }
+    if (user.phoneNumber != null && user.phoneNumber!.trim().isNotEmpty) {
+      return user.phoneNumber!.trim();
+    }
+    return 'Pengguna';
+  }
+
+  Future<void> _logout(BuildContext context) async {
+    try {
+      await FirebaseAuth.instance.signOut();
+      if (!context.mounted) return;
+      AppNavigation.goToHome(context);
+    } catch (e, stack) {
+      await rtdbService.logAppError(
+        source: 'ShopUserProfile._logout',
+        error: e,
+        stackTrace: stack,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal keluar: $e'),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _openEditPage(
+    BuildContext context,
+    User user,
+    Map<String, dynamic> data,
+  ) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ShopEditProfile(
+          user: user,
+          initialData: data,
+          rtdbRootPath: usersPath,
+        ),
+      ),
+    );
   }
 
   @override
@@ -50,35 +94,45 @@ class ShopUserProfile extends StatelessWidget {
       body: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, authSnapshot) {
-          final user = authSnapshot.data;
+          final User? user = authSnapshot.data;
+
           if (user == null) {
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Anda belum login.'),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: () => AppNavigation.pushToLogin(context),
-                    child: const Text('Masuk ke Akun'),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.person_off_outlined, size: 56),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Anda belum masuk ke akun.',
+                      style: TextStyle(fontSize: 16),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () => AppNavigation.pushToLogin(context),
+                      icon: const Icon(Icons.login),
+                      label: const Text('Masuk ke Akun'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
 
-          final ref = FirebaseDatabase.instance.ref('$rtdbRootPath/${user.uid}');
-          return StreamBuilder<DatabaseEvent>(
-            stream: ref.onValue,
+          return StreamBuilder<Map<String, dynamic>?>(
+            stream: rtdbService.watchMap('$usersPath/${user.uid}'),
             builder: (context, dbSnapshot) {
-              final data = _parseRtdbMap(dbSnapshot.data?.snapshot.value);
-              final displayName =
-                  ((data['displayName'] as String?)?.trim().isNotEmpty == true
-                          ? (data['displayName'] as String).trim()
-                          : (user.displayName?.trim().isNotEmpty == true
-                              ? user.displayName!
-                              : (user.email ?? 'Pengguna')));
-              final subtitle = user.email ??
+              if (dbSnapshot.connectionState == ConnectionState.waiting &&
+                  !dbSnapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              final Map<String, dynamic> data =
+                  dbSnapshot.data ?? const <String, dynamic>{};
+              final String displayName = _resolveDisplayName(user, data);
+              final String subtitle = user.email ??
                   user.phoneNumber ??
                   'ID: ${user.uid.substring(0, 8)}...';
 
@@ -89,32 +143,12 @@ class ShopUserProfile extends StatelessWidget {
                     subtitle: subtitle,
                     avatarUrl: _extractAvatarUrl(user, data),
                     bannerUrl: _extractBannerUrl(data),
-                    onEditTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ShopEditProfile(
-                            user: user,
-                            initialData: data,
-                            rtdbRootPath: rtdbRootPath,
-                          ),
-                        ),
-                      );
-                    },
+                    onEditTap: () => _openEditPage(context, user, data),
                   ),
                   ProfileBody(
                     user: user,
                     profileData: data,
-                    onEditProfile: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ShopEditProfile(
-                            user: user,
-                            initialData: data,
-                            rtdbRootPath: rtdbRootPath,
-                          ),
-                        ),
-                      );
-                    },
+                    onEditProfile: () => _openEditPage(context, user, data),
                     onLogout: () => _logout(context),
                   ),
                 ],

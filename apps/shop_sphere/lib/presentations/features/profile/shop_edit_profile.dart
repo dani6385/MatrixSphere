@@ -1,10 +1,12 @@
 import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
-import 'package:shop_sphere/presentations/features/profile/widgets/profile_form.dart';
+
+import 'widgets/profile_form.dart';
 
 class ShopEditProfile extends StatefulWidget {
   final User user;
@@ -81,7 +83,6 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
 
     setState(() => _isUploadingImage = true);
     try {
-      // 1. Perkecil ukuran & kualitas gambar langsung saat pemilihan
       final File? resizedFile = await imagePickerService.pickSingleImage(
         source: source,
         imageQuality: imageQuality,
@@ -90,7 +91,6 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
       );
       if (resizedFile == null) return null;
 
-      // 2. Upload ke ImgBB
       final fileName =
           '${prefix}_${widget.user.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final ImgbbUploadResult uploadResult = await imgbbService.uploadFile(
@@ -102,7 +102,12 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
       return uploadResult.displayUrl.isNotEmpty
           ? uploadResult.displayUrl
           : uploadResult.url;
-    } catch (e) {
+    } catch (e, stack) {
+      await rtdbService.logAppError(
+        source: 'ShopEditProfile._pickResizeAndUpload($prefix)',
+        error: e,
+        stackTrace: stack,
+      );
       _showSnack('Gagal memproses/upload gambar: $e', isError: true);
       return null;
     } finally {
@@ -120,9 +125,7 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
         await widget.user.updatePhotoURL(formData.photoUrl);
       }
 
-      final ref = FirebaseDatabase.instance
-          .ref('${widget.rtdbRootPath}/${widget.user.uid}');
-      await ref.update({
+      final payload = <String, Object?>{
         'displayName': formData.displayName,
         'username': formData.username,
         'phoneNumber': formData.phoneNumber,
@@ -132,12 +135,27 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
         'bio': formData.bio,
         'email': widget.user.email ?? '',
         'updatedAt': ServerValue.timestamp,
-      });
+      };
+
+      // Menggunakan RtdbService untuk memperbarui node user di RTDB
+      if (widget.rtdbRootPath == 'users') {
+        await rtdbService.upsertUserProfile(widget.user.uid, payload);
+      } else {
+        await rtdbService.updateData(
+          '${widget.rtdbRootPath}/${widget.user.uid}',
+          payload,
+        );
+      }
 
       if (!mounted) return;
       _showSnack('Profil berhasil diperbarui.');
       Navigator.of(context).pop();
-    } catch (e) {
+    } catch (e, stack) {
+      await rtdbService.logAppError(
+        source: 'ShopEditProfile._saveProfile',
+        error: e,
+        stackTrace: stack,
+      );
       _showSnack('Gagal menyimpan profil: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
