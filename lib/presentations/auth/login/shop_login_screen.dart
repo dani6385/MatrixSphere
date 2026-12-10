@@ -9,12 +9,12 @@ import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_services/shared_services.dart';
 
-class ShopLoginScreen extends StatefulWidget {
+class MatrixLoginScreen extends StatefulWidget {
   final VoidCallback? onOpenLogin;
   final VoidCallback? onLogoutSuccess;
   final void Function(BuildContext context, UserCredential? credential)?
   onLoginSuccess;
-  const ShopLoginScreen({
+  const MatrixLoginScreen({
     super.key,
     this.onOpenLogin,
     this.onLogoutSuccess,
@@ -22,10 +22,10 @@ class ShopLoginScreen extends StatefulWidget {
   });
 
   @override
-  State<ShopLoginScreen> createState() => _ShopLoginScreenState();
+  State<MatrixLoginScreen> createState() => _MatrixLoginScreenState();
 }
 
-class _ShopLoginScreenState extends State<ShopLoginScreen> {
+class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController(); // Email atau Username
   final _passwordController = TextEditingController();
@@ -69,7 +69,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.shopSphere,
         level: TelemetryLogLevel.info,
-        message: 'Login berhasil pada ShopLoginScreen',
+        message: 'Login berhasil pada MatrixLoginScreen',
         extra: {
           'uid': user.uid,
           'provider': user.providerData.isNotEmpty
@@ -81,7 +81,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     unawaited(crashlyticsService.setUserIdentifier(user.uid));
     unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
     unawaited(
-      crashlyticsService.log('ShopLoginScreen: login sukses (${user.uid})'),
+      crashlyticsService.log('MatrixLoginScreen: login sukses (${user.uid})'),
     );
 
     _showMessage(
@@ -123,7 +123,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
-    await crashlyticsService.log('ShopLoginScreen: mulai login email/username');
+    await crashlyticsService.log('MatrixLoginScreen: mulai login email/username');
     try {
       String input = _identifierController.text.trim();
       String emailToUse = input;
@@ -194,7 +194,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         app: MatrixAppSource.shopSphere,
         error: e,
         stackTrace: stack,
-        reason: 'ShopLoginScreen._loginWithEmailOrUsername',
+        reason: 'MatrixLoginScreen._loginWithEmailOrUsername',
         fatal: false,
       );
       await _saveShopLoginCrashReport(
@@ -203,7 +203,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         stackTrace: stack,
       );
       await rtdbService.logAppError(
-        source: 'ShopLoginScreen._loginWithEmailOrUsername',
+        source: 'MatrixLoginScreen._loginWithEmailOrUsername',
         error: e,
         stackTrace: stack,
       );

@@ -10,7 +10,6 @@ import 'app_branches.dart';
 import 'app_navigator.dart';
 import 'app_routes.dart';
 import 'fullscreen_routes.dart';
-import 'auth_routes.dart';
 import 'refresh_stream.dart';
 import 'shell_route.dart';
 //import 'matrix_role_guard.dart';
@@ -165,7 +164,7 @@ final GoRouter appRouter = GoRouter(
   // Daftar seluruh rute aplikasi
   routes: [
     // 1. Rute autentikasi (Login, Register, dll.)
-    ...authRoutes(rootNavigatorKey: rootNavigatorKey),
+    //...authRoutes(rootNavigatorKey: rootNavigatorKey),
 
     // 2. Cangkang navigasi utama (Bottom Navbar + Drawer di AppNavigator)
     shellRoute(

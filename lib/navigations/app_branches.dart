@@ -1,8 +1,10 @@
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'app_extractor.dart';
 
 final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   // Branch 0: Beranda / Home (rute default di dalam shell)
-  /*StatefulShellBranch(
+  StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.home,
@@ -40,7 +42,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.transactions,
         name: 'transactions',
-        builder: (context, state) => const MatrixProjectScreen(),
+        builder: (context, state) => const MatrixMonitorScreen(),
       ),
     ],
   ),
@@ -54,5 +56,5 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         builder: (context, state) => const MatrixAttendanceScreen(),
       ),
     ],
-  ),*/
+  ),
 ];
