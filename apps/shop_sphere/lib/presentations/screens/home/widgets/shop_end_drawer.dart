@@ -1,26 +1,18 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class ShopEndDrawer extends StatelessWidget {
   final VoidCallback? onOpenLogin;
   final VoidCallback? onLogoutSuccess;
-
-  /// Opsional: URL banner kustom (misalnya banner promo atau banner toko).
-  /// Jika null, akan mencoba mengambil `bannerUrl` dari Firestore `users/{uid}`
-  /// atau kembali ke warna/gradasi tema.
-  final String? bannerUrl;
-
-  /// Opsional: path aset lokal jika ingin memakai gambar lokal sebagai banner.
-  final String? bannerAssetPath;
+  final String rtdbRootPath;
 
   const ShopEndDrawer({
     super.key,
     this.onOpenLogin,
     this.onLogoutSuccess,
-    this.bannerUrl,
-    this.bannerAssetPath,
+    this.rtdbRootPath = 'users',
   });
 
   Future<void> _handleLogout(BuildContext context) async {
@@ -49,27 +41,27 @@ class ShopEndDrawer extends StatelessWidget {
     }
   }
 
-  ImageProvider? _resolveBannerImage(String? firestoreBannerUrl) {
-    final effectiveUrl = (bannerUrl?.trim().isNotEmpty == true)
-        ? bannerUrl!.trim()
-        : (firestoreBannerUrl?.trim().isNotEmpty == true
-              ? firestoreBannerUrl!.trim()
-              : null);
-
-    if (effectiveUrl != null) {
-      return NetworkImage(effectiveUrl);
+  Map<String, dynamic> _parseRtdbMap(Object? rawValue) {
+    if (rawValue is Map) {
+      return rawValue.map((key, value) => MapEntry(key.toString(), value));
     }
-    if (bannerAssetPath != null && bannerAssetPath!.trim().isNotEmpty) {
-      return AssetImage(bannerAssetPath!.trim());
+    return <String, dynamic>{};
+  }
+
+  String? _extractBannerUrl(Map<String, dynamic> rtdbData) {
+    final rawUrl =
+        rtdbData['bannerUrl'] ?? rtdbData['banerurl'] ?? rtdbData['banner_url'];
+    if (rawUrl is String && rawUrl.trim().isNotEmpty) {
+      return rawUrl.trim();
     }
     return null;
   }
 
-  String? _resolveAvatarUrl(User? user, Map<String, dynamic>? userData) {
-    final firestorePhoto =
-        userData?['photoUrl'] as String? ?? userData?['photoURL'] as String?;
-    if (firestorePhoto != null && firestorePhoto.trim().isNotEmpty) {
-      return firestorePhoto.trim();
+  String? _extractAvatarUrl(User? user, Map<String, dynamic> rtdbData) {
+    final rawPhoto =
+        rtdbData['photoUrl'] ?? rtdbData['photoURL'] ?? rtdbData['avatarUrl'];
+    if (rawPhoto is String && rawPhoto.trim().isNotEmpty) {
+      return rawPhoto.trim();
     }
     if (user?.photoURL != null && user!.photoURL!.trim().isNotEmpty) {
       return user.photoURL!.trim();
@@ -82,33 +74,32 @@ class ShopEndDrawer extends StatelessWidget {
     return Drawer(
       child: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
-        builder: (context, snapshot) {
-          final User? user = snapshot.data;
+        builder: (context, authSnapshot) {
+          final User? user = authSnapshot.data;
           final bool isLoggedIn = user != null;
 
           if (!isLoggedIn) {
-            return _buildDrawerContent(
+            return _buildDrawerList(
               context: context,
               user: null,
               isLoggedIn: false,
-              userData: null,
+              rtdbData: const {},
             );
           }
 
-          // Jika sudah login, dengarkan dokumen profil di Firestore (opsional untuk photoUrl/bannerUrl)
-          return StreamBuilder<DocumentSnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('users')
-                .doc(user.uid)
-                .snapshots(),
-            builder: (context, docSnapshot) {
-              final userData =
-                  docSnapshot.data?.data() as Map<String, dynamic>?;
-              return _buildDrawerContent(
+          final DatabaseReference userRef = FirebaseDatabase.instance.ref(
+            '$rtdbRootPath/${user.uid}',
+          );
+
+          return StreamBuilder<DatabaseEvent>(
+            stream: userRef.onValue,
+            builder: (context, dbSnapshot) {
+              final rtdbData = _parseRtdbMap(dbSnapshot.data?.snapshot.value);
+              return _buildDrawerList(
                 context: context,
                 user: user,
                 isLoggedIn: true,
-                userData: userData,
+                rtdbData: rtdbData,
               );
             },
           );
@@ -117,16 +108,16 @@ class ShopEndDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildDrawerContent({
+  Widget _buildDrawerList({
     required BuildContext context,
     required User? user,
     required bool isLoggedIn,
-    required Map<String, dynamic>? userData,
+    required Map<String, dynamic> rtdbData,
   }) {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        _buildHeader(context, user, isLoggedIn, userData),
+        _buildHeader(context, user, isLoggedIn, rtdbData),
         if (!isLoggedIn) ...[
           ListTile(
             leading: const Icon(Icons.login),
@@ -171,8 +162,6 @@ class ShopEndDrawer extends StatelessWidget {
             onTap: () => _handleLogout(context),
           ),
         ],
-        // Contoh banner kartu di bagian bawah menu drawer
-        _buildPromoBannerCard(context),
       ],
     );
   }
@@ -181,16 +170,15 @@ class ShopEndDrawer extends StatelessWidget {
     BuildContext context,
     User? user,
     bool isLoggedIn,
-    Map<String, dynamic>? userData,
+    Map<String, dynamic> rtdbData,
   ) {
     final primaryColor = Theme.of(context).colorScheme.primary;
-    final firestoreBanner = userData?['bannerUrl'] as String?;
-    final bannerImage = _resolveBannerImage(firestoreBanner);
-    final avatarUrl = _resolveAvatarUrl(user, userData);
+    final bannerUrl = _extractBannerUrl(rtdbData);
+    final avatarUrl = _extractAvatarUrl(user, rtdbData);
 
     final String displayName = isLoggedIn
-        ? ((userData?['displayName'] as String?)?.trim().isNotEmpty == true
-              ? (userData!['displayName'] as String).trim()
+        ? ((rtdbData['displayName'] as String?)?.trim().isNotEmpty == true
+              ? (rtdbData['displayName'] as String).trim()
               : (user!.displayName?.trim().isNotEmpty == true
                     ? user.displayName!
                     : (user.email ?? user.phoneNumber ?? 'Pengguna')))
@@ -209,8 +197,12 @@ class ShopEndDrawer extends StatelessWidget {
         padding: EdgeInsets.zero,
         decoration: BoxDecoration(
           color: primaryColor,
-          image: bannerImage != null
-              ? DecorationImage(image: bannerImage, fit: BoxFit.cover)
+          image: bannerUrl != null
+              ? DecorationImage(
+                  image: NetworkImage(bannerUrl),
+                  fit: BoxFit.cover,
+                  onError: (_, _) {},
+                )
               : null,
         ),
         child: Container(
@@ -220,7 +212,7 @@ class ShopEndDrawer extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: bannerImage != null
+              colors: bannerUrl != null
                   ? [
                       Colors.black.withValues(alpha: 0.25),
                       Colors.black.withValues(alpha: 0.72),
@@ -271,33 +263,6 @@ class ShopEndDrawer extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPromoBannerCard(BuildContext context) {
-    final hasCustomBanner =
-        (bannerUrl != null && bannerUrl!.trim().isNotEmpty) ||
-        (bannerAssetPath != null && bannerAssetPath!.trim().isNotEmpty);
-
-    if (!hasCustomBanner) return const SizedBox.shrink();
-
-    final ImageProvider imageProvider =
-        (bannerUrl != null && bannerUrl!.trim().isNotEmpty)
-        ? NetworkImage(bannerUrl!.trim())
-        : AssetImage(bannerAssetPath!.trim());
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image(
-          image: imageProvider,
-          height: 110,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
         ),
       ),
     );
