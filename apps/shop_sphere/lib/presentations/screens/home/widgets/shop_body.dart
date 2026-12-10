@@ -1,4 +1,6 @@
 // matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_body.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -10,6 +12,28 @@ class ShopBody extends StatefulWidget {
 }
 
 class _ShopBodyState extends State<ShopBody> {
+  String? _lastReportedErrorKey;
+
+  void _reportShopErrorOnce(Object error, StackTrace? stackTrace) {
+    final String errorKey =
+        '${error.toString()}|${stackTrace?.toString() ?? ''}';
+    if (_lastReportedErrorKey == errorKey) return;
+    _lastReportedErrorKey = errorKey;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        AppTelemetryService.instance.recordCrash(
+          app: MatrixAppSource.shopSphere,
+          error: error,
+          stackTrace: stackTrace,
+          reason: 'ShopBody.watchShops_error',
+          fatal: false,
+          extra: {'path': 'shops'},
+        ),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Map<String, dynamic>>>(
@@ -24,6 +48,20 @@ class _ShopBodyState extends State<ShopBody> {
         }
 
         if (snapshot.hasError) {
+          final Object errorObj = snapshot.error!;
+          final StackTrace? stackObj = snapshot.stackTrace;
+          _reportShopErrorOnce(errorObj, snapshot.stackTrace);
+
+          unawaited(
+            AppTelemetryService.instance.recordCrash(
+              app: MatrixAppSource.shopSphere,
+              error: errorObj,
+              stackTrace: stackObj,
+              reason: 'ShopBody.watchShops_permission_denied',
+              fatal: false,
+              extra: {'path': 'shops'},
+            ),
+          );
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -34,7 +72,10 @@ class _ShopBodyState extends State<ShopBody> {
             ),
           );
         }
-
+        // Reset penanda error ketika data normal kembali masuk
+        if (snapshot.hasData) {
+          _lastReportedErrorKey = null;
+        }
         final shops = (snapshot.data ?? const <Map<String, dynamic>>[])
             .where((shop) => shop['isActive'] != false)
             .toList();
