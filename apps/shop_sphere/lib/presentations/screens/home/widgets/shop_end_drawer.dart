@@ -1,18 +1,18 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:shared_services/shared_services.dart';
 
 class ShopEndDrawer extends StatelessWidget {
   final VoidCallback? onOpenLogin;
   final VoidCallback? onLogoutSuccess;
-  final String rtdbRootPath;
+  final String users;
 
   const ShopEndDrawer({
     super.key,
     this.onOpenLogin,
     this.onLogoutSuccess,
-    this.rtdbRootPath = 'users',
+    this.users = 'users',
   });
 
   Future<void> _handleLogout(BuildContext context) async {
@@ -28,7 +28,12 @@ class ShopEndDrawer extends StatelessWidget {
         );
         onLogoutSuccess?.call();
       }
-    } catch (e) {
+    } catch (e, stack) {
+      await rtdbService.logAppError(
+        source: 'ShopEndDrawer._handleLogout',
+        error: e,
+        stackTrace: stack,
+      );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -39,13 +44,6 @@ class ShopEndDrawer extends StatelessWidget {
         );
       }
     }
-  }
-
-  Map<String, dynamic> _parseRtdbMap(Object? rawValue) {
-    if (rawValue is Map) {
-      return rawValue.map((key, value) => MapEntry(key.toString(), value));
-    }
-    return <String, dynamic>{};
   }
 
   String? _extractBannerUrl(Map<String, dynamic> rtdbData) {
@@ -87,14 +85,10 @@ class ShopEndDrawer extends StatelessWidget {
             );
           }
 
-          final DatabaseReference userRef = FirebaseDatabase.instance.ref(
-            '$rtdbRootPath/${user.uid}',
-          );
-
-          return StreamBuilder<DatabaseEvent>(
-            stream: userRef.onValue,
+          return StreamBuilder<Map<String, dynamic>?>(
+            stream: rtdbService.watchMap('$users/${user.uid}'),
             builder: (context, dbSnapshot) {
-              final rtdbData = _parseRtdbMap(dbSnapshot.data?.snapshot.value);
+              final rtdbData = dbSnapshot.data ?? const <String, dynamic>{};
               return _buildDrawerList(
                 context: context,
                 user: user,
@@ -139,7 +133,7 @@ class ShopEndDrawer extends StatelessWidget {
             title: const Text('Pesanan Saya'),
             onTap: () {
               Navigator.pop(context);
-              // Arahkan ke halaman riwayat pesanan
+              AppNavigation.goToTransactions(context);
             },
           ),
           const Divider(),
