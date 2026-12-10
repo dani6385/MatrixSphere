@@ -8,9 +8,7 @@ import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 //import 'package:shared_services/shared_services.dart';
 import 'app_branches.dart';
 import 'app_navigator.dart';
-import 'app_routes.dart';
 import 'fullscreen_routes.dart';
-import 'refresh_stream.dart';
 import 'shell_route.dart';
 //import 'matrix_role_guard.dart';
 
@@ -90,15 +88,15 @@ String? consumeSellerRejectMessage() {
 
 /// Konfigurasi utama GoRouter untuk aplikasi Matrix Sphere.
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.login,
+  //initialLocation: AppRoutes.login,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
-  refreshListenable: RefreshStream(FirebaseAuth.instance.authStateChanges()),
+  //refreshListenable: RefreshStream(FirebaseAuth.instance.authStateChanges()),
   //observers: [analyticsService.observer],
 
   // Pengecekan akses otomatis setiap kali rute berubah atau status auth berubah
   redirect: (BuildContext context, GoRouterState state) {
-    final bool loggedIn = FirebaseAuth.instance.currentUser != null;
+    /*final bool loggedIn = FirebaseAuth.instance.currentUser != null;
     final String location = state.matchedLocation;
     final bool isLoggingIn = location == AppRoutes.login;
     final user = FirebaseAuth.instance.currentUser;
@@ -125,7 +123,7 @@ final GoRouter appRouter = GoRouter(
     }
     if (user != null && isGoingToLogin) {
       return AppRoutes.home;
-    }
+    }*/
     return null;
   },
 
