@@ -1,5 +1,6 @@
 // matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_body.dart
 import 'package:flutter/material.dart';
+import 'package:shared_services/shared_services.dart';
 
 class ShopBody extends StatefulWidget {
   const ShopBody({super.key});
@@ -11,6 +12,92 @@ class ShopBody extends StatefulWidget {
 class _ShopBodyState extends State<ShopBody> {
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Text('Shop Body'));
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: rtdbService.watchList<Map<String, dynamic>>(
+        'shops',
+        fromMap: (json, key) => <String, dynamic>{...json, 'id': key},
+      ),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Gagal memuat data toko: ${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
+        final shops = (snapshot.data ?? const <Map<String, dynamic>>[])
+            .where((shop) => shop['isActive'] != false)
+            .toList();
+
+        if (shops.isEmpty) {
+          return const Center(child: Text('Belum ada toko aktif tersedia.'));
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: shops.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            final shop = shops[index];
+            final shopName =
+                shop['shopName']?.toString().trim().isNotEmpty == true
+                ? shop['shopName'].toString().trim()
+                : 'Toko Tanpa Nama';
+            final address = shop['address']?.toString().trim() ?? '-';
+            final bannerUrl = shop['bannerUrl']?.toString().trim() ?? '';
+            final photoUrl = shop['photoUrl']?.toString().trim() ?? '';
+
+            return Card(
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (bannerUrl.isNotEmpty)
+                    Image.network(
+                      bannerUrl,
+                      height: 130,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ListTile(
+                    leading: CircleAvatar(
+                      backgroundImage: photoUrl.isNotEmpty
+                          ? NetworkImage(photoUrl)
+                          : null,
+                      child: photoUrl.isEmpty
+                          ? const Icon(Icons.storefront_outlined)
+                          : null,
+                    ),
+                    title: Text(
+                      shopName,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(address),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      // Arahkan ke halaman detail toko memakai shop['id'] / shop['shopId']
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 }

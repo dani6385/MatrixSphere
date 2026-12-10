@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
@@ -62,6 +64,13 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
   void _onLoginSuccess(UserCredential? credential) {
     final user = credential?.user;
     if (user == null || !mounted) return;
+
+    unawaited(crashlyticsService.setUserIdentifier(user.uid));
+    unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
+    unawaited(
+      crashlyticsService.log('ShopLoginScreen: login sukses (${user.uid})'),
+    );
+
     _showMessage(
       'Selamat datang, ${user.displayName ?? user.email ?? user.phoneNumber ?? "User"}!',
     );
@@ -80,6 +89,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
+    await crashlyticsService.log('ShopLoginScreen: mulai login email/username');
     try {
       String input = _identifierController.text.trim();
       String emailToUse = input;
@@ -125,7 +135,12 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       }
 
       _onLoginSuccess(credential);
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e, stack) {
+      await crashlyticsService.recordError(
+        e,
+        stack,
+        reason: 'shop_login_email_username_auth_exception',
+      );
       _showMessage(e.message ?? 'Gagal login.', isError: true);
     } catch (e, stack) {
       await rtdbService.logAppError(
@@ -300,7 +315,12 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
           isError: true,
         );
       }
-    } catch (e) {
+    } catch (e, stack) {
+      await crashlyticsService.recordError(
+        e,
+        stack,
+        reason: 'shop_login_google_failed',
+      );
       _showMessage('Google Sign-In gagal: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -328,7 +348,12 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       } else {
         _showMessage('Facebook Login gagal: ${result.message}', isError: true);
       }
-    } catch (e) {
+    } catch (e, stack) {
+      await crashlyticsService.recordError(
+        e,
+        stack,
+        reason: 'shop_login_facebook_failed',
+      );
       _showMessage('Facebook Sign-In error: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -356,7 +381,12 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       _showMessage(
         'Menghubungkan ke $providerName OAuth / Backend Custom Token...',
       );
-    } catch (e) {
+    } catch (e, stack) {
+      await crashlyticsService.recordError(
+        e,
+        stack,
+        reason: 'shop_login_cutom_token_failed',
+      );
       _showMessage('Gagal login dengan $providerName: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
