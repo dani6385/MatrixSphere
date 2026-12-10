@@ -6,11 +6,7 @@ class ShopEndDrawer extends StatelessWidget {
   final VoidCallback? onOpenLogin;
   final VoidCallback? onLogoutSuccess;
 
-  const ShopEndDrawer({
-    super.key,
-    this.onOpenLogin,
-    this.onLogoutSuccess,
-  });
+  const ShopEndDrawer({super.key, this.onOpenLogin, this.onLogoutSuccess});
 
   Future<void> _handleLogout(BuildContext context) async {
     try {
@@ -56,7 +52,14 @@ class ShopEndDrawer extends StatelessWidget {
                   leading: const Icon(Icons.login),
                   title: const Text('Masuk ke Akun'),
                   subtitle: const Text('Login untuk melihat pesanan & profil'),
-                  onTap: () => AppNavigation.pushToLogin,
+                  onTap: () {
+                    Navigator.pop(context);
+                    if (onOpenLogin != null) {
+                      onOpenLogin!.call();
+                    } else {
+                      AppNavigation.pushToLogin(context);
+                    }
+                  },
                 ),
                 const Divider(),
               ] else ...[
@@ -102,11 +105,13 @@ class ShopEndDrawer extends StatelessWidget {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final String displayName = isLoggedIn
         ? (user!.displayName?.trim().isNotEmpty == true
-            ? user.displayName!
-            : (user.email ?? user.phoneNumber ?? 'Pengguna'))
+              ? user.displayName!
+              : (user.email ?? user.phoneNumber ?? 'Pengguna'))
         : 'Tamu';
     final String subtitleText = isLoggedIn
-        ? (user!.email ?? user.phoneNumber ?? 'ID: ${user.uid.substring(0, 8)}...')
+        ? (user!.email ??
+              user.phoneNumber ??
+              'ID: ${user.uid.substring(0, 8)}...')
         : 'Belum login ke akun toko';
 
     return DrawerHeader(
@@ -119,10 +124,15 @@ class ShopEndDrawer extends StatelessWidget {
             radius: 28,
             backgroundColor: Colors.white,
             backgroundImage:
-                (isLoggedIn && user!.photoURL != null && user.photoURL!.isNotEmpty)
-                    ? NetworkImage(user.photoURL!)
-                    : null,
-            child: (isLoggedIn && user!.photoURL != null && user.photoURL!.isNotEmpty)
+                (isLoggedIn &&
+                    user!.photoURL != null &&
+                    user.photoURL!.isNotEmpty)
+                ? NetworkImage(user.photoURL!)
+                : null,
+            child:
+                (isLoggedIn &&
+                    user!.photoURL != null &&
+                    user.photoURL!.isNotEmpty)
                 ? null
                 : Icon(
                     isLoggedIn ? Icons.person : Icons.person_outline,
@@ -145,10 +155,7 @@ class ShopEndDrawer extends StatelessWidget {
             subtitleText,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-            ),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
         ],
       ),
