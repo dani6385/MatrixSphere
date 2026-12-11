@@ -62,8 +62,9 @@ class ShopLoginMethod {
 
       if (!input.contains('@')) {
         final String normalizedUsername = input.toLowerCase();
-        final Map<String, dynamic>? usernameEntry =
-            await rtdbService.getMap('usernames/$normalizedUsername');
+        final Map<String, dynamic>? usernameEntry = await rtdbService.getMap(
+          'usernames/$normalizedUsername',
+        );
 
         if (usernameEntry == null || usernameEntry.isEmpty) {
           throw FirebaseAuthException(
@@ -89,10 +90,22 @@ class ShopLoginMethod {
 
       final user = credential.user;
       if (user != null) {
+        final String effectiveEmail = (user.email ?? emailToUse).trim();
         await rtdbService.upsertUserProfile(user.uid, {
           'email': user.email ?? emailToUse,
           'lastLoginAt': ServerValue.timestamp,
         });
+        final profile = await rtdbService.getMap('users/${user.uid}');
+        final String savedUsername = (profile?['username'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+        if (savedUsername.isNotEmpty && effectiveEmail.isNotEmpty) {
+          await rtdbService.upsertUserProfile('usernames/$savedUsername', {
+            'email': effectiveEmail,
+            'uid': user.uid,
+          });
+        }
       }
 
       onLoginSuccess(credential);

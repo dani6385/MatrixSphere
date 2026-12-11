@@ -146,7 +146,37 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
           payload,
         );
       }
+      // Menggunakan RtdbService untuk memperbarui node user di RTDB
+      if (widget.rtdbRootPath == 'users') {
+        await rtdbService.upsertUserProfile(widget.user.uid, payload);
+      } else {
+        await rtdbService.updateData(
+          '${widget.rtdbRootPath}/${widget.user.uid}',
+          payload,
+        );
+      }
 
+      // Sinkronkan indeks username -> email agar bisa login dengan username sebelum auth
+      final String newUsername = formData.username.trim().toLowerCase();
+      final String oldUsername = (widget.initialData['username'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      final String userEmail =
+          (widget.user.email ?? widget.initialData['email'] ?? '')
+              .toString()
+              .trim();
+
+      if (newUsername.isNotEmpty && userEmail.isNotEmpty) {
+        await rtdbService.updateData('usernames/$newUsername', {
+          'email': userEmail,
+          'uid': widget.user.uid,
+        });
+      }
+
+      if (oldUsername.isNotEmpty && oldUsername != newUsername) {
+        await rtdbService.removeData('usernames/$oldUsername');
+      }
       if (!mounted) return;
       _showSnack('Profil berhasil diperbarui.');
       Navigator.of(context).pop();
@@ -165,28 +195,27 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
   @override
   Widget build(BuildContext context) {
     final initialValues = ProfileFormData(
-      displayName: _pickString(
-        ['displayName'],
-        fallback: widget.user.displayName ?? '',
-      ),
+      displayName: _pickString([
+        'displayName',
+      ], fallback: widget.user.displayName ?? ''),
       username: _pickString(['username']),
-      phoneNumber: _pickString(
-        ['phoneNumber', 'phone', 'wa'],
-        fallback: widget.user.phoneNumber ?? '',
-      ),
-      photoUrl: _pickString(
-        ['photoUrl', 'photoURL', 'avatarUrl'],
-        fallback: widget.user.photoURL ?? '',
-      ),
+      phoneNumber: _pickString([
+        'phoneNumber',
+        'phone',
+        'wa',
+      ], fallback: widget.user.phoneNumber ?? ''),
+      photoUrl: _pickString([
+        'photoUrl',
+        'photoURL',
+        'avatarUrl',
+      ], fallback: widget.user.photoURL ?? ''),
       bannerUrl: _pickString(['bannerUrl', 'banerurl', 'banner_url']),
       address: _pickString(['address', 'alamat']),
       bio: _pickString(['bio', 'note']),
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Profil'),
-      ),
+      appBar: AppBar(title: const Text('Edit Profil')),
       body: ProfileForm(
         initialValues: initialValues,
         isSaving: _isSaving,
