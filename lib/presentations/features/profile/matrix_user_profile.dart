@@ -4,14 +4,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
-import 'shop_edit_profile.dart';
-import 'widgets/profile_appbar.dart';
-import 'widgets/profile_body.dart';
+import 'matrix_edit_profile.dart';
+import 'widgets/matrix_profile_appbar.dart';
+import 'widgets/matrix_profile_body.dart';
 
-class ShopUserProfile extends StatelessWidget {
+class MatrixUserProfile extends StatelessWidget {
   final String usersPath;
 
-  const ShopUserProfile({super.key, this.usersPath = 'users'});
+  const MatrixUserProfile({super.key, this.usersPath = 'users'});
 
   String? _extractBannerUrl(Map<String, dynamic> data) {
     final raw = data['bannerUrl'] ?? data['banerurl'] ?? data['banner_url'];
@@ -51,7 +51,7 @@ class ShopUserProfile extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     try {
-      await crashlyticsService.log('ShopUserProfile: mulai logout');
+      await crashlyticsService.log('MatrixUserProfile: mulai logout');
       await FirebaseAuth.instance.signOut();
       await crashlyticsService.setUserIdentifier('');
       if (!context.mounted) return;
@@ -60,10 +60,10 @@ class ShopUserProfile extends StatelessWidget {
       await crashlyticsService.recordError(
         e,
         stack,
-        reason: 'shop_user_profile_logout_failed',
+        reason: 'matrix_user_profile_logout_failed',
       );
       await rtdbService.logAppError(
-        source: 'ShopUserProfile._logout',
+        source: 'matrixUserProfile._logout',
         error: e,
         stackTrace: stack,
       );
@@ -83,10 +83,10 @@ class ShopUserProfile extends StatelessWidget {
     User user,
     Map<String, dynamic> data,
   ) {
-    unawaited(crashlyticsService.log('ShopUserProfile: buka ShopEditProfile'));
+    unawaited(crashlyticsService.log('matrixUserProfile: buka MatrixEditProfile'));
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ShopEditProfile(
+        builder: (_) => MatrixEditProfile(
           user: user,
           initialData: data,
           rtdbRootPath: usersPath,
@@ -133,7 +133,7 @@ class ShopUserProfile extends StatelessWidget {
             builder: (context, dbSnapshot) {
               unawaited(crashlyticsService.setUserIdentifier(user.uid));
               unawaited(
-                crashlyticsService.setCustomKey('app_name', 'shop_sphere'),
+                crashlyticsService.setCustomKey('app_name', 'matrix_sphere'),
               );
               if (dbSnapshot.connectionState == ConnectionState.waiting &&
                   !dbSnapshot.hasData) {
@@ -144,7 +144,7 @@ class ShopUserProfile extends StatelessWidget {
                   crashlyticsService.recordError(
                     dbSnapshot.error!,
                     dbSnapshot.stackTrace,
-                    reason: 'shop_user_profile_watch_user_error',
+                    reason: 'matrix_user_profile_watch_user_error',
                   ),
                 );
               }
@@ -158,17 +158,17 @@ class ShopUserProfile extends StatelessWidget {
 
               return CustomScrollView(
                 slivers: [
-                  ProfileAppbar(
+                  MatrixProfileAppbar(
                     displayName: displayName,
                     subtitle: subtitle,
                     avatarUrl: _extractAvatarUrl(user, data),
                     bannerUrl: _extractBannerUrl(data),
                     onEditTap: () => _openEditPage(context, user, data),
                   ),
-                  ProfileBody(
+                  MatrixProfileBody(
                     user: user,
                     profileData: data,
-                    onEditProfile: () => _openEditPage(context, user, data),
+                    //onEditProfile: () => _openEditPage(context, user, data),
                     onLogout: () => _logout(context),
                   ),
                 ],

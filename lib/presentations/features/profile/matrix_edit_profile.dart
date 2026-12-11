@@ -6,14 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
 
-import 'widgets/profile_form.dart';
+import 'widgets/matrix_profile_form.dart';
 
-class ShopEditProfile extends StatefulWidget {
+class MatrixEditProfile extends StatefulWidget {
   final User user;
   final Map<String, dynamic> initialData;
   final String rtdbRootPath;
 
-  const ShopEditProfile({
+  const MatrixEditProfile({
     super.key,
     required this.user,
     required this.initialData,
@@ -21,10 +21,10 @@ class ShopEditProfile extends StatefulWidget {
   });
 
   @override
-  State<ShopEditProfile> createState() => _ShopEditProfileState();
+  State<MatrixEditProfile> createState() => _MatrixEditProfileState();
 }
 
-class _ShopEditProfileState extends State<ShopEditProfile> {
+class _MatrixEditProfileState extends State<MatrixEditProfile> {
   bool _isSaving = false;
   bool _isUploadingImage = false;
 
@@ -104,7 +104,7 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
           : uploadResult.url;
     } catch (e, stack) {
       await rtdbService.logAppError(
-        source: 'ShopEditProfile._pickResizeAndUpload($prefix)',
+        source: 'MatrixEditProfile._pickResizeAndUpload($prefix)',
         error: e,
         stackTrace: stack,
       );
@@ -152,7 +152,7 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
       Navigator.of(context).pop();
     } catch (e, stack) {
       await rtdbService.logAppError(
-        source: 'ShopEditProfile._saveProfile',
+        source: 'MatrixEditProfile._saveProfile',
         error: e,
         stackTrace: stack,
       );

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-class ProfileAppbar extends StatelessWidget {
+class MatrixProfileAppbar extends StatelessWidget {
   final String displayName;
   final String subtitle;
   final String? avatarUrl;
@@ -8,7 +8,7 @@ class ProfileAppbar extends StatelessWidget {
   final VoidCallback? onEditTap;
   final VoidCallback? onBackTap;
 
-  const ProfileAppbar({
+  const MatrixProfileAppbar({
     super.key,
     required this.displayName,
     required this.subtitle,
