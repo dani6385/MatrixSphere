@@ -40,8 +40,11 @@ class AppNavigation {
     context.push(AppRoutes.forgotPassword);
   }
 
-  static void openUserRegistration(BuildContext context) {
-    context.push(AppRoutes.userRegistration);
+  static Future<T?> pushToUserRegistration<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.userRegistration, extra: targetUid);
   }
 
   static void openShopRegistration(BuildContext context) {

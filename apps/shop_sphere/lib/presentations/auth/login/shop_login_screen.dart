@@ -366,6 +366,25 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       );
 
       final userCredential = await _auth.signInWithCredential(credential);
+      final user = userCredential.user;
+      if (user == null || !mounted) return;
+
+      final existingProfile = await rtdbService.getMap('users/${user.uid}');
+      final bool isRegisteredInRtdb =
+          existingProfile != null && existingProfile.isNotEmpty;
+
+      if (!mounted) return;
+      if (!isRegisteredInRtdb) {
+        unawaited(crashlyticsService.setUserIdentifier(user.uid));
+        unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
+        unawaited(
+          crashlyticsService.log(
+            'ShopLoginScreen: akun Google (${user.uid}) belum ada di RTDB, arahkan ke registrasi',
+          ),
+        );
+        AppNavigation.pushToUserRegistration(context);
+        return;
+      }
       _onLoginSuccess(userCredential);
     } on GoogleSignInException catch (e, stack) {
       await crashlyticsService.recordError(
