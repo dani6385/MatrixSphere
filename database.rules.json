@@ -78,8 +78,9 @@
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
     },
     "shops": {
+      ".read": true,
       "$shopId": {
-        ".read": "auth != null",
+        ".read": "true",
         ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
       }
     },

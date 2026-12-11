@@ -1,4 +1,4 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_end_drawer.dart
+// matrixsphere/lib/peresentation/screens/home/matrix_end_drawer.dart
 import 'package:flutter/material.dart';
 
 class MatrixMonitorEndDrawer extends StatelessWidget {

@@ -229,7 +229,8 @@ class AppTelemetryService {
         id: ref.key ?? now.toString(),
         appKey: app.key,
         appLabel: app.label,
-        level: fatal ? TelemetryLogLevel.fatal.name : TelemetryLogLevel.error.name,
+        level:
+            fatal ? TelemetryLogLevel.fatal.name : TelemetryLogLevel.error.name,
         message: reason ?? error.toString(),
         error: error.toString(),
         stackTrace: stackTrace?.toString(),
@@ -240,6 +241,31 @@ class AppTelemetryService {
       );
       await ref.set(record.toMap());
     } catch (_) {}
+  }
+
+  /// Menghapus 1 record crash/log dari RTDB setelah diperbaiki.
+  Future<void> deleteRecord({
+    required String appKey,
+    required String recordId,
+    bool isLog = false,
+  }) async {
+    final root = isLog ? _logsRoot : _crashesRoot;
+    await root.child(appKey).child(recordId).remove();
+  }
+
+  /// Menghapus semua record crash/log untuk satu aplikasi (atau semua 5 aplikasi).
+  Future<void> clearRecords({
+    MatrixAppSource? filterApp,
+    bool isLog = false,
+  }) async {
+    final root = isLog ? _logsRoot : _crashesRoot;
+    if (filterApp != null) {
+      await root.child(filterApp.key).remove();
+    } else {
+      for (final app in MatrixAppSource.values) {
+        await root.child(app.key).remove();
+      }
+    }
   }
 
   /// [Khusus Matrix Sphere] Stream crash dari 1 aplikasi atau seluruh 5 aplikasi.

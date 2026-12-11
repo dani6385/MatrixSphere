@@ -1,4 +1,4 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_main_drawer.dart
+// matrixsphere/lib/peresentation/screens/home/matrix_main_drawer.dart
 import 'package:flutter/material.dart';
 
 class MatrixMonitorMainDrawer extends StatelessWidget {

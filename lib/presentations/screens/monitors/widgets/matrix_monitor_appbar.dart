@@ -1,4 +1,4 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/widgets/shop_appbar.dart
+// lib/peresentation/screens/home/widgets/matrix_appbar.dart
 import 'package:flutter/material.dart';
 
 class MatrixMonitorAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -7,7 +7,7 @@ class MatrixMonitorAppBar extends StatelessWidget implements PreferredSizeWidget
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: const Text('Shop'),
+      title: const Text('Matrix Monitor'),
       actions: [
         Builder(
           builder: (context) => IconButton(
