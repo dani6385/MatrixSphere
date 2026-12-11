@@ -67,7 +67,7 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
     if (user == null || !mounted) return;
     unawaited(
       AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.shopSphere,
+        app: MatrixAppSource.matrixSphere,
         level: TelemetryLogLevel.info,
         message: 'Login berhasil pada MatrixLoginScreen',
         extra: {
@@ -79,7 +79,7 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
       ),
     );
     unawaited(crashlyticsService.setUserIdentifier(user.uid));
-    unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
+    unawaited(crashlyticsService.setCustomKey('app_name', 'matrix_sphere'));
     unawaited(
       crashlyticsService.log('MatrixLoginScreen: login sukses (${user.uid})'),
     );
@@ -95,7 +95,7 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
     }
   }
 
-  Future<void> _saveShopLoginCrashReport({
+  Future<void> _saveMatrixLoginCrashReport({
     required String reason,
     required Object error,
     StackTrace? stackTrace,
@@ -103,9 +103,9 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
   }) async {
     try {
       await crashReportRtdbService.saveReport(
-        appKey: 'shop_sphere',
-        appTitle: 'Shop Sphere',
-        packageName: 'com.shop.sphere',
+        appKey: 'Matrix_sphere',
+        appTitle: 'Matrix Sphere',
+        packageName: 'com.matrix.sphere',
         reason: reason,
         message: error.toString(),
         stackTrace: stackTrace,
@@ -171,7 +171,7 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
       _onLoginSuccess(credential);
     } on FirebaseAuthException catch (e, stack) {
       await AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.shopSphere,
+        app: MatrixAppSource.matrixSphere,
         level: TelemetryLogLevel.warning,
         message: 'Auth gagal: ${e.code}',
         error: e,
@@ -181,24 +181,24 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
       await crashlyticsService.recordError(
         e,
         stack,
-        reason: 'shop_login_email_username_auth_exception',
+        reason: 'matrix_login_email_username_auth_exception',
       );
-      await _saveShopLoginCrashReport(
-        reason: 'shop_login_email_username_auth_exception',
+      await _saveMatrixLoginCrashReport(
+        reason: 'matrix_login_email_username_auth_exception',
         error: e,
         stackTrace: stack,
       );
       _showMessage(e.message ?? 'Gagal login.', isError: true);
     } catch (e, stack) {
       await AppTelemetryService.instance.recordCrash(
-        app: MatrixAppSource.shopSphere,
+        app: MatrixAppSource.matrixSphere,
         error: e,
         stackTrace: stack,
         reason: 'MatrixLoginScreen._loginWithEmailOrUsername',
         fatal: false,
       );
-      await _saveShopLoginCrashReport(
-        reason: 'shop_login_email_username_unexpected_error',
+      await _saveMatrixLoginCrashReport(
+        reason: 'matrix_login_email_username_unexpected_error',
         error: e,
         stackTrace: stack,
       );
@@ -371,10 +371,10 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
       await crashlyticsService.recordError(
         e,
         stack,
-        reason: 'shop_login_google_failed',
+        reason: 'matrix_login_google_failed',
       );
-      await _saveShopLoginCrashReport(
-        reason: 'shop_login_google_failed',
+      await _saveMatrixLoginCrashReport(
+        reason: 'matrix_login_google_failed',
         error: e,
         stackTrace: stack,
       );
@@ -388,10 +388,10 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
       await crashlyticsService.recordError(
         e,
         stack,
-        reason: 'shop_login_google_failed',
+        reason: 'matrix_login_google_failed',
       );
-      await _saveShopLoginCrashReport(
-        reason: 'shop_login_google_failed',
+      await _saveMatrixLoginCrashReport(
+        reason: 'matrix_login_google_failed',
         error: e,
         stackTrace: stack,
       );
@@ -426,10 +426,10 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
       await crashlyticsService.recordError(
         e,
         stack,
-        reason: 'shop_login_facebook_failed',
+        reason: 'matrix_login_facebook_failed',
       );
-      await _saveShopLoginCrashReport(
-        reason: 'shop_login_facebook_failed',
+      await _saveMatrixLoginCrashReport(
+        reason: 'matrix_login_facebook_failed',
         error: e,
         stackTrace: stack,
       );
@@ -464,10 +464,10 @@ class _MatrixLoginScreenState extends State<MatrixLoginScreen> {
       await crashlyticsService.recordError(
         e,
         stack,
-        reason: 'shop_login_custom_token_failed',
+        reason: 'matrix_login_custom_token_failed',
       );
-      await _saveShopLoginCrashReport(
-        reason: 'shop_login_custom_token_failed',
+      await _saveMatrixLoginCrashReport(
+        reason: 'matrix_login_custom_token_failed',
         error: e,
         stackTrace: stack,
       );
