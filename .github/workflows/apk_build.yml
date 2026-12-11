@@ -72,6 +72,7 @@ jobs:
     
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         project: ${{ fromJson(needs.detect-changes.outputs.matrix) }}
 
@@ -175,17 +176,24 @@ jobs:
           EOF
 
       # --- BUILD PROCESS ---
-      - name: Get Dependencies
+      # ditambahkannya --split-per-abi
+      - name: Build APK Release (with retry on 429)
         shell: bash
         run: |
           cd ${{ steps.vars.outputs.dir }}
           flutter pub get
-# ditambahkannya --split-per-abi
-      - name: Build APK Release
-        shell: bash
-        run: |
-          cd ${{ steps.vars.outputs.dir }}
-          flutter build apk --release
+
+          MAX_RETRIES=3
+          COUNT=0
+          until flutter build apk --release; do
+            COUNT=$((COUNT + 1))
+            if [ "$COUNT" -ge "$MAX_RETRIES" ]; then
+              echo "Gagal build setelah $MAX_RETRIES percobaan."
+              exit 1
+            fi
+            echo "Terkena rate limit / error sementara. Mencoba ulang ($COUNT/$MAX_RETRIES) dalam 20 detik..."
+            sleep 20
+          done
       - name: Get Commit Message
         id: get_commit
         run: |
