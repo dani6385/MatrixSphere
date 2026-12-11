@@ -188,6 +188,17 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         error: e,
         stackTrace: stack,
       );
+      
+      if (!mounted) return;
+      if (e.code == 'user-not-found') {
+        _showMessage(
+          'Akun belum terdaftar. Mengarahkan ke halaman registrasi...',
+          isError: false,
+        );
+        await AppNavigation.pushToUserRegistration(context);
+        return;
+      }
+
       _showMessage(e.message ?? 'Gagal login.', isError: true);
     } catch (e, stack) {
       await AppTelemetryService.instance.recordCrash(
@@ -378,7 +389,9 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
       if (!mounted) return;
       if (!isRegisteredInRtdb) {
-        debugPrint('[ShopLogin] belum terdaftar di RTDB, panggil pushToUserRegistration');
+        debugPrint(
+          '[ShopLogin] belum terdaftar di RTDB, panggil pushToUserRegistration',
+        );
         unawaited(crashlyticsService.setUserIdentifier(user.uid));
         unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
         unawaited(
