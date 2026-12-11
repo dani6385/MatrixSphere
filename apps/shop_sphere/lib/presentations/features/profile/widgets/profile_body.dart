@@ -51,11 +51,6 @@ class ProfileBody extends StatelessWidget {
       ['role', 'roleLabel', 'jabatan'],
       fallback: 'Staf / Karyawan',
     );
-    _readString(['coverUrl', 'bannerUrl'], fallback: '');
-    _readString(
-      ['photoUrl', 'avatarUrl', 'avatar'],
-      fallback: user?.photoURL ?? '',
-    );
 
     final flags = <String>[
       if (_readBool(['isShopMember', 'is_shop_member'])) 'isShopMember',
@@ -94,7 +89,8 @@ class ProfileBody extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [if (onEditProfile != null)
+          children: [
+            if (onEditProfile != null)
               Align(
                 alignment: Alignment.centerRight,
                 child: FilledButton.tonalIcon(
@@ -110,147 +106,133 @@ class ProfileBody extends StatelessWidget {
                   label: const Text('Edit Profil'),
                 ),
               ),
-
             const SizedBox(height: 12),
-
-            // Nama, Status, Role, dan Flag Chips
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          fullName,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    fullName,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Text(
+                    statusText,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Role: $roleText',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade400,
+              ),
+            ),
+            if (flags.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: flags
+                    .map(
+                      (flag) => Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
-                          vertical: 8,
+                          vertical: 9,
                         ),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: Colors.white24),
                         ),
                         child: Text(
-                          statusText,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          flag,
+                          style: const TextStyle(fontSize: 13),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Role: $roleText',
+                    )
+                    .toList(),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1B1B1E),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Informasi Pribadi',
                     style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade400,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (flags.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: flags
-                          .map(
-                            (flag) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 9,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.white24),
-                              ),
-                              child: Text(
-                                flag,
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-
-                  // Kartu Informasi Pribadi
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1B1B1E),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Informasi Pribadi',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Divider(height: 1, color: Colors.white12),
-                        const SizedBox(height: 12),
-                        _DetailRow(label: 'UID', value: uid),
-                        _DetailRow(label: 'Email', value: email),
-                        _DetailRow(label: 'No. Telepon', value: phone),
-                        _DetailRow(label: 'Alamat', value: address),
-                        _DetailRow(
-                          label: 'Verifikasi Matrix',
-                          value: matrixVerified,
-                        ),
-                        _DetailRow(
-                          label: 'Status Verifikasi',
-                          value: verificationStatus,
-                        ),
-                        _DetailRow(
-                          label: 'Diverifikasi Oleh',
-                          value: verifiedBy,
-                        ),
-                        _DetailRow(
-                          label: 'Waktu Verifikasi',
-                          value: verifiedAt,
-                          isLast: true,
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: Colors.white12),
+                  const SizedBox(height: 12),
+                  _DetailRow(label: 'UID', value: uid),
+                  _DetailRow(label: 'Email', value: email),
+                  _DetailRow(label: 'No. Telepon', value: phone),
+                  _DetailRow(label: 'Alamat', value: address),
+                  _DetailRow(
+                    label: 'Verifikasi Matrix',
+                    value: matrixVerified,
                   ),
-
-                  if (onLogout != null) ...[
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: OutlinedButton.icon(
-                        onPressed: onLogout,
-                        icon: Icon(Icons.logout, color: Colors.red.shade400),
-                        label: Text(
-                          'Keluar dari Akun',
-                          style: TextStyle(color: Colors.red.shade400),
-                        ),
-                      ),
-                    ),
-                  ],
+                  _DetailRow(
+                    label: 'Status Verifikasi',
+                    value: verificationStatus,
+                  ),
+                  _DetailRow(
+                    label: 'Diverifikasi Oleh',
+                    value: verifiedBy,
+                  ),
+                  _DetailRow(
+                    label: 'Waktu Verifikasi',
+                    value: verifiedAt,
+                    isLast: true,
+                  ),
                 ],
               ),
             ),
+            if (onLogout != null) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: onLogout,
+                  icon: Icon(Icons.logout, color: Colors.red.shade400),
+                  label: Text(
+                    'Keluar dari Akun',
+                    style: TextStyle(color: Colors.red.shade400),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
