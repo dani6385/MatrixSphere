@@ -12,7 +12,7 @@ class ShopLoginScreen extends StatefulWidget {
   final VoidCallback? onOpenLogin;
   final VoidCallback? onLogoutSuccess;
   final void Function(BuildContext context, UserCredential? credential)?
-      onLoginSuccess;
+  onLoginSuccess;
 
   const ShopLoginScreen({
     super.key,
@@ -96,18 +96,18 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
   }
 
   ShopLoginMethod get _loginMethod => ShopLoginMethod(
-        context: context,
-        auth: _auth,
-        formKey: _formKey,
-        identifierController: _identifierController,
-        passwordController: _passwordController,
-        isMounted: () => mounted,
-        onLoadingChanged: (loading) {
-          if (mounted) setState(() => _isLoading = loading);
-        },
-        onShowMessage: _showMessage,
-        onLoginSuccess: _onLoginSuccess,
-      );
+    context: context,
+    auth: _auth,
+    formKey: _formKey,
+    identifierController: _identifierController,
+    passwordController: _passwordController,
+    isMounted: () => mounted,
+    onLoadingChanged: (loading) {
+      if (mounted) setState(() => _isLoading = loading);
+    },
+    onShowMessage: _showMessage,
+    onLoginSuccess: _onLoginSuccess,
+  );
 
   @override
   Widget build(BuildContext context) {

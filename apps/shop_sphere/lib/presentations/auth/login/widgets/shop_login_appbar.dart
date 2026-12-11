@@ -16,19 +16,12 @@ class ShopLoginAppBar extends StatelessWidget {
 
     return Column(
       children: [
-        Icon(
-          Icons.account_balance_rounded,
-          size: 64,
-          color: primaryColor,
-        ),
+        Icon(Icons.account_balance_rounded, size: 64, color: primaryColor),
         const SizedBox(height: 12),
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 6),
         Text(

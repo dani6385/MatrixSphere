@@ -61,21 +61,18 @@ class ShopLoginMethod {
       String emailToUse = input;
 
       if (!input.contains('@')) {
-        final matchedUsers = await rtdbService.getList<Map<String, dynamic>>(
-          'users',
-          orderByChild: 'username',
-          equalTo: input.toLowerCase(),
-          fromMap: (json, key) => <String, dynamic>{...json, 'uid': key},
-        );
+        final String normalizedUsername = input.toLowerCase();
+        final Map<String, dynamic>? usernameEntry =
+            await rtdbService.getMap('usernames/$normalizedUsername');
 
-        if (matchedUsers.isEmpty) {
+        if (usernameEntry == null || usernameEntry.isEmpty) {
           throw FirebaseAuthException(
             code: 'user-not-found',
             message: 'Username tidak ditemukan.',
           );
         }
 
-        final resolvedEmail = matchedUsers.first['email']?.toString().trim();
+        final resolvedEmail = usernameEntry['email']?.toString().trim();
         if (resolvedEmail == null || resolvedEmail.isEmpty) {
           throw FirebaseAuthException(
             code: 'invalid-email',
