@@ -367,14 +367,18 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
 
       final userCredential = await _auth.signInWithCredential(credential);
       final user = userCredential.user;
+      debugPrint('[ShopLogin] signInWithCredential sukses, uid=${user?.uid}');
       if (user == null || !mounted) return;
 
       final existingProfile = await rtdbService.getMap('users/${user.uid}');
+      debugPrint('[ShopLogin] existingProfile=$existingProfile');
+
       final bool isRegisteredInRtdb =
           existingProfile != null && existingProfile.isNotEmpty;
 
       if (!mounted) return;
       if (!isRegisteredInRtdb) {
+        debugPrint('[ShopLogin] belum terdaftar di RTDB, panggil pushToUserRegistration');
         unawaited(crashlyticsService.setUserIdentifier(user.uid));
         unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
         unawaited(
