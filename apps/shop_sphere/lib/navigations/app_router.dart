@@ -4,14 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'app_branches.dart';
-//import 'package:matrix_sphere/navigations/app_navigator.dart';
+import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
-import 'shop_bottom_navbar.dart';
 import 'shop_fullscreen_routes.dart';
 import 'shop_role_guard.dart';
 
@@ -176,14 +175,7 @@ final GoRouter appRouter = GoRouter(
 
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
-        final int currentIndex = navigationShell.currentIndex;
-        return ShopBottomNavbar(
-          navigationShell: navigationShell,
-          currentIndex: currentIndex,
-          onTap: (int p1) {
-            navigationShell.goBranch(p1);
-          },
-        );
+        return AppNavigator(navigationShell: navigationShell);
       },
       branches: appBranches,
     ),
