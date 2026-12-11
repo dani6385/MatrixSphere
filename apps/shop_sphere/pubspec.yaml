@@ -48,6 +48,7 @@ dependencies:
   font_awesome_flutter: any
   google_sign_in: any
   image_picker: any
+  geolocator: any
 
 dev_dependencies:
   flutter_test:

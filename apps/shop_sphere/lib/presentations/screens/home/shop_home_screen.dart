@@ -1,9 +1,9 @@
 // matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_home_screen.dart
 import 'package:flutter/material.dart';
-import 'widgets/shop_appbar.dart';
-import 'widgets/shop_body.dart';
-import 'widgets/shop_main_drawer.dart';
-import 'widgets/shop_end_drawer.dart';
+import 'widgets/shop_home_appbar.dart';
+import 'widgets/shop_home_body.dart';
+import 'widgets/shop_home_main_drawer.dart';
+import 'widgets/shop_home_end_drawer.dart';
 
 class ShopHomeScreen extends StatefulWidget {
   const ShopHomeScreen({super.key});
