@@ -200,10 +200,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       'hasShopAccount': true,
       'isShopMember': true,
       'role': existingUser?['role'] ?? 'Pembeli',
-      'roles': <String, Object?>{
-        ...existingRoles,
-        'isShopMember': true,
-      },
+      'roles': <String, Object?>{...existingRoles, 'isShopMember': true},
       'updatedAt': nowIso,
       if (isNewUser || existingUser == null) 'createdAt': nowIso,
     };
@@ -256,6 +253,25 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     if (!accessResult.isAllowed) {
       final rejectMsg =
           accessResult.rejectMessage ?? 'Akses ke Shop Sphere ditolak.';
+      // Di dalam _handleLogin() setelah accessResult.isAllowed == true:
+      await analyticsService.setUserContext(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        uid: user.uid,
+        role: accessResult.role ?? 'Pembeli',
+      );
+
+      await analyticsService.logEvent(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        eventName: 'login_success',
+        route: '/auth/login',
+        params: <String, Object?>{
+          'uid': user.uid,
+          'role': accessResult.role ?? 'Pembeli',
+          'method': 'email_password',
+        },
+      );
       await AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.shopSphere,
         level: TelemetryLogLevel.warning,
@@ -408,6 +424,17 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
         fatal: false,
         extra: {'mode': _authMode.name, 'email': email},
       );
+      // Di blok catch pada _submitForm() (untuk memantau kegagalan autentikasi):
+await analyticsService.logEvent(
+  appKey: _appKey,
+  appLabel: _appTitle,
+  eventName: 'auth_${_authMode.name}_failed',
+  route: '/auth/login',
+  params: <String, Object?>{
+    'mode': _authMode.name,
+    'error_code': e is FirebaseAuthException ? e.code : 'unknown',
+  },
+);
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
     } finally {
       if (mounted) {
@@ -548,7 +575,9 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                         if (email.isEmpty) {
                           return 'Email wajib diisi';
                         }
-                        final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+                        final emailRegex = RegExp(
+                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                        );
                         if (!emailRegex.hasMatch(email)) {
                           return 'Masukkan format email yang valid';
                         }
