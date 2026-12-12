@@ -60,8 +60,11 @@ class AppNavigation {
   // 3. HALAMAN UTAMA & CABANG SHELL (MATRIX SPHERE)
   // ===========================================================================
 
-  static void goToHome(BuildContext context) {
-    context.go(AppRoutes.home);
+  static Future<T?> goToHome<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.home, extra: targetUid);
   }
 
   static void goToSystems(BuildContext context) {

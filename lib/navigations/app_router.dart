@@ -23,6 +23,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
   bool? _isAllowed;
   bool _isChecking = false;
   String? _rejectMessage;
+  String? _welcomeMessage;
 
   _MatrixAccessNotifier({MatrixRoleGuard? guard})
     : _guard = guard ?? MatrixRoleGuard();
@@ -30,6 +31,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
+  String? get welcomeMessage => _welcomeMessage;
 
   void reset() {
     final hadState =
@@ -52,12 +54,26 @@ class _MatrixAccessNotifier extends ChangeNotifier {
 
     try {
       final allowed = await _guard.verifyMatrixAccess(
+        messageOnReject: 'Anda bukan anggota Matrix Sphere.',
         onRejected: (msg) {
-          _rejectMessage = msg;
+          _rejectMessage = msg.trim().isNotEmpty
+              ? msg
+              : 'Anda bukan anggota Matrix Sphere.';
+          _welcomeMessage = null;
           logger.w('Akses Matrix Sphere ditolak untuk $uid: $msg');
         },
       );
       _isAllowed = allowed;
+      if (allowed) {
+        final name = FirebaseAuth.instance.currentUser?.displayName?.trim();
+        _welcomeMessage = (name != null && name.isNotEmpty)
+            ? 'Selamat datang, $name!'
+            : 'Selamat datang di Matrix Sphere!';
+        _rejectMessage = null;
+      } else {
+        _welcomeMessage = null;
+        _rejectMessage ??= 'Anda bukan anggota Matrix Sphere.';
+      }
     } catch (e, stack) {
       logger.e(
         'Gagal memverifikasi role Matrix: $e',
@@ -65,6 +81,8 @@ class _MatrixAccessNotifier extends ChangeNotifier {
         stackTrace: stack,
       );
       _isAllowed = false;
+      _welcomeMessage = null;
+      _rejectMessage = 'Anda bukan anggota Matrix Sphere.';
       await FirebaseAuth.instance.signOut();
     } finally {
       _isChecking = false;

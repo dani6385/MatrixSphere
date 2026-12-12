@@ -1,34 +1,48 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_body.dart
+// lib/peresentation/screens/home/Matrix_body.dart
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_router.dart';
 import 'package:shared_services/shared_services.dart';
 
-class ShopBody extends StatefulWidget {
-  const ShopBody({super.key});
+class MatrixBody extends StatefulWidget {
+  const MatrixBody({super.key});
 
   @override
-  State<ShopBody> createState() => _ShopBodyState();
+  State<MatrixBody> createState() => _MatrixBodyState();
 }
 
-class _ShopBodyState extends State<ShopBody> {
+class _MatrixBodyState extends State<MatrixBody> {
   String? _lastReportedErrorKey;
 
-  void _reportShopErrorOnce(Object error, StackTrace? stackTrace) {
+  void _reportMatrixErrorOnce(Object error, StackTrace? stackTrace) {
     final String errorKey =
         '${error.toString()}|${stackTrace?.toString() ?? ''}';
     if (_lastReportedErrorKey == errorKey) return;
     _lastReportedErrorKey = errorKey;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final rejectMsg = consumeMatrixRejectMessage();
+      if (rejectMsg != null && rejectMsg.isNotEmpty) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(rejectMsg),
+              backgroundColor: Colors.red.shade700,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
       unawaited(
         AppTelemetryService.instance.recordCrash(
-          app: MatrixAppSource.shopSphere,
+          app: MatrixAppSource.matrixSphere,
           error: error,
           stackTrace: stackTrace,
-          reason: 'ShopBody.watchShops_error',
+          reason: 'MatrixBody.watchMatrixs_error',
           fatal: false,
-          extra: {'path': 'shops'},
+          extra: {'path': 'matrixs'},
         ),
       );
     });
@@ -38,7 +52,7 @@ class _ShopBodyState extends State<ShopBody> {
   Widget build(BuildContext context) {
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: rtdbService.watchList<Map<String, dynamic>>(
-        'shops',
+        'matrixs',
         fromMap: (json, key) => <String, dynamic>{...json, 'id': key},
       ),
       builder: (context, snapshot) {
@@ -50,16 +64,16 @@ class _ShopBodyState extends State<ShopBody> {
         if (snapshot.hasError) {
           final Object errorObj = snapshot.error!;
           final StackTrace? stackObj = snapshot.stackTrace;
-          _reportShopErrorOnce(errorObj, snapshot.stackTrace);
+          _reportMatrixErrorOnce(errorObj, snapshot.stackTrace);
 
           unawaited(
             AppTelemetryService.instance.recordCrash(
-              app: MatrixAppSource.shopSphere,
+              app: MatrixAppSource.matrixSphere,
               error: errorObj,
               stackTrace: stackObj,
-              reason: 'ShopBody.watchShops_permission_denied',
+              reason: 'MatrixBody.watchMatrixs_permission_denied',
               fatal: false,
-              extra: {'path': 'shops'},
+              extra: {'path': 'matrixs'},
             ),
           );
           return Center(
@@ -76,27 +90,27 @@ class _ShopBodyState extends State<ShopBody> {
         if (snapshot.hasData) {
           _lastReportedErrorKey = null;
         }
-        final shops = (snapshot.data ?? const <Map<String, dynamic>>[])
-            .where((shop) => shop['isActive'] != false)
+        final matrixs = (snapshot.data ?? const <Map<String, dynamic>>[])
+            .where((matrix) => matrix['isActive'] != false)
             .toList();
 
-        if (shops.isEmpty) {
+        if (matrixs.isEmpty) {
           return const Center(child: Text('Belum ada toko aktif tersedia.'));
         }
 
         return ListView.separated(
           padding: const EdgeInsets.all(16),
-          itemCount: shops.length,
+          itemCount: matrixs.length,
           separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
-            final shop = shops[index];
-            final shopName =
-                shop['shopName']?.toString().trim().isNotEmpty == true
-                ? shop['shopName'].toString().trim()
+            final matrix = matrixs[index];
+            final matrixName =
+                matrix['matrixName']?.toString().trim().isNotEmpty == true
+                ? matrix['matrixName'].toString().trim()
                 : 'Toko Tanpa Nama';
-            final address = shop['address']?.toString().trim() ?? '-';
-            final bannerUrl = shop['bannerUrl']?.toString().trim() ?? '';
-            final photoUrl = shop['photoUrl']?.toString().trim() ?? '';
+            final address = matrix['address']?.toString().trim() ?? '-';
+            final bannerUrl = matrix['bannerUrl']?.toString().trim() ?? '';
+            final photoUrl = matrix['photoUrl']?.toString().trim() ?? '';
 
             return Card(
               clipBehavior: Clip.antiAlias,
@@ -124,13 +138,13 @@ class _ShopBodyState extends State<ShopBody> {
                           : null,
                     ),
                     title: Text(
-                      shopName,
+                      matrixName,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     subtitle: Text(address),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
-                      // Arahkan ke halaman detail toko memakai shop['id'] / shop['shopId']
+                      // Arahkan ke halaman detail toko memakai matrix['id'] / matrix['matrixId']
                     },
                   ),
                 ],

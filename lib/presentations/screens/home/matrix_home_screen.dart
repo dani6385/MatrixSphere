@@ -19,7 +19,7 @@ class _MatrixHomeScreenState extends State<MatrixHomeScreen> {
       appBar: ShopAppBar(),
       drawer: ShopMainDrawer(),
       endDrawer: ShopEndDrawer(),
-      body: ShopBody(),
+      body: MatrixBody(),
     );
   }
 }

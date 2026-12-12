@@ -150,13 +150,13 @@ final GoRouter appRouter = GoRouter(
     );
   },
   routes: [
-    ...authRoutes(rootNavigatorKey: rootNavigatorKey),
+    /*...authRoutes(rootNavigatorKey: rootNavigatorKey),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);
       },
       branches: appBranches,
     ),
-    ...fullScreen(rootNavigatorKey: rootNavigatorKey),
+    ...fullScreen(rootNavigatorKey: rootNavigatorKey),*/
   ],
 );
