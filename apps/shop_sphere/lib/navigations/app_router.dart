@@ -3,21 +3,18 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'app_branches.dart';
 import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'app_branches.dart';
+import 'auth_routes.dart';
 import 'shop_fullscreen_routes.dart';
 import 'shop_role_guard.dart';
 
-/// Logger global untuk memantau alur navigasi dan redirect di terminal..
 final Logger logger = Logger();
-
-/// Kunci global untuk navigator utama (root).
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 class _ShopAccessNotifier extends ChangeNotifier {
@@ -29,15 +26,14 @@ class _ShopAccessNotifier extends ChangeNotifier {
   String? _rejectMessage;
 
   _ShopAccessNotifier({ShopRoleGuard? guard})
-    : _guard = guard ?? ShopRoleGuard();
+      : _guard = guard ?? ShopRoleGuard();
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
 
   void reset() {
-    final hadState =
-        _checkedUid != null ||
+    final hadState = _checkedUid != null ||
         _isAllowed != null ||
         _isChecking ||
         _rejectMessage != null;
@@ -69,7 +65,6 @@ class _ShopAccessNotifier extends ChangeNotifier {
         stackTrace: stack,
       );
       _isAllowed = false;
-      await FirebaseAuth.instance.signOut();
     } finally {
       _isChecking = false;
       notifyListeners();
@@ -79,39 +74,33 @@ class _ShopAccessNotifier extends ChangeNotifier {
 
 final _ShopAccessNotifier _shopAccessNotifier = _ShopAccessNotifier();
 
-/// Notifier publik opsional jika halaman Login ingin membaca alasan penolakan.
 String? consumeShopRejectMessage() {
   final msg = _shopAccessNotifier._rejectMessage;
   _shopAccessNotifier._rejectMessage = null;
   return msg;
 }
 
-/// Konfigurasi utama GoRouter untuk aplikasi Shop Sphere.
-/// Konfigurasi utama GoRouter untuk aplikasi Shop Sphere.
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
-  refreshListenable: RefreshStream(FirebaseAuth.instance.authStateChanges()),
-
+  refreshListenable: Listenable.merge([
+    RefreshStream(FirebaseAuth.instance.authStateChanges()),
+    _shopAccessNotifier,
+  ]),
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
-    final bool loggedIn = currentUser != null;
     final String location = state.matchedLocation;
-    final bool isAuthRoute =
-        location == AppRoutes.login || location == AppRoutes.userRegistration;
-    final user = FirebaseAuth.instance.currentUser;
-    final isGoingToLogin =
-        state.matchedLocation == AppRoutes.login ||
-        state.matchedLocation == AppRoutes.loginOption;
+    final bool isAuthRoute = location == AppRoutes.login ||
+        location == AppRoutes.loginOption ||
+        location == AppRoutes.userRegistration;
 
     logger.i(
-      '--- REDIRECT CHECK --- LoggedIn: $loggedIn | Location: $location',
+      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
     );
 
-    if (!loggedIn) {
+    if (currentUser == null) {
       _shopAccessNotifier.reset();
-      // Non-user tetap diizinkan membuka home / rute publik, kecuali rute auth tetap aman
       return null;
     }
 
@@ -126,19 +115,19 @@ final GoRouter appRouter = GoRouter(
       return null;
     }
 
-    // Jika sudah login dan sedang di halaman login/register, lempar ke home
+    if (!allowed) {
+      if (location != AppRoutes.userRegistration) {
+        return AppRoutes.userRegistration;
+      }
+      return null;
+    }
+
     if (isAuthRoute) {
       return AppRoutes.home;
     }
-    if (user == null && !isGoingToLogin) {
-      return AppRoutes.login;
-    }
-    if (user != null && isGoingToLogin) {
-      return AppRoutes.home;
-    }
+
     return null;
   },
-
   errorBuilder: (BuildContext context, GoRouterState state) {
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
@@ -169,17 +158,14 @@ final GoRouter appRouter = GoRouter(
       ),
     );
   },
-
   routes: [
     ...authRoutes(rootNavigatorKey: rootNavigatorKey),
-
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);
       },
       branches: appBranches,
     ),
-
     ...fullScreen(rootNavigatorKey: rootNavigatorKey),
     ...shopFullScreen(rootNavigatorKey: rootNavigatorKey),
   ],

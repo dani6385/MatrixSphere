@@ -1,4 +1,4 @@
-// lib/navigations/seller_role_guard.dart
+// lib/navigations/matrix_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
 //import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
@@ -11,7 +11,7 @@ class MatrixRoleGuard {
     : _rtdbService = rtdbService ?? RtdbService(),
       _auth = auth ?? FirebaseAuth.instance;
 
-  /// Mengembalikan `true` jika diizinkan masuk ke Seller Sphere,
+  /// Mengembalikan `true` jika diizinkan masuk ke Matrix Sphere,
   /// atau `false` jika ditolak (otomatis signOut).
   Future<bool> verifyMatrixAccess({
     String? messageOnReject,

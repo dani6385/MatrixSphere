@@ -1,3 +1,4 @@
+// matrixsphere/apps/shop_sphere/lib/navigations/shop_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -15,10 +16,11 @@ class ShopAccessResult {
   });
 
   const ShopAccessResult.guest()
-      : isAuthenticated = false,
-        hasShopAccount = false,
-        role = null,
-        rejectMessage = 'Silakan login menggunakan akun Firebase terlebih dahulu.';
+    : isAuthenticated = false,
+      hasShopAccount = false,
+      role = null,
+      rejectMessage =
+          'Silakan login menggunakan akun Firebase terlebih dahulu.';
 }
 
 class ShopRoleGuard {
@@ -26,8 +28,8 @@ class ShopRoleGuard {
   final FirebaseAuth _auth;
 
   ShopRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
-      : _rtdbService = rtdbService ?? RtdbService(),
-        _auth = auth ?? FirebaseAuth.instance;
+    : _rtdbService = rtdbService ?? RtdbService(),
+      _auth = auth ?? FirebaseAuth.instance;
 
   /// Mengembalikan `true` jika pengguna sudah login Firebase
   /// dan memiliki akun/profil `shop_sphere`.
@@ -54,7 +56,8 @@ class ShopRoleGuard {
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
-      final msg = messageOnReject ??
+      final msg =
+          messageOnReject ??
           'Silakan login menggunakan autentikasi Firebase untuk masuk ke Shop Sphere.';
       onRejected?.call(msg);
       return ShopAccessResult(
@@ -86,7 +89,8 @@ class ShopRoleGuard {
         : <String, dynamic>{};
 
     // Cek keanggotaan akun Shop Sphere saja (bukan kepemilikan toko / shopUid)
-    final hasShopAccount = rolesMap['isShopMember'] == true ||
+    final hasShopAccount =
+        rolesMap['isShopMember'] == true ||
         rolesMap['isSeller'] == true ||
         userProfile?['hasShopAccount'] == true ||
         shopAccountNode != null;
@@ -96,7 +100,8 @@ class ShopRoleGuard {
         : 'Pembeli';
 
     if (!hasShopAccount) {
-      final msg = messageOnReject ??
+      final msg =
+          messageOnReject ??
           'Setiap anggota wajib memiliki akun Shop Sphere. Silakan daftar akun Shop Sphere terlebih dahulu.';
       if (signOutOnReject) {
         await _auth.signOut();

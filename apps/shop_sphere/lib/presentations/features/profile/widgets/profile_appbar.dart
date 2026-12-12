@@ -37,7 +37,7 @@ class ProfileAppbar extends StatelessWidget {
         if (onEditTap != null)
           IconButton(
             tooltip: 'Edit Profil',
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(Icons.edit_outlined, color: Colors.white),
             onPressed: onEditTap,
           ),
       ],

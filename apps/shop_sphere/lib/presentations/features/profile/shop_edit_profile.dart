@@ -125,60 +125,53 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
         await widget.user.updatePhotoURL(formData.photoUrl);
       }
 
-      final payload = <String, Object?>{
-        'displayName': formData.displayName,
-        'username': formData.username,
-        'phoneNumber': formData.phoneNumber,
-        'photoUrl': formData.photoUrl,
-        'bannerUrl': formData.bannerUrl,
-        'address': formData.address,
-        'bio': formData.bio,
-        'email': widget.user.email ?? '',
-        'updatedAt': ServerValue.timestamp,
-      };
-
-      // Menggunakan RtdbService untuk memperbarui node user di RTDB
-      if (widget.rtdbRootPath == 'users') {
-        await rtdbService.upsertUserProfile(widget.user.uid, payload);
-      } else {
-        await rtdbService.updateData(
-          '${widget.rtdbRootPath}/${widget.user.uid}',
-          payload,
-        );
-      }
-      // Menggunakan RtdbService untuk memperbarui node user di RTDB
-      if (widget.rtdbRootPath == 'users') {
-        await rtdbService.upsertUserProfile(widget.user.uid, payload);
-      } else {
-        await rtdbService.updateData(
-          '${widget.rtdbRootPath}/${widget.user.uid}',
-          payload,
-        );
-      }
-
-      // Sinkronkan indeks username -> email agar bisa login dengan username sebelum auth
-      final String newUsername = formData.username.trim().toLowerCase();
-      final String oldUsername = (widget.initialData['username'] ?? '')
-          .toString()
-          .trim()
-          .toLowerCase();
+      final String normalizedUsername = formData.username.trim().toLowerCase();
       final String userEmail =
           (widget.user.email ?? widget.initialData['email'] ?? '')
               .toString()
               .trim();
 
-      if (newUsername.isNotEmpty && userEmail.isNotEmpty) {
-        await rtdbService.updateData('usernames/$newUsername', {
+      // Hanya field informasi pribadi yang diizinkan diedit langsung oleh user
+      final personalPayload = <String, Object?>{
+        'displayName': formData.displayName,
+        'username': normalizedUsername,
+        'phoneNumber': formData.phoneNumber,
+        'photoUrl': formData.photoUrl,
+        'bannerUrl': formData.bannerUrl,
+        'address': formData.address,
+        'bio': formData.bio,
+        'email': userEmail,
+        'updatedAt': ServerValue.timestamp,
+      };
+
+      if (widget.rtdbRootPath == 'users') {
+        await rtdbService.upsertUserProfile(widget.user.uid, personalPayload);
+      } else {
+        await rtdbService.updateData(
+          '${widget.rtdbRootPath}/${widget.user.uid}',
+          personalPayload,
+        );
+      }
+
+      // Sinkronkan indeks username -> email
+      final String oldUsername = (widget.initialData['username'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+
+      if (normalizedUsername.isNotEmpty && userEmail.isNotEmpty) {
+        await rtdbService.updateData('usernames/$normalizedUsername', {
           'email': userEmail,
           'uid': widget.user.uid,
         });
       }
 
-      if (oldUsername.isNotEmpty && oldUsername != newUsername) {
+      if (oldUsername.isNotEmpty && oldUsername != normalizedUsername) {
         await rtdbService.removeData('usernames/$oldUsername');
       }
+
       if (!mounted) return;
-      _showSnack('Profil berhasil diperbarui.');
+      _showSnack('Informasi pribadi berhasil diperbarui.');
       Navigator.of(context).pop();
     } catch (e, stack) {
       await rtdbService.logAppError(
