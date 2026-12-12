@@ -84,7 +84,7 @@ class ShopUserProfile extends StatelessWidget {
     Map<String, dynamic> data,
   ) {
     unawaited(crashlyticsService.log('ShopUserProfile: buka ShopEditProfile'));
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => ShopEditProfile(
           user: user,

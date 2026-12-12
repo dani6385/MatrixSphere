@@ -29,7 +29,7 @@
       ".indexOn": ["username", "email"],
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true",
+        ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
         "hasShopAccount": {
           ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
         },
@@ -37,9 +37,6 @@
           ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
         },
         "roles": {
-          "isShopMember": {
-            ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
-          },
           "isMatrixMember": {
             ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
           },
