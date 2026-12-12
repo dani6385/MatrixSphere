@@ -155,24 +155,19 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
     final uid = user.uid;
     final nowIso = DateTime.now().toIso8601String();
 
-    final existingUser = await rtdbService.getMap('${widget.usersPath}/$uid');
-    final Map<String, Object?> existingRoles = existingUser?['roles'] is Map
-        ? Map<String, Object?>.from(existingUser!['roles'] as Map)
-        : <String, Object?>{};
-
     final userPayload = <String, Object?>{
       'uid': uid,
       'email': user.email ?? '',
       'displayName': displayName.trim(),
       if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
         'phoneNumber': phoneNumber.trim(),
-      'isActive': existingUser?['isActive'] ?? true,
+      'isActive': true,
       'hasShopAccount': true,
       'isShopMember': true,
-      'role': existingUser?['role'] ?? 'Pembeli',
-      'roles': <String, Object?>{...existingRoles, 'isShopMember': true},
+      'role': 'Pembeli',
+      'roles': <String, Object?>{'isShopMember': true},
       'updatedAt': nowIso,
-      'createdAt': existingUser?['createdAt'] ?? nowIso,
+      'createdAt': nowIso,
     };
 
     await rtdbService.updateData('${widget.usersPath}/$uid', userPayload);

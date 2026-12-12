@@ -62,6 +62,12 @@
         ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
       }
     },
+    "shop_sphere": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+        ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
+      }
+    },
     "telemetry": {
       "logs": {
         "$appKey": {

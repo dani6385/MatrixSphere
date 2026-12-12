@@ -1,6 +1,6 @@
 // export auth
 export 'package:shop_sphere/presentations/auth/login/shop_user_login_screen.dart';
-export 'package:shop_sphere/presentations/auth/registers/shop_user_register_screen.dart';
+export 'package:shop_sphere/presentations/auth/registrations/shop_user_register_screen.dart';
 //export bottom navbar
 export 'package:shop_sphere/presentations/screens/home/shop_home_screen.dart';
 export 'package:shop_sphere/presentations/screens/home/widgets/shop_home_end_drawer.dart';
