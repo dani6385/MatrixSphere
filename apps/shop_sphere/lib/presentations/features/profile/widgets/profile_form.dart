@@ -4,8 +4,6 @@ class ProfileFormData {
   final String displayName;
   final String username;
   final String phoneNumber;
-  final String photoUrl;
-  final String bannerUrl;
   final String address;
   final String bio;
 
@@ -13,8 +11,6 @@ class ProfileFormData {
     required this.displayName,
     required this.username,
     required this.phoneNumber,
-    required this.photoUrl,
-    required this.bannerUrl,
     required this.address,
     required this.bio,
   });
@@ -64,12 +60,6 @@ class _ProfileFormState extends State<ProfileForm> {
     _phoneController = TextEditingController(
       text: widget.initialValues.phoneNumber,
     );
-    _photoUrlController = TextEditingController(
-      text: widget.initialValues.photoUrl,
-    );
-    _bannerUrlController = TextEditingController(
-      text: widget.initialValues.bannerUrl,
-    );
     _addressController = TextEditingController(
       text: widget.initialValues.address,
     );
@@ -113,8 +103,6 @@ class _ProfileFormState extends State<ProfileForm> {
         displayName: _nameController.text.trim(),
         username: _usernameController.text.trim().toLowerCase(),
         phoneNumber: _phoneController.text.trim(),
-        photoUrl: _photoUrlController.text.trim(),
-        bannerUrl: _bannerUrlController.text.trim(),
         address: _addressController.text.trim(),
         bio: _bioController.text.trim(),
       ),

@@ -121,9 +121,6 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
       await widget.user.updateDisplayName(
         formData.displayName.isNotEmpty ? formData.displayName : null,
       );
-      if (formData.photoUrl.isNotEmpty) {
-        await widget.user.updatePhotoURL(formData.photoUrl);
-      }
 
       final String normalizedUsername = formData.username.trim().toLowerCase();
       final String userEmail =
@@ -136,8 +133,6 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
         'displayName': formData.displayName,
         'username': normalizedUsername,
         'phoneNumber': formData.phoneNumber,
-        'photoUrl': formData.photoUrl,
-        'bannerUrl': formData.bannerUrl,
         'address': formData.address,
         'bio': formData.bio,
         'email': userEmail,
@@ -197,12 +192,6 @@ class _ShopEditProfileState extends State<ShopEditProfile> {
         'phone',
         'wa',
       ], fallback: widget.user.phoneNumber ?? ''),
-      photoUrl: _pickString([
-        'photoUrl',
-        'photoURL',
-        'avatarUrl',
-      ], fallback: widget.user.photoURL ?? ''),
-      bannerUrl: _pickString(['bannerUrl', 'banerurl', 'banner_url']),
       address: _pickString(['address', 'alamat']),
       bio: _pickString(['bio', 'note']),
     );
