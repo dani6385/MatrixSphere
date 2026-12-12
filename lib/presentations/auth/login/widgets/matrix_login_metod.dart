@@ -19,7 +19,8 @@ class MatrixLoginMethod {
   final void Function(bool loading) onLoadingChanged;
   final void Function(String message, {bool isError}) onShowMessage;
   final void Function(UserCredential? credential) onLoginSuccess;
-  final Future<void> Function(BuildContext ctx, String uid)? onNavigateToRegistration;
+  final Future<void> Function(BuildContext ctx, String uid)?
+  onNavigateToRegistration;
 
   const MatrixLoginMethod({
     required this.context,
@@ -53,11 +54,53 @@ class MatrixLoginMethod {
     } catch (_) {}
   }
 
+  Future<bool> _ensureMatrixMember(User user) async {
+    try {
+      final profile = await rtdbService.getMap('users/${user.uid}');
+      final roles = profile?['roles'] is Map
+          ? Map<String, dynamic>.from(profile!['roles'] as Map)
+          : const <String, dynamic>{};
+
+      final bool isBlocked =
+          profile?['isMatrixBlocked'] == true ||
+          roles['isMatrixBlocked'] == true;
+      final bool isAdmin = roles['isAdmin'] == true;
+      final bool isMember =
+          roles['isMatrixMember'] == true || profile?['isMatrixMember'] == true;
+
+      if (isBlocked || (!isMember && !isAdmin)) {
+        await auth.signOut();
+        if (isMounted()) {
+          onShowMessage('Anda bukan anggota Matrix.', isError: true);
+        }
+        return false;
+      }
+      return true;
+    } on FirebaseException catch (e) {
+      await auth.signOut();
+      if (!isMounted()) return false;
+      if (e.code == 'permission-denied') {
+        onShowMessage(
+          'Anda bukan anggota Matrix atau akses data ditolak.',
+          isError: true,
+        );
+      } else {
+        onShowMessage(
+          e.message ?? 'Gagal memverifikasi keanggotaan Matrix.',
+          isError: true,
+        );
+      }
+      return false;
+    }
+  }
+
   Future<void> loginWithEmailOrUsername() async {
     if (!formKey.currentState!.validate()) return;
 
     onLoadingChanged(true);
-    await crashlyticsService.log('MatrixLoginScreen: mulai login email/username');
+    await crashlyticsService.log(
+      'MatrixLoginScreen: mulai login email/username',
+    );
     try {
       final String input = identifierController.text.trim();
       String emailToUse = input;
@@ -91,23 +134,23 @@ class MatrixLoginMethod {
       );
 
       final user = credential.user;
-      if (user != null) {
-        final String effectiveEmail = (user.email ?? emailToUse).trim();
-        await rtdbService.upsertUserProfile(user.uid, {
-          'email': user.email ?? emailToUse,
-          'lastLoginAt': ServerValue.timestamp,
+      final allowed = await _ensureMatrixMember(user!);
+      if (!allowed) return;
+      final String effectiveEmail = (user.email ?? emailToUse).trim();
+      await rtdbService.upsertUserProfile(user.uid, {
+        'email': user.email ?? emailToUse,
+        'lastLoginAt': ServerValue.timestamp,
+      });
+      final profile = await rtdbService.getMap('users/${user.uid}');
+      final String savedUsername = (profile?['username'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      if (savedUsername.isNotEmpty && effectiveEmail.isNotEmpty) {
+        await rtdbService.upsertUserProfile('usernames/$savedUsername', {
+          'email': effectiveEmail,
+          'uid': user.uid,
         });
-        final profile = await rtdbService.getMap('users/${user.uid}');
-        final String savedUsername = (profile?['username'] ?? '')
-            .toString()
-            .trim()
-            .toLowerCase();
-        if (savedUsername.isNotEmpty && effectiveEmail.isNotEmpty) {
-          await rtdbService.upsertUserProfile('usernames/$savedUsername', {
-            'email': effectiveEmail,
-            'uid': user.uid,
-          });
-        }
       }
 
       onLoginSuccess(credential);
@@ -136,7 +179,8 @@ class MatrixLoginMethod {
         onShowMessage(
           'Akun belum terdaftar. Mengarahkan ke halaman registrasi...',
           isError: false,
-        );if (onNavigateToRegistration != null) {
+        );
+        if (onNavigateToRegistration != null) {
           await onNavigateToRegistration!(context, '');
         }
         return;
