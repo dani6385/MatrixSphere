@@ -7,7 +7,7 @@ class MatrixLoginAppBar extends StatelessWidget {
   const MatrixLoginAppBar({
     super.key,
     this.title = 'Masuk',
-    this.subtitle = 'Belanja lebih mudah dengan akun Anda',
+    this.subtitle = 'Silahkan Masuk di Lingkungan Matrix Sphere',
   });
 
   @override
