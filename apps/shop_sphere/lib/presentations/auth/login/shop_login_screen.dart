@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shop_sphere/navigations/app_router.dart';
+import 'package:shop_sphere/presentations/auth/registrations/shop_registration_screen.dart';
 
 
 import 'widgets/shop_login_body.dart';
@@ -86,14 +87,14 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
   }
 
   void _onLoginSuccess(UserCredential? credential) {
-    final user = credential?.user;
+    final user = credential?.user ?? _auth.currentUser;
     if (user == null || !mounted) return;
 
     unawaited(
       AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.shopSphere,
         level: TelemetryLogLevel.info,
-        message: 'Login Firebase berhasil pada ShopLoginScreen (menunggu guard)',
+        message: 'Login/registrasi berhasil pada ShopLoginScreen',
         extra: {
           'uid': user.uid,
           'provider': user.providerData.isNotEmpty
@@ -105,13 +106,47 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     unawaited(crashlyticsService.setUserIdentifier(user.uid));
     unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
     unawaited(
-      crashlyticsService.log(
-        'ShopLoginScreen: auth sukses (${user.uid}), evaluasi ShopRoleGuard...',
-      ),
+      crashlyticsService.log('ShopLoginScreen: sukses masuk (${user.uid})'),
     );
 
-    // Biarkan appRouter + ShopRoleGuard yang mengarahkan ke Home atau Lengkapi Profil.
-    widget.onLoginSuccess?.call(context, credential);
+    _showMessage(
+      'Selamat datang, ${user.displayName ?? user.email ?? user.phoneNumber ?? "User"}!',
+    );
+
+    if (widget.onLoginSuccess != null) {
+      widget.onLoginSuccess!.call(context, credential);
+    } else {
+      AppNavigation.goToHome(context);
+    }
+  }
+
+  Future<void> _openRegistration({
+    required BuildContext ctx,
+    String? targetUid,
+    String? initialEmail,
+    String? initialDisplayName,
+    String? initialPhotoUrl,
+  }) async {
+    if (!mounted || !ctx.mounted) return;
+
+    await Navigator.of(ctx).push(
+      MaterialPageRoute(
+        builder: (_) => ShopUserRegistration(
+          targetUid: targetUid,
+          initialEmail: initialEmail,
+          initialDisplayName: initialDisplayName,
+          initialPhotoUrl: initialPhotoUrl,
+          onRegistrationSuccess: () {
+            if (!mounted) return;
+            // Tutup halaman registrasi jika masih di atas stack lalu jalankan _onLoginSuccess
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
+            _onLoginSuccess(null);
+          },
+        ),
+      ),
+    );
   }
 
   ShopLoginMethod get _loginMethod => ShopLoginMethod(
@@ -127,9 +162,8 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
         onShowMessage: _showMessage,
         onLoginSuccess: _onLoginSuccess,
         onNavigateToRegistration: (ctx, uid) async {
-          if (!mounted || !ctx.mounted) return;
-          await AppNavigation.pushToUserRegistration(
-            ctx,
+          await _openRegistration(
+            ctx: ctx,
             targetUid: uid.isNotEmpty ? uid : null,
           );
         },

@@ -15,6 +15,11 @@ class ShopAccessResult {
     this.rejectMessage,
   });
 
+  /// Di Shop Sphere versi longgar, user yang sudah login Firebase
+  /// dan tidak dinonaktifkan diizinkan masuk meskipun profil/akun
+  /// `shop_sphere` belum lengkap.
+  bool get isAllowed => isAuthenticated;
+
   const ShopAccessResult.guest()
     : isAuthenticated = false,
       hasShopAccount = false,
@@ -31,8 +36,7 @@ class ShopRoleGuard {
     : _rtdbService = rtdbService ?? RtdbService(),
       _auth = auth ?? FirebaseAuth.instance;
 
-  /// Mengembalikan `true` jika pengguna sudah login Firebase
-  /// dan memiliki akun/profil `shop_sphere`.
+  /// Mengembalikan `true` jika pengguna sudah login Firebase dan akunnya tidak dinonaktifkan.
   Future<bool> verifyShopAccess({
     String? messageOnReject,
     void Function(String message)? onRejected,
@@ -43,12 +47,13 @@ class ShopRoleGuard {
       onRejected: onRejected,
       signOutOnReject: signOutOnReject,
     );
-    return result.isAuthenticated && result.hasShopAccount;
+    return result.isAllowed;
   }
 
-  /// Mengevaluasi akses masuk `shop_sphere`:
-  /// - Semua user yang login Firebase boleh masuk.
-  /// - Anggota wajib memiliki akun `shop_sphere` (tanpa mengecek `shopUid`).
+  /// Mengevaluasi akses masuk `shop_sphere` secara longgar:
+  /// - Semua user yang login Firebase boleh masuk (selama `isActive != false`).
+  /// - `hasShopAccount` hanya menjadi penanda kelengkapan akun/profil toko,
+  ///   bukan penghalang masuk.
   Future<ShopAccessResult> evaluateShopAccess({
     String? messageOnReject,
     void Function(String message)? onRejected,
@@ -68,8 +73,21 @@ class ShopRoleGuard {
     }
 
     final uid = user.uid;
-    final userProfile = await _rtdbService.getMap('users/$uid');
-    final shopAccountNode = await _rtdbService.getMap('shop_sphere/$uid');
+
+    Map<String, dynamic>? userProfile;
+    Map<String, dynamic>? shopAccountNode;
+
+    try {
+      userProfile = await _rtdbService.getMap('users/$uid');
+    } catch (_) {
+      userProfile = null;
+    }
+
+    try {
+      shopAccountNode = await _rtdbService.getMap('shop_sphere/$uid');
+    } catch (_) {
+      shopAccountNode = null;
+    }
 
     if (userProfile != null && userProfile['isActive'] == false) {
       final msg = messageOnReject ?? 'Akun pengguna sedang dinonaktifkan.';
@@ -88,36 +106,20 @@ class ShopRoleGuard {
         ? Map<String, dynamic>.from(userProfile!['roles'] as Map)
         : <String, dynamic>{};
 
-    // Cek keanggotaan akun Shop Sphere saja (bukan kepemilikan toko / shopUid)
     final hasShopAccount =
         rolesMap['isShopMember'] == true ||
         rolesMap['isSeller'] == true ||
         userProfile?['hasShopAccount'] == true ||
+        userProfile?['isShopMember'] == true ||
         shopAccountNode != null;
 
     final roleText = (userProfile?['role']?.toString().trim() ?? '').isNotEmpty
         ? userProfile!['role'].toString().trim()
         : 'Pembeli';
 
-    if (!hasShopAccount) {
-      final msg =
-          messageOnReject ??
-          'Setiap anggota wajib memiliki akun Shop Sphere. Silakan daftar akun Shop Sphere terlebih dahulu.';
-      if (signOutOnReject) {
-        await _auth.signOut();
-      }
-      onRejected?.call(msg);
-      return ShopAccessResult(
-        isAuthenticated: true,
-        hasShopAccount: false,
-        role: roleText,
-        rejectMessage: msg,
-      );
-    }
-
     return ShopAccessResult(
       isAuthenticated: true,
-      hasShopAccount: true,
+      hasShopAccount: hasShopAccount,
       role: roleText,
     );
   }
