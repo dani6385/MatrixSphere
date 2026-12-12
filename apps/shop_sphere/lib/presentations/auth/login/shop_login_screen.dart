@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shop_sphere/navigations/app_router.dart';
+
 
 import 'widgets/shop_login_body.dart';
 import 'widgets/shop_login_metod.dart';
@@ -12,7 +14,7 @@ class ShopLoginScreen extends StatefulWidget {
   final VoidCallback? onOpenLogin;
   final VoidCallback? onLogoutSuccess;
   final void Function(BuildContext context, UserCredential? credential)?
-  onLoginSuccess;
+      onLoginSuccess;
 
   const ShopLoginScreen({
     super.key,
@@ -40,6 +42,15 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     AppTelemetryService.instance.setCurrentRoute('/login');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.onOpenLogin?.call();
+      _checkAndShowRejectMessage();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkAndShowRejectMessage();
     });
   }
 
@@ -50,15 +61,28 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     super.dispose();
   }
 
+  void _checkAndShowRejectMessage() {
+    if (!mounted) return;
+    final rejectMsg = consumeShopRejectMessage();
+    if (rejectMsg != null && rejectMsg.isNotEmpty) {
+      if (_isLoading) {
+        setState(() => _isLoading = false);
+      }
+      _showMessage(rejectMsg, isError: true);
+    }
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   void _onLoginSuccess(UserCredential? credential) {
@@ -69,7 +93,7 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
       AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.shopSphere,
         level: TelemetryLogLevel.info,
-        message: 'Login berhasil pada ShopLoginScreen',
+        message: 'Login Firebase berhasil pada ShopLoginScreen (menunggu guard)',
         extra: {
           'uid': user.uid,
           'provider': user.providerData.isNotEmpty
@@ -81,40 +105,35 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     unawaited(crashlyticsService.setUserIdentifier(user.uid));
     unawaited(crashlyticsService.setCustomKey('app_name', 'shop_sphere'));
     unawaited(
-      crashlyticsService.log('ShopLoginScreen: login sukses (${user.uid})'),
+      crashlyticsService.log(
+        'ShopLoginScreen: auth sukses (${user.uid}), evaluasi ShopRoleGuard...',
+      ),
     );
 
-    _showMessage(
-      'Selamat datang, ${user.displayName ?? user.email ?? user.phoneNumber ?? "User"}!',
-    );
-
-    if (widget.onLoginSuccess != null) {
-      widget.onLoginSuccess!.call(context, credential);
-    } else {
-      AppNavigation.goToHome(context);
-    }
+    // Biarkan appRouter + ShopRoleGuard yang mengarahkan ke Home atau Lengkapi Profil.
+    widget.onLoginSuccess?.call(context, credential);
   }
 
   ShopLoginMethod get _loginMethod => ShopLoginMethod(
-    context: context,
-    auth: _auth,
-    formKey: _formKey,
-    identifierController: _identifierController,
-    passwordController: _passwordController,
-    isMounted: () => mounted,
-    onLoadingChanged: (loading) {
-      if (mounted) setState(() => _isLoading = loading);
-    },
-    onShowMessage: _showMessage,
-    onLoginSuccess: _onLoginSuccess,
-    onNavigateToRegistration: (ctx, uid) async {
-      if (!mounted || !ctx.mounted) return;
-      await AppNavigation.pushToUserRegistration(
-        ctx,
-        targetUid: uid.isNotEmpty ? uid : null,
+        context: context,
+        auth: _auth,
+        formKey: _formKey,
+        identifierController: _identifierController,
+        passwordController: _passwordController,
+        isMounted: () => mounted,
+        onLoadingChanged: (loading) {
+          if (mounted) setState(() => _isLoading = loading);
+        },
+        onShowMessage: _showMessage,
+        onLoginSuccess: _onLoginSuccess,
+        onNavigateToRegistration: (ctx, uid) async {
+          if (!mounted || !ctx.mounted) return;
+          await AppNavigation.pushToUserRegistration(
+            ctx,
+            targetUid: uid.isNotEmpty ? uid : null,
+          );
+        },
       );
-    },
-  );
 
   @override
   Widget build(BuildContext context) {
