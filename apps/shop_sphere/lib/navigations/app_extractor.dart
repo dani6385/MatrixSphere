@@ -1,7 +1,7 @@
 // export auth
 export 'package:shop_sphere/presentations//auth/login/shop_login_screen.dart';
-/*export 'package:shop_sphere/presentations/auth/registrations/registration_screen.dart';
-//export bottom navbar*/
+export 'package:shop_sphere/presentations/auth/registrations/shop_registration_screen.dart';
+//export bottom navbar
 export 'package:shop_sphere/presentations/screens/home/shop_home_screen.dart';
 export 'package:shop_sphere/presentations/screens/home/widgets/shop_home_end_drawer.dart';
 export 'package:shop_sphere/presentations/screens/explores/shop_explore_screen.dart';

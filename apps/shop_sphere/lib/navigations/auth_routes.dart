@@ -16,7 +16,13 @@ List<RouteBase> authRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ShopLoginScreen(),
     ),
-
+    // Halaman pendaftaran pengguna baru
+    GoRoute(
+      path: AppRoutes.userRegistration,
+      name: 'userRegistration',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ShopUserRegistration(),
+    ),
     /*/ Halaman pilihan metode masuk (opsional)
     GoRoute(
       path: AppRoutes.loginOption,
@@ -38,20 +44,14 @@ List<RouteBase> authRoutes({
       builder: (context, state) => const ForgotPasswordScreen(),
     ),
 
-    // Halaman pendaftaran pengguna baru
-    GoRoute(
-      path: AppRoutes.userRegistration,
-      name: 'userRegistration',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const UserRegistrationScreen(),
-    ),
+    
 
     // Halaman pendaftaran toko / shop
     GoRoute(
       path: AppRoutes.shopRegistration,
       name: 'shopRegistration',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ShopRegistrationScreen(),
+      builder: (context, state) => const SellerRegistrationScreen(),
     ),
 
     // Halaman verifikasi email

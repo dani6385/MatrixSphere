@@ -19,6 +19,7 @@ class ShopLoginMethod {
   final void Function(bool loading) onLoadingChanged;
   final void Function(String message, {bool isError}) onShowMessage;
   final void Function(UserCredential? credential) onLoginSuccess;
+  final Future<void> Function(BuildContext ctx, String uid)? onNavigateToRegistration;
 
   const ShopLoginMethod({
     required this.context,
@@ -30,6 +31,7 @@ class ShopLoginMethod {
     required this.onLoadingChanged,
     required this.onShowMessage,
     required this.onLoginSuccess,
+    required this.onNavigateToRegistration,
   });
 
   Future<void> saveCrashReport({
@@ -129,13 +131,14 @@ class ShopLoginMethod {
         stackTrace: stack,
       );
 
-      if (!isMounted()) return;
+      if (!isMounted() || !context.mounted) return;
       if (e.code == 'user-not-found') {
         onShowMessage(
           'Akun belum terdaftar. Mengarahkan ke halaman registrasi...',
           isError: false,
-        );
-        //await AppNavigation.pushToUserRegistration(context);
+        );if (onNavigateToRegistration != null) {
+          await onNavigateToRegistration!(context, '');
+        }
         return;
       }
 

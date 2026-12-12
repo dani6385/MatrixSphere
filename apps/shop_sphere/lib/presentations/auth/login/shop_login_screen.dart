@@ -107,6 +107,13 @@ class _ShopLoginScreenState extends State<ShopLoginScreen> {
     },
     onShowMessage: _showMessage,
     onLoginSuccess: _onLoginSuccess,
+    onNavigateToRegistration: (ctx, uid) async {
+      if (!mounted || !ctx.mounted) return;
+      await AppNavigation.pushToUserRegistration(
+        ctx,
+        targetUid: uid.isNotEmpty ? uid : null,
+      );
+    },
   );
 
   @override
