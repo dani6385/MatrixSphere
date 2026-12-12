@@ -23,6 +23,10 @@ class ShopUserLoginScreen extends StatefulWidget {
 }
 
 class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
+  static const String _appKey = 'shop_sphere';
+  static const String _appTitle = 'Shop Sphere';
+  static const String _packageName = 'com.shop.sphere';
+
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -39,6 +43,19 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
   bool _obscureConfirmPassword = true;
 
   @override
+  void initState() {
+    super.initState();
+    AppTelemetryService.instance.setCurrentRoute('/auth/login');
+    unawaited(
+      AppTelemetryService.instance.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'ShopUserLoginScreen dibuka',
+      ),
+    );
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
@@ -53,6 +70,13 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       _authMode = newMode;
       _formKey.currentState?.reset();
     });
+    unawaited(
+      AppTelemetryService.instance.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Berpindah mode autentikasi ke ${newMode.name}',
+      ),
+    );
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -88,6 +112,59 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       default:
         return e.message ?? 'Terjadi kesalahan autentikasi (${e.code}).';
     }
+  }
+
+  /// Mencatat error/exception ke CrashlyticsService, AppTelemetryService,
+  /// CrashReportRtdbService, dan RtdbService.logAppError.
+  Future<void> _reportFailure({
+    required String reason,
+    required Object error,
+    StackTrace? stackTrace,
+    bool fatal = false,
+    Map<String, dynamic> extra = const {},
+  }) async {
+    final effectiveStack = stackTrace ?? StackTrace.current;
+
+    await crashlyticsService.recordError(
+      error,
+      effectiveStack,
+      reason: reason,
+      fatal: fatal,
+    );
+
+    await AppTelemetryService.instance.recordCrash(
+      app: MatrixAppSource.shopSphere,
+      error: error,
+      stackTrace: effectiveStack,
+      reason: reason,
+      fatal: fatal,
+      extra: extra,
+    );
+
+    try {
+      await crashReportRtdbService.saveReport(
+        appKey: _appKey,
+        appTitle: _appTitle,
+        packageName: _packageName,
+        reason: reason,
+        message: error.toString(),
+        stackTrace: effectiveStack,
+        fatal: fatal,
+      );
+    } catch (_) {}
+
+    await rtdbService.logAppError(
+      source: 'ShopUserLoginScreen:$reason',
+      error: error,
+      stackTrace: effectiveStack,
+    );
+  }
+
+  Future<void> _bindUserTelemetry(String uid) async {
+    await crashlyticsService.setUserIdentifier(uid);
+    await crashlyticsService.setCustomKey('app_name', _appKey);
+    await crashlyticsService.setCustomKey('app_key', _appKey);
+    await crashlyticsService.setCustomKey('app_label', _appTitle);
   }
 
   /// Menyimpan atau melengkapi data profil pengguna di RTDB (`users/{uid}` dan `shop_sphere/{uid}`)
@@ -133,10 +210,9 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
 
     await rtdbService.updateData('${widget.usersPath}/$uid', userPayload);
 
-    // Pastikan node shop_sphere/{uid} juga terinisialisasi
-    final existingShopNode = await rtdbService.getMap('shop_sphere/$uid');
+    final existingShopNode = await rtdbService.getMap('$_appKey/$uid');
     if (existingShopNode == null) {
-      await rtdbService.updateData('shop_sphere/$uid', <String, Object?>{
+      await rtdbService.updateData('$_appKey/$uid', <String, Object?>{
         'uid': uid,
         'displayName': resolvedName,
         'email': user.email ?? '',
@@ -151,6 +227,13 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     final password = _passwordController.text;
 
     await crashlyticsService.log('ShopUserLoginScreen: mencoba login ($email)');
+    await AppTelemetryService.instance.recordLog(
+      app: MatrixAppSource.shopSphere,
+      level: TelemetryLogLevel.info,
+      message: 'Mencoba login ke Shop Sphere',
+      extra: {'email': email},
+    );
+
     final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
       email: email,
       password: password,
@@ -164,26 +247,35 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       );
     }
 
-    // Validasi akses menggunakan ShopRoleGuard (cek isActive != false)
+    await _bindUserTelemetry(user.uid);
+
     final accessResult = await _roleGuard.evaluateShopAccess(
       signOutOnReject: true,
     );
 
     if (!accessResult.isAllowed) {
-      _showSnackBar(
-        accessResult.rejectMessage ?? 'Akses ke Shop Sphere ditolak.',
-        isError: true,
+      final rejectMsg =
+          accessResult.rejectMessage ?? 'Akses ke Shop Sphere ditolak.';
+      await AppTelemetryService.instance.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.warning,
+        message: 'Akses login ditolak oleh ShopRoleGuard: $rejectMsg',
+        extra: {'uid': user.uid, 'email': email},
       );
+      _showSnackBar(rejectMsg, isError: true);
       return;
     }
 
-    // Lengkapi node shop_sphere jika user berasal dari modul lain di Matrix Sphere
     if (!accessResult.hasShopAccount) {
       await _syncUserProfileToRtdb(user, isNewUser: false);
     }
 
-    await crashlyticsService.setUserIdentifier(user.uid);
-    await crashlyticsService.setCustomKey('app_name', 'shop_sphere');
+    await AppTelemetryService.instance.recordLog(
+      app: MatrixAppSource.shopSphere,
+      level: TelemetryLogLevel.info,
+      message: 'Login berhasil untuk uid ${user.uid}',
+      extra: {'uid': user.uid, 'role': accessResult.role ?? 'Pembeli'},
+    );
 
     if (!mounted) return;
     _showSnackBar('Berhasil masuk ke Shop Sphere!');
@@ -199,6 +291,12 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     await crashlyticsService.log(
       'ShopUserLoginScreen: registrasi akun baru ($email)',
     );
+    await AppTelemetryService.instance.recordLog(
+      app: MatrixAppSource.shopSphere,
+      level: TelemetryLogLevel.info,
+      message: 'Mencoba registrasi akun baru di Shop Sphere',
+      extra: {'email': email},
+    );
 
     final credential = await FirebaseAuth.instance
         .createUserWithEmailAndPassword(email: email, password: password);
@@ -211,6 +309,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       );
     }
 
+    await _bindUserTelemetry(user.uid);
     await user.updateDisplayName(fullName);
     await _syncUserProfileToRtdb(
       user,
@@ -219,8 +318,12 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       isNewUser: true,
     );
 
-    await crashlyticsService.setUserIdentifier(user.uid);
-    await crashlyticsService.setCustomKey('app_name', 'shop_sphere');
+    await AppTelemetryService.instance.recordLog(
+      app: MatrixAppSource.shopSphere,
+      level: TelemetryLogLevel.info,
+      message: 'Registrasi berhasil untuk uid ${user.uid}',
+      extra: {'uid': user.uid, 'email': email},
+    );
 
     if (!mounted) return;
     _showSnackBar('Registrasi berhasil! Selamat datang di Shop Sphere.');
@@ -233,8 +336,20 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     await crashlyticsService.log(
       'ShopUserLoginScreen: kirim reset password ($email)',
     );
+    await AppTelemetryService.instance.recordLog(
+      app: MatrixAppSource.shopSphere,
+      level: TelemetryLogLevel.info,
+      message: 'Mengirim email reset kata sandi',
+      extra: {'email': email},
+    );
 
     await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+
+    await AppTelemetryService.instance.recordLog(
+      app: MatrixAppSource.shopSphere,
+      level: TelemetryLogLevel.info,
+      message: 'Tautan reset kata sandi berhasil dikirim ke $email',
+    );
 
     if (!mounted) return;
     _showSnackBar(
@@ -262,6 +377,8 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
 
+    final email = _emailController.text.trim();
+
     try {
       switch (_authMode) {
         case _AuthMode.login:
@@ -275,22 +392,21 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
           break;
       }
     } on FirebaseAuthException catch (e, stack) {
-      await crashlyticsService.recordError(
-        e,
-        stack,
+      await _reportFailure(
         reason: 'shop_user_login_auth_exception_${_authMode.name}',
+        error: e,
+        stackTrace: stack,
+        fatal: false,
+        extra: {'mode': _authMode.name, 'email': email, 'code': e.code},
       );
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
     } catch (e, stack) {
-      await crashlyticsService.recordError(
-        e,
-        stack,
+      await _reportFailure(
         reason: 'shop_user_login_error_${_authMode.name}',
-      );
-      await rtdbService.logAppError(
-        source: 'ShopUserLoginScreen._submitForm(${_authMode.name})',
         error: e,
         stackTrace: stack,
+        fatal: false,
+        extra: {'mode': _authMode.name, 'email': email},
       );
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
     } finally {
@@ -355,7 +471,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Logo / Header Icon
                     Container(
                       width: 72,
                       height: 72,
@@ -391,7 +506,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                     ),
                     const SizedBox(height: 28),
 
-                    // Field Nama Lengkap (Hanya mode Registrasi)
                     if (_authMode == _AuthMode.register) ...[
                       TextFormField(
                         controller: _nameController,
@@ -416,7 +530,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                       const SizedBox(height: 16),
                     ],
 
-                    // Field Email (Semua mode)
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -444,7 +557,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Field Nomor Telepon / WhatsApp (Opsional pada mode Registrasi)
                     if (_authMode == _AuthMode.register) ...[
                       TextFormField(
                         controller: _phoneController,
@@ -460,7 +572,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                       const SizedBox(height: 16),
                     ],
 
-                    // Field Password (Mode Login & Registrasi)
                     if (_authMode != _AuthMode.forgotPassword) ...[
                       TextFormField(
                         controller: _passwordController,
@@ -500,7 +611,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                       ),
                     ],
 
-                    // Tombol Lupa Kata Sandi (Hanya mode Login)
                     if (_authMode == _AuthMode.login) ...[
                       Align(
                         alignment: Alignment.centerRight,
@@ -513,7 +623,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                       ),
                     ],
 
-                    // Field Konfirmasi Password (Hanya mode Registrasi)
                     if (_authMode == _AuthMode.register) ...[
                       const SizedBox(height: 16),
                       TextFormField(
@@ -555,7 +664,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                     if (_authMode == _AuthMode.forgotPassword)
                       const SizedBox(height: 24),
 
-                    // Tombol Submit Utama
                     SizedBox(
                       height: 48,
                       child: ElevatedButton(
@@ -584,7 +692,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Navigasi antar mode (Login <-> Register <-> Forgot Password)
                     if (_authMode == _AuthMode.login)
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
