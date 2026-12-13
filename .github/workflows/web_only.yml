@@ -87,24 +87,19 @@ jobs:
           PROJECT="${{ matrix.project }}"
           
           if [ "$PROJECT" = "seller_sphere" ]; then
-            DIR="apps/seller_sphere"
-            echo "dir=$DIR" >> $GITHUB_OUTPUT
+            echo "dir=apps/seller_sphere" >> $GITHUB_OUTPUT
             echo "site_id=ss-seller-sph" >> $GITHUB_OUTPUT
           elif [ "$PROJECT" = "shop_sphere" ]; then
-            DIR="apps/shop_sphere"
             echo "dir=apps/shop_sphere" >> $GITHUB_OUTPUT
-            echo "site_id=ss-shop-sph" >> $GITHUB_OUTPUT
+            echo "site_id=ss-shop-sphere" >> $GITHUB_OUTPUT
           elif [ "$PROJECT" = "admin_mikrotik" ]; then
-            DIR="apps/admin_mikrotik"
             echo "dir=apps/admin_mikrotik" >> $GITHUB_OUTPUT
             echo "site_id=admin-mikrotik" >> $GITHUB_OUTPUT
           elif [ "$PROJECT" = "client_connectivity" ]; then
-            DIR="apps/client_connectivity"
             echo "dir=apps/client_connectivity" >> $GITHUB_OUTPUT
             echo "site_id=cc-client-connect" >> $GITHUB_OUTPUT
           elif [ "$PROJECT" = "matrix_sphere" ]; then
-            DIR="."
-            echo "dir=$DIR" >> $GITHUB_OUTPUT
+            echo "dir=." >> $GITHUB_OUTPUT
             echo "site_id=ms-matrix-sphere" >> $GITHUB_OUTPUT
           fi
 
@@ -140,13 +135,28 @@ jobs:
       # Mengunggah hasil build web ke Firebase Hosting menggunakan Google Cloud Auth
       - name: Deploy to Firebase Hosting
         shell: bash
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
           cd ${{ steps.vars.outputs.dir }}
-          npx firebase-tools deploy \
-            --only hosting \
-            --project "matrixsphere-c3de9"
+          
+          if [ "${{ matrix.project }}" != "matrix_sphere" ]; then
+            cat <<EOF > firebase.hosting.json
+          {
+            "hosting": {
+              "site": "${{ steps.vars.outputs.site_id }}",
+              "public": "build/web",
+              "ignore": ["firebase.json", "firebase.hosting.json", "**/.*", "**/node_modules/**"]
+            }
+          }
+          EOF
+            npx firebase-tools deploy \
+              --config firebase.hosting.json \
+              --only hosting \
+              --project "matrixsphere-c3de9"
+          else
+            npx firebase-tools deploy \
+              --only hosting \
+              --project "matrixsphere-c3de9"
+          fi
 
       # Mengunggah hasil kompilasi folder build/web ke Artifact GitHub
       - name: Upload Web Artifact
