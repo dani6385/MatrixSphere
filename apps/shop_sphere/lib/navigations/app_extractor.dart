@@ -9,4 +9,4 @@ export 'package:shop_sphere/presentations/screens/wishlists/shop_wishlist_screen
 export 'package:shop_sphere/presentations/screens/carts/shop_cart_screen.dart';
 export 'package:shop_sphere/presentations/screens/orders/shop_order_screen.dart';
 // export features
-//export 'package:shop_sphere/presentations/features/profile/shop_user_profile_screen.dart';
+export 'package:shop_sphere/presentations/features/profile/shop_user_profile_screen.dart';
