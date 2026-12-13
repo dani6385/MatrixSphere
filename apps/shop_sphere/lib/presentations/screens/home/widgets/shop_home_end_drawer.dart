@@ -192,7 +192,7 @@ class ShopEndDrawer extends StatelessWidget {
             onTap: isLoggedIn
                 ? () {
                     Navigator.pop(context);
-                    AppNavigation.pushToUserProfile(context);
+                    AppNavigation.pushToShopUser(context);
                   }
                 : null,
             child: Container(
