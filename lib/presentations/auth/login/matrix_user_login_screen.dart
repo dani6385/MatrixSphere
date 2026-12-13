@@ -4,10 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
-//import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
-
-enum _AuthMode { login }
 
 class MatrixUserLoginScreen extends StatefulWidget {
   final String usersPath;
@@ -30,16 +27,13 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
 
   final _formKey = GlobalKey<FormState>();
 
-  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
 
   final MatrixRoleGuard _roleGuard = MatrixRoleGuard();
 
-  final _AuthMode _authMode = _AuthMode.login;
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -56,11 +50,8 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
 
   @override
   void dispose() {
-    _nameController.dispose();
     _emailController.dispose();
-    _phoneController.dispose();
     _passwordController.dispose();
-    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -78,14 +69,10 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
   String _mapFirebaseAuthError(FirebaseAuthException e) {
     switch (e.code) {
       case 'user-not-found':
-        return 'Email tidak terdaftar. Silakan periksa kembali atau daftar akun baru.';
+        return 'Email tidak terdaftar. Silakan hubungi administrator.';
       case 'wrong-password':
       case 'invalid-credential':
         return 'Email atau kata sandi salah.';
-      case 'email-already-in-use':
-        return 'Email ini sudah digunakan oleh akun lain.';
-      case 'weak-password':
-        return 'Kata sandi terlalu lemah (minimal 6 karakter).';
       case 'invalid-email':
         return 'Format alamat email tidak valid.';
       case 'user-disabled':
@@ -152,58 +139,6 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
     await crashlyticsService.setCustomKey('app_label', _appTitle);
   }
 
-  /// Menyimpan atau melengkapi data profil pengguna di RTDB (`users/{uid}` dan `matrix_sphere/{uid}`)
-  Future<void> _syncUserProfileToRtdb(
-    User user, {
-    String? displayName,
-    String? phoneNumber,
-    bool isNewUser = false,
-  }) async {
-    final uid = user.uid;
-    final nowIso = DateTime.now().toIso8601String();
-
-    final existingUser = await rtdbService.getMap('${widget.usersPath}/$uid');
-    final resolvedName = (displayName != null && displayName.trim().isNotEmpty)
-        ? displayName.trim()
-        : (existingUser?['displayName']?.toString().trim().isNotEmpty == true
-              ? existingUser!['displayName'].toString().trim()
-              : (user.displayName ??
-                    user.email?.split('@').first ??
-                    'Pengguna'));
-
-    final Map<String, Object?> existingRoles = existingUser?['roles'] is Map
-        ? Map<String, Object?>.from(existingUser!['roles'] as Map)
-        : <String, Object?>{};
-
-    final userPayload = <String, Object?>{
-      'uid': uid,
-      'email': user.email ?? '',
-      'displayName': resolvedName,
-      if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
-        'phoneNumber': phoneNumber.trim(),
-      'isActive': existingUser?['isActive'] ?? true,
-      'hasMatrixAccount': true,
-      'isMatrixMember': true,
-      'role': existingUser?['role'] ?? 'Pembeli',
-      'roles': <String, Object?>{...existingRoles, 'isMatrixMember': true},
-      'updatedAt': nowIso,
-      if (isNewUser || existingUser == null) 'createdAt': nowIso,
-    };
-
-    await rtdbService.updateData('${widget.usersPath}/$uid', userPayload);
-
-    final existingMatrixNode = await rtdbService.getMap('$_appKey/$uid');
-    if (existingMatrixNode == null) {
-      await rtdbService.updateData('$_appKey/$uid', <String, Object?>{
-        'uid': uid,
-        'displayName': resolvedName,
-        'email': user.email ?? '',
-        'joinedAt': nowIso,
-        'status': 'active',
-      });
-    }
-  }
-
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -253,10 +188,6 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
     }
 
     final resolvedRole = accessResult.role ?? 'MatrixMember';
-
-    if (!accessResult.hasMatrixAccount) {
-      await _syncUserProfileToRtdb(user, isNewUser: false);
-    }
 
     await analyticsService.setUserContext(
       appKey: _appKey,
@@ -311,37 +242,42 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
     final email = _emailController.text.trim();
 
     try {
-      switch (_authMode) {
-        case _AuthMode.login:
-          await _handleLogin();
-          break;
-      }
+      await _handleLogin();
     } on FirebaseAuthException catch (e, stack) {
       await _reportFailure(
-        reason: 'matrix_user_login_auth_exception_${_authMode.name}',
+        reason: 'matrix_user_login_auth_exception_login',
         error: e,
         stackTrace: stack,
         fatal: false,
-        extra: {'mode': _authMode.name, 'email': email, 'code': e.code},
+        extra: {'mode': 'login', 'email': email, 'code': e.code},
+      );
+      await analyticsService.logEvent(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        eventName: 'auth_login_failed',
+        route: '/auth/login',
+        params: <String, Object?>{
+          'mode': 'login',
+          'error_code': e.code,
+        },
       );
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
     } catch (e, stack) {
       await _reportFailure(
-        reason: 'matrix_user_login_error_${_authMode.name}',
+        reason: 'matrix_user_login_error_login',
         error: e,
         stackTrace: stack,
         fatal: false,
-        extra: {'mode': _authMode.name, 'email': email},
+        extra: {'mode': 'login', 'email': email},
       );
-      // Di blok catch pada _submitForm() (untuk memantau kegagalan autentikasi):
       await analyticsService.logEvent(
         appKey: _appKey,
         appLabel: _appTitle,
-        eventName: 'auth_${_authMode.name}_failed',
+        eventName: 'auth_login_failed',
         route: '/auth/login',
         params: <String, Object?>{
-          'mode': _authMode.name,
-          'error_code': e is FirebaseAuthException ? e.code : 'unknown',
+          'mode': 'login',
+          'error_code': 'unknown',
         },
       );
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
@@ -352,27 +288,6 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
     }
   }
 
-  String get _headerTitle {
-    switch (_authMode) {
-      case _AuthMode.login:
-        return 'Masuk ke Matrix Sphere';
-    }
-  }
-
-  String get _headerSubtitle {
-    switch (_authMode) {
-      case _AuthMode.login:
-        return 'Gunakan akun Matrix Sphere atau email terdaftar Anda untuk mulai berbelanja.';
-    }
-  }
-
-  String get _submitButtonText {
-    switch (_authMode) {
-      case _AuthMode.login:
-        return 'Masuk';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -380,7 +295,7 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_headerTitle),
+        title: const Text('Masuk ke Matrix Sphere'),
         centerTitle: true,
         elevation: 0,
       ),
@@ -395,17 +310,24 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        shape: BoxShape.circle,
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.lock_person_rounded,
+                          size: 36,
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      _headerTitle,
+                      'Masuk ke Matrix Sphere',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -413,11 +335,73 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _headerSubtitle,
+                      'Gunakan akun terdaftar untuk mengakses sistem Matrix Sphere.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.textTheme.bodySmall?.color,
                       ),
+                    ),
+                    const SizedBox(height: 28),
+
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
+                      decoration: const InputDecoration(
+                        labelText: 'Alamat Email',
+                        hintText: 'nama@email.com',
+                        prefixIcon: Icon(Icons.email_outlined),
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        final email = value?.trim() ?? '';
+                        if (email.isEmpty) {
+                          return 'Email wajib diisi';
+                        }
+                        final emailRegex = RegExp(
+                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                        );
+                        if (!emailRegex.hasMatch(email)) {
+                          return 'Masukkan format email yang valid';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
+                      onFieldSubmitted: (_) => _submitForm(),
+                      decoration: InputDecoration(
+                        labelText: 'Kata Sandi',
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Kata sandi wajib diisi';
+                        }
+                        if (value.length < 6) {
+                          return 'Kata sandi minimal 6 karakter';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 24),
 
@@ -438,9 +422,9 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
                                   strokeWidth: 2.5,
                                 ),
                               )
-                            : Text(
-                                _submitButtonText,
-                                style: const TextStyle(
+                            : const Text(
+                                'Masuk',
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                 ),
