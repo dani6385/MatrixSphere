@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 
+import 'crashlytics_service.dart';
 import 'device_info_helper.dart';
 
 enum MatrixAppSource {
@@ -18,6 +18,13 @@ enum MatrixAppSource {
   final String key;
   final String label;
   const MatrixAppSource(this.key, this.label);
+
+  static MatrixAppSource fromKey(String key) {
+    return MatrixAppSource.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => MatrixAppSource.matrixSphere,
+    );
+  }
 }
 
 enum TelemetryLogLevel { info, warning, error, fatal }
@@ -83,72 +90,55 @@ class TelemetryRecord {
       };
 }
 
+/// Orkestrator utama log & crash lintas ekosistem Matrix Sphere.
+/// Mengunggah secara paralel ke Firebase Crashlytics dan RTDB (`telemetry/logs` & `telemetry/crashes`).
 class AppTelemetryService {
   AppTelemetryService._();
   static final AppTelemetryService instance = AppTelemetryService._();
 
   final FirebaseDatabase _db = FirebaseDatabase.instance;
-  final FirebaseCrashlytics? _crashlytics = _tryGetCrashlytics();
 
   MatrixAppSource? _currentApp;
   String? _currentRoute;
 
-  static FirebaseCrashlytics? _tryGetCrashlytics() {
-    if (kIsWeb) return null;
-    try {
-      return FirebaseCrashlytics.instance;
-    } catch (_) {
-      return null;
-    }
-  }
+  MatrixAppSource get activeApp => _currentApp ?? MatrixAppSource.matrixSphere;
+  String? get currentRoute => _currentRoute;
 
   DatabaseReference get _logsRoot => _db.ref('telemetry/logs');
   DatabaseReference get _crashesRoot => _db.ref('telemetry/crashes');
 
-  Future<void> _setCrashlyticsKeySafe(String key, Object value) async {
-    if (kIsWeb || _crashlytics == null) return;
-    try {
-      await _crashlytics.setCustomKey(key, value);
-    } catch (_) {}
-  }
-
-  Future<void> _bindDeviceToCrashlytics() async {
-    if (kIsWeb || _crashlytics == null) return;
-    final info = await DeviceInfoHelper.getDeviceInfo();
-    for (final entry in info.entries) {
-      await _setCrashlyticsKeySafe('device_${entry.key}', entry.value);
-    }
+  String _trimStackTrace(StackTrace? stackTrace, {int maxLength = 3500}) {
+    final raw = stackTrace?.toString() ?? '';
+    if (raw.length <= maxLength) return raw;
+    return raw.substring(0, maxLength);
   }
 
   void setCurrentRoute(String? route) {
     _currentRoute = route;
-    if (_currentApp != null) {
-      unawaited(_setCrashlyticsKeySafe('current_route', route ?? ''));
-    }
+    unawaited(crashlyticsService.setCustomKey('current_route', route ?? ''));
   }
 
-  /// Dipanggil di awal `main()` tiap aplikasi sebelum `runApp`.
+  /// Mengikat identitas user ke Crashlytics setelah login/register berhasil.
+  Future<void> bindUser(String uid, {MatrixAppSource? app}) async {
+    final targetApp = app ?? activeApp;
+    await crashlyticsService.setUserIdentifier(uid);
+    await crashlyticsService.setCustomKey('app_key', targetApp.key);
+    await crashlyticsService.setCustomKey('app_name', targetApp.key);
+    await crashlyticsService.setCustomKey('app_label', targetApp.label);
+  }
+
+  /// Dipanggil satu kali di awal `main()` tiap aplikasi setelah `Firebase.initializeApp()`.
   Future<void> initializeForApp(
     MatrixAppSource app, {
-    bool isReleaseMode = !kDebugMode,
+    bool enableCrashlyticsInDebug = false,
   }) async {
     _currentApp = app;
 
-    if (!kIsWeb && _crashlytics != null) {
-      try {
-        await _crashlytics.setCrashlyticsCollectionEnabled(isReleaseMode);
-      } catch (_) {}
-      await _setCrashlyticsKeySafe('app_key', app.key);
-      await _setCrashlyticsKeySafe('app_label', app.label);
-      await _bindDeviceToCrashlytics();
-
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid != null && uid.isNotEmpty) {
-        try {
-          await _crashlytics.setUserIdentifier(uid);
-        } catch (_) {}
-      }
-    }
+    await crashlyticsService.configure(
+      appKey: app.key,
+      appLabel: app.label,
+      enableInDebug: enableCrashlyticsInDebug,
+    );
 
     FlutterError.onError = (FlutterErrorDetails details) {
       FlutterError.presentError(details);
@@ -159,6 +149,7 @@ class AppTelemetryService {
           stackTrace: details.stack,
           reason: details.context?.toDescription() ?? 'FlutterError',
           fatal: true,
+          flutterDetails: details,
         ),
       );
     };
@@ -183,47 +174,46 @@ class AppTelemetryService {
     );
   }
 
-  /// Mencatat log biasa / warning / error non-fatal beserta metadata perangkat.
+  /// Mencatat log biasa / warning / error ke Crashlytics breadcrumb & RTDB (`telemetry/logs`).
   Future<void> recordLog({
-    required MatrixAppSource app,
+    MatrixAppSource? app,
     required TelemetryLogLevel level,
     required String message,
     Object? error,
     StackTrace? stackTrace,
     Map<String, dynamic> extra = const {},
   }) async {
+    final targetApp = app ?? activeApp;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     final now = DateTime.now().millisecondsSinceEpoch;
-    final formattedLine = '[${app.key}][${level.name.toUpperCase()}] $message';
+    final formattedLine =
+        '[${targetApp.key}][${level.name.toUpperCase()}] $message';
     final device = await DeviceInfoHelper.getDeviceInfo();
 
-    if (!kIsWeb && _crashlytics != null) {
-      try {
-        await _crashlytics.log(formattedLine);
-        if (error != null && level.index >= TelemetryLogLevel.error.index) {
-          await _bindDeviceToCrashlytics();
-          await _crashlytics.recordError(
-            error,
-            stackTrace,
-            reason: message,
-            fatal: false,
-          );
-        }
-      } catch (_) {}
+    // 1. Kirim breadcrumb / non-fatal ke Firebase Crashlytics
+    await crashlyticsService.log(formattedLine);
+    if (error != null && level.index >= TelemetryLogLevel.error.index) {
+      await crashlyticsService.recordError(
+        error,
+        stackTrace,
+        reason: message,
+        fatal: false,
+      );
     }
 
+    // 2. Simpan ke RTDB (`telemetry/logs/<appKey>`)
     if (Firebase.apps.isEmpty) return;
 
     try {
-      final ref = _logsRoot.child(app.key).push();
+      final ref = _logsRoot.child(targetApp.key).push();
       final record = TelemetryRecord(
         id: ref.key ?? now.toString(),
-        appKey: app.key,
-        appLabel: app.label,
+        appKey: targetApp.key,
+        appLabel: targetApp.label,
         level: level.name,
         message: message,
         error: error?.toString(),
-        stackTrace: stackTrace?.toString(),
+        stackTrace: stackTrace != null ? _trimStackTrace(stackTrace) : null,
         uid: uid,
         route: _currentRoute,
         extra: <String, dynamic>{
@@ -236,49 +226,54 @@ class AppTelemetryService {
     } catch (_) {}
   }
 
-  /// Mencatat crash / exception ke Crashlytics & Realtime Database beserta info perangkat.
+  /// Mencatat crash / exception ke Firebase Crashlytics & RTDB (`telemetry/crashes`).
   Future<void> recordCrash({
-    required MatrixAppSource app,
+    MatrixAppSource? app,
     required Object error,
     StackTrace? stackTrace,
     String? reason,
-    bool fatal = true,
+    bool fatal = false,
     Map<String, dynamic> extra = const {},
+    FlutterErrorDetails? flutterDetails,
   }) async {
+    final targetApp = app ?? activeApp;
+    final effectiveStack = stackTrace ?? StackTrace.current;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     final now = DateTime.now().millisecondsSinceEpoch;
     final device = await DeviceInfoHelper.getDeviceInfo();
 
-    if (!kIsWeb && _crashlytics != null) {
-      try {
-        await _setCrashlyticsKeySafe('app_key', app.key);
-        await _setCrashlyticsKeySafe('app_label', app.label);
-        await _bindDeviceToCrashlytics();
-        if (uid != null && uid.isNotEmpty) {
-          await _crashlytics.setUserIdentifier(uid);
-        }
-        await _crashlytics.recordError(
-          error,
-          stackTrace,
-          reason: reason ?? 'Crash di ${app.label}',
-          fatal: fatal,
-        );
-      } catch (_) {}
+    // 1. Upload ke Firebase Crashlytics
+    await crashlyticsService.setCustomKey('app_key', targetApp.key);
+    await crashlyticsService.setCustomKey('app_label', targetApp.label);
+    if (uid != null && uid.isNotEmpty) {
+      await crashlyticsService.setUserIdentifier(uid);
     }
 
+    if (flutterDetails != null) {
+      await crashlyticsService.recordFlutterFatalError(flutterDetails);
+    } else {
+      await crashlyticsService.recordError(
+        error,
+        effectiveStack,
+        reason: reason ?? 'Error di ${targetApp.label}',
+        fatal: fatal,
+      );
+    }
+
+    // 2. Upload ke RTDB (`telemetry/crashes/<appKey>`)
     if (Firebase.apps.isEmpty) return;
 
     try {
-      final ref = _crashesRoot.child(app.key).push();
+      final ref = _crashesRoot.child(targetApp.key).push();
       final record = TelemetryRecord(
         id: ref.key ?? now.toString(),
-        appKey: app.key,
-        appLabel: app.label,
+        appKey: targetApp.key,
+        appLabel: targetApp.label,
         level:
             fatal ? TelemetryLogLevel.fatal.name : TelemetryLogLevel.error.name,
         message: reason ?? error.toString(),
         error: error.toString(),
-        stackTrace: stackTrace?.toString(),
+        stackTrace: _trimStackTrace(effectiveStack),
         uid: uid,
         route: _currentRoute,
         extra: <String, dynamic>{
@@ -321,65 +316,20 @@ class AppTelemetryService {
     MatrixAppSource? filterApp,
     int limit = 100,
   }) {
-    final targets = filterApp != null
-        ? <MatrixAppSource>[filterApp]
-        : MatrixAppSource.values;
-
-    final controller = StreamController<List<TelemetryRecord>>.broadcast();
-    final Map<String, List<TelemetryRecord>> latestByApp = {
-      for (final app in targets) app.key: <TelemetryRecord>[],
-    };
-    final List<StreamSubscription<DatabaseEvent>> subs = [];
-
-    void emitMerged() {
-      if (controller.isClosed) return;
-      final combined = <TelemetryRecord>[];
-      for (final list in latestByApp.values) {
-        combined.addAll(list);
-      }
-      combined.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      controller.add(combined.take(limit).toList());
-    }
-
-    controller.onListen = () {
-      for (final app in targets) {
-        final query = _crashesRoot
-            .child(app.key)
-            .orderByChild('timestamp')
-            .limitToLast(limit);
-
-        final sub = query.onValue.listen(
-          (event) {
-            final parsed = <TelemetryRecord>[];
-            final val = event.snapshot.value;
-            if (val is Map) {
-              val.forEach((key, item) {
-                if (item is Map) {
-                  parsed.add(TelemetryRecord.fromMap(key.toString(), item));
-                }
-              });
-            }
-            latestByApp[app.key] = parsed;
-            emitMerged();
-          },
-          onError: controller.addError,
-        );
-        subs.add(sub);
-      }
-    };
-
-    controller.onCancel = () async {
-      for (final sub in subs) {
-        await sub.cancel();
-      }
-      subs.clear();
-    };
-
-    return controller.stream;
+    return _watchTelemetryRoot(_crashesRoot,
+        filterApp: filterApp, limit: limit);
   }
 
   /// [Khusus Matrix Sphere] Stream log dari 1 aplikasi atau seluruh 5 aplikasi.
   Stream<List<TelemetryRecord>> watchLogs({
+    MatrixAppSource? filterApp,
+    int limit = 100,
+  }) {
+    return _watchTelemetryRoot(_logsRoot, filterApp: filterApp, limit: limit);
+  }
+
+  Stream<List<TelemetryRecord>> _watchTelemetryRoot(
+    DatabaseReference root, {
     MatrixAppSource? filterApp,
     int limit = 100,
   }) {
@@ -405,10 +355,8 @@ class AppTelemetryService {
 
     controller.onListen = () {
       for (final app in targets) {
-        final query = _logsRoot
-            .child(app.key)
-            .orderByChild('timestamp')
-            .limitToLast(limit);
+        final query =
+            root.child(app.key).orderByChild('timestamp').limitToLast(limit);
 
         final sub = query.onValue.listen(
           (event) {
@@ -435,6 +383,9 @@ class AppTelemetryService {
         await sub.cancel();
       }
       subs.clear();
+      if (!controller.isClosed) {
+        await controller.close();
+      }
     };
 
     return controller.stream;

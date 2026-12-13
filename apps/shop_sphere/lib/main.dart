@@ -13,17 +13,18 @@ void main() {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
+      await AppTelemetryService.instance.initializeForApp(MatrixAppSource.shopSphere);
 
       try {
         // 2. Inisialisasi Crashlytics bawaan dan set metadata aplikasi
-        await crashlyticsService.initialize(enableInDebug: true);
+        //await crashlyticsService.initialize(enableInDebug: true);
         await crashlyticsService.setCustomKey('app_name', 'shop_sphere');
         await crashlyticsService.setCustomKey('module', 'shop_sphere');
 
         // 3. Inisialisasi telemetri terpusat (log & crash ke RTDB + Crashlytics)
         await AppTelemetryService.instance.initializeForApp(
           MatrixAppSource.shopSphere,
-          isReleaseMode: true, // set false jika tidak ingin kirim di mode debug
+          //isReleaseMode: true, // set false jika tidak ingin kirim di mode debug
         );
       } catch (e, stack) {
         debugPrint('Gagal inisialisasi Crashlytics / Telemetry: $e\n$stack');

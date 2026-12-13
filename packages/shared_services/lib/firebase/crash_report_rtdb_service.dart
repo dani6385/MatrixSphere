@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
+
+import 'app_telemetry_service.dart';
 
 class CrashReportRecord {
   final String id;
@@ -27,46 +27,29 @@ class CrashReportRecord {
     required this.createdAt,
   });
 
-  DateTime get timestamp =>
-      createdAt > 0 ? DateTime.fromMillisecondsSinceEpoch(createdAt) : DateTime.now();
+  DateTime get timestamp => createdAt > 0
+      ? DateTime.fromMillisecondsSinceEpoch(createdAt)
+      : DateTime.now();
 
-  factory CrashReportRecord.fromMap(String id, Map<dynamic, dynamic> map) {
-    final rawCreatedAt = map['createdAt'];
-    final int createdAtMs = rawCreatedAt is int
-        ? rawCreatedAt
-        : rawCreatedAt is num
-            ? rawCreatedAt.toInt()
-            : 0;
-
+  factory CrashReportRecord.fromTelemetry(TelemetryRecord record) {
     return CrashReportRecord(
-      id: id,
-      appKey: (map['appKey'] ?? '').toString(),
-      appTitle: (map['appTitle'] ?? '').toString(),
-      packageName: (map['packageName'] ?? '').toString(),
-      reason: (map['reason'] ?? 'unknown_error').toString(),
-      message: (map['message'] ?? '').toString(),
-      stackTrace: map['stackTrace']?.toString(),
-      fatal: map['fatal'] == true,
-      uid: map['uid']?.toString(),
-      createdAt: createdAtMs,
+      id: record.id,
+      appKey: record.appKey,
+      appTitle: record.appLabel,
+      packageName: record.extra['packageName']?.toString() ?? '',
+      reason: record.message,
+      message: record.error ?? record.message,
+      stackTrace: record.stackTrace,
+      fatal: record.level == TelemetryLogLevel.fatal.name,
+      uid: record.uid,
+      createdAt: record.timestamp,
     );
   }
 }
 
+/// Wrapper kompatibilitas yang meneruskan seluruh laporan ke [AppTelemetryService]
+/// sehingga semua crash terpusat di Firebase Crashlytics & RTDB (`telemetry/crashes`).
 class CrashReportRtdbService {
-  final DatabaseReference _db;
-  final FirebaseAuth _auth;
-
-  CrashReportRtdbService({
-    DatabaseReference? db,
-    FirebaseAuth? auth,
-  })  : _db = db ?? FirebaseDatabase.instance.ref(),
-        _auth = auth ?? FirebaseAuth.instance;
-
-  DatabaseReference _appReportsRef(String appKey) =>
-      _db.child('crash_reports/$appKey');
-
-  /// Menyimpan laporan error ke Realtime Database di bawah `crash_reports/<appKey>`.
   Future<void> saveReport({
     required String appKey,
     required String appTitle,
@@ -76,105 +59,50 @@ class CrashReportRtdbService {
     StackTrace? stackTrace,
     bool fatal = false,
   }) async {
-    final String? currentUid = _auth.currentUser?.uid;
-    final String? trimmedStack = stackTrace?.toString();
-    final String? safeStack = (trimmedStack != null && trimmedStack.length > 2000)
-        ? trimmedStack.substring(0, 2000)
-        : trimmedStack;
-
-    final ref = _appReportsRef(appKey).push();
-    await ref.set({
-      'appKey': appKey,
-      'appTitle': appTitle,
-      'packageName': packageName,
-      'reason': reason,
-      'message': message,
-      'stackTrace': safeStack,
-      'fatal': fatal,
-      'uid': currentUid,
-      'createdAt': ServerValue.timestamp,
-    });
+    await AppTelemetryService.instance.recordCrash(
+      app: MatrixAppSource.fromKey(appKey),
+      error: message,
+      stackTrace: stackTrace,
+      reason: reason,
+      fatal: fatal,
+      extra: <String, dynamic>{
+        'appTitle': appTitle,
+        'packageName': packageName,
+      },
+    );
   }
 
-  /// Membaca laporan error secara real-time untuk satu aplikasi (`appKey`).
   Stream<List<CrashReportRecord>> watchReportsByApp(
     String appKey, {
     int limit = 50,
   }) {
-    return _appReportsRef(appKey)
-        .orderByChild('createdAt')
-        .limitToLast(limit)
-        .onValue
-        .map((event) {
-      final raw = event.snapshot.value;
-      if (raw is! Map) return <CrashReportRecord>[];
-
-      final records = <CrashReportRecord>[];
-      raw.forEach((key, value) {
-        if (value is Map) {
-          records.add(CrashReportRecord.fromMap(key.toString(), value));
-        }
-      });
-
-      records.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return records;
-    });
+    return AppTelemetryService.instance
+        .watchCrashes(
+          filterApp: MatrixAppSource.fromKey(appKey),
+          limit: limit,
+        )
+        .map((list) => list.map(CrashReportRecord.fromTelemetry).toList());
   }
 
-  /// Membaca laporan error secara real-time dari banyak aplikasi sekaligus.
   Stream<List<CrashReportRecord>> watchReportsForApps(
     List<String> appKeys, {
     int limitPerApp = 30,
   }) {
-    final controller = StreamController<List<CrashReportRecord>>.broadcast();
-    final Map<String, List<CrashReportRecord>> latestByApp = {
-      for (final key in appKeys) key: <CrashReportRecord>[],
-    };
-    final List<StreamSubscription<List<CrashReportRecord>>> subs = [];
-
-    void emitMerged() {
-      if (controller.isClosed) return;
-      final merged = <CrashReportRecord>[];
-      for (final list in latestByApp.values) {
-        merged.addAll(list);
-      }
-      merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      controller.add(merged);
-    }
-
-    controller.onListen = () {
-      for (final key in appKeys) {
-        final sub = watchReportsByApp(key, limit: limitPerApp).listen(
-          (list) {
-            latestByApp[key] = list;
-            emitMerged();
-          },
-          onError: (Object error, StackTrace stack) {
-            if (!controller.isClosed) {
-              controller.addError(error, stack);
-            }
-          },
+    return AppTelemetryService.instance
+        .watchCrashes(limit: limitPerApp * appKeys.length)
+        .map(
+          (list) => list
+              .where((item) => appKeys.contains(item.appKey))
+              .map(CrashReportRecord.fromTelemetry)
+              .toList(),
         );
-        subs.add(sub);
-      }
-    };
-
-    controller.onCancel = () async {
-      for (final sub in subs) {
-        await sub.cancel();
-      }
-      subs.clear();
-      if (!controller.isClosed) {
-        await controller.close();
-      }
-    };
-
-    return controller.stream;
   }
 
-  /// Menghapus seluruh laporan pada satu `appKey` (opsional untuk pembersihan).
   Future<void> clearReportsForApp(String appKey) async {
-    await _appReportsRef(appKey).remove();
+    await AppTelemetryService.instance.clearRecords(
+      filterApp: MatrixAppSource.fromKey(appKey),
+      isLog: false,
+    );
   }
 }
 
