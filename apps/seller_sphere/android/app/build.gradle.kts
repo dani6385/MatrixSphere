@@ -22,7 +22,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.shop.sphere"
+    namespace = "com.seller.sphere"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
