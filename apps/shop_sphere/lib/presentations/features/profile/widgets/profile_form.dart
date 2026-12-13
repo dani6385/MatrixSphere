@@ -6,6 +6,8 @@ class ProfileFormData {
   final String phoneNumber;
   final String address;
   final String bio;
+  final String photoUrl;
+  final String bannerUrl;
 
   const ProfileFormData({
     required this.displayName,
@@ -13,6 +15,8 @@ class ProfileFormData {
     required this.phoneNumber,
     required this.address,
     required this.bio,
+    this.photoUrl = '',
+    this.bannerUrl = '',
   });
 }
 
@@ -64,6 +68,12 @@ class _ProfileFormState extends State<ProfileForm> {
       text: widget.initialValues.address,
     );
     _bioController = TextEditingController(text: widget.initialValues.bio);
+    _photoUrlController = TextEditingController(
+      text: widget.initialValues.photoUrl,
+    );
+    _bannerUrlController = TextEditingController(
+      text: widget.initialValues.bannerUrl,
+    );
   }
 
   @override
@@ -105,6 +115,8 @@ class _ProfileFormState extends State<ProfileForm> {
         phoneNumber: _phoneController.text.trim(),
         address: _addressController.text.trim(),
         bio: _bioController.text.trim(),
+        photoUrl: _photoUrlController.text.trim(),
+        bannerUrl: _bannerUrlController.text.trim(),
       ),
     );
   }

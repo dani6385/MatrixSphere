@@ -13,16 +13,10 @@ List<RouteBase> shopFullScreen({
     // =========================================================================
     GoRoute(
       path: AppRoutes.userProfile,
-      name: 'profile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => ShopUserProfile(),
-    ) /*
-    GoRoute(
-      path: AppRoutes.userProfile,
       name: 'userProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ShopUserProfileScreen(),
-    ) 
+    ),/*
     GoRoute(
       path: AppRoutes.editUserProfile,
       name: 'userProfile',
@@ -106,7 +100,7 @@ List<RouteBase> shopFullScreen({
         return StreamingScreen(streamId: streamId);
       },
     ),
-    */,
+    */
   ];
 }
 
