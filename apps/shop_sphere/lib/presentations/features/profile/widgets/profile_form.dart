@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 class ProfileFormData {
   final String displayName;
   final String username;

@@ -165,7 +165,7 @@ final GoRouter appRouter = GoRouter(
       },
       branches: appBranches,
     ),
-    //...fullScreen(rootNavigatorKey: rootNavigatorKey),
     ...shopFullScreen(rootNavigatorKey: rootNavigatorKey),
+    //...fullScreen(rootNavigatorKey: rootNavigatorKey),
   ],
 );

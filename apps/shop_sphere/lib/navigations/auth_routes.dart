@@ -23,6 +23,13 @@ List<RouteBase> authRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const ShopUserRegisterScreen(),
     ),
+  
+    GoRoute(
+      path: AppRoutes.forgotPassword,
+      name: 'forgotPassword',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ShopUserResetPasswordScreen(),
+    ) 
     /*/ Halaman pilihan metode masuk (opsional)
     GoRoute(
       path: AppRoutes.loginOption,
@@ -30,12 +37,6 @@ List<RouteBase> authRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const LoginOptionScreen(),
     ),
-    GoRoute(
-      path: AppRoutes.forgotPassword,
-      name: 'forgotPassword',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ResetPasswordScreen(),
-    ) 
     // Halaman lupa kata sandi
     GoRoute(
       path: AppRoutes.forgotPassword,
