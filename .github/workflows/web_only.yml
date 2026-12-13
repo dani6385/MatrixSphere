@@ -136,16 +136,34 @@ jobs:
       - name: Deploy to Firebase Hosting
         shell: bash
         env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           echo "$FIREBASE_SA_JSON" > /tmp/firebase-sa.json
           export GOOGLE_APPLICATION_CREDENTIALS="/tmp/firebase-sa.json"
 
           cd ${{ steps.vars.outputs.dir }}
+
+          cat <<EOF > firebase.deploy.json
+          {
+            "hosting": {
+              "site": "${{ steps.vars.outputs.site_id }}",
+              "public": "build/web",
+              "ignore": [
+                "firebase.json",
+                "firebase.deploy.json",
+                "**/.*",
+                "**/node_modules/**"
+              ]
+            }
+          }
+          EOF
+
           npx firebase-tools deploy \
-            --config firebase.shop.json \
+            --config firebase.deploy.json \
             --only hosting \
             --project "matrixsphere-c3de9"
+
+          rm -f firebase.deploy.json /tmp/firebase-sa.json
 
       # Mengunggah hasil kompilasi folder build/web ke Artifact GitHub
       - name: Upload Web Artifact
