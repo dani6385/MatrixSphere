@@ -163,16 +163,6 @@ class _ProfileFormState extends State<ProfileForm> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _photoUrlController,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'URL Foto Profil (ImgBB)',
-              prefixIcon: Icon(Icons.image_outlined),
-              border: OutlineInputBorder(),
-            ),
-          ),
           const SizedBox(height: 18),
           // Preview & Tombol Upload Banner
           if (bannerPreview.isNotEmpty) ...[
@@ -220,16 +210,6 @@ class _ProfileFormState extends State<ProfileForm> {
             decoration: const InputDecoration(
               labelText: 'Nomor Telepon / WhatsApp',
               prefixIcon: Icon(Icons.phone_outlined),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _photoUrlController,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'URL Foto Profil',
-              prefixIcon: Icon(Icons.image_outlined),
               border: OutlineInputBorder(),
             ),
           ),
