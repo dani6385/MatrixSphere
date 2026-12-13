@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
-import 'package:shop_sphere/presentations/features/profile/shop_edit_profile_screen.dart';
+import 'shop_edit_profile_screen.dart';
 import 'package:shop_sphere/presentations/features/profile/widgets/profile_appbar.dart';
 import 'package:shop_sphere/presentations/features/profile/widgets/profile_body.dart';
 
@@ -179,10 +179,9 @@ class _ShopUserProfileScreenState extends State<ShopUserProfileScreen> {
 
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
-        builder: (_) => ShopEditProfile(
+        builder: (_) => ShopAddOrEditProfileScreen(
           user: user,
           initialData: data,
-          rtdbRootPath: widget.usersPath,
         ),
       ),
     );
