@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "site": "ss-shop-sphere",
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "firebase.shop.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  }
+}
