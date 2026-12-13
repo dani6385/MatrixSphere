@@ -23,6 +23,7 @@
     }
   },
   "hosting": {
+    "site": "ss-shop-sph",
     "public": "build/web",
     "ignore": [
       "firebase.json",
