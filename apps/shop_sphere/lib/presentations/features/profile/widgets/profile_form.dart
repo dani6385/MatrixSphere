@@ -193,16 +193,6 @@ class _ProfileFormState extends State<ProfileForm> {
             icon: const Icon(Icons.panorama_outlined),
             label: const Text('Pilih & Upload Banner Profil'),
           ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _bannerUrlController,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'URL Banner Profil (ImgBB)',
-              prefixIcon: Icon(Icons.link),
-              border: OutlineInputBorder(),
-            ),
-          ),
           const SizedBox(height: 18),
           TextFormField(
             controller: _nameController,
@@ -240,16 +230,6 @@ class _ProfileFormState extends State<ProfileForm> {
             decoration: const InputDecoration(
               labelText: 'URL Foto Profil',
               prefixIcon: Icon(Icons.image_outlined),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _bannerUrlController,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'URL Banner Profil',
-              prefixIcon: Icon(Icons.panorama_outlined),
               border: OutlineInputBorder(),
             ),
           ),
