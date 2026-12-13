@@ -136,6 +136,25 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     }
   }
 
+  Map<String, dynamic> _extractDeviceMap(TelemetryRecord item) {
+    final rawDevice = item.extra['device'];
+    if (rawDevice is Map) {
+      return rawDevice.map((k, v) => MapEntry(k.toString(), v));
+    }
+    return const <String, dynamic>{};
+  }
+
+  String _formatDeviceSummary(TelemetryRecord item) {
+    final dev = _extractDeviceMap(item);
+    if (dev.isEmpty) return 'Perangkat: -';
+
+    final platform = (dev['platform'] ?? 'unknown').toString();
+    final model = (dev['device_model'] ?? 'unknown').toString();
+    final os = (dev['os_version'] ?? '').toString();
+
+    return os.isNotEmpty ? '$platform • $model ($os)' : '$platform • $model';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -234,6 +253,13 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
 
                   final isFatalOrError =
                       item.level == 'fatal' || item.level == 'error';
+                  final deviceSummary = _formatDeviceSummary(item);
+                  final deviceMap = _extractDeviceMap(item);
+                  final deviceDetailsText = deviceMap.isEmpty
+                      ? '-'
+                      : deviceMap.entries
+                            .map((e) => '  ${e.key}: ${e.value}')
+                            .join('\n');
 
                   return ListTile(
                     leading: Icon(
@@ -248,8 +274,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: Text(
-                      '${item.appLabel} • [${item.level.toUpperCase()}] • $timeText',
+                      '${item.appLabel} • [${item.level.toUpperCase()}] • $deviceSummary\n$timeText',
                     ),
+                    isThreeLine: true,
                     trailing: IconButton(
                       tooltip: 'Tandai diperbaiki & hapus',
                       icon: const Icon(
@@ -268,7 +295,8 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                               'Message: ${item.message}\n'
                               'Error: ${item.error ?? "-"}\n'
                               'Route: ${item.route ?? "-"}\n'
-                              'UID: ${item.uid ?? "-"}\n\n'
+                              'UID: ${item.uid ?? "-"}\n'
+                              'Device:\n$deviceDetailsText\n\n'
                               'StackTrace:\n${item.stackTrace ?? "-"}',
                             ),
                           ),

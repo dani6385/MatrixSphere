@@ -1,10 +1,10 @@
-//packages/shared_services/lib/firebase/crashlytics_service.dart
-
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+
+import 'device_info_helper.dart';
 
 /// Centralized service for Firebase Crashlytics across Matrix Sphere ecosystem.
 class CrashlyticsService {
@@ -23,7 +23,13 @@ class CrashlyticsService {
     if (kIsWeb) return;
 
     final bool shouldCollect = enableInDebug || !kDebugMode;
-    await _crashlytics.setCrashlyticsCollectionEnabled(shouldCollect);
+    try {
+      await _crashlytics.setCrashlyticsCollectionEnabled(shouldCollect);
+    } catch (e) {
+      _logDebug('setCrashlyticsCollectionEnabled failed: $e');
+    }
+
+    await bindDeviceMetadata();
 
     // Tangkap error sinkron Flutter framework
     FlutterError.onError = (FlutterErrorDetails details) {
@@ -31,7 +37,11 @@ class CrashlyticsService {
         FlutterError.presentError(details);
       }
       if (shouldCollect) {
-        _crashlytics.recordFlutterFatalError(details);
+        try {
+          _crashlytics.recordFlutterFatalError(details);
+        } catch (e) {
+          _logDebug('recordFlutterFatalError failed: $e');
+        }
       }
     };
 
@@ -41,7 +51,11 @@ class CrashlyticsService {
         debugPrint('[ASYNC ERROR] $error\n$stack');
       }
       if (shouldCollect) {
-        _crashlytics.recordError(error, stack, fatal: true);
+        try {
+          _crashlytics.recordError(error, stack, fatal: true);
+        } catch (e) {
+          _logDebug('recordError in PlatformDispatcher failed: $e');
+        }
       }
       return true;
     };
@@ -50,6 +64,15 @@ class CrashlyticsService {
     final String? uid = _auth.currentUser?.uid;
     if (uid != null && uid.isNotEmpty) {
       await setUserIdentifier(uid);
+    }
+  }
+
+  /// Mengikat metadata perangkat ke Crashlytics custom keys.
+  Future<void> bindDeviceMetadata() async {
+    if (kIsWeb) return;
+    final info = await DeviceInfoHelper.getDeviceInfo();
+    for (final entry in info.entries) {
+      await setCustomKey('device_${entry.key}', entry.value);
     }
   }
 
@@ -95,6 +118,7 @@ class CrashlyticsService {
     if (kIsWeb) return;
 
     try {
+      await bindDeviceMetadata();
       await _crashlytics.recordError(
         error,
         stack ?? StackTrace.current,

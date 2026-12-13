@@ -6,6 +6,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 
+import 'device_info_helper.dart';
+
 class AnalyticsEventRecord {
   final String id;
   final String appKey;
@@ -53,8 +55,8 @@ class AnalyticsEventRecord {
 }
 
 /// Layanan analitik terpusat:
-/// - Mengirim event & user property ke Firebase Analytics
-/// - Menyimpan event ke RTDB (`telemetry/analytics/<appKey>`) agar bisa dibaca aplikasi lain (mis. matrix_sphere)
+/// - Mengirim event, properti perangkat & user property ke Firebase Analytics
+/// - Menyimpan event + info perangkat ke RTDB (`telemetry/analytics/<appKey>`)
 class AnalyticsService {
   final FirebaseAnalytics? _analytics;
   final FirebaseDatabase _database;
@@ -80,7 +82,7 @@ class AnalyticsService {
   DatabaseReference _appAnalyticsRef(String appKey) =>
       _database.ref('telemetry/analytics/$appKey');
 
-  /// Mengatur identitas user & properti dasar di Firebase Analytics.
+  /// Mengatur identitas user, properti perangkat & properti dasar di Firebase Analytics.
   Future<void> setUserContext({
     required String appKey,
     required String appLabel,
@@ -88,13 +90,21 @@ class AnalyticsService {
     String? role,
   }) async {
     final resolvedUid = uid ?? _auth.currentUser?.uid;
+    final device = await DeviceInfoHelper.getDeviceInfo();
+    final platform = device['platform']?.toString() ?? 'unknown';
+    final model = device['device_model']?.toString() ?? 'unknown';
+
     try {
       await _analytics?.setUserId(id: resolvedUid);
       await _analytics?.setDefaultEventParameters(<String, Object>{
         'app_key': appKey,
         'app_label': appLabel,
+        'device_platform': platform,
+        'device_model': model,
       });
       await _analytics?.setUserProperty(name: 'app_key', value: appKey);
+      await _analytics?.setUserProperty(name: 'device_platform', value: platform);
+      await _analytics?.setUserProperty(name: 'device_model', value: model);
       if (role != null && role.isNotEmpty) {
         await _analytics?.setUserProperty(name: 'user_role', value: role);
       }
@@ -105,7 +115,7 @@ class AnalyticsService {
     }
   }
 
-  /// Mencatat event ke Firebase Analytics dan (opsional) ke RTDB.
+  /// Mencatat event ke Firebase Analytics dan (opsional) ke RTDB beserta info perangkat.
   Future<void> logEvent({
     required String appKey,
     required String appLabel,
@@ -116,11 +126,16 @@ class AnalyticsService {
   }) async {
     final uid = _auth.currentUser?.uid ?? 'anonymous';
     final sanitizedName = _sanitizeEventName(eventName);
+    final device = await DeviceInfoHelper.getDeviceInfo();
+    final platform = device['platform']?.toString() ?? 'unknown';
+    final model = device['device_model']?.toString() ?? 'unknown';
 
     // 1. Upload ke Firebase Analytics (hanya menerima parameter String/num)
     try {
       final faParams = <String, Object>{
         'app_key': appKey,
+        'device_platform': platform,
+        'device_model': model,
         if (route != null && route.isNotEmpty) 'route': route,
         for (final entry in params.entries)
           if (entry.value != null &&
@@ -154,6 +169,7 @@ class AnalyticsService {
         'eventName': sanitizedName,
         'uid': uid,
         if (route != null && route.isNotEmpty) 'route': route,
+        'device': device,
         'params': cleanParams,
         'timestamp': ServerValue.timestamp,
       });
