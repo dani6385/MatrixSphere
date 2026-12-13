@@ -1,8 +1,10 @@
 // matrixsphere/lib/peresentation/screens/home/matrix_body.dart
+import 'dart:core';
+
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
-// Sesuaikan import relatif dengan lokasi AppTelemetryService di project kamu:
-// import 'package:.../app_telemetry_service.dart';
+
+enum _MonitorMode { crashes, logs, analytics }
 
 class MatrixMonitorBody extends StatefulWidget {
   const MatrixMonitorBody({super.key});
@@ -13,9 +15,13 @@ class MatrixMonitorBody extends StatefulWidget {
 
 class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   // 'all' = semua aplikasi, atau salah satu key: matrix_sphere, seller_sphere, dll.
+  _MonitorMode _mode = _MonitorMode.crashes;
   String _selectedAppKey = 'all';
-  bool _showLogsOnly = false; // false = Crashes, true = Logs
+  String _selectedPlatform = 'all';
+  String _selectedDeviceModel = 'all';
+
   late Stream<List<TelemetryRecord>> _telemetryStream;
+  late Stream<List<AnalyticsEventRecord>> _analyticsStream;
 
   static const List<Map<String, String>> _appFilters = [
     {'key': 'all', 'label': 'Semua'},
@@ -25,6 +31,14 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     {'key': 'client_connect', 'label': 'Client Connect'},
     {'key': 'matrix_sphere', 'label': 'Matrix Sphere'},
   ];
+
+  static const List<Map<String, String>> _platformFilters = [
+    {'key': 'all', 'label': 'Semua Platform'},
+    {'key': 'android', 'label': 'Android'},
+    {'key': 'ios', 'label': 'iOS'},
+    {'key': 'web', 'label': 'Web'},
+  ];
+
   MatrixAppSource? _resolveFilter(String key) {
     if (key == 'all') return null;
     for (final app in MatrixAppSource.values) {
@@ -33,14 +47,53 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     return null;
   }
 
+  Stream<List<AnalyticsEventRecord>> _buildAnalyticsStream() {
+    if (_selectedAppKey != 'all') {
+      return analyticsService.watchEventsByApp(_selectedAppKey, limit: 100);
+    }
+
+    // Jika memilih "Semua", gabungkan watchEventsByApp dari tiap aplikasi
+    final appKeys = _appFilters
+        .map((item) => item['key']!)
+        .where((key) => key != 'all')
+        .toList();
+
+    return Stream<List<AnalyticsEventRecord>>.multi((controller) {
+      final latestByApp = <String, List<AnalyticsEventRecord>>{
+        for (final key in appKeys) key: <AnalyticsEventRecord>[],
+      };
+      final subs = appKeys.map((key) {
+        return analyticsService.watchEventsByApp(key, limit: 100).listen(
+          (items) {
+            latestByApp[key] = items;
+            final merged = <AnalyticsEventRecord>[
+              for (final list in latestByApp.values) ...list,
+            ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+            if (!controller.isClosed) {
+              controller.add(merged.take(100).toList());
+            }
+          },
+          onError: controller.addError,
+        );
+      }).toList();
+
+      controller.onCancel = () async {
+        for (final sub in subs) {
+          await sub.cancel();
+        }
+      };
+    });
+  }
+
   void _updateStream() {
     final filter = _resolveFilter(_selectedAppKey);
-    _telemetryStream = _showLogsOnly
+    _telemetryStream = _mode == _MonitorMode.logs
         ? AppTelemetryService.instance.watchLogs(filterApp: filter, limit: 100)
         : AppTelemetryService.instance.watchCrashes(
             filterApp: filter,
             limit: 100,
           );
+    _analyticsStream = _buildAnalyticsStream();
   }
 
   @override
@@ -53,45 +106,60 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     if (_selectedAppKey == key) return;
     setState(() {
       _selectedAppKey = key;
+      _selectedDeviceModel = 'all';
       _updateStream();
     });
   }
 
-  void _onToggleMode(bool showLogs) {
-    if (_showLogsOnly == showLogs) return;
+  void _onModeChanged(_MonitorMode newMode) {
+    if (_mode == newMode) return;
     setState(() {
-      _showLogsOnly = showLogs;
+      _mode = newMode;
+      _selectedDeviceModel = 'all';
       _updateStream();
     });
   }
 
   Future<void> _deleteSingleRecord(TelemetryRecord item) async {
+    final isLog = _mode == _MonitorMode.logs;
     try {
       await AppTelemetryService.instance.deleteRecord(
         appKey: item.appKey,
         recordId: item.id,
-        isLog: _showLogsOnly,
+        isLog: isLog,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Error dihapus dari RTDB. Tutup issue di Firebase Console Crashlytics jika perlu.',
+            isLog
+                ? 'Log dihapus dari RTDB.'
+                : 'Error dihapus dari RTDB. Tutup issue di Firebase Console Crashlytics jika perlu.',
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus dari RTDB: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus dari RTDB: $e')),
+      );
     }
   }
 
   Future<void> _confirmClearAll() async {
+    if (_mode == _MonitorMode.analytics) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pembersihan massal hanya tersedia untuk Crashes dan Logs.'),
+        ),
+      );
+      return;
+    }
+
     final filter = _resolveFilter(_selectedAppKey);
     final targetLabel = filter?.label ?? 'Semua Aplikasi';
-    final jenis = _showLogsOnly ? 'log' : 'crash';
+    final isLog = _mode == _MonitorMode.logs;
+    final jenis = isLog ? 'log' : 'crash';
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -118,7 +186,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     try {
       await AppTelemetryService.instance.clearRecords(
         filterApp: filter,
-        isLog: _showLogsOnly,
+        isLog: isLog,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -130,9 +198,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal membersihkan RTDB: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membersihkan RTDB: $e')),
+      );
     }
   }
 
@@ -155,39 +223,333 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     return os.isNotEmpty ? '$platform • $model ($os)' : '$platform • $model';
   }
 
+  String _eventPlatform(AnalyticsEventRecord ev) {
+    final fromDevice = ev.device['platform']?.toString();
+    if (fromDevice != null && fromDevice.isNotEmpty) return fromDevice;
+    final fromParams = ev.params['device_platform']?.toString();
+    if (fromParams != null && fromParams.isNotEmpty) return fromParams;
+    return 'unknown';
+  }
+
+  String _eventDeviceModel(AnalyticsEventRecord ev) {
+    final fromDevice = ev.device['device_model']?.toString();
+    if (fromDevice != null && fromDevice.isNotEmpty) return fromDevice;
+    final fromParams = ev.params['device_model']?.toString();
+    if (fromParams != null && fromParams.isNotEmpty) return fromParams;
+    return 'unknown';
+  }
+
+  List<String> _collectDeviceModels(List<AnalyticsEventRecord> events) {
+    final models = <String>{};
+    for (final ev in events) {
+      final platform = _eventPlatform(ev);
+      if (_selectedPlatform != 'all' &&
+          platform.toLowerCase() != _selectedPlatform.toLowerCase()) {
+        continue;
+      }
+      final model = _eventDeviceModel(ev);
+      if (model.isNotEmpty && model != 'unknown') {
+        models.add(model);
+      }
+    }
+    final sorted = models.toList()..sort();
+    return ['all', ...sorted];
+  }
+
+  List<AnalyticsEventRecord> _filterAnalytics(List<AnalyticsEventRecord> events) {
+    return events.where((ev) {
+      final platform = _eventPlatform(ev);
+      final model = _eventDeviceModel(ev);
+
+      final matchPlatform = _selectedPlatform == 'all' ||
+          platform.toLowerCase() == _selectedPlatform.toLowerCase();
+      final matchModel = _selectedDeviceModel == 'all' ||
+          model.toLowerCase() == _selectedDeviceModel.toLowerCase();
+
+      return matchPlatform && matchModel;
+    }).toList();
+  }
+
+  Widget _buildAnalyticsBody() {
+    return StreamBuilder<List<AnalyticsEventRecord>>(
+      stream: _analyticsStream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Gagal memuat analytics: ${snapshot.error}'),
+            ),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final allEvents = snapshot.data ?? const <AnalyticsEventRecord>[];
+        final modelOptions = _collectDeviceModels(allEvents);
+        final activeModel = modelOptions.contains(_selectedDeviceModel)
+            ? _selectedDeviceModel
+            : 'all';
+        final filtered = _filterAnalytics(allEvents);
+
+        return Column(
+          children: [
+            // Filter Platform Perangkat
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: _platformFilters.map((p) {
+                  final key = p['key']!;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(p['label']!),
+                      selected: _selectedPlatform == key,
+                      onSelected: (_) {
+                        setState(() {
+                          _selectedPlatform = key;
+                          _selectedDeviceModel = 'all';
+                        });
+                      },
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+
+            // Filter Model Perangkat (otomatis muncul jika ada model terdeteksi)
+            if (modelOptions.length > 1)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                child: Row(
+                  children: modelOptions.map((model) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(model == 'all' ? 'Semua Model' : model),
+                        selected: activeModel == model,
+                        onSelected: (_) {
+                          setState(() => _selectedDeviceModel = model);
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+
+            Expanded(
+              child: filtered.isEmpty
+                  ? const Center(
+                      child: Text('Belum ada event analytics sesuai filter'),
+                    )
+                  : ListView.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final ev = filtered[index];
+                        final platform = _eventPlatform(ev);
+                        final model = _eventDeviceModel(ev);
+                        final timeText = ev.dateTime.toLocal().toString();
+
+                        return ListTile(
+                          leading: const Icon(Icons.analytics_outlined),
+                          title: Text(ev.eventName),
+                          subtitle: Text(
+                            '${ev.appLabel} • $platform • $model\n$timeText',
+                          ),
+                          isThreeLine: true,
+                          onTap: () {
+                            showDialog<void>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: Text(ev.eventName),
+                                content: SingleChildScrollView(
+                                  child: SelectableText(
+                                    'App: ${ev.appLabel} (${ev.appKey})\n'
+                                    'UID: ${ev.uid}\n'
+                                    'Platform: $platform\n'
+                                    'Model: $model\n'
+                                    'Device: ${ev.device}\n'
+                                    'Params: ${ev.params}',
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(dialogContext).pop(),
+                                    child: const Text('Tutup'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTelemetryBody() {
+    final isLog = _mode == _MonitorMode.logs;
+
+    return StreamBuilder<List<TelemetryRecord>>(
+      stream: _telemetryStream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Gagal memuat data: ${snapshot.error}'),
+            ),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final records = snapshot.data ?? const <TelemetryRecord>[];
+        if (records.isEmpty) {
+          return Center(
+            child: Text(
+              isLog ? 'Belum ada log aktivitas' : 'Belum ada laporan crash',
+            ),
+          );
+        }
+
+        return ListView.separated(
+          itemCount: records.length,
+          separatorBuilder: (_, _) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final item = records[index];
+            final timeText = DateTime.fromMillisecondsSinceEpoch(
+              item.timestamp,
+            ).toLocal().toString();
+
+            final isFatalOrError =
+                item.level == 'fatal' || item.level == 'error';
+            final deviceSummary = _formatDeviceSummary(item);
+            final deviceMap = _extractDeviceMap(item);
+            final deviceDetailsText = deviceMap.isEmpty
+                ? '-'
+                : deviceMap.entries
+                      .map((e) => '  ${e.key}: ${e.value}')
+                      .join('\n');
+
+            return ListTile(
+              leading: Icon(
+                isLog ? Icons.info_outline : Icons.bug_report,
+                color: isFatalOrError ? Colors.red : Colors.blueGrey,
+              ),
+              title: Text(
+                item.message.isNotEmpty
+                    ? item.message
+                    : (item.error ?? 'Tanpa pesan'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                '${item.appLabel} • [${item.level.toUpperCase()}] • $deviceSummary\n$timeText',
+              ),
+              isThreeLine: true,
+              trailing: IconButton(
+                tooltip: 'Tandai diperbaiki & hapus',
+                icon: const Icon(
+                  Icons.check_circle_outline,
+                  color: Colors.green,
+                ),
+                onPressed: () => _deleteSingleRecord(item),
+              ),
+              onTap: () {
+                showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text('${item.appLabel} (${item.level})'),
+                    content: SingleChildScrollView(
+                      child: SelectableText(
+                        'Message: ${item.message}\n'
+                        'Error: ${item.error ?? "-"}\n'
+                        'Route: ${item.route ?? "-"}\n'
+                        'UID: ${item.uid ?? "-"}\n'
+                        'Device:\n$deviceDetailsText\n\n'
+                        'StackTrace:\n${item.stackTrace ?? "-"}',
+                      ),
+                    ),
+                    actions: [
+                      TextButton.icon(
+                        onPressed: () async {
+                          Navigator.of(dialogContext).pop();
+                          await _deleteSingleRecord(item);
+                        },
+                        icon: const Icon(
+                          Icons.check_circle,
+                          color: Colors.green,
+                        ),
+                        label: const Text('Diperbaiki & Hapus'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        child: const Text('Tutup'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Toggle mode Crashes vs Logs + Tombol Bersihkan
+        // Toggle mode Crashes vs Logs vs Analytics + Tombol Bersihkan
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Row(
             children: [
               Expanded(
-                child: SegmentedButton<bool>(
+                child: SegmentedButton<_MonitorMode>(
                   segments: const [
                     ButtonSegment(
-                      value: false,
+                      value: _MonitorMode.crashes,
                       icon: Icon(Icons.bug_report_outlined),
                       label: Text('Crashes'),
                     ),
                     ButtonSegment(
-                      value: true,
+                      value: _MonitorMode.logs,
                       icon: Icon(Icons.receipt_long_outlined),
                       label: Text('Logs'),
                     ),
+                    ButtonSegment(
+                      value: _MonitorMode.analytics,
+                      icon: Icon(Icons.analytics_outlined),
+                      label: Text('Analytics'),
+                    ),
                   ],
-                  selected: {_showLogsOnly},
+                  selected: {_mode},
                   onSelectionChanged: (selection) =>
-                      _onToggleMode(selection.first),
+                      _onModeChanged(selection.first),
                 ),
               ),
               const SizedBox(width: 8),
               IconButton(
                 tooltip: 'Hapus semua pada filter ini',
                 icon: const Icon(Icons.delete_sweep_outlined),
-                onPressed: _confirmClearAll,
+                onPressed: _mode == _MonitorMode.analytics
+                    ? null
+                    : _confirmClearAll,
               ),
             ],
           ),
@@ -213,119 +575,11 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
           ),
         ),
 
-        // Daftar Real-Time dari RTDB
+        // Konten Real-Time dari RTDB
         Expanded(
-          child: StreamBuilder<List<TelemetryRecord>>(
-            stream: _telemetryStream,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text('Gagal memuat data: ${snapshot.error}'),
-                  ),
-                );
-              }
-              if (snapshot.connectionState == ConnectionState.waiting &&
-                  !snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-
-              final records = snapshot.data ?? const <TelemetryRecord>[];
-              if (records.isEmpty) {
-                return Center(
-                  child: Text(
-                    _showLogsOnly
-                        ? 'Belum ada log aktivitas'
-                        : 'Belum ada laporan crash',
-                  ),
-                );
-              }
-
-              return ListView.separated(
-                itemCount: records.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final item = records[index];
-                  final timeText = DateTime.fromMillisecondsSinceEpoch(
-                    item.timestamp,
-                  ).toLocal().toString();
-
-                  final isFatalOrError =
-                      item.level == 'fatal' || item.level == 'error';
-                  final deviceSummary = _formatDeviceSummary(item);
-                  final deviceMap = _extractDeviceMap(item);
-                  final deviceDetailsText = deviceMap.isEmpty
-                      ? '-'
-                      : deviceMap.entries
-                            .map((e) => '  ${e.key}: ${e.value}')
-                            .join('\n');
-
-                  return ListTile(
-                    leading: Icon(
-                      _showLogsOnly ? Icons.info_outline : Icons.bug_report,
-                      color: isFatalOrError ? Colors.red : Colors.blueGrey,
-                    ),
-                    title: Text(
-                      item.message.isNotEmpty
-                          ? item.message
-                          : (item.error ?? 'Tanpa pesan'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '${item.appLabel} • [${item.level.toUpperCase()}] • $deviceSummary\n$timeText',
-                    ),
-                    isThreeLine: true,
-                    trailing: IconButton(
-                      tooltip: 'Tandai diperbaiki & hapus',
-                      icon: const Icon(
-                        Icons.check_circle_outline,
-                        color: Colors.green,
-                      ),
-                      onPressed: () => _deleteSingleRecord(item),
-                    ),
-                    onTap: () {
-                      showDialog<void>(
-                        context: context,
-                        builder: (dialogContext) => AlertDialog(
-                          title: Text('${item.appLabel} (${item.level})'),
-                          content: SingleChildScrollView(
-                            child: SelectableText(
-                              'Message: ${item.message}\n'
-                              'Error: ${item.error ?? "-"}\n'
-                              'Route: ${item.route ?? "-"}\n'
-                              'UID: ${item.uid ?? "-"}\n'
-                              'Device:\n$deviceDetailsText\n\n'
-                              'StackTrace:\n${item.stackTrace ?? "-"}',
-                            ),
-                          ),
-                          actions: [
-                            TextButton.icon(
-                              onPressed: () async {
-                                Navigator.of(dialogContext).pop();
-                                await _deleteSingleRecord(item);
-                              },
-                              icon: const Icon(
-                                Icons.check_circle,
-                                color: Colors.green,
-                              ),
-                              label: const Text('Diperbaiki & Hapus'),
-                            ),
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(),
-                              child: const Text('Tutup'),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              );
-            },
-          ),
+          child: _mode == _MonitorMode.analytics
+              ? _buildAnalyticsBody()
+              : _buildTelemetryBody(),
         ),
       ],
     );
