@@ -34,12 +34,11 @@ class ProfileAppbar extends StatelessWidget {
         onPressed: onBackTap ?? () => Navigator.of(context).maybePop(),
       ),
       actions: [
-        if (onEditTap != null)
-          IconButton(
-            tooltip: 'Edit Profil',
-            icon: const Icon(Icons.edit_outlined, color: Colors.white),
-            onPressed: onEditTap,
-          ),
+        IconButton(
+          tooltip: 'Edit Profil',
+          icon: const Icon(Icons.edit_outlined, color: Colors.white),
+          onPressed: onEditTap,
+        ),
       ],
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.parallax,

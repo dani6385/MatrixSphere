@@ -10,7 +10,6 @@ import 'shop_edit_profile_screen.dart';
 import 'widgets/profile_appbar.dart';
 import 'widgets/profile_body.dart';
 
-
 enum _ProfileMediaTarget { avatar, banner }
 
 class ShopUserProfileScreen extends StatefulWidget {
