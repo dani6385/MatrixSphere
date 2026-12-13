@@ -19,24 +19,11 @@ List<RouteBase> fullScreen({
           MatrixCompanyEditScreen(profile: state.extra as dynamic),
     ),
     GoRoute(
-      path: AppRoutes.editCompanyProfile,
-      name: 'Edit Company Profile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const CompanyProfile(),
-    ),
-    GoRoute(
       path: AppRoutes.attendanceHistory,
       name: 'Attendance History',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const AttendanceHistoryScreen(),
     ),
-    GoRoute(
-      path: AppRoutes.editProfile,
-      name: 'editProfile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const EditProfileScreen(),
-    ),
-
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
     // =========================================================================
