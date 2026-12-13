@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
+import 'package:matrix_sphere/navigations/fullscreen_matrix_routes.dart';
+import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'app_branches.dart';
 import 'app_navigator.dart';
 import 'app_routes.dart';
 import 'auth_routes.dart';
-import 'fullscreen_routes.dart';
 import 'shell_route.dart';
 
 final Logger logger = Logger();
@@ -182,5 +183,6 @@ final GoRouter appRouter = GoRouter(
       branches: appBranches,
     ),
     ...fullScreen(rootNavigatorKey: rootNavigatorKey),
+    ...matrixFullScreen(rootNavigatorKey: rootNavigatorKey),
   ],
 );

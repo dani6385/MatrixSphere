@@ -10,7 +10,7 @@ import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'app_branches.dart';
 import 'auth_routes.dart';
-import 'shop_fullscreen_routes.dart';
+import 'fullscreen_shop_routes.dart';
 import 'shop_role_guard.dart';
 
 final Logger logger = Logger();
