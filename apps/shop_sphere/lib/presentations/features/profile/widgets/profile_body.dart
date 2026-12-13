@@ -25,64 +25,23 @@ class ProfileBody extends StatelessWidget {
     return fallback;
   }
 
-  bool _readBool(List<String> keys) {
-    for (final key in keys) {
-      final val = profileData[key];
-      if (val is bool) return val;
-      if (val is String) {
-        final lower = val.trim().toLowerCase();
-        if (lower == 'true' || lower == '1' || lower == 'yes') return true;
-      }
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final fullName = _readString(
-      ['fullName', 'name', 'displayName', 'username'],
-      fallback: user?.displayName ?? 'Pengguna',
-    );
-    final statusText = _readString(
-      ['status', 'accountStatus'],
-      fallback: 'Aktif',
-    );
-    final roleText = _readString(
-      ['role', 'roleLabel', 'jabatan'],
-      fallback: 'Staf / Karyawan',
-    );
-
-    final flags = <String>[
-      if (_readBool(['isShopMember', 'is_shop_member'])) 'isShopMember',
-      if (_readBool(['isAdmin', 'is_admin'])) 'isAdmin',
-      if (_readBool(['isMatrixMember', 'is_matrix_member'])) 'isMatrixMember',
-    ];
-
-    final uid = user?.uid ?? _readString(['uid'], fallback: '-');
+    final fullName = _readString([
+      'fullName',
+      'name',
+      'displayName',
+      'username',
+    ], fallback: user?.displayName ?? 'Pengguna');
+    final username = _readString(['username'], fallback: '-');
     final email = user?.email ?? _readString(['email'], fallback: '-');
-    final phone = _readString(
-      ['phoneNumber', 'phone', 'wa'],
-      fallback: user?.phoneNumber ?? '-',
-    );
+    final phone = _readString([
+      'phoneNumber',
+      'phone',
+      'wa',
+    ], fallback: user?.phoneNumber ?? '-');
     final address = _readString(['address', 'alamat'], fallback: '-');
-    final matrixVerified = _readString(
-      ['matrixVerification', 'verifikasiMatrix'],
-      fallback: _readBool(['isMatrixVerified', 'matrixVerified'])
-          ? 'Terverifikasi'
-          : 'Belum',
-    );
-    final verificationStatus = _readString(
-      ['verificationStatus', 'statusVerifikasi'],
-      fallback: '-',
-    );
-    final verifiedBy = _readString(
-      ['verifiedBy', 'diverifikasiOleh'],
-      fallback: '-',
-    );
-    final verifiedAt = _readString(
-      ['verifiedAt', 'waktuVerifikasi'],
-      fallback: '-',
-    );
+    final bio = _readString(['bio'], fallback: '-');
 
     return SliverToBoxAdapter(
       child: Padding(
@@ -90,25 +49,7 @@ class ProfileBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (onEditProfile != null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.tonalIcon(
-                  onPressed: onEditProfile,
-                  style: FilledButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                  ),
-                  icon: const Icon(Icons.edit, size: 16),
-                  label: const Text('Edit Profil'),
-                ),
-              ),
-            const SizedBox(height: 12),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Text(
@@ -119,59 +60,21 @@ class ProfileBody extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: Text(
-                    statusText,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                if (onEditProfile != null)
+                  FilledButton.tonalIcon(
+                    onPressed: onEditProfile,
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                     ),
+                    icon: const Icon(Icons.edit, size: 16),
+                    label: const Text('Edit Profil'),
                   ),
-                ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Role: $roleText',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey.shade400,
-              ),
-            ),
-            if (flags.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: flags
-                    .map(
-                      (flag) => Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: Text(
-                          flag,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
             const SizedBox(height: 20),
             Container(
               width: double.infinity,
@@ -186,35 +89,16 @@ class ProfileBody extends StatelessWidget {
                 children: [
                   const Text(
                     'Informasi Pribadi',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
                   const Divider(height: 1, color: Colors.white12),
                   const SizedBox(height: 12),
-                  _DetailRow(label: 'UID', value: uid),
+                  _DetailRow(label: 'Username', value: username),
                   _DetailRow(label: 'Email', value: email),
                   _DetailRow(label: 'No. Telepon', value: phone),
                   _DetailRow(label: 'Alamat', value: address),
-                  _DetailRow(
-                    label: 'Verifikasi Matrix',
-                    value: matrixVerified,
-                  ),
-                  _DetailRow(
-                    label: 'Status Verifikasi',
-                    value: verificationStatus,
-                  ),
-                  _DetailRow(
-                    label: 'Diverifikasi Oleh',
-                    value: verifiedBy,
-                  ),
-                  _DetailRow(
-                    label: 'Waktu Verifikasi',
-                    value: verifiedAt,
-                    isLast: true,
-                  ),
+                  _DetailRow(label: 'Bio', value: bio, isLast: true),
                 ],
               ),
             ),
@@ -259,7 +143,7 @@ class _DetailRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 140,
+            width: 120,
             child: Text(
               label,
               style: TextStyle(
@@ -272,10 +156,7 @@ class _DetailRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey.shade400,
-              ),
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade400),
             ),
           ),
         ],

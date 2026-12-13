@@ -95,14 +95,7 @@ class AppNavigation {
     BuildContext context, {
     String? targetUid,
   }) {
-    return context.push<T>(AppRoutes.userProfile, extra: targetUid);
-  }
-
-  static Future<T?> pushToShopUser<T extends Object?>(
-    BuildContext context, {
-    String? targetUid,
-  }) {
-    return context.push<T>(AppRoutes.userProfile, extra: targetUid);
+    return context.push<T>(AppRoutes.userProfile);
   }
 
   static void openCompanyProfile(BuildContext context) {
