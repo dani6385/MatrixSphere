@@ -1,0 +1,24 @@
+2. Saat login/registrasi berhasil (mengikat user ke Crashlytics + Analytics):
+Dart
+await AppTelemetryService.instance.bindUser(user.uid);
+await analyticsService.setUserContext(
+  appKey: 'shop_sphere',
+  appLabel: 'Shop Sphere',
+  uid: user.uid,
+  role: 'Pembeli',
+);
+await analyticsService.logEvent(
+  appKey: 'shop_sphere',
+  appLabel: 'Shop Sphere',
+  eventName: 'login_success',
+  params: {'method': 'email_password'},
+);
+3. Saat terjadi catch error di screen manapun (cukup 1 pemanggilan, otomatis masuk Firebase Crashlytics & RTDB):
+Dart
+await AppTelemetryService.instance.recordCrash(
+  error: e,
+  stackTrace: stack,
+  reason: 'shop_user_login_failed',
+  fatal: false,
+  extra: {'email': email},
+);

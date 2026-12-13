@@ -1,8 +1,8 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_main_drawer.dart
+// lib/peresentation/screens/home/matrix_main_drawer.dart
 import 'package:flutter/material.dart';
 
-class ShopMainDrawer extends StatelessWidget {
-  const ShopMainDrawer({super.key});
+class MatrixMainDrawer extends StatelessWidget {
+  const MatrixMainDrawer({super.key});
 
   @override
   Widget build(BuildContext context) {

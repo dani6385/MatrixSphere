@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 
-class ShopEndDrawer extends StatelessWidget {
+class MatrixEndDrawer extends StatelessWidget {
   final VoidCallback? onOpenLogin;
   final VoidCallback? onLogoutSuccess;
   final String users;
 
-  const ShopEndDrawer({
+  const MatrixEndDrawer({
     super.key,
     this.onOpenLogin,
     this.onLogoutSuccess,
@@ -30,7 +30,7 @@ class ShopEndDrawer extends StatelessWidget {
       }
     } catch (e, stack) {
       await rtdbService.logAppError(
-        source: 'ShopEndDrawer._handleLogout',
+        source: 'MatrixEndDrawer._handleLogout',
         error: e,
         stackTrace: stack,
       );

@@ -1,4 +1,4 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_home_screen.dart
+// lib/peresentation/screens/home/matrix_home_screen.dart
 import 'package:flutter/material.dart';
 import 'widgets/matrix_appbar.dart';
 import 'widgets/matrix_body.dart';
@@ -16,9 +16,9 @@ class _MatrixHomeScreenState extends State<MatrixHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      appBar: ShopAppBar(),
-      drawer: ShopMainDrawer(),
-      endDrawer: ShopEndDrawer(),
+      appBar: MatrixAppBar(),
+      drawer: MatrixMainDrawer(),
+      endDrawer: MatrixEndDrawer(),
       body: MatrixBody(),
     );
   }
