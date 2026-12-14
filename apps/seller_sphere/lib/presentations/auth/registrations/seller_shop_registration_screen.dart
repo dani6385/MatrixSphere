@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
 class SellerShopRegistrationScreen extends StatefulWidget {
@@ -20,24 +19,27 @@ class SellerShopRegistrationScreen extends StatefulWidget {
   });
 
   @override
-  State<SellerShopRegistrationScreen> createState() => _SellerShopRegistrationScreenState();
+  State<SellerShopRegistrationScreen> createState() =>
+      _SellerShopRegistrationScreenState();
 }
 
-class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScreen> {
+class _SellerShopRegistrationScreenState
+    extends State<SellerShopRegistrationScreen> {
   static const String _appKey = 'seller_sphere';
-  static const String _appTitle = 'seller Sphere';
+  static const String _appTitle = 'Seller Sphere';
   static const String _packageName = 'com.seller.sphere';
   static const String _routeName = '/auth/shopId/register';
+  static const String _matrixApprovalsPath = 'matrix_shop_approvals';
 
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
+  final _shopNameController = TextEditingController();
+  final _shopCategoryController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-
-  final SellerRoleGuard _roleGuard = SellerRoleGuard();
 
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -60,6 +62,8 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
   @override
   void dispose() {
     _nameController.dispose();
+    _shopNameController.dispose();
+    _shopCategoryController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
@@ -148,56 +152,96 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
     );
   }
 
-  Future<void> _syncUserProfileToRtdb(
+  /// Menyimpan pengajuan toko berdasarkan `$uid` saat status masih `pending`.
+  /// `shopId` baru akan diterbitkan oleh MatrixSphere setelah di-approve.
+  Future<void> _syncPendingShopApplicationToRtdb(
     User user, {
     required String displayName,
+    required String shopName,
+    String? shopCategory,
     String? phoneNumber,
   }) async {
     final uid = user.uid;
     final nowIso = DateTime.now().toIso8601String();
+    final cleanName = displayName.trim();
+    final cleanShopName = shopName.trim();
+    final cleanCategory = (shopCategory ?? '').trim();
+
+    final approvalPayload = <String, Object?>{
+      'uid': uid,
+      'ownerUid': uid,
+      'ownerName': cleanName,
+      'ownerEmail': user.email ?? '',
+      if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
+        'phoneNumber': phoneNumber.trim(),
+      'shopName': cleanShopName,
+      if (cleanCategory.isNotEmpty) 'shopCategory': cleanCategory,
+      'shopId': null,
+      'approvalStatus': 'pending',
+      'verificationStatus': 'Menunggu Approval MatrixSphere',
+      'isMatrixApproved': false,
+      'isMatrixVerified': false,
+      'matrixAccess': 'pending',
+      'submittedAt': nowIso,
+      'updatedAt': nowIso,
+    };
 
     final userPayload = <String, Object?>{
       'uid': uid,
       'email': user.email ?? '',
-      'displayName': displayName.trim(),
+      'displayName': cleanName,
       if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
         'phoneNumber': phoneNumber.trim(),
       'isActive': true,
+      'hasShopAccount': true,
+      'hasShopSphereAccount': true,
       'hasSellerAccount': true,
       'isSellerMember': true,
-      'role': 'Pembeli',
-      'roles': <String, Object?>{'isSellerMember': true},
+      'shopId': null,
+      'shopName': cleanShopName,
+      'role': 'Calon Seller',
+      'roles': <String, Object?>{'isShopMember': true, 'isSellerMember': true},
+      'approvalStatus': 'pending',
+      'verificationStatus': 'Menunggu Approval MatrixSphere',
+      'isMatrixApproved': false,
+      'isMatrixVerified': false,
+      'matrixAccess': 'pending',
       'updatedAt': nowIso,
       'createdAt': nowIso,
     };
 
     await rtdbService.updateData('${widget.usersPath}/$uid', userPayload);
-
-    await rtdbService.updateData('$_appKey/$uid', <String, Object?>{
+    await rtdbService.updateData('shop_sphere/$uid', <String, Object?>{
       'uid': uid,
-      'displayName': displayName.trim(),
+      'displayName': cleanName,
       'email': user.email ?? '',
       if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
         'phoneNumber': phoneNumber.trim(),
+      'shopId': null,
+      'shopName': cleanShopName,
+      'isActive': true,
       'joinedAt': nowIso,
-      'status': 'active',
+      'updatedAt': nowIso,
     });
+    await rtdbService.updateData('$_matrixApprovalsPath/$uid', approvalPayload);
   }
 
   Future<void> _handleRegistration() async {
     final fullName = _nameController.text.trim();
+    final shopName = _shopNameController.text.trim();
+    final shopCategory = _shopCategoryController.text.trim();
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
 
     await crashlyticsService.log(
-      'SellerShopRegistrationScreen: registrasi akun baru ($email)',
+      'SellerShopRegistrationScreen: pengajuan toko "$shopName" ($email)',
     );
     await AppTelemetryService.instance.recordLog(
       app: MatrixAppSource.sellerSphere,
       level: TelemetryLogLevel.info,
-      message: 'Mencoba mendaftarkan akun baru di Seller Sphere',
-      extra: {'email': email},
+      message: 'Mengajukan toko baru di Seller Sphere (menunggu MatrixSphere)',
+      extra: {'email': email, 'shopName': shopName},
     );
 
     final credential = await FirebaseAuth.instance
@@ -213,71 +257,57 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
 
     await _bindUserTelemetry(user.uid);
     await user.updateDisplayName(fullName);
-    await _syncUserProfileToRtdb(
+    await _syncPendingShopApplicationToRtdb(
       user,
       displayName: fullName,
+      shopName: shopName,
+      shopCategory: shopCategory,
       phoneNumber: phone,
     );
 
-    final accessResult = await _roleGuard.evaluateSellerAccess(
-      signOutOnReject: true,
-    );
-    if (!accessResult.isAllowed) {
-      final rejectMsg =
-          accessResult.rejectMessage ?? 'Akses ke Seller Sphere ditolak.';
-      await AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.sellerSphere,
-        level: TelemetryLogLevel.warning,
-        message: 'Akses setelah registrasi ditolak: $rejectMsg',
-        extra: {'uid': user.uid},
-      );
-      _showSnackBar(rejectMsg, isError: true);
-      return;
-    }
-
-    // Catat event analitik ke Firebase Analytics & RTDB (setelah auth sukses)
     try {
       await analyticsService.setUserContext(
-         appKey: _appKey,
-         appLabel: _appTitle,
-         uid: user.uid,
-         role: accessResult.role ?? 'Pembeli',
-       );
-       await analyticsService.logEvent(
-         appKey: _appKey,
-         appLabel: _appTitle,
-         eventName: 'registration_success',
-         route: _routeName,
-         params: <String, Object?>{
-           'uid': user.uid,
-           'role': accessResult.role ?? 'Pembeli',
-           'has_phone': phone.isNotEmpty,
-         },
+        appKey: _appKey,
+        appLabel: _appTitle,
+        uid: user.uid,
+        role: 'Pending Seller',
+      );
+      await analyticsService.logEvent(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        eventName: 'shop_application_submitted',
+        route: _routeName,
+        params: <String, Object?>{
+          'uid': user.uid,
+          'shop_name': shopName,
+          'approval_status': 'pending',
+          'has_phone': phone.isNotEmpty,
+        },
       );
     } catch (_) {}
 
     await AppTelemetryService.instance.recordLog(
       app: MatrixAppSource.sellerSphere,
       level: TelemetryLogLevel.info,
-      message: 'Registrasi akun berhasil untuk uid ${user.uid}',
-      extra: {'uid': user.uid, 'email': email},
+      message:
+          'Pengajuan toko "$shopName" tersimpan dengan uid ${user.uid}, menunggu approval MatrixSphere',
+      extra: {'uid': user.uid, 'shopName': shopName},
     );
 
     if (!mounted) return;
-    _showSnackBar('Registrasi berhasil! Selamat datang di Seller Sphere.');
-    _navigateAfterSuccess();
+    _showSnackBar(
+      'Pengajuan toko "$shopName" terkirim! Menunggu approval MatrixSphere.',
+    );
+    _navigateToHomeForApprovalStatus();
   }
 
-  void _navigateAfterSuccess() {
+  void _navigateToHomeForApprovalStatus() {
+    if (!mounted) return;
     if (widget.onRegistrationSuccess != null) {
       widget.onRegistrationSuccess!();
       return;
     }
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop(true);
-    } else {
-      AppNavigation.goToHome(context);
-    }
+    AppNavigation.goToHome(context);
   }
 
   void _handleBackToLogin() {
@@ -343,7 +373,7 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Daftar Akun Seller Sphere'),
+        title: const Text('Ajukan Toko Seller Sphere'),
         centerTitle: true,
         elevation: 0,
       ),
@@ -366,14 +396,14 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.person_add_alt_1_rounded,
+                        Icons.storefront_rounded,
                         size: 36,
                         color: colorScheme.primary,
                       ),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Buat Akun Baru',
+                      'Daftar & Ajukan Toko',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -381,7 +411,7 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Daftarkan akun Anda untuk berbelanja di Seller Sphere dan terhubung ke ekosistem Matrix Sphere.',
+                      'Setelah pengajuan dikirim, toko akan menunggu approval MatrixSphere dan Anda akan diarahkan ke Home untuk memantau statusnya.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.textTheme.bodySmall?.color,
@@ -389,14 +419,13 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                     ),
                     const SizedBox(height: 28),
 
-                    // Nama Lengkap
                     TextFormField(
                       controller: _nameController,
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.words,
                       autofillHints: const [AutofillHints.name],
                       decoration: const InputDecoration(
-                        labelText: 'Nama Lengkap',
+                        labelText: 'Nama Lengkap Pemilik / Pengaju',
                         hintText: 'Contoh: Budi Santoso',
                         prefixIcon: Icon(Icons.person_outline),
                         border: OutlineInputBorder(),
@@ -414,7 +443,42 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                     ),
                     const SizedBox(height: 16),
 
-                    // Alamat Email
+                    TextFormField(
+                      controller: _shopNameController,
+                      textInputAction: TextInputAction.next,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama Toko',
+                        hintText: 'Contoh: Toko Berkah Jaya',
+                        prefixIcon: Icon(Icons.store_outlined),
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        final text = value?.trim() ?? '';
+                        if (text.isEmpty) {
+                          return 'Nama toko wajib diisi';
+                        }
+                        if (text.length < 3) {
+                          return 'Nama toko minimal 3 karakter';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    TextFormField(
+                      controller: _shopCategoryController,
+                      textInputAction: TextInputAction.next,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Kategori Toko (Opsional)',
+                        hintText: 'Contoh: Fashion, Elektronik, Kuliner',
+                        prefixIcon: Icon(Icons.category_outlined),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -442,7 +506,6 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                     ),
                     const SizedBox(height: 16),
 
-                    // Nomor WhatsApp / Telepon
                     TextFormField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
@@ -457,7 +520,6 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                     ),
                     const SizedBox(height: 16),
 
-                    // Kata Sandi
                     TextFormField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
@@ -492,7 +554,6 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                     ),
                     const SizedBox(height: 16),
 
-                    // Konfirmasi Kata Sandi
                     TextFormField(
                       controller: _confirmPasswordController,
                       obscureText: _obscureConfirmPassword,
@@ -528,7 +589,6 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                     ),
                     const SizedBox(height: 12),
 
-                    // Persetujuan Syarat & Ketentuan
                     CheckboxListTile(
                       value: _agreedToTerms,
                       onChanged: _isLoading
@@ -541,13 +601,12 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       title: const Text(
-                        'Saya menyetujui syarat, ketentuan, dan kebijakan privasi akun.',
+                        'Saya menyetujui syarat, ketentuan, dan proses approval toko oleh MatrixSphere.',
                         style: TextStyle(fontSize: 13),
                       ),
                     ),
                     const SizedBox(height: 16),
 
-                    // Tombol Daftar
                     SizedBox(
                       height: 48,
                       child: ElevatedButton(
@@ -566,7 +625,7 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                                 ),
                               )
                             : const Text(
-                                'Daftar Sekarang',
+                                'Kirim Pengajuan Toko',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -576,7 +635,6 @@ class _SellerShopRegistrationScreenState extends State<SellerShopRegistrationScr
                     ),
                     const SizedBox(height: 20),
 
-                    // Kembali ke Login
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

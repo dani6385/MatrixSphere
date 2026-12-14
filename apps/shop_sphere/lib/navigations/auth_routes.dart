@@ -21,7 +21,7 @@ List<RouteBase> authRoutes({
       path: AppRoutes.userRegistration,
       name: 'userRegistration',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ShopUserRegisterScreen(),
+      builder: (context, state) => const ShopUserRegistrationScreen(),
     ),
   
     GoRoute(
