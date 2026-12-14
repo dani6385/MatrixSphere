@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -27,11 +28,11 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
   static const String _appKey = 'seller_sphere';
   static const String _appTitle = 'Seller Sphere';
   static const String _packageName = 'com.seller.sphere';
-  static const String _routeName = '/auth/login';
+  static const String _routeName = AppRoutes.login;
 
   static const String _defaultNotSellerMessage =
       'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. '
-      'Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.';
+      'Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda.';
 
   final _formKey = GlobalKey<FormState>();
 
@@ -258,13 +259,7 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
       signOutOnReject: false,
     );
 
-    final hasValidShopId =
-        accessResult.shopId != null && accessResult.shopId!.trim().isNotEmpty;
-
-    if (accessResult.isAllowed && hasValidShopId) {
-      final resolvedShopId = accessResult.shopId!.trim();
-      await _bindUserTelemetry(uid, shopId: resolvedShopId);
-
+    if (accessResult.isAllowed) {
       try {
         await analyticsService.setUserContext(
           appKey: _appKey,
@@ -279,7 +274,6 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
           route: _routeName,
           params: <String, Object?>{
             'uid': uid,
-            'shop_id': resolvedShopId,
             'role': accessResult.role ?? 'Pekerja Seller',
             'method': 'email_password',
           },
@@ -290,17 +284,16 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
         app: MatrixAppSource.sellerSphere,
         level: TelemetryLogLevel.info,
         message:
-            'Login Seller berhasil untuk uid $uid (shopId: $resolvedShopId)',
+            'Login Seller berhasil untuk uid $uid',
         extra: {
           'uid': uid,
-          'shopId': resolvedShopId,
           'role': accessResult.role ?? 'Pekerja Seller',
         },
       );
 
       if (!mounted) return;
       _showSnackBar(
-        'Berhasil masuk sebagai ${accessResult.role ?? 'Pekerja Seller'} ($resolvedShopId).',
+        'Berhasil masuk sebagai ${accessResult.role ?? 'Pekerja Seller'}.',
       );
       _navigateAfterSuccess();
       return;
@@ -368,9 +361,6 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
       extra: {
         'uid': uid,
         'email': email,
-        'isSellerWorker': accessResult.isSellerWorker,
-        'isMatrixVerified': accessResult.isMatrixVerified,
-        'shopId': accessResult.shopId,
         'isPendingApplication': false,
       },
     );
@@ -411,7 +401,7 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
       widget.onOpenShopRegistration!();
       return;
     }
-    Navigator.of(context).pushNamed('/auth/shopId/register');
+    AppNavigation.pushToShopRegistration(context);
   }
 
   Future<void> _submitForm() async {
