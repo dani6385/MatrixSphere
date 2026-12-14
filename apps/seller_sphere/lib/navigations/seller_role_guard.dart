@@ -1,6 +1,5 @@
 // matrixsphere/apps/seller_sphere/lib/navigations/seller_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_services/shared_services.dart';
 
 class SellerAccessResult {
@@ -82,15 +81,12 @@ class SellerAccessResult {
 class SellerRoleGuard {
   final RtdbService _rtdbService;
   final FirebaseAuth _auth;
-  final FirebaseDatabase _database;
 
   SellerRoleGuard({
     RtdbService? rtdbService,
     FirebaseAuth? auth,
-    FirebaseDatabase? database,
   }) : _rtdbService = rtdbService ?? RtdbService(),
-       _auth = auth ?? FirebaseAuth.instance,
-       _database = database ?? FirebaseDatabase.instance;
+       _auth = auth ?? FirebaseAuth.instance;
 
   Future<Map<String, dynamic>?> _safeGetMap(String path) async {
     try {
@@ -113,14 +109,14 @@ class SellerRoleGuard {
     String? email,
     String? shopName,
     String? shopId,
-    Map<String, dynamic>? extraData,
+    Map<String, Object?>? extraData,
   }) async {
     final nowMillis = DateTime.now().millisecondsSinceEpoch;
     final cleanShopName = (shopName ?? '').trim();
     final cleanShopId = (shopId ?? '').trim();
     final cleanEmail = (email ?? _auth.currentUser?.email ?? '').trim();
 
-    final registrationPayload = <String, dynamic>{
+    final registrationPayload = <String, Object?>{
       'uid': uid,
       if (cleanEmail.isNotEmpty) 'email': cleanEmail,
       if (cleanShopName.isNotEmpty) 'shopName': cleanShopName,
@@ -140,7 +136,7 @@ class SellerRoleGuard {
       ...?extraData,
     };
 
-    final userSyncPayload = <String, dynamic>{
+    final userSyncPayload = <String, Object?>{
       'hasShopAccount': true,
       'hasShopRegistration': true,
       'isApplyingSeller': true,
@@ -154,14 +150,17 @@ class SellerRoleGuard {
       'updatedAt': nowMillis,
     };
 
-    await _database.ref('matrix_shop_approvals/$uid').set(registrationPayload);
+    await _rtdbService.setData(
+      'matrix_shop_approvals/$uid',
+      registrationPayload,
+    );
 
     try {
-      await _database.ref('users/$uid').update(userSyncPayload);
+      await _rtdbService.updateData('users/$uid', userSyncPayload);
     } catch (_) {}
 
     try {
-      await _database.ref('shop_sphere/$uid').update(userSyncPayload);
+      await _rtdbService.updateData('shop_sphere/$uid', userSyncPayload);
     } catch (_) {}
   }
 
