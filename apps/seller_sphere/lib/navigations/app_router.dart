@@ -5,12 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'app_branches.dart';
+import 'auth_routes.dart';
 import 'fullscreen_seller_routes.dart';
 import 'seller_role_guard.dart';
 
