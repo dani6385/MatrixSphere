@@ -1,8 +1,8 @@
-// lib/peresentation/screens/home/matrix_main_drawer.dart
+// lib/peresentation/screens/home/SellerHome_main_drawer.dart
 import 'package:flutter/material.dart';
 
-class MatrixMainDrawer extends StatelessWidget {
-  const MatrixMainDrawer({super.key});
+class SellerHomeMainDrawer extends StatelessWidget {
+  const SellerHomeMainDrawer({super.key});
 
   @override
   Widget build(BuildContext context) {

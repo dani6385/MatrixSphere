@@ -1,16 +1,16 @@
-// matrixsphere/apps/Matrix_sphere/lib/peresentation/screens/home/Matrix_body.dart
+// SellerHomesphere/apps/SellerHome_sphere/lib/peresentation/screens/home/SellerHome_body.dart
 import 'package:flutter/material.dart';
 
-class MatrixBody extends StatefulWidget {
-  const MatrixBody({super.key});
+class SellerHomeBody extends StatefulWidget {
+  const SellerHomeBody({super.key});
 
   @override
-  State<MatrixBody> createState() => _MatrixBodyState();
+  State<SellerHomeBody> createState() => _SellerHomeBodyState();
 }
 
-class _MatrixBodyState extends State<MatrixBody> {
+class _SellerHomeBodyState extends State<SellerHomeBody> {
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Text('Matrix Body'));
+    return const Center(child: Text('SellerHome Body'));
   }
 }

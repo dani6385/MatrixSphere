@@ -5,13 +5,13 @@ import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
-class SellerEndDrawer extends StatelessWidget {
+class SellerHomeEndDrawer extends StatelessWidget {
   final VoidCallback? onOpenLogin;
   final VoidCallback? onOpenShopRegistration;
   final VoidCallback? onLogoutSuccess;
   final String users;
 
-  const SellerEndDrawer({
+  const SellerHomeEndDrawer({
     super.key,
     this.onOpenLogin,
     this.onOpenShopRegistration,

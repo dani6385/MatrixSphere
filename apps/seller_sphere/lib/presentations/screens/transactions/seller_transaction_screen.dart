@@ -1,9 +1,10 @@
-// lib/peresentation/screens/home/matrix_home_screen.dart
+// lib/peresentation/screens/Transaction/Transaction_Transaction_screen.dart
 import 'package:flutter/material.dart';
-import 'widgets/matrix_appbar.dart';
-import 'widgets/matrix_body.dart';
-import 'widgets/matrix_main_drawer.dart';
-import 'widgets/matrix_end_drawer.dart';
+
+import 'widgets/transaction_appbar.dart';
+import 'widgets/transaction_body.dart';
+import 'widgets/transaction_end_drawer.dart';
+import 'widgets/transaction_main_drawer.dart';
 
 class SellerTransactionScreen extends StatefulWidget {
   const SellerTransactionScreen({super.key});
@@ -16,10 +17,10 @@ class _SellerTransactionScreenState extends State<SellerTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      appBar: MatrixAppBar(),
-      drawer: MatrixMainDrawer(),
-      endDrawer: MatrixEndDrawer(),
-      body: MatrixBody(),
+      appBar: TransactionAppBar(),
+      drawer: TransactionMainDrawer(),
+      endDrawer: TransactionEndDrawer(),
+      body: TransactionBody(),
     );
   }
 }

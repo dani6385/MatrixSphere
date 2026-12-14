@@ -1,8 +1,8 @@
-// lib/peresentation/screens/home/widgets/matrix_appbar.dart
+// lib/peresentation/screens/home/widgets/SellerHome_appbar.dart
 import 'package:flutter/material.dart';
 
-class MatrixAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const MatrixAppBar({super.key});
+class SellerHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const SellerHomeAppBar({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -1,4 +1,4 @@
-// lib/peresentation/screens/home/matrix_home_screen.dart
+// lib/peresentation/screens/home/SellerHome_home_screen.dart
 import 'package:flutter/material.dart';
 import 'widgets/seller_appbar.dart';
 import 'widgets/seller_body.dart';
@@ -16,10 +16,10 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      appBar: MatrixAppBar(),
-      drawer: MatrixMainDrawer(),
-      endDrawer: SellerEndDrawer(),
-      body: MatrixBody(),
+      appBar: SellerHomeAppBar(),
+      drawer: SellerHomeMainDrawer(),
+      endDrawer: SellerHomeEndDrawer(),
+      body: SellerHomeBody(),
     );
   }
 }

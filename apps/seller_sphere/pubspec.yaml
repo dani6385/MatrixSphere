@@ -41,6 +41,8 @@ dependencies:
   logger: any
   matrix_sphere: any
   firebase_database: any
+  shared_ui: any
+  flutter_bloc: any
 
 dev_dependencies:
   flutter_test:

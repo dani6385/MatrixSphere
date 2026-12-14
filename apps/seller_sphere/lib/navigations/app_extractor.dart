@@ -4,7 +4,7 @@ export 'package:seller_sphere/presentations/auth/registrations/seller_shop_regis
 // bottom navbar
 export 'package:seller_sphere/presentations/screens/home/seller_home_screen.dart';
 export 'package:seller_sphere/presentations/screens/streams/seller_stream_screen.dart';
-export 'package:seller_sphere/presentations/screens/transactions/seller_home_screen.dart';
+export 'package:seller_sphere/presentations/screens/transactions/seller_transaction_screen.dart';
 export 'package:seller_sphere/presentations/screens/reports//seller_report_screen.dart';
 export 'package:seller_sphere/presentations/screens/attendance/seller_attendance_screen.dart';
 // features

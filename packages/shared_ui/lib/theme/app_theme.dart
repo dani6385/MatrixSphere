@@ -133,7 +133,4 @@ extension AppThemeExtensions on BuildContext {
   Color get surfaceBright => colorScheme.surfaceBright;
   Color get primaryColor => colorScheme.primary;
   Color get dividerColor => Theme.of(this).dividerColor;
-  
-  
-  
 }
