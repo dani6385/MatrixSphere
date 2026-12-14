@@ -58,34 +58,12 @@ class AttendanceBody extends StatefulWidget {
   State<AttendanceBody> createState() => _AttendanceBodyState();
 }
 
-class _AttendanceBodyState extends State<AttendanceBody>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _AttendanceBodyState extends State<AttendanceBody> {
   final List<_AttendanceRecordItem> _records = [];
   bool _isSubmitting = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
   int _countByStatus(_AttendanceStatus target) =>
       _records.where((item) => item.status == target).length;
-
-  String _formatTime(DateTime dt) {
-    final local = dt.toLocal();
-    final hh = local.hour.toString().padLeft(2, '0');
-    final mm = local.minute.toString().padLeft(2, '0');
-    final ss = local.second.toString().padLeft(2, '0');
-    return '$hh:$mm:$ss • ${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
-  }
 
   Future<void> _submitAttendance({
     required String rawCode,
@@ -354,38 +332,8 @@ class _AttendanceBodyState extends State<AttendanceBody>
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(
-              icon: const Icon(Icons.how_to_reg_outlined),
-              text: _records.isEmpty
-                  ? 'Attendance'
-                  : 'Attendance (${_records.length})',
-            ),
-            const Tab(
-              icon: Icon(Icons.history_outlined),
-              text: 'History',
-            ),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildAttendanceTab(context),
-              _buildHistoryTab(context),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAttendanceTab(BuildContext context) {
     final theme = Theme.of(context);
+    final lastRecord = _records.isNotEmpty ? _records.first : null;
 
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -444,7 +392,7 @@ class _AttendanceBodyState extends State<AttendanceBody>
               side: BorderSide(color: theme.colorScheme.outlineVariant),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
@@ -473,112 +421,42 @@ class _AttendanceBodyState extends State<AttendanceBody>
             ),
           ),
           const SizedBox(height: 12),
-          Expanded(
-            child: Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: theme.colorScheme.outlineVariant),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
+            child: lastRecord == null
+                ? const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
+                        Icon(Icons.assignment_ind_outlined, size: 40),
+                        SizedBox(height: 8),
                         Text(
-                          'Catatan Hari Ini (${_records.length})',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          'Belum ada absensi tercatat.\nTekan tombol Scan QR / Input di atas.',
+                          textAlign: TextAlign.center,
                         ),
-                        if (_records.isNotEmpty)
-                          TextButton(
-                            onPressed: () => setState(() => _records.clear()),
-                            child: const Text('Bersihkan'),
-                          ),
                       ],
                     ),
+                  )
+                : ListTile(
+                    leading: Icon(lastRecord.status.icon),
+                    title: Text(
+                      'Terakhir: ${lastRecord.employeeName} (${lastRecord.status.label})',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'ID: ${lastRecord.employeeId} • ${lastRecord.roleLabel}'
+                      '${lastRecord.notes.isNotEmpty ? '\nCatatan: ${lastRecord.notes}' : ''}',
+                    ),
+                    isThreeLine: lastRecord.notes.isNotEmpty,
                   ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: _records.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.assignment_ind_outlined,
-                                  size: 44,
-                                  color: theme.colorScheme.outline,
-                                ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Belum ada catatan absensi.\nTekan tombol Scan QR / Input di atas.',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.all(12),
-                            itemCount: _records.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 12),
-                            itemBuilder: (context, index) {
-                              final item = _records[index];
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(item.status.icon),
-                                title: Text(
-                                  '${item.employeeName} • ${item.status.label}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  'ID: ${item.employeeId} • ${item.roleLabel}\n'
-                                  '${_formatTime(item.timestamp)}'
-                                  '${item.notes.isNotEmpty ? '\nCatatan: ${item.notes}' : ''}',
-                                ),
-                                isThreeLine: true,
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildHistoryTab(BuildContext context) {
-    if (_records.isEmpty) {
-      return const Center(
-        child: Text('Belum ada riwayat absensi pada sesi ini.'),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(12),
-      itemCount: _records.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        final item = _records[index];
-        return ListTile(
-          leading: Icon(item.status.icon),
-          title: Text(item.employeeName),
-          subtitle: Text(
-            '${item.status.label} • ${item.roleLabel} • ${_formatTime(item.timestamp)}',
-          ),
-          trailing: Text(item.employeeId),
-        );
-      },
     );
   }
 }
