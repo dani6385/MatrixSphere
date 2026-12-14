@@ -22,50 +22,61 @@ class _SellerAccessNotifier extends ChangeNotifier {
 
   String? _checkedUid;
   bool? _isAllowed;
+  SellerAccessResult? _lastResult;
   bool _isChecking = false;
   String? _rejectMessage;
 
   _SellerAccessNotifier({SellerRoleGuard? guard})
-      : _guard = guard ?? SellerRoleGuard();
+    : _guard = guard ?? SellerRoleGuard();
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
+  SellerAccessResult? resultFor(String uid) =>
+      _checkedUid == uid ? _lastResult : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
 
   void reset() {
-    final hadState = _checkedUid != null ||
+    final hadState =
+        _checkedUid != null ||
         _isAllowed != null ||
+        _lastResult != null ||
         _isChecking ||
         _rejectMessage != null;
     _checkedUid = null;
     _isAllowed = null;
+    _lastResult = null;
     _isChecking = false;
     _rejectMessage = null;
     if (hadState) notifyListeners();
   }
 
-  Future<void> verify(String uid) async {
+  Future<void> verify(String uid, {bool forceRefresh = false}) async {
     if (_isChecking && _checkedUid == uid) return;
+    if (!forceRefresh && _checkedUid == uid && _isAllowed != null) return;
+
     _isChecking = true;
     _checkedUid = uid;
     _rejectMessage = null;
 
     try {
-      final allowed = await _guard.verifySellerAccess(
+      final result = await _guard.evaluateSellerAccess(
+        signOutOnReject:
+            false, // Pertahankan sesi agar bisa pantau approval di Home
         onRejected: (msg) {
           _rejectMessage = msg;
-          logger.w('Akses Seller Sphere ditolak untuk $uid: $msg');
+          logger.w('Status Seller Sphere untuk $uid: $msg');
         },
       );
-      _isAllowed = allowed;
+      _lastResult = result;
+      _isAllowed = result.isAllowed;
     } catch (e, stack) {
       logger.e(
         'Gagal memverifikasi role seller: $e',
         error: e,
         stackTrace: stack,
       );
+      _lastResult = null;
       _isAllowed = false;
-      await FirebaseAuth.instance.signOut();
     } finally {
       _isChecking = false;
       notifyListeners();
@@ -75,14 +86,42 @@ class _SellerAccessNotifier extends ChangeNotifier {
 
 final _SellerAccessNotifier _sellerAccessNotifier = _SellerAccessNotifier();
 
+/// Panggil dari Home / Drawer jika ingin mengecek ulang status approval MatrixSphere.
+Future<void> refreshSellerAccessStatus() async {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid != null) {
+    await _sellerAccessNotifier.verify(uid, forceRefresh: true);
+  }
+}
+
+SellerAccessResult? get currentSellerAccessResult {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return null;
+  return _sellerAccessNotifier.resultFor(uid);
+}
+
 String? consumeSellerRejectMessage() {
   final msg = _sellerAccessNotifier._rejectMessage;
   _sellerAccessNotifier._rejectMessage = null;
   return msg;
 }
 
+bool _isPublicRoute(String location) {
+  return location == AppRoutes.home ||
+      location == AppRoutes.login ||
+      location == AppRoutes.loginOption ||
+      location == '/auth/shopId/register' ||
+      location.startsWith('/auth/');
+}
+
+bool _isAuthOnlyRoute(String location) {
+  return location == AppRoutes.login ||
+      location == AppRoutes.loginOption ||
+      location == '/auth/shopId/register';
+}
+
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.login,
+  initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
@@ -92,35 +131,41 @@ final GoRouter appRouter = GoRouter(
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
-    final bool isAuthRoute =
-        location == AppRoutes.login || location == AppRoutes.loginOption;
+    final bool isPublic = _isPublicRoute(location);
+    final bool isAuthPage = _isAuthOnlyRoute(location);
 
     logger.i(
       '--- SELLER REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
     );
 
-    if (currentUser == null) {
+    // 1. Belum login (pengunjung / user dari Shop Sphere):
+    //    Bebas masuk ke Home, Login, dan Daftar Toko tanpa dipaksa login dulu.
+    if (currentUser == null || currentUser.isAnonymous) {
       _sellerAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.login;
+      return isPublic ? null : AppRoutes.home;
     }
 
     final String uid = currentUser.uid;
     final bool? allowed = _sellerAccessNotifier.allowanceFor(uid);
     logger.i('SellerAccess for $uid -> allowed: $allowed');
 
+    // 2. Sudah login, tetapi halaman login/registrasi toko tidak perlu dibuka lagi -> arahkan ke Home
+    if (isAuthPage) {
+      return AppRoutes.home;
+    }
+
+    // 3. Evaluasi status approval MatrixSphere & pekerja toko (async tanpa memblokir Home)
     if (allowed == null) {
       if (!_sellerAccessNotifier.isCheckingFor(uid)) {
         _sellerAccessNotifier.verify(uid);
       }
-      return null;
+      return location == AppRoutes.home ? null : AppRoutes.home;
     }
 
+    // 4. Jika belum di-approve MatrixSphere (misal masih pending),
+    //    tetap izinkan berada di Home untuk memantau status approvalnya.
     if (!allowed) {
-      return isAuthRoute ? null : AppRoutes.login;
-    }
-
-    if (isAuthRoute) {
-      return AppRoutes.home;
+      return location == AppRoutes.home ? null : AppRoutes.home;
     }
 
     return null;
