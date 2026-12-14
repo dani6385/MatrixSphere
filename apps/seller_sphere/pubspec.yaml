@@ -40,6 +40,7 @@ dependencies:
   go_router: any
   logger: any
   matrix_sphere: any
+  firebase_database: any
 
 dev_dependencies:
   flutter_test:

@@ -1,11 +1,14 @@
 // matrixsphere/apps/seller_sphere/lib/navigations/seller_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:shared_services/shared_services.dart';
 
 class SellerAccessResult {
   final bool isAuthenticated;
   final bool isGuestPreview;
   final bool hasShopSphereAccount;
+  final bool hasShopRegistration;
+  final bool isApproved;
   final bool isSellerWorker;
   final bool isMatrixVerified;
   final bool isPendingApproval;
@@ -22,6 +25,8 @@ class SellerAccessResult {
     required this.isAuthenticated,
     this.isGuestPreview = false,
     required this.hasShopSphereAccount,
+    this.hasShopRegistration = false,
+    this.isApproved = false,
     required this.isSellerWorker,
     required this.isMatrixVerified,
     this.isPendingApproval = false,
@@ -37,12 +42,13 @@ class SellerAccessResult {
 
   /// Akses penuh hanya diberikan jika:
   /// 1. Login terautentikasi dengan akun Shop Sphere aktif
-  /// 2. Sudah di-approve oleh Matrix dan memiliki `shopId` resmi
+  /// 2. Sudah di-approve (`isApproved` & `isMatrixVerified`) dan memiliki `shopId` resmi
   /// 3. Terdaftar aktif sebagai pekerja/pemilik pada toko `shopId` tersebut
   bool get isAllowed =>
       isAuthenticated &&
       !isGuestPreview &&
       hasShopSphereAccount &&
+      isApproved &&
       isSellerWorker &&
       isMatrixVerified &&
       (shopId != null && shopId!.trim().isNotEmpty);
@@ -58,6 +64,8 @@ class SellerAccessResult {
   }) : isAuthenticated = false,
        isGuestPreview = true,
        hasShopSphereAccount = false,
+       hasShopRegistration = false,
+       isApproved = false,
        isSellerWorker = false,
        isMatrixVerified = false,
        isPendingApproval = false,
@@ -74,10 +82,15 @@ class SellerAccessResult {
 class SellerRoleGuard {
   final RtdbService _rtdbService;
   final FirebaseAuth _auth;
+  final FirebaseDatabase _database;
 
-  SellerRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
-    : _rtdbService = rtdbService ?? RtdbService(),
-      _auth = auth ?? FirebaseAuth.instance;
+  SellerRoleGuard({
+    RtdbService? rtdbService,
+    FirebaseAuth? auth,
+    FirebaseDatabase? database,
+  }) : _rtdbService = rtdbService ?? RtdbService(),
+       _auth = auth ?? FirebaseAuth.instance,
+       _database = database ?? FirebaseDatabase.instance;
 
   Future<Map<String, dynamic>?> _safeGetMap(String path) async {
     try {
@@ -92,8 +105,68 @@ class SellerRoleGuard {
     }
   }
 
+  /// Mencatat node pendaftaran toko saat user mengajukan toko:
+  /// - Flag pendaftaran = `true` (`hasShopRegistration: true`, `isApplyingSeller: true`, `shopRegistrationSubmitted: true`)
+  /// - Status approval = `false` (`approval: false`, `isApproved: false`, `isMatrixApproved: false`, `approvalStatus: 'pending'`)
+  Future<void> recordShopRegistrationSubmission({
+    required String uid,
+    String? email,
+    String? shopName,
+    String? shopId,
+    Map<String, dynamic>? extraData,
+  }) async {
+    final nowMillis = DateTime.now().millisecondsSinceEpoch;
+    final cleanShopName = (shopName ?? '').trim();
+    final cleanShopId = (shopId ?? '').trim();
+    final cleanEmail = (email ?? _auth.currentUser?.email ?? '').trim();
+
+    final registrationPayload = <String, dynamic>{
+      'uid': uid,
+      if (cleanEmail.isNotEmpty) 'email': cleanEmail,
+      if (cleanShopName.isNotEmpty) 'shopName': cleanShopName,
+      if (cleanShopId.isNotEmpty) 'shopId': cleanShopId,
+      'hasShopRegistration': true,
+      'isApplyingSeller': true,
+      'shopRegistrationSubmitted': true,
+      'registration': true,
+      'approval': false,
+      'isApproved': false,
+      'isMatrixApproved': false,
+      'isMatrixVerified': false,
+      'approvalStatus': 'pending',
+      'verificationStatus': 'pending',
+      'submittedAt': nowMillis,
+      'updatedAt': nowMillis,
+      ...?extraData,
+    };
+
+    final userSyncPayload = <String, dynamic>{
+      'hasShopAccount': true,
+      'hasShopRegistration': true,
+      'isApplyingSeller': true,
+      'shopRegistrationSubmitted': true,
+      if (cleanShopName.isNotEmpty) 'shopName': cleanShopName,
+      if (cleanShopId.isNotEmpty) 'shopId': cleanShopId,
+      'approval': false,
+      'isApproved': false,
+      'isMatrixApproved': false,
+      'approvalStatus': 'pending',
+      'updatedAt': nowMillis,
+    };
+
+    await _database.ref('matrix_shop_approvals/$uid').set(registrationPayload);
+
+    try {
+      await _database.ref('users/$uid').update(userSyncPayload);
+    } catch (_) {}
+
+    try {
+      await _database.ref('shop_sphere/$uid').update(userSyncPayload);
+    } catch (_) {}
+  }
+
   /// Mengembalikan `true` jika pengguna login dengan akun Shop Sphere,
-  /// terdaftar sebagai pekerja/owner di toko (`shopId`), dan sudah di-approve Matrix.
+  /// terdaftar sebagai pekerja/owner di toko (`shopId`), dan sudah di-approve.
   Future<bool> verifySellerAccess({
     String? messageOnReject,
     void Function(String message)? onRejected,
@@ -119,14 +192,14 @@ class SellerRoleGuard {
               (result.shopId != null && result.shopId!.trim().isNotEmpty));
   }
 
-  /// Mengevaluasi akun Shop Sphere, status approval Matrix, penerbitan `shopId`,
-  /// dan keanggotaan pekerja pada toko tersebut.
+  /// Mengevaluasi pendaftaran toko (`true`/`false`), status `approval` (`true`/`false`),
+  /// penerbitan `shopId`, dan keanggotaan pekerja/pemilik pada toko tersebut.
   ///
-  /// Catatan:
-  /// - Jika sedang menunggu approval (`isPendingApproval == true`), sesi TIDAK di-signOut
-  ///   agar pengguna bisa masuk dan memantau status pengajuannya.
-  /// - Jika bukan penjual, bukan pekerja seller, dan tidak sedang menunggu approval,
-  ///   maka dipaksa keluar (`signOut`) bila `signOutOnReject == true`.
+  /// Aturan utama:
+  /// - Jika ada pendaftaran toko (`hasShopRegistration == true`) dan `approval == false`
+  ///   (sedang menunggu approval), sesi TIDAK di-signOut agar user bisa masuk melihat status.
+  /// - Jika TIDAK ada pendaftaran toko (`hasShopRegistration == false`) dan belum di-approve
+  ///   sebagai penjual/pekerja aktif, maka login ditolak dan dipaksa `signOut()`.
   Future<SellerAccessResult> evaluateSellerAccess({
     String? messageOnReject,
     void Function(String message)? onRejected,
@@ -155,7 +228,6 @@ class SellerRoleGuard {
     final shopSphereNode = await _safeGetMap('shop_sphere/$uid');
     final approvalNode = await _safeGetMap('matrix_shop_approvals/$uid');
 
-    // `shopId` hanya resmi dipakai setelah di-approve oleh MatrixSphere
     final resolvedShopId = _firstNonEmptyString([
       approvalNode?['shopId'],
       userProfile?['shopId'],
@@ -173,7 +245,9 @@ class SellerRoleGuard {
           await _safeGetMap(
             'seller_sphere/shops/$resolvedShopId/workers/$uid',
           ) ??
-          await _safeGetMap('seller_sphere/shops/$resolvedShopId/staff/$uid') ??
+          await _safeGetMap(
+            'seller_sphere/shops/$resolvedShopId/staff/$uid',
+          ) ??
           await _safeGetMap('seller_workers/$resolvedShopId/$uid');
     }
 
@@ -230,11 +304,79 @@ class SellerRoleGuard {
         ]) ??
         'Pekerja Seller';
 
+    // Cek flag pendaftaran toko (`true` jika user mendaftarkan tokonya)
+    final hasShopRegistration =
+        approvalNode?['hasShopRegistration'] == true ||
+        approvalNode?['isApplyingSeller'] == true ||
+        approvalNode?['shopRegistrationSubmitted'] == true ||
+        approvalNode?['registration'] == true ||
+        userProfile?['hasShopRegistration'] == true ||
+        userProfile?['isApplyingSeller'] == true ||
+        userProfile?['shopRegistrationSubmitted'] == true ||
+        shopSphereNode?['hasShopRegistration'] == true ||
+        shopSphereNode?['isApplyingSeller'] == true ||
+        shopSphereNode?['shopRegistrationSubmitted'] == true;
+
+    // Cek flag approval (`false` bila belum di-approve)
+    final explicitApprovalFalse =
+        approvalNode?['approval'] == false ||
+        approvalNode?['isApproved'] == false ||
+        userProfile?['approval'] == false ||
+        userProfile?['isApproved'] == false ||
+        shopSphereNode?['approval'] == false ||
+        shopSphereNode?['isApproved'] == false;
+
+    final statusLower = (verificationStatus ?? '').trim().toLowerCase();
+    final matrixTextLower = _firstNonEmptyString([
+      approvalNode?['matrixVerification'],
+      shopNode?['matrixVerification'],
+      userProfile?['matrixVerification'],
+      userProfile?['verifikasiMatrix'],
+    ])?.trim().toLowerCase();
+
+    final hasExplicitReject =
+        statusLower == 'rejected' ||
+        statusLower == 'ditolak' ||
+        statusLower == 'revoked' ||
+        statusLower == 'unverified';
+
+    final isPendingStatus =
+        statusLower == 'pending' ||
+        statusLower == 'pending_approval' ||
+        statusLower == 'waiting_approval' ||
+        statusLower == 'menunggu approval' ||
+        statusLower == 'menunggu approval matrixsphere';
+
+    final isApproved =
+        !explicitApprovalFalse &&
+        !hasExplicitReject &&
+        !isPendingStatus &&
+        ((verifiedBy != null && verifiedBy.isNotEmpty) ||
+            approvalNode?['approval'] == true ||
+            approvalNode?['isApproved'] == true ||
+            approvalNode?['isMatrixApproved'] == true ||
+            approvalNode?['isMatrixVerified'] == true ||
+            shopNode?['isMatrixApproved'] == true ||
+            shopNode?['isMatrixVerified'] == true ||
+            userProfile?['approval'] == true ||
+            userProfile?['isApproved'] == true ||
+            userProfile?['isMatrixApproved'] == true ||
+            userProfile?['isMatrixVerified'] == true ||
+            userProfile?['matrixApproved'] == true ||
+            userProfile?['matrixVerified'] == true ||
+            userProfile?['matrixAccess'] == 'approved' ||
+            statusLower == 'approved' ||
+            statusLower == 'verified' ||
+            statusLower == 'terverifikasi' ||
+            statusLower == 'disetujui' ||
+            matrixTextLower == 'approved' ||
+            matrixTextLower == 'verified' ||
+            matrixTextLower == 'terverifikasi');
+
     Future<SellerAccessResult> reject({
       required String defaultMsg,
       bool hasShopAccount = false,
       bool isWorker = false,
-      bool isVerified = false,
       bool isPending = false,
       bool forceSignOut = true,
       String? statusOverride,
@@ -249,8 +391,10 @@ class SellerRoleGuard {
         isAuthenticated: !shouldSignOut,
         isGuestPreview: false,
         hasShopSphereAccount: hasShopAccount,
+        hasShopRegistration: hasShopRegistration,
+        isApproved: isApproved,
         isSellerWorker: isWorker,
-        isMatrixVerified: isVerified,
+        isMatrixVerified: isApproved,
         isPendingApproval: isPending,
         shopId: resolvedShopId,
         shopName: shopNameText,
@@ -290,7 +434,7 @@ class SellerRoleGuard {
       );
     }
 
-    // 2. Cek blokir akses dari Matrix (menggunakan _safeGetMap agar aman dari Permission denied)
+    // 2. Cek blokir akses
     final blockedByUid = await _safeGetMap(
       'matrix_access_control/blocked_uids/$uid',
     );
@@ -311,91 +455,50 @@ class SellerRoleGuard {
     if (isBlocked) {
       return reject(
         defaultMsg:
-            'Akses akun Shop Sphere / Seller diblokir. Hubungi admin atau verifikator Matrix.',
+            'Akses akun Shop Sphere / Seller diblokir. Hubungi admin atau verifikator.',
         hasShopAccount: true,
         forceSignOut: true,
       );
     }
 
-    // 3. Cek apakah sedang mengajukan toko / menunggu approval MatrixSphere
-    final statusLower = (verificationStatus ?? '').trim().toLowerCase();
-    final matrixTextLower = _firstNonEmptyString([
-      approvalNode?['matrixVerification'],
-      shopNode?['matrixVerification'],
-      userProfile?['matrixVerification'],
-      userProfile?['verifikasiMatrix'],
-    ])?.trim().toLowerCase();
+    // 3. Jika user melakukan pendaftaran toko (node pendaftaran = true) dan approval = false
+    //    -> sukseskan login agar bisa melihat status pengajuannya (tidak signOut).
+    final isPendingShopRegistration =
+        hasShopRegistration && !isApproved && !hasExplicitReject;
 
-    final hasExplicitReject =
-        statusLower == 'rejected' ||
-        statusLower == 'ditolak' ||
-        statusLower == 'revoked' ||
-        statusLower == 'unverified';
-
-    final isPendingStatus =
-        statusLower == 'pending' ||
-        statusLower == 'pending_approval' ||
-        statusLower == 'waiting_approval' ||
-        statusLower == 'menunggu approval' ||
-        statusLower == 'menunggu approval matrixsphere';
-
-    final isMatrixVerified =
-        !hasExplicitReject &&
-        !isPendingStatus &&
-        ((verifiedBy != null && verifiedBy.isNotEmpty) ||
-            approvalNode?['isMatrixApproved'] == true ||
-            approvalNode?['isMatrixVerified'] == true ||
-            shopNode?['isMatrixApproved'] == true ||
-            shopNode?['isMatrixVerified'] == true ||
-            userProfile?['isMatrixApproved'] == true ||
-            userProfile?['isMatrixVerified'] == true ||
-            userProfile?['matrixApproved'] == true ||
-            userProfile?['matrixVerified'] == true ||
-            userProfile?['matrixAccess'] == 'approved' ||
-            statusLower == 'approved' ||
-            statusLower == 'verified' ||
-            statusLower == 'terverifikasi' ||
-            statusLower == 'disetujui' ||
-            matrixTextLower == 'approved' ||
-            matrixTextLower == 'verified' ||
-            matrixTextLower == 'terverifikasi');
-
-    // Terdeteksi mengajukan menjadi penjual jika ada node pengajuan di matrix_shop_approvals/$uid
-    // atau flag pengajuan eksplisit (bukan sekadar akun pembeli biasa).
-    final hasExplicitApplication =
-        approvalNode != null ||
-        userProfile?['isApplyingSeller'] == true ||
-        shopSphereNode?['isApplyingSeller'] == true;
-
-    final isPendingApproval =
-        !isMatrixVerified &&
-        !hasExplicitReject &&
-        (isPendingStatus || hasExplicitApplication);
-
-    if (isPendingApproval) {
-      // Sukseskan akses masuk ke area pemantauan status tanpa memaksa signOut
+    if (isPendingShopRegistration) {
       return reject(
         defaultMsg:
-            'Pengajuan toko masih menunggu approval dari MatrixSphere. Pantau statusnya di Home.',
+            'Pendaftaran toko tercatat (menunggu approval). Masuk untuk memantau status pengajuan.',
         hasShopAccount: true,
         isWorker: false,
-        isVerified: false,
         isPending: true,
         forceSignOut: false,
         statusOverride: verificationStatus ?? 'pending',
       );
     }
 
-    if (requireMatrixVerification && !isMatrixVerified) {
+    // 4. Jika TIDAK ada pengajuan pendaftaran toko dan belum di-approve -> tolak & paksa signOut
+    if (!hasShopRegistration && !isApproved) {
       return reject(
         defaultMsg:
-            'Akun Anda belum terverifikasi sebagai penjual atau pekerja seller resmi.',
+            'Tidak ada pengajuan pendaftaran toko pada akun ini. Login ditolak.',
         hasShopAccount: true,
         isWorker: false,
-        isVerified: false,
         isPending: false,
         forceSignOut: true,
-        statusOverride: verificationStatus ?? 'unverified',
+        statusOverride: verificationStatus ?? 'no_registration',
+      );
+    }
+
+    if (requireMatrixVerification && !isApproved) {
+      return reject(
+        defaultMsg: 'Pengajuan toko belum di-approve. Login ditolak.',
+        hasShopAccount: true,
+        isWorker: false,
+        isPending: false,
+        forceSignOut: true,
+        statusOverride: verificationStatus ?? 'unapproved',
       );
     }
 
@@ -404,14 +507,13 @@ class SellerRoleGuard {
         defaultMsg: 'Akun belum memiliki shopId resmi. Login ditolak.',
         hasShopAccount: true,
         isWorker: false,
-        isVerified: isMatrixVerified,
         isPending: false,
         forceSignOut: true,
         statusOverride: verificationStatus ?? 'missing_shop_id',
       );
     }
 
-    // 4. Wajib terdaftar dan aktif sebagai pekerja (atau owner) di `shopId` tersebut
+    // 5. Wajib terdaftar dan aktif sebagai pekerja/owner pada `shopId` tersebut
     final isShopDisabled =
         shopNode?['isActive'] == false || shopNode?['isBlocked'] == true;
     final isWorkerDisabled =
@@ -439,7 +541,6 @@ class SellerRoleGuard {
             'Akun ini bukan penjual atau pekerja aktif pada toko ($resolvedShopId). Login ditolak.',
         hasShopAccount: true,
         isWorker: false,
-        isVerified: isMatrixVerified,
         isPending: false,
         forceSignOut: true,
       );
@@ -449,8 +550,10 @@ class SellerRoleGuard {
       isAuthenticated: true,
       isGuestPreview: false,
       hasShopSphereAccount: true,
+      hasShopRegistration: hasShopRegistration,
+      isApproved: true,
       isSellerWorker: true,
-      isMatrixVerified: isMatrixVerified,
+      isMatrixVerified: true,
       isPendingApproval: false,
       shopId: resolvedShopId,
       shopName: shopNameText,
