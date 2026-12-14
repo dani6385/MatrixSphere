@@ -48,8 +48,11 @@ class AppNavigation {
     return context.push<T>(AppRoutes.userRegistration, extra: targetUid);
   }
 
-  static void openShopRegistration(BuildContext context) {
-    context.push(AppRoutes.shopRegistration);
+  static Future<T?> pushToShopRegistration<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.shopRegistration, extra: targetUid);
   }
 
   static void goToVerifyEmail(BuildContext context) {

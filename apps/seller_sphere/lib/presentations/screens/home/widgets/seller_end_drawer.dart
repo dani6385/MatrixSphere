@@ -1,7 +1,6 @@
 // matrixsphere/apps/seller_sphere/lib/navigations/seller_home_end_drawer.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
@@ -268,7 +267,7 @@ class SellerEndDrawer extends StatelessWidget {
               if (onOpenShopRegistration != null) {
                 onOpenShopRegistration!.call();
               } else {
-                context.push('/auth/shopId/register');
+                AppNavigation.pushToShopRegistration(context);
               }
             },
           ),
@@ -315,7 +314,7 @@ class SellerEndDrawer extends StatelessWidget {
                 if (onOpenShopRegistration != null) {
                   onOpenShopRegistration!.call();
                 } else {
-                  context.push('/auth/shopId/register');
+                  AppNavigation.goToTransactions(context);
                 }
               },
             ),
