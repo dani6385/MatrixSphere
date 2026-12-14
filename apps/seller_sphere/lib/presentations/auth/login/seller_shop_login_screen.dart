@@ -7,8 +7,6 @@ import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
-enum _SellerAuthMode { login }
-
 class SellerLoginScreen extends StatefulWidget {
   final String usersPath;
   final VoidCallback? onAuthSuccess;
@@ -38,7 +36,6 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
 
   final SellerRoleGuard _roleGuard = SellerRoleGuard();
 
-  _SellerAuthMode _authMode = _SellerAuthMode.login;
   bool _isLoading = false;
   bool _obscurePassword = true;
 
@@ -60,20 +57,6 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  void _switchMode(_SellerAuthMode newMode) {
-    setState(() {
-      _authMode = newMode;
-      _formKey.currentState?.reset();
-    });
-    unawaited(
-      AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.sellerSphere,
-        level: TelemetryLogLevel.info,
-        message: 'Berpindah mode autentikasi seller ke ${newMode.name}',
-      ),
-    );
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -296,50 +279,40 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
     final email = _emailController.text.trim();
 
     try {
-      switch (_authMode) {
-        case _SellerAuthMode.login:
-          await _handleLogin();
-          break;
-      }
+      await _handleLogin();
     } on FirebaseAuthException catch (e, stack) {
       await _reportFailure(
-        reason: 'seller_login_auth_exception_${_authMode.name}',
+        reason: 'seller_login_auth_exception',
         error: e,
         stackTrace: stack,
         fatal: false,
-        extra: {'mode': _authMode.name, 'email': email, 'code': e.code},
+        extra: {'email': email, 'code': e.code},
       );
       try {
         await analyticsService.logEvent(
           appKey: _appKey,
           appLabel: _appTitle,
-          eventName: 'auth_${_authMode.name}_failed',
+          eventName: 'auth_login_failed',
           route: _routeName,
-          params: <String, Object?>{
-            'mode': _authMode.name,
-            'error_code': e.code,
-          },
+          params: <String, Object?>{'error_code': e.code},
         );
       } catch (_) {}
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
     } catch (e, stack) {
       await _reportFailure(
-        reason: 'seller_login_error_${_authMode.name}',
+        reason: 'seller_login_error',
         error: e,
         stackTrace: stack,
         fatal: false,
-        extra: {'mode': _authMode.name, 'email': email},
+        extra: {'email': email},
       );
       try {
         await analyticsService.logEvent(
           appKey: _appKey,
           appLabel: _appTitle,
-          eventName: 'auth_${_authMode.name}_failed',
+          eventName: 'auth_login_failed',
           route: _routeName,
-          params: <String, Object?>{
-            'mode': _authMode.name,
-            'error_code': 'unknown',
-          },
+          params: <String, Object?>{'error_code': 'unknown'},
         );
       } catch (_) {}
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
@@ -350,27 +323,6 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
     }
   }
 
-  String get _headerTitle {
-    switch (_authMode) {
-      case _SellerAuthMode.login:
-        return 'Masuk ke Seller Sphere';
-    }
-  }
-
-  String get _headerSubtitle {
-    switch (_authMode) {
-      case _SellerAuthMode.login:
-        return 'Khusus akun pekerja/pemilik Seller yang telah disetujui MatrixSphere dan memiliki ID penjual (shopId).';
-    }
-  }
-
-  String get _submitButtonText {
-    switch (_authMode) {
-      case _SellerAuthMode.login:
-        return 'Masuk Seller';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -378,14 +330,14 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_headerTitle),
+        title: const Text('Masuk ke Seller Sphere'),
         centerTitle: true,
         elevation: 0,
       ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
@@ -393,17 +345,24 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        shape: BoxShape.circle,
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.storefront_rounded,
+                          size: 36,
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      _headerTitle,
+                      'Masuk ke Seller Sphere',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -411,48 +370,77 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _headerSubtitle,
+                      'Khusus akun pekerja/pemilik Seller yang telah disetujui MatrixSphere dan memiliki ID penjual (shopId).',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.textTheme.bodySmall?.color,
                       ),
                     ),
+                    const SizedBox(height: 28),
+
+                    // Field input Email
+                    TextFormField(
+                      key: const ValueKey('seller_email_field'),
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        hintText: 'nama@email.com',
+                        prefixIcon: Icon(Icons.email_outlined),
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        final email = value?.trim() ?? '';
+                        if (email.isEmpty) {
+                          return 'Email wajib diisi';
+                        }
+                        final emailRegex = RegExp(
+                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                        );
+                        if (!emailRegex.hasMatch(email)) {
+                          return 'Masukkan format email yang valid';
+                        }
+                        return null;
+                      },
+                    ),
                     const SizedBox(height: 16),
 
-                    if (_authMode == _SellerAuthMode.login) ...[
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submitForm(),
-                        decoration: InputDecoration(
-                          labelText: 'Kata Sandi',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscurePassword = !_obscurePassword;
-                              });
-                            },
+                    // Field input Kata Sandi
+                    TextFormField(
+                      key: const ValueKey('seller_password_field'),
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _submitForm(),
+                      decoration: InputDecoration(
+                        labelText: 'Kata Sandi',
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
                           ),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
                         ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Kata sandi wajib diisi';
-                          }
-                          if (value.length < 6) {
-                            return 'Kata sandi minimal 6 karakter';
-                          }
-                          return null;
-                        },
                       ),
-                    ],
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Kata sandi wajib diisi';
+                        }
+                        if (value.length < 6) {
+                          return 'Kata sandi minimal 6 karakter';
+                        }
+                        return null;
+                      },
+                    ),
                     const SizedBox(height: 24),
 
                     SizedBox(
@@ -472,9 +460,9 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
                                   strokeWidth: 2.5,
                                 ),
                               )
-                            : Text(
-                                _submitButtonText,
-                                style: const TextStyle(
+                            : const Text(
+                                'Masuk Seller',
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -483,38 +471,19 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    if (_authMode == _SellerAuthMode.login)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('Belum punya toko terdaftar?'),
-                          TextButton(
-                            onPressed: _isLoading
-                                ? null
-                                : _openShopRegistration,
-                            child: const Text(
-                              'Daftar Toko',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text('Belum punya toko terdaftar?'),
+                        TextButton(
+                          onPressed: _isLoading ? null : _openShopRegistration,
+                          child: const Text(
+                            'Daftar Toko',
+                            style: TextStyle(fontWeight: FontWeight.bold),
                           ),
-                        ],
-                      )
-                    else
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('Sudah ingat kata sandi?'),
-                          TextButton(
-                            onPressed: _isLoading
-                                ? null
-                                : () => _switchMode(_SellerAuthMode.login),
-                            child: const Text(
-                              'Kembali ke Login',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
