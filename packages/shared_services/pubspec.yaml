@@ -27,8 +27,10 @@ dependencies:
   google_sign_in: any
   http: any
   image_picker: any
+  path_provider: any
   shared_preferences: any
   url_launcher: any
+  web: any
   
 
 dev_dependencies:

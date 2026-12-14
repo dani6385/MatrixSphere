@@ -52,7 +52,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       return analyticsService.watchEventsByApp(_selectedAppKey, limit: 100);
     }
 
-    // Jika memilih "Semua", gabungkan watchEventsByApp dari tiap aplikasi
     final appKeys = _appFilters
         .map((item) => item['key']!)
         .where((key) => key != 'all')
@@ -270,6 +269,34 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     }).toList();
   }
 
+  // <--- [HELPER OPSIONAL] Agar logika tombol download rapi dan bisa dipakai ulang
+  Future<void> _handleDownload({
+    required String appKey,
+    required String category,
+    required String recordId,
+    required String content,
+  }) async {
+    final safeApp = appKey.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final safeId = recordId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final fileName = '${safeApp}_${category}_$safeId.txt';
+
+    try {
+      final resultMsg = await downloadTelemetryFile(
+        fileName: fileName,
+        content: content,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(resultMsg)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengunduh file: $e')),
+      );
+    }
+  }
+
   Widget _buildAnalyticsBody() {
     return StreamBuilder<List<AnalyticsEventRecord>>(
       stream: _analyticsStream,
@@ -296,7 +323,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
 
         return Column(
           children: [
-            // Filter Platform Perangkat
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -320,7 +346,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
               ),
             ),
 
-            // Filter Model Perangkat (otomatis muncul jika ada model terdeteksi)
             if (modelOptions.length > 1)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -363,21 +388,36 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                           ),
                           isThreeLine: true,
                           onTap: () {
+                            // <--- [2. POSISI PEMASANGAN DI ANALYTICS]
+                            final analyticsDetail =
+                                'App: ${ev.appLabel} (${ev.appKey})\n'
+                                'Event: ${ev.eventName}\n'
+                                'Timestamp: $timeText\n'
+                                'UID: ${ev.uid}\n'
+                                'Platform: $platform\n'
+                                'Model: $model\n'
+                                'Device: ${ev.device}\n'
+                                'Params: ${ev.params}';
+
                             showDialog<void>(
                               context: context,
                               builder: (dialogContext) => AlertDialog(
                                 title: Text(ev.eventName),
                                 content: SingleChildScrollView(
-                                  child: SelectableText(
-                                    'App: ${ev.appLabel} (${ev.appKey})\n'
-                                    'UID: ${ev.uid}\n'
-                                    'Platform: $platform\n'
-                                    'Model: $model\n'
-                                    'Device: ${ev.device}\n'
-                                    'Params: ${ev.params}',
-                                  ),
+                                  child: SelectableText(analyticsDetail),
                                 ),
                                 actions: [
+                                  // <--- TOMBOL DOWNLOAD ANALYTICS
+                                  TextButton.icon(
+                                    onPressed: () => _handleDownload(
+                                      appKey: ev.appKey,
+                                      category: 'analytics_${ev.eventName}',
+                                      recordId: ev.id,
+                                      content: analyticsDetail,
+                                    ),
+                                    icon: const Icon(Icons.download_rounded),
+                                    label: const Text('Download'),
+                                  ),
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.of(dialogContext).pop(),
@@ -469,21 +509,37 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                 onPressed: () => _deleteSingleRecord(item),
               ),
               onTap: () {
+                // <--- [3. POSISI PEMASANGAN DI CRASHES / LOGS]
+                final telemetryDetail =
+                    'App: ${item.appLabel} (${item.appKey})\n'
+                    'Level: ${item.level.toUpperCase()}\n'
+                    'Timestamp: $timeText\n'
+                    'Message: ${item.message}\n'
+                    'Error: ${item.error ?? "-"}\n'
+                    'Route: ${item.route ?? "-"}\n'
+                    'UID: ${item.uid ?? "-"}\n'
+                    'Device:\n$deviceDetailsText\n\n'
+                    'StackTrace:\n${item.stackTrace ?? "-"}';
+
                 showDialog<void>(
                   context: context,
                   builder: (dialogContext) => AlertDialog(
                     title: Text('${item.appLabel} (${item.level})'),
                     content: SingleChildScrollView(
-                      child: SelectableText(
-                        'Message: ${item.message}\n'
-                        'Error: ${item.error ?? "-"}\n'
-                        'Route: ${item.route ?? "-"}\n'
-                        'UID: ${item.uid ?? "-"}\n'
-                        'Device:\n$deviceDetailsText\n\n'
-                        'StackTrace:\n${item.stackTrace ?? "-"}',
-                      ),
+                      child: SelectableText(telemetryDetail),
                     ),
                     actions: [
+                      // <--- TOMBOL DOWNLOAD CRASH / LOG
+                      TextButton.icon(
+                        onPressed: () => _handleDownload(
+                          appKey: item.appKey,
+                          category: item.level,
+                          recordId: item.id,
+                          content: telemetryDetail,
+                        ),
+                        icon: const Icon(Icons.download_rounded),
+                        label: const Text('Download'),
+                      ),
                       TextButton.icon(
                         onPressed: () async {
                           Navigator.of(dialogContext).pop();
@@ -514,7 +570,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Toggle mode Crashes vs Logs vs Analytics + Tombol Bersihkan
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Row(
@@ -555,7 +610,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
           ),
         ),
 
-        // Filter 5 Aplikasi
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -575,7 +629,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
           ),
         ),
 
-        // Konten Real-Time dari RTDB
         Expanded(
           child: _mode == _MonitorMode.analytics
               ? _buildAnalyticsBody()
