@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class ProfileAppbar extends StatelessWidget {
   final String displayName;
@@ -22,7 +23,6 @@ class ProfileAppbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final hasBanner = bannerUrl != null && bannerUrl!.trim().isNotEmpty;
-    final hasAvatar = avatarUrl != null && avatarUrl!.trim().isNotEmpty;
 
     return SliverAppBar(
       expandedHeight: 230,
@@ -77,25 +77,16 @@ class ProfileAppbar extends StatelessWidget {
                         CircleAvatar(
                           radius: 36,
                           backgroundColor: Colors.white,
-                          child: hasAvatar
-                              ? ClipOval(
-                                  child: Image.network(
-                                    avatarUrl!.trim(),
-                                    width: 72,
-                                    height: 72,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => Icon(
-                                      Icons.person,
-                                      size: 40,
-                                      color: primaryColor,
-                                    ),
-                                  ),
-                                )
-                              : Icon(
-                                  Icons.person,
-                                  size: 40,
-                                  color: primaryColor,
-                                ),
+                          child: ClipOval(
+                            child: ImgBbAssetFallback(
+                              imageUrl: 'https://ibb.co.com/8LZtRNCN',
+                              assetFallbackPath:
+                                  'assets/images/default_avatar.png',
+                              width: 72,
+                              height: 72,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
