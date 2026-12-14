@@ -1,9 +1,9 @@
 // lib/peresentation/screens/home/matrix_home_screen.dart
 import 'package:flutter/material.dart';
-import 'widgets/matrix_appbar.dart';
-import 'widgets/matrix_body.dart';
-import 'widgets/matrix_main_drawer.dart';
-import 'widgets/matrix_end_drawer.dart';
+import 'widgets/seller_appbar.dart';
+import 'widgets/seller_body.dart';
+import 'widgets/seller_main_drawer.dart';
+import 'widgets/seller_end_drawer.dart';
 
 class SellerHomeScreen extends StatefulWidget {
   const SellerHomeScreen({super.key});
@@ -18,7 +18,7 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
     return const Scaffold(
       appBar: MatrixAppBar(),
       drawer: MatrixMainDrawer(),
-      endDrawer: MatrixEndDrawer(),
+      endDrawer: SellerEndDrawer(),
       body: MatrixBody(),
     );
   }
