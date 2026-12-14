@@ -1,7 +1,8 @@
 // matrixsphere/lib/navigations/fullscreen_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-//import 'app_extractor.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'app_extractor.dart';
 //import 'package:matrix_sphere/navigations/app_routes.dart';
 
 
@@ -11,26 +12,26 @@ List<RouteBase> sellerFullScreen({
   return <RouteBase>[
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
-    /*/ =========================================================================
+    // =========================================================================
     GoRoute(
       path: AppRoutes.userProfile,
       name: 'userProfile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => MatrixUserProfile(),
-    ),
+      builder: (context, state) => SellerUserProfile(),
+    ),/*
     GoRoute(
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) =>
           MatrixCompanyEditScreen(profile: state.extra as dynamic),
-    ),
+    ),*/
     GoRoute(
-      path: AppRoutes.editCompanyProfile,
+      path: AppRoutes.shopRegistration,
       name: 'Edit Company Profile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const CompanyProfile(),
-    ),
+      builder: (context, state) => const SellerShopRegistrationScreen(),
+    ),/*
     GoRoute(
       path: AppRoutes.attendanceHistory,
       name: 'Attendance History',

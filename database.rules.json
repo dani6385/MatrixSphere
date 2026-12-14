@@ -2,61 +2,46 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "matrix_access_control": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true",
+    "app_errors": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+      ".write": "auth != null"
+    },
+    "company_profile": {
+      ".read": "auth != null",
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
     },
     "crash_reports": {
       "$appKey": {
-        ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-        ".write": "auth != null",
         ".indexOn": [
           "timestamp"
-        ]
+        ],
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        ".write": "auth != null"
       }
     },
-    "usernames": {
-      ".indexOn": [
-        "email",
-        "uid"
-      ],
-      "$username": {
-        ".read": true,
-        ".write": "auth != null && newData.child('uid').val() === auth.uid"
-      }
-    },
-    "users": {
-      ".indexOn": [
-        "username",
-        "email"
-      ],
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
-        ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-        "roles": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
-        },
-        "role": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
-        },
-        "status": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
-        },
-        "verifiedBy": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
-        },
-        "verifiedAt": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
-        },
-        "isMatrixBlocked": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+    "matrix_access_control": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true",
+      ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true",
+      "blocked_uids": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
         }
       }
     },
-    "seller_sphere": {
+    "matrix_cashflow": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true)",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true)"
+    },
+    "matrix_payroll": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true)"
+      }
+    },
+    "matrix_shop_approvals": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+        ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)"
       }
     },
     "matrix_sphere": {
@@ -65,11 +50,56 @@
         ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
       }
     },
+    "orders": {
+      "$shopId": {
+        ".indexOn": [
+          "createdAt",
+          "status",
+          "updatedAt"
+        ],
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
+      }
+    },
+    "products": {
+      "$shopId": {
+        ".indexOn": [
+          "createdAt",
+          "name",
+          "updatedAt"
+        ],
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
+      }
+    },
+    "seller_sphere": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+      },
+      "shops": {
+        "$shopId": {
+          ".read": "auth != null && (root.child('seller_sphere/shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('seller_sphere/shops').child($shopId).child('workers').child(auth.uid).exists() || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+          ".write": "auth != null && (root.child('seller_sphere/shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)"
+        }
+      }
+    },
     "shop_sphere": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
         ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
       }
+    },
+    "shops": {
+      ".read": true,
+      "$shopId": {
+        ".read": "true",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+      }
+    },
+    "system_overview": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+      ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
     },
     "telemetry": {
       "analytics": {
@@ -85,15 +115,6 @@
           }
         }
       },
-      "logs": {
-        "$appKey": {
-          ".indexOn": [
-            "timestamp"
-          ],
-          ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-          ".write": "auth != null"
-        }
-      },
       "crashes": {
         "$appKey": {
           ".indexOn": [
@@ -102,57 +123,53 @@
           ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
           ".write": "auth != null"
         }
+      },
+      "logs": {
+        "$appKey": {
+          ".indexOn": [
+            "timestamp"
+          ],
+          ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+          ".write": "auth != null"
+        }
       }
     },
-    "app_errors": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
-      ".write": "auth != null"
+    "usernames": {
+      ".indexOn": [
+        "email",
+        "uid"
+      ],
+      "$username": {
+        ".read": true,
+        ".write": "auth != null && newData.child('uid').val() === auth.uid"
+      }
     },
-    "matrix_payroll": {
+    "users": {
+      ".indexOn": [
+        "email",
+        "username"
+      ],
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true)"
-      }
-    },
-    "matrix_cashflow": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true)",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isCeo').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true)"
-    },
-    "system_overview": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
-    },
-    "company_profile": {
-      ".read": "auth != null",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
-    },
-    "shops": {
-      ".read": true,
-      "$shopId": {
-        ".read": "true",
-        ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
-      }
-    },
-    "orders": {
-      "$shopId": {
-        ".read": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-        ".indexOn": [
-          "createdAt",
-          "status",
-          "updatedAt"
-        ]
-      }
-    },
-    "products": {
-      "$shopId": {
-        ".read": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('shopId').val() === $shopId || root.child('users').child(auth.uid).child('shopUid').val() === $shopId || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-        ".indexOn": [
-          "createdAt",
-          "name",
-          "updatedAt"
-        ]
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+        ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        "isMatrixBlocked": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+        },
+        "role": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+        },
+        "roles": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+        },
+        "status": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+        },
+        "verifiedAt": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+        },
+        "verifiedBy": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+        }
       }
     }
   }
