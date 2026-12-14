@@ -62,18 +62,17 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         for (final key in appKeys) key: <AnalyticsEventRecord>[],
       };
       final subs = appKeys.map((key) {
-        return analyticsService.watchEventsByApp(key, limit: 100).listen(
-          (items) {
-            latestByApp[key] = items;
-            final merged = <AnalyticsEventRecord>[
-              for (final list in latestByApp.values) ...list,
-            ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-            if (!controller.isClosed) {
-              controller.add(merged.take(100).toList());
-            }
-          },
-          onError: controller.addError,
-        );
+        return analyticsService.watchEventsByApp(key, limit: 100).listen((
+          items,
+        ) {
+          latestByApp[key] = items;
+          final merged = <AnalyticsEventRecord>[
+            for (final list in latestByApp.values) ...list,
+          ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+          if (!controller.isClosed) {
+            controller.add(merged.take(100).toList());
+          }
+        }, onError: controller.addError);
       }).toList();
 
       controller.onCancel = () async {
@@ -139,9 +138,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menghapus dari RTDB: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menghapus dari RTDB: $e')));
     }
   }
 
@@ -149,7 +148,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     if (_mode == _MonitorMode.analytics) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Pembersihan massal hanya tersedia untuk Crashes dan Logs.'),
+          content: Text(
+            'Pembersihan massal hanya tersedia untuk Crashes dan Logs.',
+          ),
         ),
       );
       return;
@@ -197,9 +198,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal membersihkan RTDB: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal membersihkan RTDB: $e')));
     }
   }
 
@@ -255,14 +256,18 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     return ['all', ...sorted];
   }
 
-  List<AnalyticsEventRecord> _filterAnalytics(List<AnalyticsEventRecord> events) {
+  List<AnalyticsEventRecord> _filterAnalytics(
+    List<AnalyticsEventRecord> events,
+  ) {
     return events.where((ev) {
       final platform = _eventPlatform(ev);
       final model = _eventDeviceModel(ev);
 
-      final matchPlatform = _selectedPlatform == 'all' ||
+      final matchPlatform =
+          _selectedPlatform == 'all' ||
           platform.toLowerCase() == _selectedPlatform.toLowerCase();
-      final matchModel = _selectedDeviceModel == 'all' ||
+      final matchModel =
+          _selectedDeviceModel == 'all' ||
           model.toLowerCase() == _selectedDeviceModel.toLowerCase();
 
       return matchPlatform && matchModel;
@@ -271,11 +276,17 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
 
   // <--- [HELPER OPSIONAL] Agar logika tombol download rapi dan bisa dipakai ulang
   Future<void> _handleDownload({
+    required BuildContext dialogContext,
     required String appKey,
     required String category,
     required String recordId,
     required String content,
   }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (Navigator.of(dialogContext).canPop()) {
+      Navigator.of(dialogContext).pop();
+    }
+
     final safeApp = appKey.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     final safeId = recordId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     final fileName = '${safeApp}_${category}_$safeId.txt';
@@ -286,13 +297,11 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         content: content,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(resultMsg)),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(resultMsg)));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengunduh file: $e')),
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gagal mengunduh/membagikan file: $e')),
       );
     }
   }
@@ -414,6 +423,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                                       category: 'analytics_${ev.eventName}',
                                       recordId: ev.id,
                                       content: analyticsDetail,
+                                      dialogContext: dialogContext,
                                     ),
                                     icon: const Icon(Icons.download_rounded),
                                     label: const Text('Download'),
@@ -536,6 +546,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                           category: item.level,
                           recordId: item.id,
                           content: telemetryDetail,
+                          dialogContext: dialogContext,
                         ),
                         icon: const Icon(Icons.download_rounded),
                         label: const Text('Download'),

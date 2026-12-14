@@ -28,6 +28,7 @@ dependencies:
   http: any
   image_picker: any
   path_provider: any
+  share_plus: any
   shared_preferences: any
   url_launcher: any
   web: any
