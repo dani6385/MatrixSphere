@@ -76,6 +76,19 @@ class SellerRoleGuard {
     : _rtdbService = rtdbService ?? RtdbService(),
       _auth = auth ?? FirebaseAuth.instance;
 
+  Future<Map<String, dynamic>?> _safeGetMap(String path) async {
+    try {
+      return await _rtdbService.getMap(path);
+    } catch (e) {
+      final errText = e.toString().toLowerCase();
+      if (errText.contains('permission_denied') ||
+          errText.contains('permission denied')) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
   /// Mengembalikan `true` jika pengguna login dengan akun Shop Sphere,
   /// terdaftar sebagai pekerja di toko (`shopId`), dan sudah di-approve Matrix.
   Future<bool> verifySellerAccess({
@@ -273,9 +286,7 @@ class SellerRoleGuard {
     );
     final emailKey = email.replaceAll('.', ',');
     final blockedByEmail = emailKey.isNotEmpty
-        ? await _rtdbService.getMap(
-            'matrix_access_control/blocked_emails/$emailKey',
-          )
+        ? await _safeGetMap('matrix_access_control/blocked_emails/$emailKey')
         : null;
 
     final isBlocked =

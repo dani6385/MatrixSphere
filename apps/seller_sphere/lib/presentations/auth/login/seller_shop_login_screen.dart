@@ -200,20 +200,23 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
       );
     }
 
-    await _bindUserTelemetry(user.uid);
+    final uid = user.uid;
 
     // Tolak login jika bukan pekerja seller aktif, belum di-approve Matrix,
     // atau belum memiliki ID penjual (shopId) resmi.
+    // 1. Cek akses penuh penjual / pekerja seller (membutuhkan approval + shopId)
     final accessResult = await _roleGuard.evaluateSellerAccess(
-      signOutOnReject: true,
-      messageOnReject:
-          'Login ditolak: Akun ini bukan pekerja Seller atau belum memiliki ID penjual (shopId) yang disetujui.',
+      signOutOnReject: false,
     );
 
     final hasValidShopId =
         accessResult.shopId != null && accessResult.shopId!.trim().isNotEmpty;
 
     if (!accessResult.isAllowed || !hasValidShopId) {
+      if (!mounted) return;
+      _showSnackBar(
+        'Berhasil masuk sebagai ${accessResult.role ?? 'Pekerja Seller'} (${accessResult.shopId}).',
+      );
       final rejectMsg =
           accessResult.rejectMessage ??
           'Login ditolak: Akun bukan pekerja Seller atau belum memiliki ID penjual.';
@@ -231,9 +234,46 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
         },
       );
 
-      _showSnackBar(rejectMsg, isError: true);
+      _navigateAfterSuccess();
       return;
     }
+    // 2. Cek apakah user sedang mengajukan menjadi penjual (pending approval)
+    final approvalNode = await rtdbService.getMap('matrix_shop_approvals/$uid');
+    final userProfile = await rtdbService.getMap('users/$uid');
+
+    final statusLower =
+        (approvalNode?['approvalStatus'] ??
+                approvalNode?['verificationStatus'] ??
+                userProfile?['approvalStatus'] ??
+                '')
+            .toString()
+            .trim()
+            .toLowerCase();
+
+    final isPendingApplication =
+        approvalNode != null ||
+        userProfile?['hasSellerAccount'] == true ||
+        statusLower == 'pending' ||
+        statusLower == 'pending_approval' ||
+        statusLower == 'menunggu approval matrixsphere';
+
+    if (isPendingApplication) {
+      // Sukseskan login agar user tetap masuk ke Home dan bisa memantau status approval
+      if (!mounted) return;
+      _showSnackBar(
+        'Login berhasil. Pengajuan toko Anda sedang menunggu approval MatrixSphere.',
+      );
+      _navigateAfterSuccess();
+      return;
+    }
+
+    // 3. Bukan penjual, bukan pekerja seller, dan bukan pengaju toko -> Tolak login
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    await _showNotSellerDialog(
+      'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.',
+    );
+    
     const defaultRejectMsg =
         'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.';
 
