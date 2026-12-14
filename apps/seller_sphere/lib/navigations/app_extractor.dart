@@ -1,5 +1,5 @@
 // auth
-//export 'package:seller_sphere/presentations/auth/login/seller_user_login_screen.dart';
+export 'package:seller_sphere/presentations/auth/login/seller_shop_login_screen.dart';
 // bottom navbar
 export 'package:seller_sphere/presentations/screens/home/seller_home_screen.dart';
 export 'package:seller_sphere/presentations/screens/streams/seller_stream_screen.dart';
