@@ -311,7 +311,86 @@ class RtdbService {
       fatal: false,
     );
   }
+/// Menyimpan absensi secara terpadu di bawah `attendance/$scopeKey/$uid/$dateKey`
+  /// Contoh `scopeKey`: `'matrix'` atau `'shop_$shopId'` (atau `'$shopId'`).
+  Future<void> setAttendanceRecord({
+    required String scopeKey,
+    required String uid,
+    required String dateKey,
+    required Map<String, Object?> attendanceData,
+    String? shopId,
+  }) {
+    final normalizedScope = scopeKey.trim();
+    final payload = <String, Object?>{
+      'uid': uid,
+      'dateKey': dateKey,
+      'scope': normalizedScope == 'matrix' ? 'matrix' : 'shop',
+      if (shopId != null && shopId.isNotEmpty) 'shopId': shopId,
+      'updatedAt': ServerValue.timestamp,
+      ...attendanceData,
+    };
+    return setData('attendance/$normalizedScope/$uid/$dateKey', payload);
+  }
 
+  async.Stream<List<Map<String, dynamic>>> watchAttendanceRecords({
+    required String scopeKey,
+    String? uid,
+  }) {
+    final normalizedScope = scopeKey.trim();
+    final targetPath = (uid != null && uid.isNotEmpty)
+        ? 'attendance/$normalizedScope/$uid'
+        : 'attendance/$normalizedScope';
+
+    return _database.ref(targetPath).onValue.map((event) {
+      final snapshot = event.snapshot;
+      if (!snapshot.exists || snapshot.value == null) {
+        return <Map<String, dynamic>>[];
+      }
+
+      final rows = <Map<String, dynamic>>[];
+      if (uid != null && uid.isNotEmpty) {
+        // Struktur: attendance/$scopeKey/$uid/$dateKey
+        if (snapshot.value is Map) {
+          final byDate = _castMap(snapshot.value!);
+          for (final entry in byDate.entries) {
+            if (entry.value is Map) {
+              rows.add({
+                'dateKey': entry.key,
+                'uid': uid,
+                ..._castMap(entry.value!),
+              });
+            }
+          }
+        }
+      } else {
+        // Struktur: attendance/$scopeKey/$uid/$dateKey
+        if (snapshot.value is Map) {
+          final byUser = _castMap(snapshot.value!);
+          for (final userEntry in byUser.entries) {
+            if (userEntry.value is Map) {
+              final byDate = _castMap(userEntry.value!);
+              for (final dateEntry in byDate.entries) {
+                if (dateEntry.value is Map) {
+                  rows.add({
+                    'uid': userEntry.key,
+                    'dateKey': dateEntry.key,
+                    ..._castMap(dateEntry.value!),
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+
+      rows.sort((a, b) {
+        final ta = (a['timestamp'] as num?)?.toInt() ?? 0;
+        final tb = (b['timestamp'] as num?)?.toInt() ?? 0;
+        return tb.compareTo(ta);
+      });
+      return rows;
+    });
+  }
   // ===========================================================================
   // INTERNAL MAPPING & ERROR REPORTING
   // ===========================================================================

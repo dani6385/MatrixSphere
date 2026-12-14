@@ -53,7 +53,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.attendance,
         name: 'attendance',
-        builder: (context, state) => const SellerAttendanceScreen(),
+        builder: (context, state) => const AttendanceScreen(),
       ),
     ],
   ),
