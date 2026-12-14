@@ -3,9 +3,15 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
+import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
+import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
+import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'app_branches.dart';
+import 'fullscreen_seller_routes.dart';
 import 'seller_role_guard.dart';
 
 final Logger logger = Logger();
@@ -150,13 +156,14 @@ final GoRouter appRouter = GoRouter(
     );
   },
   routes: [
-    /*...authRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...authRoutes(rootNavigatorKey: rootNavigatorKey),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);
       },
       branches: appBranches,
     ),
-    ...fullScreen(rootNavigatorKey: rootNavigatorKey),*/
+    ...fullScreen(rootNavigatorKey: rootNavigatorKey),
+    ...sellerFullScreen(rootNavigatorKey: rootNavigatorKey),
   ],
 );
