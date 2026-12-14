@@ -59,6 +59,35 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
     super.dispose();
   }
 
+  Future<void> _showNotSellerDialog(String message) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          icon: Icon(
+            Icons.warning_amber_rounded,
+            color: Colors.orange.shade700,
+            size: 36,
+          ),
+          title: const Text('Akses Seller Ditolak'),
+          content: Text(
+            message.isNotEmpty
+                ? message
+                : 'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -203,6 +232,28 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
       );
 
       _showSnackBar(rejectMsg, isError: true);
+      return;
+    }
+    const defaultRejectMsg =
+        'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.';
+
+    if (!accessResult.isAllowed || !hasValidShopId) {
+      final rejectMsg = accessResult.rejectMessage ?? defaultRejectMsg;
+
+      await AppTelemetryService.instance.recordLog(
+        app: MatrixAppSource.sellerSphere,
+        level: TelemetryLogLevel.warning,
+        message: 'Akses login Seller ditolak: $rejectMsg',
+        extra: {
+          'uid': user.uid,
+          'email': email,
+          'isSellerWorker': accessResult.isSellerWorker,
+          'isMatrixVerified': accessResult.isMatrixVerified,
+          'shopId': accessResult.shopId,
+        },
+      );
+
+      await _showNotSellerDialog(rejectMsg);
       return;
     }
 
