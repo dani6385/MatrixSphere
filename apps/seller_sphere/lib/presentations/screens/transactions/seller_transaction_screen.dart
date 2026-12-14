@@ -1,4 +1,4 @@
-// lib/peresentation/screens/Transaction/Transaction_Transaction_screen.dart
+// matrixsphere/apps/seller_sphere/lib/peresentation/screens/transactions/seller_transaction_screen.dart
 import 'package:flutter/material.dart';
 
 import 'widgets/transaction_appbar.dart';
@@ -10,7 +10,8 @@ class SellerTransactionScreen extends StatefulWidget {
   const SellerTransactionScreen({super.key});
 
   @override
-  State<SellerTransactionScreen> createState() => _SellerTransactionScreenState();
+  State<SellerTransactionScreen> createState() =>
+      _SellerTransactionScreenState();
 }
 
 class _SellerTransactionScreenState extends State<SellerTransactionScreen> {

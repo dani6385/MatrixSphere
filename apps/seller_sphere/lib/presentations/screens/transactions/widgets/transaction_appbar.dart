@@ -1,4 +1,4 @@
-// lib/peresentation/screens/transactions/widgets/transaction_appbar.dart
+// matrixsphere/apps/seller_sphere/lib/peresentation/screens/transactions/widgets/transaction_appbar.dart
 import 'package:flutter/material.dart';
 
 class TransactionAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -7,7 +7,7 @@ class TransactionAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: const Text('Home'),
+      title: const Text('Transaction'),
       actions: [
         Builder(
           builder: (context) => IconButton(
