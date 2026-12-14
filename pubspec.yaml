@@ -55,6 +55,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.3
   melos: ^8.2.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
