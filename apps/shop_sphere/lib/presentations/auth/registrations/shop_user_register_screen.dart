@@ -6,23 +6,23 @@ import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shop_sphere/navigations/shop_role_guard.dart';
 
-class ShopUserRegisterScreen extends StatefulWidget {
+class ShopUserRegistrationScreen extends StatefulWidget {
   final String usersPath;
-  final VoidCallback? onRegisterSuccess;
+  final VoidCallback? onRegistrationSuccess;
   final VoidCallback? onBackToLogin;
 
-  const ShopUserRegisterScreen({
+  const ShopUserRegistrationScreen({
     super.key,
     this.usersPath = 'users',
-    this.onRegisterSuccess,
+    this.onRegistrationSuccess,
     this.onBackToLogin,
   });
 
   @override
-  State<ShopUserRegisterScreen> createState() => _ShopUserRegisterScreenState();
+  State<ShopUserRegistrationScreen> createState() => _ShopUserRegistrationScreenState();
 }
 
-class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
+class _ShopUserRegistrationScreenState extends State<ShopUserRegistrationScreen> {
   static const String _appKey = 'shop_sphere';
   static const String _appTitle = 'Shop Sphere';
   static const String _packageName = 'com.Shop.sphere';
@@ -51,7 +51,7 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
       AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.shopSphere,
         level: TelemetryLogLevel.info,
-        message: 'ShopUserRegisterScreen dibuka',
+        message: 'ShopUserRegistrationScreen dibuka',
       ),
     );
   }
@@ -141,7 +141,7 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
     } catch (_) {}
 
     await rtdbService.logAppError(
-      source: 'ShopUserRegisterScreen:$reason',
+      source: 'ShopUserRegistrationScreen:$reason',
       error: error,
       stackTrace: effectiveStack,
     );
@@ -183,14 +183,14 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
     });
   }
 
-  Future<void> _handleRegister() async {
+  Future<void> _handleRegistration() async {
     final fullName = _nameController.text.trim();
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
 
     await crashlyticsService.log(
-      'ShopUserRegisterScreen: registrasi akun baru ($email)',
+      'ShopUserRegistrationScreen: registrasi akun baru ($email)',
     );
     await AppTelemetryService.instance.recordLog(
       app: MatrixAppSource.shopSphere,
@@ -245,7 +245,7 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
        await analyticsService.logEvent(
          appKey: _appKey,
          appLabel: _appTitle,
-         eventName: 'register_success',
+         eventName: 'registration_success',
          route: _routeName,
          params: <String, Object?>{
            'uid': user.uid,
@@ -268,8 +268,8 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
   }
 
   void _navigateAfterSuccess() {
-    if (widget.onRegisterSuccess != null) {
-      widget.onRegisterSuccess!();
+    if (widget.onRegistrationSuccess != null) {
+      widget.onRegistrationSuccess!();
       return;
     }
     if (Navigator.of(context).canPop()) {
@@ -291,7 +291,7 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
     }
   }
 
-  Future<void> _submitRegister() async {
+  Future<void> _submitRegistration() async {
     if (_isLoading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -309,10 +309,10 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
     final email = _emailController.text.trim();
 
     try {
-      await _handleRegister();
+      await _handleRegistration();
     } on FirebaseAuthException catch (e, stack) {
       await _reportFailure(
-        reason: 'shop_user_register_auth_exception',
+        reason: 'shop_user_registration_auth_exception',
         error: e,
         stackTrace: stack,
         fatal: false,
@@ -321,7 +321,7 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
     } catch (e, stack) {
       await _reportFailure(
-        reason: 'shop_user_register_error',
+        reason: 'shop_user_registration_error',
         error: e,
         stackTrace: stack,
         fatal: false,
@@ -496,7 +496,7 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
                       controller: _confirmPasswordController,
                       obscureText: _obscureConfirmPassword,
                       textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _submitRegister(),
+                      onFieldSubmitted: (_) => _submitRegistration(),
                       decoration: InputDecoration(
                         labelText: 'Konfirmasi Kata Sandi',
                         prefixIcon: const Icon(Icons.lock_reset_outlined),
@@ -550,7 +550,7 @@ class _ShopUserRegisterScreenState extends State<ShopUserRegisterScreen> {
                     SizedBox(
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: _isLoading ? null : _submitRegister,
+                        onPressed: _isLoading ? null : _submitRegistration,
                         style: ElevatedButton.styleFrom(
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
