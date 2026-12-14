@@ -29,6 +29,10 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
   static const String _packageName = 'com.seller.sphere';
   static const String _routeName = '/auth/login';
 
+  static const String _defaultNotSellerMessage =
+      'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. '
+      'Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.';
+
   final _formKey = GlobalKey<FormState>();
 
   final _emailController = TextEditingController();
@@ -59,6 +63,19 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
     super.dispose();
   }
 
+  Future<Map<String, dynamic>?> _safeGetMap(String path) async {
+    try {
+      return await rtdbService.getMap(path);
+    } catch (e) {
+      final errText = e.toString().toLowerCase();
+      if (errText.contains('permission_denied') ||
+          errText.contains('permission denied')) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
   Future<void> _showNotSellerDialog(String message) async {
     if (!mounted) return;
     await showDialog<void>(
@@ -73,9 +90,9 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
           ),
           title: const Text('Akses Seller Ditolak'),
           content: Text(
-            message.isNotEmpty
-                ? message
-                : 'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.',
+            message.trim().isNotEmpty
+                ? message.trim()
+                : _defaultNotSellerMessage,
           ),
           actions: [
             TextButton(
@@ -175,6 +192,40 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
     }
   }
 
+  bool _checkPendingSellerApplication({
+    required Map<String, dynamic>? approvalNode,
+    required Map<String, dynamic>? userProfile,
+    required Map<String, dynamic>? shopSphereNode,
+  }) {
+    final statusCandidates = [
+      approvalNode?['approvalStatus'],
+      approvalNode?['verificationStatus'],
+      approvalNode?['status'],
+      userProfile?['approvalStatus'],
+      userProfile?['shopApprovalStatus'],
+      shopSphereNode?['approvalStatus'],
+      shopSphereNode?['status'],
+    ];
+
+    final hasPendingStatus = statusCandidates.any((raw) {
+      final value = (raw ?? '').toString().trim().toLowerCase();
+      return value == 'pending' ||
+          value == 'pending_approval' ||
+          value == 'waiting_approval' ||
+          value == 'menunggu approval' ||
+          value == 'menunggu approval matrixsphere';
+    });
+
+    final hasApplicationFlag =
+        approvalNode != null ||
+        userProfile?['hasSellerAccount'] == true ||
+        userProfile?['hasShopAccount'] == true ||
+        userProfile?['isApplyingSeller'] == true ||
+        shopSphereNode?['isApplyingSeller'] == true;
+
+    return hasPendingStatus || hasApplicationFlag;
+  }
+
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -202,9 +253,7 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
 
     final uid = user.uid;
 
-    // Tolak login jika bukan pekerja seller aktif, belum di-approve Matrix,
-    // atau belum memiliki ID penjual (shopId) resmi.
-    // 1. Cek akses penuh penjual / pekerja seller (membutuhkan approval + shopId)
+    // 1. Evaluasi akses penjual / pekerja seller aktif
     final accessResult = await _roleGuard.evaluateSellerAccess(
       signOutOnReject: false,
     );
@@ -212,132 +261,137 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
     final hasValidShopId =
         accessResult.shopId != null && accessResult.shopId!.trim().isNotEmpty;
 
-    if (!accessResult.isAllowed || !hasValidShopId) {
-      if (!mounted) return;
-      _showSnackBar(
-        'Berhasil masuk sebagai ${accessResult.role ?? 'Pekerja Seller'} (${accessResult.shopId}).',
-      );
-      final rejectMsg =
-          accessResult.rejectMessage ??
-          'Login ditolak: Akun bukan pekerja Seller atau belum memiliki ID penjual.';
+    if (accessResult.isAllowed && hasValidShopId) {
+      final resolvedShopId = accessResult.shopId!.trim();
+      await _bindUserTelemetry(uid, shopId: resolvedShopId);
+
+      try {
+        await analyticsService.setUserContext(
+          appKey: _appKey,
+          appLabel: _appTitle,
+          uid: uid,
+          role: accessResult.role ?? 'Pekerja Seller',
+        );
+        await analyticsService.logEvent(
+          appKey: _appKey,
+          appLabel: _appTitle,
+          eventName: 'seller_login_success',
+          route: _routeName,
+          params: <String, Object?>{
+            'uid': uid,
+            'shop_id': resolvedShopId,
+            'role': accessResult.role ?? 'Pekerja Seller',
+            'method': 'email_password',
+          },
+        );
+      } catch (_) {}
 
       await AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.sellerSphere,
-        level: TelemetryLogLevel.warning,
-        message: 'Akses login Seller ditolak: $rejectMsg',
+        level: TelemetryLogLevel.info,
+        message:
+            'Login Seller berhasil untuk uid $uid (shopId: $resolvedShopId)',
         extra: {
-          'uid': user.uid,
-          'email': email,
-          'isSellerWorker': accessResult.isSellerWorker,
-          'isMatrixVerified': accessResult.isMatrixVerified,
-          'shopId': accessResult.shopId,
+          'uid': uid,
+          'shopId': resolvedShopId,
+          'role': accessResult.role ?? 'Pekerja Seller',
         },
       );
 
+      if (!mounted) return;
+      _showSnackBar(
+        'Berhasil masuk sebagai ${accessResult.role ?? 'Pekerja Seller'} ($resolvedShopId).',
+      );
       _navigateAfterSuccess();
       return;
     }
-    // 2. Cek apakah user sedang mengajukan menjadi penjual (pending approval)
-    final approvalNode = await rtdbService.getMap('matrix_shop_approvals/$uid');
-    final userProfile = await rtdbService.getMap('users/$uid');
 
-    final statusLower =
-        (approvalNode?['approvalStatus'] ??
-                approvalNode?['verificationStatus'] ??
-                userProfile?['approvalStatus'] ??
-                '')
-            .toString()
-            .trim()
-            .toLowerCase();
+    // 2. Pengecualian: Jika user sedang mengajukan menjadi penjual -> sukseskan login
+    final approvalNode = await _safeGetMap('matrix_shop_approvals/$uid');
+    final userProfile = await _safeGetMap('${widget.usersPath}/$uid');
+    final shopSphereNode = await _safeGetMap('shop_sphere/$uid');
 
-    final isPendingApplication =
-        approvalNode != null ||
-        userProfile?['hasSellerAccount'] == true ||
-        statusLower == 'pending' ||
-        statusLower == 'pending_approval' ||
-        statusLower == 'menunggu approval matrixsphere';
+    final isPendingApplication = _checkPendingSellerApplication(
+      approvalNode: approvalNode,
+      userProfile: userProfile,
+      shopSphereNode: shopSphereNode,
+    );
 
     if (isPendingApplication) {
-      // Sukseskan login agar user tetap masuk ke Home dan bisa memantau status approval
+      await _bindUserTelemetry(uid);
+
+      try {
+        await analyticsService.setUserContext(
+          appKey: _appKey,
+          appLabel: _appTitle,
+          uid: uid,
+          role: 'Calon Penjual (Pending)',
+        );
+        await analyticsService.logEvent(
+          appKey: _appKey,
+          appLabel: _appTitle,
+          eventName: 'seller_pending_login_success',
+          route: _routeName,
+          params: <String, Object?>{
+            'uid': uid,
+            'method': 'email_password',
+            'status': 'pending_approval',
+          },
+        );
+      } catch (_) {}
+
+      await AppTelemetryService.instance.recordLog(
+        app: MatrixAppSource.sellerSphere,
+        level: TelemetryLogLevel.info,
+        message:
+            'Login berhasil untuk pengaju penjual uid $uid (menunggu approval).',
+        extra: {'uid': uid, 'email': email, 'isPendingApplication': true},
+      );
+
       if (!mounted) return;
       _showSnackBar(
-        'Login berhasil. Pengajuan toko Anda sedang menunggu approval MatrixSphere.',
+        'Login berhasil. Pengajuan toko Anda sedang diproses / menunggu persetujuan.',
       );
       _navigateAfterSuccess();
       return;
     }
 
-    // 3. Bukan penjual, bukan pekerja seller, dan bukan pengaju toko -> Tolak login
-    await FirebaseAuth.instance.signOut();
-    if (!mounted) return;
-    await _showNotSellerDialog(
-      'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.',
+    // 3. Bukan penjual, bukan pekerja seller, dan bukan pengaju toko -> Gagalkan login
+    final rejectMessage = (accessResult.rejectMessage ?? '').trim().isNotEmpty
+        ? accessResult.rejectMessage!.trim()
+        : _defaultNotSellerMessage;
+
+    await AppTelemetryService.instance.recordLog(
+      app: MatrixAppSource.sellerSphere,
+      level: TelemetryLogLevel.warning,
+      message: 'Login Seller gagal/ditolak: $rejectMessage',
+      extra: {
+        'uid': uid,
+        'email': email,
+        'isSellerWorker': accessResult.isSellerWorker,
+        'isMatrixVerified': accessResult.isMatrixVerified,
+        'shopId': accessResult.shopId,
+        'isPendingApplication': false,
+      },
     );
-    
-    const defaultRejectMsg =
-        'Akun Anda tidak terdaftar sebagai anggota seller ataupun pekerja seller. Jika kamu pekerja seller, hubungi admin untuk menambahkan akun anda dan anda bisa masuk.';
-
-    if (!accessResult.isAllowed || !hasValidShopId) {
-      final rejectMsg = accessResult.rejectMessage ?? defaultRejectMsg;
-
-      await AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.sellerSphere,
-        level: TelemetryLogLevel.warning,
-        message: 'Akses login Seller ditolak: $rejectMsg',
-        extra: {
-          'uid': user.uid,
-          'email': email,
-          'isSellerWorker': accessResult.isSellerWorker,
-          'isMatrixVerified': accessResult.isMatrixVerified,
-          'shopId': accessResult.shopId,
-        },
-      );
-
-      await _showNotSellerDialog(rejectMsg);
-      return;
-    }
-
-    final resolvedShopId = accessResult.shopId!.trim();
-    await _bindUserTelemetry(user.uid, shopId: resolvedShopId);
 
     try {
-      await analyticsService.setUserContext(
-        appKey: _appKey,
-        appLabel: _appTitle,
-        uid: user.uid,
-        role: accessResult.role ?? 'Pekerja Seller',
-      );
       await analyticsService.logEvent(
         appKey: _appKey,
         appLabel: _appTitle,
-        eventName: 'seller_login_success',
+        eventName: 'auth_login_failed',
         route: _routeName,
         params: <String, Object?>{
-          'uid': user.uid,
-          'shop_id': resolvedShopId,
-          'role': accessResult.role ?? 'Pekerja Seller',
-          'method': 'email_password',
+          'error_code': 'not_seller_or_worker',
+          'uid': uid,
         },
       );
     } catch (_) {}
 
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.sellerSphere,
-      level: TelemetryLogLevel.info,
-      message:
-          'Login Seller berhasil untuk uid ${user.uid} (shopId: $resolvedShopId)',
-      extra: {
-        'uid': user.uid,
-        'shopId': resolvedShopId,
-        'role': accessResult.role ?? 'Pekerja Seller',
-      },
-    );
+    await FirebaseAuth.instance.signOut();
 
     if (!mounted) return;
-    _showSnackBar(
-      'Berhasil masuk sebagai ${accessResult.role ?? 'Pekerja Seller'} ($resolvedShopId).',
-    );
-    _navigateAfterSuccess();
+    await _showNotSellerDialog(rejectMessage);
   }
 
   void _navigateAfterSuccess() {
@@ -461,7 +515,7 @@ class _SellerLoginScreenState extends State<SellerLoginScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Khusus akun pekerja/pemilik Seller yang telah disetujui MatrixSphere dan memiliki ID penjual (shopId).',
+                      'Khusus akun pekerja/pemilik Seller yang telah disetujui atau sedang mengajukan toko.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.textTheme.bodySmall?.color,
