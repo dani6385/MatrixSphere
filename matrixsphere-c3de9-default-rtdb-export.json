@@ -1,0 +1,74 @@
+{
+  "matrix_sphere": {
+    "kH0C7B074lR6e6afCEjKHrEreev2": {
+      "displayName": "Dani Nurjaman",
+      "email": "dani6385@gmail.com",
+      "joinedAt": "2026-12-13T20:46:00.000000",
+      "status": "active",
+      "uid": "kH0C7B074lR6e6afCEjKHrEreev2"
+    }
+  },
+  "shop_sphere": {
+    "kH0C7B074lR6e6afCEjKHrEreev2": {
+      "displayName": "Dani Nurjaman",
+      "email": "dani6385@gmail.com",
+      "joinedAt": "2026-12-13T10:31:19.453219",
+      "status": "active",
+      "uid": "kH0C7B074lR6e6afCEjKHrEreev2"
+    }
+  },
+  "users": {
+    "kH0C7B074lR6e6afCEjKHrEreev2": {
+      "address": "",
+      "avatarThumbUrl": "https://i.ibb.co/zVsKBFwy/shop-sphere-avatar-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164007515-jpg.jpg",
+      "avatarUrl": "https://i.ibb.co/SwNqMcph/shop-sphere-avatar-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164007515-jpg.jpg",
+      "bannerThumbUrl": "https://i.ibb.co/PvXCDVw0/shop-sphere-banner-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164029195-jpg.jpg",
+      "bannerUrl": "https://i.ibb.co/Hfwgh9n3/shop-sphere-banner-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164029195-jpg.jpg",
+      "banner_url": "https://i.ibb.co/Hfwgh9n3/shop-sphere-banner-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164029195-jpg.jpg",
+      "bio": "",
+      "createdAt": "2026-12-13T10:31:19.453219",
+      "displayName": "Dani Nurjaman",
+      "email": "dani6385@gmail.com",
+      "hasShopAccount": true,
+      "isActive": true,
+      "isShopMember": true,
+      "phoneNumber": "081313795676",
+      "photoURL": "https://i.ibb.co/SwNqMcph/shop-sphere-avatar-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164007515-jpg.jpg",
+      "photoUrl": "https://i.ibb.co/SwNqMcph/shop-sphere-avatar-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164007515-jpg.jpg",
+      "role": "Pembeli",
+      "roles": {
+        "isMatrixMember": true,
+        "isShopMember": true
+      },
+      "uid": "kH0C7B074lR6e6afCEjKHrEreev2",
+      "updatedAt": "2026-12-13T19:13:52.094517",
+      "username": "dani6385"
+    },
+    "bR22ZYFa6aNQrFOFPx4Gb1cBxXm2": {
+      "address": "",
+      "avatarThumbUrl": "https://i.ibb.co/zVsKBFwy/shop-sphere-avatar-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164007515-jpg.jpg",
+      "avatarUrl": "https://i.ibb.co/SwNqMcph/shop-sphere-avatar-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164007515-jpg.jpg",
+      "bannerThumbUrl": "https://i.ibb.co/PvXCDVw0/shop-sphere-banner-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164029195-jpg.jpg",
+      "bannerUrl": "https://i.ibb.co/Hfwgh9n3/shop-sphere-banner-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164029195-jpg.jpg",
+      "banner_url": "https://i.ibb.co/Hfwgh9n3/shop-sphere-banner-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164029195-jpg.jpg",
+      "bio": "",
+      "createdAt": "2026-12-13T10:31:19.453219",
+      "displayName": "Dani N Zaman",
+      "email": "dani6385@matrix.com",
+      "hasShopAccount": true,
+      "isActive": true,
+      "isShopMember": true,
+      "phoneNumber": "081313795676",
+      "photoURL": "https://i.ibb.co/SwNqMcph/shop-sphere-avatar-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164007515-jpg.jpg",
+      "photoUrl": "https://i.ibb.co/SwNqMcph/shop-sphere-avatar-k-H0-C7-B074l-R6e6af-CEj-KHr-Ereev2-1797164007515-jpg.jpg",
+      "role": "Pembeli",
+      "roles": {
+        "isMatrixMember": true,
+        "isShopMember": true
+      },
+      "uid": "bR22ZYFa6aNQrFOFPx4Gb1cBxXm2",
+      "updatedAt": "2026-12-13T19:13:52.094517",
+      "username": "dan6385"
+    }
+  }
+}
