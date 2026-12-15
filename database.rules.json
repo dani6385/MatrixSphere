@@ -30,13 +30,17 @@
         "active",
         "role"
       ],
-      "$matrixEmployeeId": {
-        ".read": "auth != null && (root.child('matrix').child($matrixEmployeeId).child('uid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || (root.child('uid_access').child(auth.uid).child('matrixEmployeeId').val() != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)))"
+      "employees": {
+        "$matrixEmployeeId": {
+          ".read": "auth != null && (root.child('matrix').child($matrixEmployeeId).child('uid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || (root.child('uid_access').child(auth.uid).child('matrixEmployeeId').val() != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)))"
+        }
       },
-      "$division": {
-        ".read": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('matrix').child($division).child(auth.uid).child('active').val() === true)",
-        ".write": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('matrix').child('it').child(auth.uid).child('active').val() === true)"
+      "divisions": {
+        "$division": {
+          ".read": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('matrix').child($division).child(auth.uid).child('active').val() === true)",
+          ".write": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('matrix').child('it').child(auth.uid).child('active').val() === true)"
+        }
       }
     },
     "seller": {

@@ -77,7 +77,7 @@ class MatrixRoleGuard {
       );
     }
 
-    final matrixRecord = await _db.getMap('matrix/$matrixEmpId');
+    final matrixRecord = await _db.getMap('matrix/employees/$matrixEmpId');
     final isActive = matrixRecord?['active'] == true;
     final recordUid = matrixRecord?['uid']?.toString().trim();
     final appKey = matrixRecord?['appKey']?.toString().trim();

@@ -25,7 +25,9 @@ class DivisionAccessService {
 
     for (final scope in const ['matrix', 'seller']) {
       for (final div in divisionsToCheck) {
-        final map = await _db.getMap('$scope/$div');
+        final path =
+            scope == 'matrix' ? 'matrix/divisions/$div' : '$scope/$div';
+        final map = await _db.getMap(path);
         if (map == null || map.isEmpty) continue;
 
         final entry = _findUserEntry(map, cleanUid);
