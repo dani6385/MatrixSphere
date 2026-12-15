@@ -12,19 +12,35 @@ class SellerRoleGuard {
 
   Future<RoleGuardDecisionResult> evaluateSellerAccess({
     bool signOutOnReject = false,
+    String? requiredDivision,
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
       return const RoleGuardDecisionResult(
         isAllowed: false,
-        rejectMessage: 'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
+        rejectMessage:
+            'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
       );
     }
 
     final uid = user.uid;
+
+    // 0. Cek apakah UID diblokir
+    final blocked = await _db.getValue<bool>(
+      'matrix_access_control/blocked_uids/$uid',
+    );
+    final userProfile = await _db.getMap('users/$uid');
+    if (blocked == true || userProfile?['isMatrixBlocked'] == true) {
+      if (signOutOnReject) await _auth.signOut();
+      return const RoleGuardDecisionResult(
+        isAllowed: false,
+        rejectMessage: 'Akun Anda diblokir untuk mengakses Seller Sphere.',
+      );
+    }
+
     final accessMap = await _db.getMap('uid_access/$uid');
 
-    // 1. Cek apakah user adalah pemilik toko (ownerId) terverifikasi
+    // 1. Pemilik toko terverifikasi & aktif
     final ownedShopsRaw = accessMap?['ownedShops'];
     if (ownedShopsRaw is Map && ownedShopsRaw.isNotEmpty) {
       for (final entry in ownedShopsRaw.entries) {
@@ -47,7 +63,7 @@ class SellerRoleGuard {
       }
     }
 
-    // 2. Cek apakah user terdaftar sebagai pekerja toko aktif (sellerEmployeeId)
+    // 2. Pekerja toko aktif pada toko terverifikasi + validasi divisi (jika ada)
     final sellerShopsRaw = accessMap?['sellerShops'];
     if (sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty) {
       for (final entry in sellerShopsRaw.entries) {
@@ -62,16 +78,39 @@ class SellerRoleGuard {
 
         final shopNode = await _db.getMap('seller/$shopId');
         final shopActive = shopNode?['active'] != false;
+        final shopVerified = shopNode?['verified'] == true;
         final empNode = await _db.getMap(
           'seller/$shopId/employees/$sellerEmpId',
         );
 
         final empActive = empNode?['active'] == true;
         final empUid = empNode?['uid']?.toString().trim();
+        final empDivision =
+            (empNode?['divisions'] ?? shopAccess['divisions'] ?? '')
+                .toString()
+                .trim();
 
-        if (shopActive && empNode != null && empActive && empUid == uid) {
-          final empRole =
-              empNode['role']?.toString().trim().isNotEmpty == true
+        if (shopActive &&
+            shopVerified &&
+            empNode != null &&
+            empActive &&
+            empUid == uid) {
+          if (requiredDivision != null &&
+              requiredDivision.trim().isNotEmpty &&
+              empDivision != requiredDivision.trim()) {
+            continue;
+          }
+
+          if (empDivision.isNotEmpty) {
+            final divNode = await _db.getMap(
+              'seller/$shopId/divisions/$empDivision',
+            );
+            if (divNode != null && divNode['active'] == false) {
+              continue;
+            }
+          }
+
+          final empRole = empNode['role']?.toString().trim().isNotEmpty == true
               ? empNode['role'].toString().trim()
               : 'seller_staff';
 
@@ -81,7 +120,7 @@ class SellerRoleGuard {
             shopId: shopId,
             employeeId: sellerEmpId,
             isSellerWorker: true,
-            isMatrixVerified: shopNode?['verified'] == true,
+            isMatrixVerified: shopVerified,
           );
         }
       }
