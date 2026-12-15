@@ -1,5 +1,6 @@
 // lib/peresentation/screens/Wishlist/MatrixAttendance_Wishlist_screen.dart
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 import 'widgets/attendance_appbar.dart';
 import 'widgets/attendance_body.dart';
@@ -14,6 +15,18 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class AttendanceScreenState extends State<AttendanceScreen> {
+  void _handleSelectRoute(AttendanceDrawerRoute route) {
+    switch (route) {
+      case AttendanceDrawerRoute.companyProfile:
+        AppNavigation.pushToCompanyProfile(context);
+        break;
+      case AttendanceDrawerRoute.attendanceHome:
+      case AttendanceDrawerRoute.attendanceHistory:
+      case AttendanceDrawerRoute.leaveRequest:
+      case AttendanceDrawerRoute.settings:
+        break;
+    }
+  }
   @override
   Widget build(BuildContext context) {
     final activeShopId = ('').trim();
@@ -36,9 +49,7 @@ class AttendanceScreenState extends State<AttendanceScreen> {
           roleOrEmail: 'Teknisi • budi@contoh.co.id',
           avatarUrl: 'https://example.com/avatar.jpg',
         ),
-        onSelectRoute: (route) {
-          // Arahkan navigasi sesuai AttendanceDrawerRoute
-        },
+        onSelectRoute: _handleSelectRoute,
         onLogout: () {
           // Proses logout
         },

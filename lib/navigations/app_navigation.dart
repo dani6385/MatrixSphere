@@ -101,8 +101,11 @@ class AppNavigation {
     return context.push<T>(AppRoutes.userProfile);
   }
 
-  static void openCompanyProfile(BuildContext context) {
-    context.push(AppRoutes.companyProfile);
+  static Future<T?> pushToCompanyProfile<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.userProfile);
   }
 
   static void openManagementUser(BuildContext context) {
