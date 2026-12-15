@@ -31,6 +31,8 @@ class AttendanceBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final systemBottomInset = MediaQuery.paddingOf(context).bottom;
+    final bottomPadding = 96.0 + systemBottomInset;
 
     return RefreshIndicator(
       onRefresh: () async {},
@@ -41,7 +43,7 @@ class AttendanceBody extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: constraints.maxHeight),
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
