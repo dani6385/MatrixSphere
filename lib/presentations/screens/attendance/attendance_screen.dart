@@ -47,7 +47,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
     );
 
     _initCamera();
-    _refreshLocation();
+    refreshLocation();
   }
 
   @override
@@ -119,7 +119,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
     }
   }
 
-  Future<void> _refreshLocation() async {
+  Future<void> refreshLocation() async {
     final activeShopId = (widget.shopId ?? '').trim();
     if (!mounted) return;
     setState(() => _isLoadingLocation = true);
@@ -145,7 +145,6 @@ class AttendanceScreenState extends State<AttendanceScreen>
         ),
       );
 
-      // Ambil koordinat & radius target dari RTDB (jika ada), atau pakai default
       double? targetLat;
       double? targetLng;
       double allowedRadiusMeters = 100.0;
@@ -265,6 +264,32 @@ class AttendanceScreenState extends State<AttendanceScreen>
     }
   }
 
+  Future<void> _handleSubmitAttendance() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+    try {
+      await analyticsService.logEvent(
+        appKey: _appSource.key,
+        appLabel: _appSource.label,
+        eventName: 'attendance_submit_tapped',
+        route: _screenName,
+      );
+      await _submissionService.submitAttendance(
+        appSource: _appSource,
+        screenName: _screenName,
+        shopId: widget.shopId,
+        cameraController: _cameraController,
+        isCameraInitialized: _isCameraInitialized,
+        isInRange: _isInRange,
+        distanceToOffice: _distanceToOffice,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
   void _handleSelectRoute(AttendanceDrawerRoute route) {
     switch (route) {
       case AttendanceDrawerRoute.companyProfile:
@@ -281,11 +306,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AttendanceAppBar(
-        onRefreshLocation: _refreshLocation,
-        onOpenDrawer: () {},
-        onOpenEndDrawer: () {},
-      ),
+      appBar: AttendanceAppBar(onRefreshLocation: () {  },),
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
       drawer: AttendanceMainDrawer(
@@ -305,59 +326,20 @@ class AttendanceScreenState extends State<AttendanceScreen>
         onLogout: () {},
       ),
       endDrawer: AttendanceEndDrawer(),
-      body: RefreshIndicator(
-        onRefresh: _refreshLocation,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: AttendanceBody(
-                  isCameraInitialized: _isCameraInitialized,
-                  cameraController: _cameraController,
-                  isLoadingLocation: _isLoadingLocation,
-                  isInRange: _isInRange,
-                  distanceToOffice: _distanceToOffice,
-                  isProcessing: _isProcessing,
-                  onSubmit: _isProcessing
-                      ? null
-                      : () async {
-                          setState(() => _isProcessing = true);
-                          try {
-                            await analyticsService.logEvent(
-                              appKey: _appSource.key,
-                              appLabel: _appSource.label,
-                              eventName: 'attendance_submit_tapped',
-                              route: _screenName,
-                            );
-                            await _submissionService
-                                .submitAttendance(
-                                  appSource: _appSource,
-                                  screenName: _screenName,
-                                  shopId: widget.shopId,
-                                  cameraController: _cameraController,
-                                  isCameraInitialized: _isCameraInitialized,
-                                  isInRange: _isInRange,
-                                  distanceToOffice: _distanceToOffice,
-                                );
-                          } finally {
-                            if (mounted) {
-                              setState(() => _isProcessing = false);
-                            }
-                          }
-                        },
-                  onLookupEmployee: (code) async {
-                    final trimmed = code.trim();
-                    if (trimmed.isEmpty) return null;
-                    return rtdbService.getMap('users/$trimmed');
-                  },
-                  onAttendanceSubmitted: _handleAttendanceSubmitted,
-                ),
-              ),
-            );
-          },
-        ),
+      body: AttendanceBody(
+        isCameraInitialized: _isCameraInitialized,
+        cameraController: _cameraController,
+        isLoadingLocation: _isLoadingLocation,
+        isInRange: _isInRange,
+        distanceToOffice: _distanceToOffice,
+        isProcessing: _isProcessing,
+        onSubmit: _handleSubmitAttendance,
+        onLookupEmployee: (code) async {
+          final trimmed = code.trim();
+          if (trimmed.isEmpty) return null;
+          return rtdbService.getMap('users/$trimmed');
+        },
+        onAttendanceSubmitted: _handleAttendanceSubmitted,
       ),
     );
   }

@@ -6,8 +6,6 @@ class AttendanceAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AttendanceAppBar({
     super.key,
     required this.onRefreshLocation,
-    required void Function() onOpenDrawer,
-    required void Function() onOpenEndDrawer,
   });
 
   @override
@@ -15,12 +13,12 @@ class AttendanceAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       title: const Text("Absensi Wajah & Lokasi"),
       backgroundColor: Colors.blueAccent,
-      actions: [
+      /*actions: [
         IconButton(
           icon: const Icon(Icons.refresh),
           onPressed: onRefreshLocation,
         )
-      ],
+      ],*/
     );
   }
 
