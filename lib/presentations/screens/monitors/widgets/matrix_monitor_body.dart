@@ -2,6 +2,7 @@
 import 'dart:core';
 
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
 enum _MonitorMode { crashes, logs, analytics }
@@ -14,14 +15,36 @@ class MatrixMonitorBody extends StatefulWidget {
 }
 
 class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
+  final MatrixRoleGuard _roleGuard = MatrixRoleGuard();
   // 'all' = semua aplikasi, atau salah satu key: matrix_sphere, seller_sphere, dll.
   _MonitorMode _mode = _MonitorMode.crashes;
-  String _selectedAppKey = 'all';
-  String _selectedPlatform = 'all';
-  String _selectedDeviceModel = 'all';
-
   late Stream<List<TelemetryRecord>> _telemetryStream;
   late Stream<List<AnalyticsEventRecord>> _analyticsStream;
+  String _selectedDeviceModel = 'all';
+  String _selectedPlatform = 'all';
+  String _selectedAppKey = 'all';
+  bool _isCheckingAccess = true;
+  bool _hasMonitorAccess = false;
+  String? _accessDeniedMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateStream();
+    _verifyMonitorAccess();
+  }
+
+  Future<void> _verifyMonitorAccess() async {
+    final result = await _roleGuard.evaluateMatrixAccess(
+      signOutOnReject: false,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isCheckingAccess = false;
+      _hasMonitorAccess = result.isAllowed;
+      _accessDeniedMessage = result.rejectMessage;
+    });
+  }
 
   static const List<Map<String, String>> _appFilters = [
     {'key': 'all', 'label': 'Semua'},
@@ -92,12 +115,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
             limit: 100,
           );
     _analyticsStream = _buildAnalyticsStream();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _updateStream();
   }
 
   void _onSelectFilter(String key) {
@@ -579,6 +596,17 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isCheckingAccess) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (!_hasMonitorAccess) {
+      return Center(
+        child: Text(
+          _accessDeniedMessage ?? 'Anda tidak memiliki akses monitor.',
+        ),
+      );
+    }
+
     return Column(
       children: [
         Padding(
