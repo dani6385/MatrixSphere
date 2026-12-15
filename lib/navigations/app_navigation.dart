@@ -87,6 +87,16 @@ class AppNavigation {
   }
 
   // ===========================================================================
+  // 4. HALAMAN UTAMA & CABANG SHELL (SELLER SPHERE)
+  // ===========================================================================
+  static Future<T?> pushToProduct<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.product);
+  }
+
+  // ===========================================================================
   // 4. PROFIL & EDIT PROFIL (FULLSCREEN OVER ROOT NAVIGATOR)
   // ===========================================================================
 
