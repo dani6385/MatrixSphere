@@ -21,7 +21,28 @@ class AttendanceScreenState extends State<AttendanceScreen> {
 
     return Scaffold(
       appBar: AttendanceAppBar(),
-      drawer: AttendanceMainDrawer(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
+      drawer: AttendanceMainDrawer(
+        activeRoute: AttendanceDrawerRoute.attendanceHistory,
+        appVersion: '1.0.0',
+        company: const AttendanceDrawerCompany(
+          name: 'PT Matrix Sphere',
+          taglineOrAddress: 'Operasional & Lapangan',
+          bannerUrl: 'https://example.com/company-banner.jpg',
+        ),
+        user: const AttendanceDrawerUser(
+          name: 'Budi Santoso',
+          roleOrEmail: 'Teknisi • budi@contoh.co.id',
+          avatarUrl: 'https://example.com/avatar.jpg',
+        ),
+        onSelectRoute: (route) {
+          // Arahkan navigasi sesuai AttendanceDrawerRoute
+        },
+        onLogout: () {
+          // Proses logout
+        },
+      ),
       endDrawer: AttendanceEndDrawer(),
       body: AttendanceBody(
         onLookupEmployee: (code) async {

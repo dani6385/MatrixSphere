@@ -22,6 +22,8 @@ class AttendanceScreenState extends State<AttendanceScreen> {
 
     return Scaffold(
       appBar: AttendanceAppBar(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: AttendanceMainDrawer(),
       endDrawer: AttendanceEndDrawer(),
       body: AttendanceBody(

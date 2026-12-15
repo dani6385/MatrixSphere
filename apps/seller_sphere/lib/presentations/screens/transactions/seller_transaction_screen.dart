@@ -19,6 +19,8 @@ class _SellerTransactionScreenState extends State<SellerTransactionScreen> {
   Widget build(BuildContext context) {
     return const Scaffold(
       appBar: TransactionAppBar(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: TransactionMainDrawer(),
       endDrawer: TransactionEndDrawer(),
       body: TransactionBody(),

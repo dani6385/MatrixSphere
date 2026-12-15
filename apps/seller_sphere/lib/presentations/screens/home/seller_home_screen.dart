@@ -17,6 +17,8 @@ class _SellerHomeScreenState extends State<SellerHomeScreen> {
   Widget build(BuildContext context) {
     return const Scaffold(
       appBar: SellerHomeAppBar(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: SellerHomeMainDrawer(),
       endDrawer: SellerHomeEndDrawer(),
       body: SellerHomeBody(),

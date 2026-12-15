@@ -17,6 +17,8 @@ class _ShopWishlistScreenState extends State<ShopWishlistScreen> {
   Widget build(BuildContext context) {
     return const Scaffold(
       appBar: ShopAppBar(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: ShopMainDrawer(),
       endDrawer: ShopEndDrawer(),
       body: ShopBody(),

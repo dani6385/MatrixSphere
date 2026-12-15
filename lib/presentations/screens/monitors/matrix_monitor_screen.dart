@@ -17,6 +17,8 @@ class _MatrixMonitorScreenState extends State<MatrixMonitorScreen> {
   Widget build(BuildContext context) {
     return const Scaffold(
       appBar: MatrixMonitorAppBar(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: MatrixMonitorMainDrawer(),
       endDrawer: MatrixMonitorEndDrawer(),
       body: MatrixMonitorBody(),

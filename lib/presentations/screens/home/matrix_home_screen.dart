@@ -17,6 +17,8 @@ class _MatrixHomeScreenState extends State<MatrixHomeScreen> {
   Widget build(BuildContext context) {
     return const Scaffold(
       appBar: MatrixAppBar(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: MatrixMainDrawer(),
       endDrawer: MatrixEndDrawer(),
       body: MatrixBody(),
