@@ -1,251 +1,115 @@
-// lib/navigations/matrix_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_services/shared_services.dart';
 
-enum MatrixRole {
-  ceo('ceo', 'CEO'),
-  hrd('hrd', 'Manajer Kepegawaian (HRD)'),
-  financeManager('finance', 'Manajer Keuangan'),
-  treasurer('treasurer', 'Bendahara'),
-  staff('staff', 'Pekerja');
-
-  final String key;
-  final String label;
-  const MatrixRole(this.key, this.label);
-
-  static MatrixRole fromData(
-    Map<String, dynamic> profile,
-    Map<String, dynamic> rolesMap,
-  ) {
-    final rawRole = (profile['matrixRole'] ?? profile['role'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-
-    if (rolesMap['isCeo'] == true ||
-        rolesMap['isAdmin'] == true ||
-        rawRole == 'ceo' ||
-        rawRole == 'owner' ||
-        rawRole == 'pemilik') {
-      return MatrixRole.ceo;
-    }
-    if (rolesMap['isHrd'] == true ||
-        rawRole == 'hrd' ||
-        rawRole == 'manajer_kepegawaian' ||
-        rawRole == 'manager_kepegawaian') {
-      return MatrixRole.hrd;
-    }
-    if (rolesMap['isFinanceManager'] == true ||
-        rawRole == 'finance_manager' ||
-        rawRole == 'manajer_keuangan' ||
-        rawRole == 'manager_keuangan') {
-      return MatrixRole.financeManager;
-    }
-    if (rolesMap['isTreasurer'] == true ||
-        rawRole == 'treasurer' ||
-        rawRole == 'bendahara') {
-      return MatrixRole.treasurer;
-    }
-    return MatrixRole.staff;
-  }
-}
-
-class MatrixAccessResult {
+class RoleGuardDecisionResult {
   final bool isAllowed;
-  final MatrixRole matrixRole;
   final String? role;
+  final String? shopId;
+  final String? employeeId;
+  final bool isSellerWorker;
+  final bool isMatrixVerified;
   final String? rejectMessage;
-  final bool hasMatrixAccount;
 
-  const MatrixAccessResult({
+  const RoleGuardDecisionResult({
     required this.isAllowed,
-    this.matrixRole = MatrixRole.staff,
     this.role,
+    this.shopId,
+    this.employeeId,
+    this.isSellerWorker = false,
+    this.isMatrixVerified = false,
     this.rejectMessage,
-    this.hasMatrixAccount = false,
   });
-  bool get isCeo => matrixRole == MatrixRole.ceo;
-  bool get isHrd => matrixRole == MatrixRole.hrd;
-  bool get isFinanceManager => matrixRole == MatrixRole.financeManager;
-  bool get isTreasurer => matrixRole == MatrixRole.treasurer;
-
-  /// CEO atau HRD dapat mengelola data kepegawaian & persetujuan pekerja
-  bool get canManageEmployees => isCeo || isHrd;
-
-  /// CEO atau Manajer Keuangan dapat mengatur penggajian (payroll)
-  bool get canManagePayroll => isCeo || isFinanceManager;
-
-  /// CEO atau Bendahara dapat mengatur aliran keuangan / kas
-  bool get canManageCashflow => isCeo || isTreasurer;
-
-  /// Lihat ringkasan keuangan (CEO, Manajer Keuangan, Bendahara)
-  bool get canViewFinanceReports => isCeo || isFinanceManager || isTreasurer;
 }
 
 class MatrixRoleGuard {
-  final RtdbService _rtdbService;
-  final FirebaseAuth _auth;
-
-  MatrixRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
-    : _rtdbService = rtdbService ?? RtdbService(),
+  MatrixRoleGuard({RtdbService? db, FirebaseAuth? auth})
+    : _db = db ?? rtdbService,
       _auth = auth ?? FirebaseAuth.instance;
 
-  Future<MatrixAccessResult> evaluateMatrixAccess({
+  final RtdbService _db;
+  final FirebaseAuth _auth;
+
+  Future<RoleGuardDecisionResult> evaluateMatrixAccess({
     bool signOutOnReject = true,
-    String? messageOnReject,
-    Set<MatrixRole>? allowedRoles,
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
-      return const MatrixAccessResult(
+      return const RoleGuardDecisionResult(
         isAllowed: false,
-        rejectMessage: 'Sesi pengguna tidak ditemukan.',
+        rejectMessage: 'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
       );
     }
 
     final uid = user.uid;
-    final email = (user.email ?? '').trim().toLowerCase();
+    final accessMap = await _db.getMap('uid_access/$uid');
 
-    try {
-      // 1. Cek profil di users/$uid
-      final userProfile = await _rtdbService.getMap('users/$uid');
-      if (userProfile == null) {
-        if (signOutOnReject) await _auth.signOut();
-        return MatrixAccessResult(
-          isAllowed: false,
-          rejectMessage:
-              messageOnReject ??
-              'Akun ini bukan anggota Matrix Sphere atau belum terdaftar.',
-        );
-      }
+    final sellerShopsRaw = accessMap?['sellerShops'];
+    final hasSellerShops =
+        sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty;
 
-      // 2. Cek status aktif akun
-      final isActive = userProfile['isActive'] != false;
-      if (!isActive) {
-        if (signOutOnReject) await _auth.signOut();
-        return MatrixAccessResult(
-          isAllowed: false,
-          rejectMessage: messageOnReject ?? 'Akun sedang dinonaktifkan.',
-        );
-      }
-
-      // 3. Cek blokir eksplisit di profil user
-      final isBlockedFlag =
-          userProfile['isMatrixBlocked'] == true ||
-          userProfile['matrixAccess'] == 'blocked';
-
-      bool isBlockedInControl = false;
-      try {
-        final blockedByUid = await _rtdbService.getMap(
-          'matrix_access_control/blocked_uids/$uid',
-        );
-        final emailKey = email.replaceAll('.', ',');
-        final blockedByEmail = emailKey.isNotEmpty
-            ? await _rtdbService.getMap(
-                'matrix_access_control/blocked_emails/$emailKey',
-              )
-            : null;
-        isBlockedInControl = blockedByUid != null || blockedByEmail != null;
-      } catch (_) {
-        // Abaikan jika path matrix_access_control dibatasi oleh RTDB rules
-      }
-
-      if (isBlockedFlag || isBlockedInControl) {
-        if (signOutOnReject) await _auth.signOut();
-        return MatrixAccessResult(
-          isAllowed: false,
-          rejectMessage:
-              messageOnReject ??
-              'Akses ke Matrix Sphere diblokir. Hubungi admin.',
-        );
-      }
-
-      // 4. Cek apakah merupakan anggota/pekerja Matrix Sphere
-      final rolesMap = userProfile['roles'] is Map
-          ? Map<String, dynamic>.from(userProfile['roles'] as Map)
-          : <String, dynamic>{};
-
-      final isMatrixMember =
-          rolesMap['isMatrixMember'] == true ||
-          rolesMap['isAdmin'] == true ||
-          userProfile['matrixApproved'] == true ||
-          userProfile['matrixAccess'] == 'approved';
-
-      if (!isMatrixMember) {
-        if (signOutOnReject) await _auth.signOut();
-        return MatrixAccessResult(
-          isAllowed: false,
-          rejectMessage:
-              messageOnReject ??
-              'Akun ini bukan anggota Matrix Sphere. Akses ditolak.',
-        );
-      }
-      // 5. Tentukan jabatan pekerja
-      final detectedRole = MatrixRole.fromData(userProfile, rolesMap);
-      // 6. Jika halaman meminta jabatan tertentu (misal hanya HRD / Keuangan / Bendahara)
-      if (allowedRoles != null &&
-          allowedRoles.isNotEmpty &&
-          !allowedRoles.contains(detectedRole) &&
-          detectedRole != MatrixRole.ceo) {
-        return MatrixAccessResult(
-          isAllowed: false,
-          matrixRole: detectedRole,
-          role: detectedRole.key,
-          rejectMessage:
-              messageOnReject ??
-              'Fitur ini khusus untuk ${allowedRoles.map((r) => r.label).join(' / ')}.',
-        );
-      }
-
-      bool hasMatrixAccount = userProfile['hasMatrixAccount'] == true;
-      if (!hasMatrixAccount) {
-        try {
-          final matrixNode = await _rtdbService.getMap('matrix_sphere/$uid');
-          hasMatrixAccount = matrixNode != null;
-        } catch (_) {}
-      }
-
-      return MatrixAccessResult(
-        isAllowed: true,
-        matrixRole: detectedRole,
-        role: detectedRole.key,
-        hasMatrixAccount: hasMatrixAccount,
-      );
-    } on FirebaseException catch (e) {
+    final matrixEmpId = accessMap?['matrixEmployeeId']?.toString().trim();
+    if (matrixEmpId == null || matrixEmpId.isEmpty) {
       if (signOutOnReject) {
-        try {
-          await _auth.signOut();
-        } catch (_) {}
+        await _auth.signOut();
       }
-      if (e.code == 'permission-denied') {
-        return MatrixAccessResult(
-          isAllowed: false,
-          rejectMessage: e.code == 'permission-denied'
-              ? (messageOnReject ??
-                    'Akun ini bukan anggota Matrix Sphere atau tidak memiliki izin akses.')
-              : (messageOnReject ?? 'Gagal memverifikasi akses (${e.code}).'),
-        );
-      }
-      return MatrixAccessResult(
+      return RoleGuardDecisionResult(
         isAllowed: false,
+        isSellerWorker: hasSellerShops,
+        isMatrixVerified: false,
         rejectMessage:
-            messageOnReject ?? 'Gagal memverifikasi akses (${e.code}).',
+            'Akses Matrix Sphere ditolak: akun Anda belum terdaftar sebagai pekerja/anggota aktif Matrix Sphere.',
       );
     }
-  }
 
-  Future<bool> verifyMatrixAccess({
-    String? messageOnReject,
-    void Function(String message)? onRejected,
-  }) async {
-    final result = await evaluateMatrixAccess(
-      signOutOnReject: true,
-      messageOnReject: messageOnReject,
-    );
-    if (!result.isAllowed) {
-      onRejected?.call(result.rejectMessage ?? 'Akses ditolak.');
-      return false;
+    // Tolak keras jika ID merupakan ID pekerja seller (EMP_...)
+    if (matrixEmpId.startsWith('EMP_') ||
+        matrixEmpId.toUpperCase().contains('SELLER_SPHERE')) {
+      if (signOutOnReject) {
+        await _auth.signOut();
+      }
+      return RoleGuardDecisionResult(
+        isAllowed: false,
+        employeeId: matrixEmpId,
+        isSellerWorker: true,
+        isMatrixVerified: false,
+        rejectMessage:
+            'Akses Matrix Sphere ditolak: ID pekerja Seller tidak dapat digunakan untuk masuk ke Matrix Sphere.',
+      );
     }
-    return true;
+
+    final matrixRecord = await _db.getMap('matrix/$matrixEmpId');
+    final isActive = matrixRecord?['active'] == true;
+    final recordUid = matrixRecord?['uid']?.toString().trim();
+    final appKey = matrixRecord?['appKey']?.toString().trim();
+
+    final validAppKey =
+        appKey == null || appKey.isEmpty || appKey == 'matrix_sphere';
+
+    if (matrixRecord == null || !isActive || recordUid != uid || !validAppKey) {
+      if (signOutOnReject) {
+        await _auth.signOut();
+      }
+      return RoleGuardDecisionResult(
+        isAllowed: false,
+        employeeId: matrixEmpId,
+        isSellerWorker: hasSellerShops,
+        isMatrixVerified: false,
+        rejectMessage:
+            'Akses Matrix Sphere ditolak: status kepegawaian Matrix tidak aktif atau tidak sesuai dengan akun Anda.',
+      );
+    }
+
+    final resolvedRole =
+        matrixRecord['role']?.toString().trim().isNotEmpty == true
+        ? matrixRecord['role'].toString().trim()
+        : 'matrix_staff';
+
+    return RoleGuardDecisionResult(
+      isAllowed: true,
+      role: resolvedRole,
+      employeeId: matrixEmpId,
+      isSellerWorker: hasSellerShops,
+      isMatrixVerified: true,
+    );
   }
 }

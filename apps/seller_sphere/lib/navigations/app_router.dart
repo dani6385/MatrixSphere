@@ -1,4 +1,5 @@
-// matrixsphere/apps/seller_sphere/lib/navigations/app_router.dart
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,12 +8,16 @@ import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
+import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+
 import 'app_branches.dart';
 import 'auth_routes.dart';
-import 'seller_routes.dart';
 import 'seller_role_guard.dart';
+import 'seller_routes.dart';
+
+typedef SellerAccessResult = RoleGuardDecisionResult;
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -20,65 +25,93 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 class _SellerAccessNotifier extends ChangeNotifier {
   final SellerRoleGuard _guard;
 
+  _SellerAccessNotifier({SellerRoleGuard? guard})
+    : _guard = guard ?? SellerRoleGuard();
+
   String? _checkedUid;
   bool? _isAllowed;
   SellerAccessResult? _lastResult;
   bool _isChecking = false;
   String? _rejectMessage;
 
-  _SellerAccessNotifier({SellerRoleGuard? guard})
-    : _guard = guard ?? SellerRoleGuard();
+  bool? get isAllowed => _isAllowed;
+  SellerAccessResult? get lastResult => _lastResult;
+  bool get isChecking => _isChecking;
+  String? rejectMessage;
 
-  bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
-  SellerAccessResult? resultFor(String uid) =>
-      _checkedUid == uid ? _lastResult : null;
-  bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
-  String? get rejectMessage => _rejectMessage;
+  bool? allowanceFor(String uid) {
+    if (_checkedUid != uid.trim()) return null;
+    return _isAllowed;
+  }
+
+  bool isCheckingFor(String uid) {
+    return _isChecking && _checkedUid == uid.trim();
+  }
+
+  SellerAccessResult? resultFor(String uid) {
+    if (_checkedUid != uid.trim()) return null;
+    return _lastResult;
+  }
 
   void reset() {
-    final hadState =
-        _checkedUid != null ||
-        _isAllowed != null ||
-        _lastResult != null ||
-        _isChecking ||
-        _rejectMessage != null;
+    if (_checkedUid == null &&
+        _isAllowed == null &&
+        _lastResult == null &&
+        !_isChecking &&
+        _rejectMessage == null) {
+      return;
+    }
     _checkedUid = null;
     _isAllowed = null;
     _lastResult = null;
     _isChecking = false;
     _rejectMessage = null;
-    if (hadState) notifyListeners();
+    notifyListeners();
   }
 
   Future<void> verify(String uid, {bool forceRefresh = false}) async {
-    if (_isChecking && _checkedUid == uid) return;
-    if (!forceRefresh && _checkedUid == uid && _isAllowed != null) return;
+    final targetUid = uid.trim();
+    if (targetUid.isEmpty) {
+      reset();
+      return;
+    }
+
+    if (!forceRefresh && _isChecking && _checkedUid == targetUid) return;
+    if (!forceRefresh &&
+        !_isChecking &&
+        _checkedUid == targetUid &&
+        _isAllowed != null) {
+      return;
+    }
 
     _isChecking = true;
-    _checkedUid = uid;
+    _checkedUid = targetUid;
     _rejectMessage = null;
+    notifyListeners();
 
     try {
-      final result = await _guard.evaluateSellerAccess(
-        signOutOnReject:
-            false, // Pertahankan sesi agar bisa pantau approval di Home
-        onRejected: (msg) {
-          _rejectMessage = msg;
-          logger.w('Status Seller Sphere untuk $uid: $msg');
-        },
-      );
+      final result = await _guard.evaluateSellerAccess(signOutOnReject: false);
+      if (_checkedUid != targetUid) return;
+
       _lastResult = result;
       _isAllowed = result.isAllowed;
-    } catch (e, stack) {
-      logger.e(
-        'Gagal memverifikasi role seller: $e',
-        error: e,
-        stackTrace: stack,
-      );
+
+      if (result.isAllowed) {
+        _rejectMessage = null;
+      } else {
+        _rejectMessage = (result.rejectMessage ?? '').trim().isNotEmpty
+            ? result.rejectMessage!.trim()
+            : 'Akses ke Seller Sphere ditolak.';
+      }
+    } catch (e) {
+      if (_checkedUid != targetUid) return;
       _lastResult = null;
       _isAllowed = false;
+      _rejectMessage = 'Gagal memverifikasi akses Seller Sphere: $e';
     } finally {
-      _isChecking = false;
+      if (_checkedUid == targetUid) {
+        _isChecking = false;
+      }
       notifyListeners();
     }
   }
@@ -101,8 +134,8 @@ SellerAccessResult? get currentSellerAccessResult {
 }
 
 String? consumeSellerRejectMessage() {
-  final msg = _sellerAccessNotifier._rejectMessage;
-  _sellerAccessNotifier._rejectMessage = null;
+  final msg = _sellerAccessNotifier.rejectMessage;
+  _sellerAccessNotifier.rejectMessage = null;
   return msg;
 }
 
@@ -141,7 +174,7 @@ final GoRouter appRouter = GoRouter(
     // 1. Belum login (pengunjung / user dari Shop Sphere):
     //    Bebas masuk ke Home, Login, dan Daftar Toko tanpa dipaksa login dulu.
     if (currentUser == null || currentUser.isAnonymous) {
-      _sellerAccessNotifier.reset();
+      unawaited(Future<void>.microtask(_sellerAccessNotifier.reset));
       return isPublic ? null : AppRoutes.home;
     }
 
@@ -157,7 +190,7 @@ final GoRouter appRouter = GoRouter(
     // 3. Evaluasi status approval MatrixSphere & pekerja toko (async tanpa memblokir Home)
     if (allowed == null) {
       if (!_sellerAccessNotifier.isCheckingFor(uid)) {
-        _sellerAccessNotifier.verify(uid);
+        unawaited(_sellerAccessNotifier.verify(uid));
       }
       return location == AppRoutes.home ? null : AppRoutes.home;
     }

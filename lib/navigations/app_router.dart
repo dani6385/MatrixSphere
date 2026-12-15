@@ -48,46 +48,43 @@ class _MatrixAccessNotifier extends ChangeNotifier {
   }
 
   Future<void> verify(String uid) async {
-    if (_isChecking && _checkedUid == uid) return;
+    final targetUid = uid.trim();
+    if (targetUid.isEmpty) return;
+    if (_isChecking && _checkedUid == targetUid) return;
+
     _isChecking = true;
-    _checkedUid = uid;
+    _checkedUid = targetUid;
     _rejectMessage = null;
+    _welcomeMessage = null;
 
     try {
-      final allowed = await _guard.verifyMatrixAccess(
-        messageOnReject: 'Anda bukan anggota Matrix Sphere.',
-        onRejected: (msg) {
-          _rejectMessage = msg.trim().isNotEmpty
-              ? msg
-              : 'Anda bukan anggota Matrix Sphere.';
-          _welcomeMessage = null;
-          logger.w('Akses Matrix Sphere ditolak untuk $uid: $msg');
-        },
-      );
-      _isAllowed = allowed;
-      if (allowed) {
-        final name = FirebaseAuth.instance.currentUser?.displayName?.trim();
+      final result = await _guard.evaluateMatrixAccess(signOutOnReject: false);
+      if (_checkedUid != targetUid) return;
+
+      if (result.isAllowed) {
+        final currentUser = FirebaseAuth.instance.currentUser;
+        final name = currentUser?.displayName?.trim();
         _welcomeMessage = (name != null && name.isNotEmpty)
             ? 'Selamat datang, $name!'
             : 'Selamat datang di Matrix Sphere!';
         _rejectMessage = null;
       } else {
         _welcomeMessage = null;
-        _rejectMessage ??= 'Anda bukan anggota Matrix Sphere.';
+        _rejectMessage = (result.rejectMessage ?? '').trim().isNotEmpty
+            ? result.rejectMessage!.trim()
+            : 'Akses ke Matrix Sphere ditolak.';
+        await FirebaseAuth.instance.signOut();
       }
-    } catch (e, stack) {
-      logger.e(
-        'Gagal memverifikasi role Matrix: $e',
-        error: e,
-        stackTrace: stack,
-      );
-      _isAllowed = false;
+    } catch (e) {
+      if (_checkedUid != targetUid) return;
       _welcomeMessage = null;
-      _rejectMessage = 'Anda bukan anggota Matrix Sphere.';
+      _rejectMessage = 'Gagal memverifikasi akses Matrix Sphere: $e';
       await FirebaseAuth.instance.signOut();
     } finally {
-      _isChecking = false;
-      notifyListeners();
+      if (_checkedUid == targetUid) {
+        _isChecking = false;
+      }
+      notifyListeners(); // Hapus baris ini jika kelas tidak memakai ChangeNotifier
     }
   }
 }

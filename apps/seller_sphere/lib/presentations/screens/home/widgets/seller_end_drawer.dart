@@ -335,19 +335,25 @@ class SellerHomeEndDrawer extends StatelessWidget {
                 );
                 return;
               }
-              final allowed = await SellerRoleGuard().verifySellerAccess(
+              final result = await SellerRoleGuard().evaluateSellerAccess(
                 signOutOnReject: false,
-                onRejected: (msg) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(msg),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  }
-                },
               );
+              final allowed = result.isAllowed;
+
+              if (!allowed) {
+                final msg = (result.rejectMessage ?? '').trim().isNotEmpty
+                    ? result.rejectMessage!.trim()
+                    : 'Akses ke Seller Sphere ditolak.';
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(msg),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              }
+
               if (allowed && context.mounted) {
                 AppNavigation.goToTransactions(context);
               }

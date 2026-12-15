@@ -1,126 +1,101 @@
-// matrixsphere/apps/seller_sphere/lib/navigations/seller_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
-class SellerAccessResult {
-  final bool isAuthenticated;
-  final bool hasShopAccount;
-  final String? role;
-  final String? rejectMessage;
-
-  const SellerAccessResult({
-    required this.isAuthenticated,
-    required this.hasShopAccount,
-    this.role,
-    this.rejectMessage,
-  });
-
-  /// Di Seller Sphere versi longgar, user yang sudah login Firebase
-  /// dan tidak dinonaktifkan diizinkan masuk meskipun profil/akun
-  /// `seller_sphere` belum lengkap.
-  bool get isAllowed => isAuthenticated;
-
-  const SellerAccessResult.guest()
-    : isAuthenticated = false,
-      hasShopAccount = false,
-      role = null,
-      rejectMessage =
-          'Silakan login menggunakan akun Firebase terlebih dahulu.';
-}
-
 class SellerRoleGuard {
-  final RtdbService _rtdbService;
-  final FirebaseAuth _auth;
-
-  SellerRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
-    : _rtdbService = rtdbService ?? RtdbService(),
+  SellerRoleGuard({RtdbService? db, FirebaseAuth? auth})
+    : _db = db ?? rtdbService,
       _auth = auth ?? FirebaseAuth.instance;
 
-  /// Mengembalikan `true` jika pengguna sudah login Firebase dan akunnya tidak dinonaktifkan.
-  Future<bool> verifySellerAccess({
-    String? messageOnReject,
-    void Function(String message)? onRejected,
-    bool signOutOnReject = false,
-  }) async {
-    final result = await evaluateSellerAccess(
-      messageOnReject: messageOnReject,
-      onRejected: onRejected,
-      signOutOnReject: signOutOnReject,
-    );
-    return result.isAllowed;
-  }
+  final RtdbService _db;
+  final FirebaseAuth _auth;
 
-  /// Mengevaluasi akses masuk `seller_sphere` secara longgar:
-  /// - Semua user yang login Firebase boleh masuk (selama `isActive != false`).
-  /// - `hasSellerAccount` hanya menjadi penanda kelengkapan akun/profil toko,
-  ///   bukan penghalang masuk.
-  Future<SellerAccessResult> evaluateSellerAccess({
-    String? messageOnReject,
-    void Function(String message)? onRejected,
+  Future<RoleGuardDecisionResult> evaluateSellerAccess({
     bool signOutOnReject = false,
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
-      final msg =
-          messageOnReject ??
-          'Silakan login menggunakan autentikasi Firebase untuk masuk ke Seller Sphere.';
-      onRejected?.call(msg);
-      return SellerAccessResult(
-        isAuthenticated: false,
-        hasShopAccount: false,
-        rejectMessage: msg,
+      return const RoleGuardDecisionResult(
+        isAllowed: false,
+        rejectMessage: 'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
       );
     }
 
     final uid = user.uid;
+    final accessMap = await _db.getMap('uid_access/$uid');
 
-    Map<String, dynamic>? userProfile;
-    Map<String, dynamic>? shopAccountNode;
+    // 1. Cek apakah user adalah pemilik toko (ownerId) terverifikasi
+    final ownedShopsRaw = accessMap?['ownedShops'];
+    if (ownedShopsRaw is Map && ownedShopsRaw.isNotEmpty) {
+      for (final entry in ownedShopsRaw.entries) {
+        final shopId = entry.key.toString().trim();
+        if (shopId.isEmpty) continue;
 
-    try {
-      userProfile = await _rtdbService.getMap('users/$uid');
-    } catch (_) {
-      userProfile = null;
-    }
+        final shopNode = await _db.getMap('seller/$shopId');
+        final ownerId = shopNode?['ownerId']?.toString().trim();
+        final verified = shopNode?['verified'] == true;
+        final active = shopNode?['active'] != false;
 
-    try {
-      shopAccountNode = await _rtdbService.getMap('seller_sphere/$uid');
-    } catch (_) {
-      shopAccountNode = null;
-    }
-
-    if (userProfile != null && userProfile['isActive'] == false) {
-      final msg = messageOnReject ?? 'Akun pengguna sedang dinonaktifkan.';
-      if (signOutOnReject) {
-        await _auth.signOut();
+        if (shopNode != null && ownerId == uid && verified && active) {
+          return RoleGuardDecisionResult(
+            isAllowed: true,
+            role: 'shop_owner',
+            shopId: shopId,
+            isMatrixVerified: verified,
+          );
+        }
       }
-      onRejected?.call(msg);
-      return SellerAccessResult(
-        isAuthenticated: !signOutOnReject,
-        hasShopAccount: false,
-        rejectMessage: msg,
-      );
     }
 
-    final rolesMap = userProfile?['roles'] is Map
-        ? Map<String, dynamic>.from(userProfile!['roles'] as Map)
-        : <String, dynamic>{};
+    // 2. Cek apakah user terdaftar sebagai pekerja toko aktif (sellerEmployeeId)
+    final sellerShopsRaw = accessMap?['sellerShops'];
+    if (sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty) {
+      for (final entry in sellerShopsRaw.entries) {
+        final shopId = entry.key.toString().trim();
+        final shopAccess = entry.value is Map
+            ? Map<String, dynamic>.from(entry.value as Map)
+            : <String, dynamic>{};
 
-    final hasShopAccount =
-        rolesMap['isShopMember'] == true ||
-        rolesMap['isSeller'] == true ||
-        userProfile?['hasShopAccount'] == true ||
-        userProfile?['isShopMember'] == true ||
-        shopAccountNode != null;
+        final sellerEmpId =
+            shopAccess['sellerEmployeeId']?.toString().trim() ?? '';
+        if (shopId.isEmpty || sellerEmpId.isEmpty) continue;
 
-    final roleText = (userProfile?['role']?.toString().trim() ?? '').isNotEmpty
-        ? userProfile!['role'].toString().trim()
-        : 'Pembeli';
+        final shopNode = await _db.getMap('seller/$shopId');
+        final shopActive = shopNode?['active'] != false;
+        final empNode = await _db.getMap(
+          'seller/$shopId/employees/$sellerEmpId',
+        );
 
-    return SellerAccessResult(
-      isAuthenticated: true,
-      hasShopAccount: hasShopAccount,
-      role: roleText,
+        final empActive = empNode?['active'] == true;
+        final empUid = empNode?['uid']?.toString().trim();
+
+        if (shopActive && empNode != null && empActive && empUid == uid) {
+          final empRole =
+              empNode['role']?.toString().trim().isNotEmpty == true
+              ? empNode['role'].toString().trim()
+              : 'seller_staff';
+
+          return RoleGuardDecisionResult(
+            isAllowed: true,
+            role: empRole,
+            shopId: shopId,
+            employeeId: sellerEmpId,
+            isSellerWorker: true,
+            isMatrixVerified: shopNode?['verified'] == true,
+          );
+        }
+      }
+    }
+
+    if (signOutOnReject) {
+      await _auth.signOut();
+    }
+
+    return const RoleGuardDecisionResult(
+      isAllowed: false,
+      isSellerWorker: false,
+      rejectMessage:
+          'Akun Anda tidak terdaftar sebagai pemilik toko terverifikasi maupun pekerja seller aktif.',
     );
   }
 }
