@@ -300,31 +300,41 @@ class _TransactionBodyState extends State<TransactionBody>
     final effectiveBottom = widget.bottomSafePadding > 0
         ? widget.bottomSafePadding
         : MediaQuery.of(context).padding.bottom + 24;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, effectiveBottom),
-      children: [
-        TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(
-              icon: const Icon(Icons.point_of_sale),
-              text: _cart.isEmpty
-                  ? 'Transaction'
-                  : 'Transaction (${_cart.length})',
-            ),
-            const Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Order'),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 12, 12, effectiveBottom),
+      child: Column(
+        children: [
+          TabBar(
             controller: _tabController,
-            children: [
-              _buildTransactionTab(context),
-              const Center(child: Text('Order')),
+            tabs: [
+              Tab(
+                icon: const Icon(Icons.point_of_sale),
+                text: _cart.isEmpty
+                    ? 'Transaction'
+                    : 'Transaction (${_cart.length})',
+              ),
+              const Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Order'),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildTransactionTab(context),
+                ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: const [
+                    SizedBox(height: 120),
+                    Center(child: Text('Order')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -336,7 +346,6 @@ class _TransactionBodyState extends State<TransactionBody>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Tombol buka popup Scan QR & Input TextField
           FilledButton.icon(
             onPressed: _openScanQrPopup,
             icon: const Icon(Icons.qr_code_scanner),
@@ -346,8 +355,6 @@ class _TransactionBodyState extends State<TransactionBody>
             ),
           ),
           const SizedBox(height: 12),
-
-          // Daftar Keranjang
           Expanded(
             child: Card(
               elevation: 0,
