@@ -21,11 +21,13 @@ class _CartItem {
 class TransactionBody extends StatefulWidget {
   final Future<Map<String, dynamic>?> Function(String code)? onLookupProduct;
   final Future<void> Function(List<Map<String, dynamic>>)? onCartChanged;
+  final double bottomSafePadding;
 
   const TransactionBody({
     super.key,
     this.onLookupProduct,
     this.onCartChanged,
+    required this.bottomSafePadding,
   });
 
   @override
@@ -49,8 +51,7 @@ class _TransactionBodyState extends State<TransactionBody>
     super.dispose();
   }
 
-  int get _totalAmount =>
-      _cart.fold(0, (sum, item) => sum + item.subtotal);
+  int get _totalAmount => _cart.fold(0, (sum, item) => sum + item.subtotal);
 
   void _notifyCartChanged() {
     if (widget.onCartChanged == null) return;
@@ -86,8 +87,9 @@ class _TransactionBodyState extends State<TransactionBody>
         final found = await widget.onLookupProduct!(code);
         if (found != null) {
           if (resolvedName.isEmpty) {
-            resolvedName =
-                (found['name'] ?? found['productName'] ?? '').toString().trim();
+            resolvedName = (found['name'] ?? found['productName'] ?? '')
+                .toString()
+                .trim();
           }
           if (resolvedPrice <= 0) {
             final rawPrice = found['price'] ?? found['unitPrice'];
@@ -295,7 +297,11 @@ class _TransactionBodyState extends State<TransactionBody>
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final effectiveBottom = widget.bottomSafePadding > 0
+        ? widget.bottomSafePadding
+        : MediaQuery.of(context).padding.bottom + 24;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, effectiveBottom),
       children: [
         TabBar(
           controller: _tabController,
@@ -306,10 +312,7 @@ class _TransactionBodyState extends State<TransactionBody>
                   ? 'Transaction'
                   : 'Transaction (${_cart.length})',
             ),
-            const Tab(
-              icon: Icon(Icons.inventory_2_outlined),
-              text: 'Order',
-            ),
+            const Tab(icon: Icon(Icons.inventory_2_outlined), text: 'Order'),
           ],
         ),
         Expanded(

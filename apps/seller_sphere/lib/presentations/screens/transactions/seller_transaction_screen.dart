@@ -37,13 +37,16 @@ class _SellerTransactionScreenState extends State<SellerTransactionScreen> {
 
   void _openProductScreen() {
     final activeSellerId = _resolvedSellerId();
-    crashlyticsService.log('Buka Product dari Seller (sellerId: $activeSellerId)');
+    crashlyticsService.log(
+      'Buka Product dari Seller (sellerId: $activeSellerId)',
+    );
     AppNavigation.pushToProduct(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final activeSellerId = _resolvedSellerId();
+    final bottomSafePadding = MediaQuery.of(context).padding.bottom + 88;
 
     return Scaffold(
       appBar: const TransactionAppBar(),
@@ -56,7 +59,10 @@ class _SellerTransactionScreenState extends State<SellerTransactionScreen> {
         onOpenSettings: widget.onOpenSettings,
       ),
       endDrawer: const TransactionEndDrawer(),
-      body: const TransactionBody(),
+      body: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+        child: TransactionBody(bottomSafePadding: bottomSafePadding),
+      ),
     );
   }
 }
