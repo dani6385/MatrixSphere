@@ -1,22 +1,25 @@
-// lib/peresentation/screens/attendance/widgets/matrix_attendance_appbar.dart
 import 'package:flutter/material.dart';
 
 class AttendanceAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const AttendanceAppBar({super.key});
+  final VoidCallback onRefreshLocation;
+
+  const AttendanceAppBar({
+    super.key,
+    required this.onRefreshLocation,
+    required void Function() onOpenDrawer,
+    required void Function() onOpenEndDrawer,
+  });
 
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: const Text('Attendance'),
+      title: const Text("Absensi Wajah & Lokasi"),
+      backgroundColor: Colors.blueAccent,
       actions: [
-        Builder(
-          builder: (context) => IconButton(
-            icon: const Icon(Icons.shopping_cart_outlined),
-            onPressed: () {
-              Scaffold.of(context).openEndDrawer();
-            },
-          ),
-        ),
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          onPressed: onRefreshLocation,
+        )
       ],
     );
   }

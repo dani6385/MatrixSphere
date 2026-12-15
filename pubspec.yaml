@@ -53,6 +53,8 @@ dependencies:
   shared_services: ^0.0.1
   shared_ui: ^0.0.1
   web: ^1.1.1
+  geolocator_platform_interface: ^4.5.0
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:

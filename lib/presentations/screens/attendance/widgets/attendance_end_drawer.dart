@@ -9,11 +9,7 @@ class AttendanceEndDrawer extends StatelessWidget {
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
-        children: const [
-          DrawerHeader(
-            child: Text('End Drawer'),
-          ),
-        ],
+        children: const [DrawerHeader(child: Text('End Drawer'))],
       ),
     );
   }

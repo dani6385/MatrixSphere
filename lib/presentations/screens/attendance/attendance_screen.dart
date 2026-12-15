@@ -1,4 +1,3 @@
-// lib/peresentation/screens/Wishlist/MatrixAttendance_Wishlist_screen.dart
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
@@ -27,13 +26,18 @@ class AttendanceScreenState extends State<AttendanceScreen> {
         break;
     }
   }
+
   @override
   Widget build(BuildContext context) {
     final activeShopId = ('').trim();
     final scopeKey = activeShopId.isNotEmpty ? 'shop_$activeShopId' : 'matrix';
 
     return Scaffold(
-      appBar: AttendanceAppBar(),
+      appBar: AttendanceAppBar(
+        onRefreshLocation: () {},
+        onOpenDrawer: () {},
+        onOpenEndDrawer: () {},
+      ),
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
       drawer: AttendanceMainDrawer(
@@ -56,12 +60,20 @@ class AttendanceScreenState extends State<AttendanceScreen> {
       ),
       endDrawer: AttendanceEndDrawer(),
       body: AttendanceBody(
+        isCameraInitialized: false,
+        cameraController: null,
+        isLoadingLocation: false,
+        isInRange: false,
+        distanceToOffice: 0.0,
+        isProcessing: false,
+        onSubmit: () {},
         onLookupEmployee: (code) async {
           final trimmed = code.trim();
           if (trimmed.isEmpty) return null;
           return rtdbService.getMap('users/$trimmed');
         },
         onAttendanceSubmitted: (record) async {
+          if (record == null) return;
           final uid = (record['employeeId'] ?? '').toString().trim();
           if (uid.isEmpty) return;
 
@@ -73,7 +85,7 @@ class AttendanceScreenState extends State<AttendanceScreen> {
             scopeKey: scopeKey,
             uid: uid,
             dateKey: dateKey,
-            attendanceData: record,
+            attendanceData: Map<String, Object?>.from(record),
             shopId: activeShopId.isNotEmpty ? activeShopId : null,
           );
         },
