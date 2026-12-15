@@ -43,6 +43,7 @@ dependencies:
   firebase_database: any
   shared_ui: any
   flutter_bloc: any
+  image_picker: any
 
 dev_dependencies:
   flutter_test:

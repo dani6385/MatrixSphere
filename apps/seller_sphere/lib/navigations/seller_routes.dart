@@ -6,7 +6,7 @@ import 'app_extractor.dart';
 //import 'package:matrix_sphere/navigations/app_routes.dart';
 
 
-List<RouteBase> sellerFullScreen({
+List<RouteBase> sellerRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
@@ -75,7 +75,16 @@ List<RouteBase> sellerFullScreen({
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================
-    
+    */
+    GoRoute(
+      path: AppRoutes.product,
+      name: 'stream',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) {
+        final String sellerId = state.uri.queryParameters['id'] ?? '';
+        return ProductScreen(sellerId: sellerId,);
+      },
+    ),/*
     GoRoute(
       path: AppRoutes.scanQr,
       name: 'scanQr',
@@ -106,5 +115,5 @@ List<RouteBase> sellerFullScreen({
 List<RouteBase> buildFullscreenRoutes(
   GlobalKey<NavigatorState> rootNavigatorKey,
 ) {
-  return sellerFullScreen(rootNavigatorKey: rootNavigatorKey);
+  return sellerRoutes(rootNavigatorKey: rootNavigatorKey);
 }

@@ -11,7 +11,7 @@ import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'app_branches.dart';
 import 'auth_routes.dart';
-import 'fullscreen_seller_routes.dart';
+import 'seller_routes.dart';
 import 'seller_role_guard.dart';
 
 final Logger logger = Logger();
@@ -209,6 +209,6 @@ final GoRouter appRouter = GoRouter(
       branches: appBranches,
     ),
     ...fullScreen(rootNavigatorKey: rootNavigatorKey),
-    ...sellerFullScreen(rootNavigatorKey: rootNavigatorKey),
+    ...sellerRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );
