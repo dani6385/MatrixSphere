@@ -6,7 +6,8 @@ import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shop_sphere/navigations/shop_role_guard.dart';
 
-enum _AuthMode { login, register, forgotPassword }
+import 'widgets/shop_user_login_appbar.dart';
+import 'widgets/shop_user_login_body.dart';
 
 class ShopUserLoginScreen extends StatefulWidget {
   final String usersPath;
@@ -37,7 +38,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
 
   final ShopRoleGuard _roleGuard = ShopRoleGuard();
 
-  _AuthMode _authMode = _AuthMode.login;
+  ShopAuthMode _authMode = ShopAuthMode.login;
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -65,7 +66,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     super.dispose();
   }
 
-  void _switchMode(_AuthMode newMode) {
+  void _switchMode(ShopAuthMode newMode) {
     setState(() {
       _authMode = newMode;
       _formKey.currentState?.reset();
@@ -114,8 +115,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     }
   }
 
-  /// Mencatat error/exception ke CrashlyticsService, AppTelemetryService,
-  /// CrashReportRtdbService, dan RtdbService.logAppError.
   Future<void> _reportFailure({
     required String reason,
     required Object error,
@@ -167,7 +166,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     await crashlyticsService.setCustomKey('app_label', _appTitle);
   }
 
-  /// Menyimpan atau melengkapi data profil pengguna di RTDB (`users/{uid}` dan `shop_sphere/{uid}`)
   Future<void> _syncUserProfileToRtdb(
     User user, {
     String? displayName,
@@ -253,25 +251,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     if (!accessResult.isAllowed) {
       final rejectMsg =
           accessResult.rejectMessage ?? 'Akses ke Shop Sphere ditolak.';
-      // Di dalam _handleLogin() setelah accessResult.isAllowed == true:
-      await analyticsService.setUserContext(
-        appKey: _appKey,
-        appLabel: _appTitle,
-        uid: user.uid,
-        role: accessResult.role ?? 'Pembeli',
-      );
-
-      await analyticsService.logEvent(
-        appKey: _appKey,
-        appLabel: _appTitle,
-        eventName: 'login_success',
-        route: '/auth/login',
-        params: <String, Object?>{
-          'uid': user.uid,
-          'role': accessResult.role ?? 'Pembeli',
-          'method': 'email_password',
-        },
-      );
       await AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.shopSphere,
         level: TelemetryLogLevel.warning,
@@ -285,6 +264,25 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     if (!accessResult.hasShopAccount) {
       await _syncUserProfileToRtdb(user, isNewUser: false);
     }
+
+    await analyticsService.setUserContext(
+      appKey: _appKey,
+      appLabel: _appTitle,
+      uid: user.uid,
+      role: accessResult.role ?? 'Pembeli',
+    );
+
+    await analyticsService.logEvent(
+      appKey: _appKey,
+      appLabel: _appTitle,
+      eventName: 'login_success',
+      route: '/auth/login',
+      params: <String, Object?>{
+        'uid': user.uid,
+        'role': accessResult.role ?? 'Pembeli',
+        'method': 'email_password',
+      },
+    );
 
     await AppTelemetryService.instance.recordLog(
       app: MatrixAppSource.shopSphere,
@@ -371,7 +369,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     _showSnackBar(
       'Tautan reset kata sandi telah dikirim ke $email. Periksa kotak masuk atau folder spam.',
     );
-    _switchMode(_AuthMode.login);
+    _switchMode(ShopAuthMode.login);
   }
 
   void _navigateAfterSuccess() {
@@ -397,13 +395,13 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
 
     try {
       switch (_authMode) {
-        case _AuthMode.login:
+        case ShopAuthMode.login:
           await _handleLogin();
           break;
-        case _AuthMode.register:
+        case ShopAuthMode.register:
           await _handleRegister();
           break;
-        case _AuthMode.forgotPassword:
+        case ShopAuthMode.forgotPassword:
           await _handleForgotPassword();
           break;
       }
@@ -415,6 +413,18 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
         fatal: false,
         extra: {'mode': _authMode.name, 'email': email, 'code': e.code},
       );
+      try {
+        await analyticsService.logEvent(
+          appKey: _appKey,
+          appLabel: _appTitle,
+          eventName: 'auth_${_authMode.name}_failed',
+          route: '/auth/login',
+          params: <String, Object?>{
+            'mode': _authMode.name,
+            'error_code': e.code,
+          },
+        );
+      } catch (_) {}
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
     } catch (e, stack) {
       await _reportFailure(
@@ -424,17 +434,18 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
         fatal: false,
         extra: {'mode': _authMode.name, 'email': email},
       );
-      // Di blok catch pada _submitForm() (untuk memantau kegagalan autentikasi):
-await analyticsService.logEvent(
-  appKey: _appKey,
-  appLabel: _appTitle,
-  eventName: 'auth_${_authMode.name}_failed',
-  route: '/auth/login',
-  params: <String, Object?>{
-    'mode': _authMode.name,
-    'error_code': e is FirebaseAuthException ? e.code : 'unknown',
-  },
-);
+      try {
+        await analyticsService.logEvent(
+          appKey: _appKey,
+          appLabel: _appTitle,
+          eventName: 'auth_${_authMode.name}_failed',
+          route: '/auth/login',
+          params: <String, Object?>{
+            'mode': _authMode.name,
+            'error_code': 'unknown',
+          },
+        );
+      } catch (_) {}
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
     } finally {
       if (mounted) {
@@ -445,320 +456,63 @@ await analyticsService.logEvent(
 
   String get _headerTitle {
     switch (_authMode) {
-      case _AuthMode.login:
+      case ShopAuthMode.login:
         return 'Masuk ke Shop Sphere';
-      case _AuthMode.register:
+      case ShopAuthMode.register:
         return 'Buat Akun Baru';
-      case _AuthMode.forgotPassword:
+      case ShopAuthMode.forgotPassword:
         return 'Lupa Kata Sandi';
     }
   }
 
   String get _headerSubtitle {
     switch (_authMode) {
-      case _AuthMode.login:
+      case ShopAuthMode.login:
         return 'Gunakan akun Matrix Sphere atau email terdaftar Anda untuk mulai berbelanja.';
-      case _AuthMode.register:
+      case ShopAuthMode.register:
         return 'Daftarkan akun Anda untuk mengakses seluruh ekosistem Matrix Sphere.';
-      case _AuthMode.forgotPassword:
+      case ShopAuthMode.forgotPassword:
         return 'Masukkan email terdaftar Anda untuk menerima tautan pengaturan ulang kata sandi.';
     }
   }
 
   String get _submitButtonText {
     switch (_authMode) {
-      case _AuthMode.login:
+      case ShopAuthMode.login:
         return 'Masuk';
-      case _AuthMode.register:
+      case ShopAuthMode.register:
         return 'Daftar Sekarang';
-      case _AuthMode.forgotPassword:
+      case ShopAuthMode.forgotPassword:
         return 'Kirim Tautan Reset';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_headerTitle),
-        centerTitle: true,
-        elevation: 0,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        _authMode == _AuthMode.forgotPassword
-                            ? Icons.lock_reset_rounded
-                            : (_authMode == _AuthMode.register
-                                  ? Icons.person_add_alt_1_rounded
-                                  : Icons.storefront_rounded),
-                        size: 36,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      _headerTitle,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _headerSubtitle,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.textTheme.bodySmall?.color,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-
-                    if (_authMode == _AuthMode.register) ...[
-                      TextFormField(
-                        controller: _nameController,
-                        textInputAction: TextInputAction.next,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama Lengkap',
-                          hintText: 'Contoh: Budi Santoso',
-                          prefixIcon: Icon(Icons.person_outline),
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Nama lengkap wajib diisi';
-                          }
-                          if (value.trim().length < 3) {
-                            return 'Nama minimal 3 karakter';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: _authMode == _AuthMode.forgotPassword
-                          ? TextInputAction.done
-                          : TextInputAction.next,
-                      autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(
-                        labelText: 'Alamat Email',
-                        hintText: 'nama@email.com',
-                        prefixIcon: Icon(Icons.email_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) {
-                        final email = value?.trim() ?? '';
-                        if (email.isEmpty) {
-                          return 'Email wajib diisi';
-                        }
-                        final emailRegex = RegExp(
-                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                        );
-                        if (!emailRegex.hasMatch(email)) {
-                          return 'Masukkan format email yang valid';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    if (_authMode == _AuthMode.register) ...[
-                      TextFormField(
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Nomor WhatsApp / Telepon (Opsional)',
-                          hintText: '081234567890',
-                          prefixIcon: Icon(Icons.phone_outlined),
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    if (_authMode != _AuthMode.forgotPassword) ...[
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        textInputAction: _authMode == _AuthMode.register
-                            ? TextInputAction.next
-                            : TextInputAction.done,
-                        onFieldSubmitted: (_) {
-                          if (_authMode == _AuthMode.login) _submitForm();
-                        },
-                        decoration: InputDecoration(
-                          labelText: 'Kata Sandi',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscurePassword = !_obscurePassword;
-                              });
-                            },
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Kata sandi wajib diisi';
-                          }
-                          if (value.length < 6) {
-                            return 'Kata sandi minimal 6 karakter';
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
-
-                    if (_authMode == _AuthMode.login) ...[
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: _isLoading
-                              ? null
-                              : () => _switchMode(_AuthMode.forgotPassword),
-                          child: const Text('Lupa kata sandi?'),
-                        ),
-                      ),
-                    ],
-
-                    if (_authMode == _AuthMode.register) ...[
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _confirmPasswordController,
-                        obscureText: _obscureConfirmPassword,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submitForm(),
-                        decoration: InputDecoration(
-                          labelText: 'Konfirmasi Kata Sandi',
-                          prefixIcon: const Icon(Icons.lock_reset_outlined),
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscureConfirmPassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscureConfirmPassword =
-                                    !_obscureConfirmPassword;
-                              });
-                            },
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Konfirmasi kata sandi wajib diisi';
-                          }
-                          if (value != _passwordController.text) {
-                            return 'Konfirmasi kata sandi tidak cocok';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-
-                    if (_authMode == _AuthMode.forgotPassword)
-                      const SizedBox(height: 24),
-
-                    SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _submitForm,
-                        style: ElevatedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                ),
-                              )
-                            : Text(
-                                _submitButtonText,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    if (_authMode == _AuthMode.login)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('Belum punya akun?'),
-                          TextButton(
-                            onPressed: _isLoading
-                                ? null
-                                : () => _switchMode(_AuthMode.register),
-                            child: const Text(
-                              'Daftar Sekarang',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('Sudah memiliki akun?'),
-                          TextButton(
-                            onPressed: _isLoading
-                                ? null
-                                : () => _switchMode(_AuthMode.login),
-                            child: const Text(
-                              'Kembali ke Login',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+      appBar: ShopUserLoginAppBar(title: _headerTitle),
+      body: ShopUserLoginBody(
+        formKey: _formKey,
+        authMode: _authMode,
+        headerTitle: _headerTitle,
+        headerSubtitle: _headerSubtitle,
+        submitButtonText: _submitButtonText,
+        nameController: _nameController,
+        emailController: _emailController,
+        phoneController: _phoneController,
+        passwordController: _passwordController,
+        confirmPasswordController: _confirmPasswordController,
+        isLoading: _isLoading,
+        obscurePassword: _obscurePassword,
+        obscureConfirmPassword: _obscureConfirmPassword,
+        onTogglePasswordVisibility: () {
+          setState(() => _obscurePassword = !_obscurePassword);
+        },
+        onToggleConfirmPasswordVisibility: () {
+          setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
+        },
+        onSwitchMode: _switchMode,
+        onSubmit: _submitForm,
       ),
     );
   }
