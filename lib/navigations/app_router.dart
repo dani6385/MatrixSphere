@@ -54,12 +54,16 @@ class _MatrixAccessNotifier extends ChangeNotifier {
 
     _isChecking = true;
     _checkedUid = targetUid;
+    _isAllowed = null;
     _rejectMessage = null;
     _welcomeMessage = null;
+    notifyListeners();
 
     try {
       final result = await _guard.evaluateMatrixAccess(signOutOnReject: false);
       if (_checkedUid != targetUid) return;
+
+      _isAllowed = result.isAllowed;
 
       if (result.isAllowed) {
         final currentUser = FirebaseAuth.instance.currentUser;
@@ -77,9 +81,9 @@ class _MatrixAccessNotifier extends ChangeNotifier {
       }
     } catch (e) {
       if (_checkedUid != targetUid) return;
+      _isAllowed = false;
       _welcomeMessage = null;
       _rejectMessage = 'Gagal memverifikasi akses Matrix Sphere: $e';
-      await FirebaseAuth.instance.signOut();
     } finally {
       if (_checkedUid == targetUid) {
         _isChecking = false;
@@ -87,6 +91,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
       notifyListeners(); // Hapus baris ini jika kelas tidak memakai ChangeNotifier
     }
   }
+  
 }
 
 final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
