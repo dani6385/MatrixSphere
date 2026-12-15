@@ -1,4 +1,6 @@
 
+export 'package:shared_services/access/division_access_model.dart';
+export 'package:shared_services/access/division_access_service.dart';
 export 'package:shared_services/firebase/analytics_service.dart';
 export 'package:shared_services/firebase/app_telemetry_service.dart';
 export 'package:shared_services/firebase/crash_report_rtdb_service.dart';

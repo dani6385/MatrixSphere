@@ -16,21 +16,23 @@ class MatrixMonitorBody extends StatefulWidget {
 
 class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   final MatrixRoleGuard _roleGuard = MatrixRoleGuard();
-  // 'all' = semua aplikasi, atau salah satu key: matrix_sphere, seller_sphere, dll.
+  final DivisionAccessService _divisionAccessService = DivisionAccessService();
+
   _MonitorMode _mode = _MonitorMode.crashes;
   late Stream<List<TelemetryRecord>> _telemetryStream;
   late Stream<List<AnalyticsEventRecord>> _analyticsStream;
   String _selectedDeviceModel = 'all';
   String _selectedPlatform = 'all';
   String _selectedAppKey = 'all';
+
   bool _isCheckingAccess = true;
   bool _hasMonitorAccess = false;
+  bool _canDeleteTelemetry = false;
   String? _accessDeniedMessage;
 
   @override
   void initState() {
     super.initState();
-    _updateStream();
     _verifyMonitorAccess();
   }
 
@@ -38,11 +40,22 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     final result = await _roleGuard.evaluateMatrixAccess(
       signOutOnReject: false,
     );
+
+    final uid = (rtdbService.currentUid ?? '').trim();
+    final divisionProfile = result.isAllowed && uid.isNotEmpty
+        ? await _divisionAccessService.resolveForUid(uid)
+        : DivisionAccessProfile(uid: uid);
+
     if (!mounted) return;
     setState(() {
       _isCheckingAccess = false;
       _hasMonitorAccess = result.isAllowed;
+      _canDeleteTelemetry =
+          result.isAllowed && divisionProfile.canDeleteTelemetry;
       _accessDeniedMessage = result.rejectMessage;
+      if (result.isAllowed) {
+        _updateStream();
+      }
     });
   }
 
@@ -136,6 +149,17 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   }
 
   Future<void> _deleteSingleRecord(TelemetryRecord item) async {
+    if (!_canDeleteTelemetry) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Akses ditolak: hanya divisi IT / izin hapus telemetri yang dapat menghapus data.',
+          ),
+        ),
+      );
+      return;
+    }
     final isLog = _mode == _MonitorMode.logs;
     try {
       await AppTelemetryService.instance.deleteRecord(
@@ -162,6 +186,17 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   }
 
   Future<void> _confirmClearAll() async {
+    if (!_canDeleteTelemetry) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Akses ditolak: hanya divisi IT / izin hapus telemetri yang dapat menghapus semua data.',
+          ),
+        ),
+      );
+      return;
+    }
     if (_mode == _MonitorMode.analytics) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -291,7 +326,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     }).toList();
   }
 
-  // <--- [HELPER OPSIONAL] Agar logika tombol download rapi dan bisa dipakai ulang
   Future<void> _handleDownload({
     required BuildContext dialogContext,
     required String appKey,
@@ -414,7 +448,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                           ),
                           isThreeLine: true,
                           onTap: () {
-                            // <--- [2. POSISI PEMASANGAN DI ANALYTICS]
                             final analyticsDetail =
                                 'App: ${ev.appLabel} (${ev.appKey})\n'
                                 'Event: ${ev.eventName}\n'
@@ -433,7 +466,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                                   child: SelectableText(analyticsDetail),
                                 ),
                                 actions: [
-                                  // <--- TOMBOL DOWNLOAD ANALYTICS
                                   TextButton.icon(
                                     onPressed: () => _handleDownload(
                                       appKey: ev.appKey,
@@ -527,16 +559,17 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                 '${item.appLabel} • [${item.level.toUpperCase()}] • $deviceSummary\n$timeText',
               ),
               isThreeLine: true,
-              trailing: IconButton(
-                tooltip: 'Tandai diperbaiki & hapus',
-                icon: const Icon(
-                  Icons.check_circle_outline,
-                  color: Colors.green,
-                ),
-                onPressed: () => _deleteSingleRecord(item),
-              ),
+              trailing: _canDeleteTelemetry
+                  ? IconButton(
+                      tooltip: 'Tandai diperbaiki & hapus',
+                      icon: const Icon(
+                        Icons.check_circle_outline,
+                        color: Colors.green,
+                      ),
+                      onPressed: () => _deleteSingleRecord(item),
+                    )
+                  : null,
               onTap: () {
-                // <--- [3. POSISI PEMASANGAN DI CRASHES / LOGS]
                 final telemetryDetail =
                     'App: ${item.appLabel} (${item.appKey})\n'
                     'Level: ${item.level.toUpperCase()}\n'
@@ -556,7 +589,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                       child: SelectableText(telemetryDetail),
                     ),
                     actions: [
-                      // <--- TOMBOL DOWNLOAD CRASH / LOG
                       TextButton.icon(
                         onPressed: () => _handleDownload(
                           appKey: item.appKey,
@@ -568,17 +600,18 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                         icon: const Icon(Icons.download_rounded),
                         label: const Text('Download'),
                       ),
-                      TextButton.icon(
-                        onPressed: () async {
-                          Navigator.of(dialogContext).pop();
-                          await _deleteSingleRecord(item);
-                        },
-                        icon: const Icon(
-                          Icons.check_circle,
-                          color: Colors.green,
+                      if (_canDeleteTelemetry)
+                        TextButton.icon(
+                          onPressed: () async {
+                            Navigator.of(dialogContext).pop();
+                            await _deleteSingleRecord(item);
+                          },
+                          icon: const Icon(
+                            Icons.check_circle,
+                            color: Colors.green,
+                          ),
+                          label: const Text('Diperbaiki & Hapus'),
                         ),
-                        label: const Text('Diperbaiki & Hapus'),
-                      ),
                       TextButton(
                         onPressed: () => Navigator.of(dialogContext).pop(),
                         child: const Text('Tutup'),
@@ -619,17 +652,32 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                     ButtonSegment(
                       value: _MonitorMode.crashes,
                       icon: Icon(Icons.bug_report_outlined),
-                      label: Text('Crashes'),
+                      label: Text(
+                        'Crashes',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     ButtonSegment(
                       value: _MonitorMode.logs,
                       icon: Icon(Icons.receipt_long_outlined),
-                      label: Text('Logs'),
+                      label: Text(
+                        'Logs',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     ButtonSegment(
                       value: _MonitorMode.analytics,
                       icon: Icon(Icons.analytics_outlined),
-                      label: Text('Analytics'),
+                      label: Text(
+                        'Analytics',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                   selected: {_mode},
@@ -637,14 +685,16 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                       _onModeChanged(selection.first),
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: 'Hapus semua pada filter ini',
-                icon: const Icon(Icons.delete_sweep_outlined),
-                onPressed: _mode == _MonitorMode.analytics
-                    ? null
-                    : _confirmClearAll,
-              ),
+              if (_canDeleteTelemetry) ...[
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Hapus semua pada filter ini',
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  onPressed: _mode == _MonitorMode.analytics
+                      ? null
+                      : _confirmClearAll,
+                ),
+              ],
             ],
           ),
         ),
