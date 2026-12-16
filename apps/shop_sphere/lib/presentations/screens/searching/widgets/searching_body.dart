@@ -22,6 +22,16 @@ class _SearchingBodyState extends State<SearchingBody> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    const sortOptions = [
+      'Terdekat dari lokasi',
+      'Paling sesuai',
+      'Harga terendah',
+      'Harga tertinggi',
+      'Terbaru',
+      'Ulasan',
+      'Terlaris',
+    ];
+
     return SafeArea(
       child: CustomScrollView(
         slivers: [
@@ -223,9 +233,9 @@ class _SearchingBodyState extends State<SearchingBody> {
             ),
           ),
 
-          // Header hasil produk
+          // Header hasil produk + tombol filter
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
             sliver: SliverToBoxAdapter(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -245,6 +255,29 @@ class _SearchingBodyState extends State<SearchingBody> {
               ),
             ),
           ),
+
+          // Bar sortir: Terdekat dari lokasi, Paling sesuai, Harga terendah, Harga tertinggi, Terbaru, Ulasan, Terlaris
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 42,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: sortOptions.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final label = sortOptions[index];
+                  final isSelected = index == 1; // Tampilan default: Paling sesuai
+                  return ChoiceChip(
+                    label: Text(label),
+                    selected: isSelected,
+                    onSelected: (_) {},
+                  );
+                },
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
 
           // Grid kartu produk dengan slot gambar
           SliverPadding(
