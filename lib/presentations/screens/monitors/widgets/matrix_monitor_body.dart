@@ -275,6 +275,51 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     return os.isNotEmpty ? '$platform • $model ($os)' : '$platform • $model';
   }
 
+  String _telemetryPlatform(TelemetryRecord item) {
+    final dev = _extractDeviceMap(item);
+    final platform = dev['platform']?.toString().trim() ?? '';
+    return platform.isNotEmpty ? platform : 'unknown';
+  }
+
+  String _telemetryDeviceModel(TelemetryRecord item) {
+    final dev = _extractDeviceMap(item);
+    final model = dev['device_model']?.toString().trim() ?? '';
+    return model.isNotEmpty ? model : 'unknown';
+  }
+
+  List<String> _collectTelemetryModels(List<TelemetryRecord> records) {
+    final models = <String>{};
+    for (final item in records) {
+      final platform = _telemetryPlatform(item);
+      if (_selectedPlatform != 'all' &&
+          platform.toLowerCase() != _selectedPlatform.toLowerCase()) {
+        continue;
+      }
+      final model = _telemetryDeviceModel(item);
+      if (model.isNotEmpty && model != 'unknown') {
+        models.add(model);
+      }
+    }
+    final sorted = models.toList()..sort();
+    return ['all', ...sorted];
+  }
+
+  List<TelemetryRecord> _filterTelemetry(List<TelemetryRecord> records) {
+    return records.where((item) {
+      final platform = _telemetryPlatform(item);
+      final model = _telemetryDeviceModel(item);
+
+      final matchPlatform =
+          _selectedPlatform == 'all' ||
+          platform.toLowerCase() == _selectedPlatform.toLowerCase();
+      final matchModel =
+          _selectedDeviceModel == 'all' ||
+          model.toLowerCase() == _selectedDeviceModel.toLowerCase();
+
+      return matchPlatform && matchModel;
+    }).toList();
+  }
+
   String _eventPlatform(AnalyticsEventRecord ev) {
     final fromDevice = ev.device['platform']?.toString();
     if (fromDevice != null && fromDevice.isNotEmpty) return fromDevice;
@@ -324,6 +369,64 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
 
       return matchPlatform && matchModel;
     }).toList();
+  }
+
+  Widget _buildPlatformAndModelFilterSection(
+    List<String> modelOptions,
+    String activeModel,
+  ) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+      child: _showFilterChips
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: _platformFilters.map((p) {
+                      final key = p['key']!;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(p['label']!),
+                          selected: _selectedPlatform == key,
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedPlatform = key;
+                              _selectedDeviceModel = 'all';
+                            });
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                if (modelOptions.length > 1)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                    child: Row(
+                      children: modelOptions.map((model) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(model == 'all' ? 'Semua Model' : model),
+                            selected: activeModel == model,
+                            onSelected: (_) {
+                              setState(() => _selectedDeviceModel = model);
+                            },
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+              ],
+            )
+          : const SizedBox.shrink(),
+    );
   }
 
   Future<void> _handleDownload({
@@ -383,62 +486,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
 
         return Column(
           children: [
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              child: _showFilterChips
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Row(
-                            children: _platformFilters.map((p) {
-                              final key = p['key']!;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
-                                  label: Text(p['label']!),
-                                  selected: _selectedPlatform == key,
-                                  onSelected: (_) {
-                                    setState(() {
-                                      _selectedPlatform = key;
-                                      _selectedDeviceModel = 'all';
-                                    });
-                                  },
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                        if (modelOptions.length > 1)
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                            child: Row(
-                              children: modelOptions.map((model) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                    label: Text(
-                                      model == 'all' ? 'Semua Model' : model,
-                                    ),
-                                    selected: activeModel == model,
-                                    onSelected: (_) {
-                                      setState(
-                                        () => _selectedDeviceModel = model,
-                                      );
-                                    },
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                      ],
-                    )
-                  : const SizedBox.shrink(),
-            ),
+            _buildPlatformAndModelFilterSection(modelOptions, activeModel),
             Expanded(
               child: filtered.isEmpty
                   ? const Center(
@@ -528,113 +576,129 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final records = snapshot.data ?? const <TelemetryRecord>[];
-        if (records.isEmpty) {
-          return Center(
-            child: Text(
-              isLog ? 'Belum ada log aktivitas' : 'Belum ada laporan crash',
-            ),
-          );
-        }
+        final allRecords = snapshot.data ?? const <TelemetryRecord>[];
+        final modelOptions = _collectTelemetryModels(allRecords);
+        final activeModel = modelOptions.contains(_selectedDeviceModel)
+            ? _selectedDeviceModel
+            : 'all';
+        final records = _filterTelemetry(allRecords);
 
-        return ListView.separated(
-          itemCount: records.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final item = records[index];
-            final timeText = DateTime.fromMillisecondsSinceEpoch(
-              item.timestamp,
-            ).toLocal().toString();
-
-            final isFatalOrError =
-                item.level == 'fatal' || item.level == 'error';
-            final deviceSummary = _formatDeviceSummary(item);
-            final deviceMap = _extractDeviceMap(item);
-            final deviceDetailsText = deviceMap.isEmpty
-                ? '-'
-                : deviceMap.entries
-                      .map((e) => '  ${e.key}: ${e.value}')
-                      .join('\n');
-
-            return ListTile(
-              leading: Icon(
-                isLog ? Icons.info_outline : Icons.bug_report,
-                color: isFatalOrError ? Colors.red : Colors.blueGrey,
-              ),
-              title: Text(
-                item.message.isNotEmpty
-                    ? item.message
-                    : (item.error ?? 'Tanpa pesan'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '${item.appLabel} • [${item.level.toUpperCase()}] • $deviceSummary\n$timeText',
-              ),
-              isThreeLine: true,
-              trailing: _canDeleteTelemetry
-                  ? IconButton(
-                      tooltip: 'Tandai diperbaiki & hapus',
-                      icon: const Icon(
-                        Icons.check_circle_outline,
-                        color: Colors.green,
+        return Column(
+          children: [
+            _buildPlatformAndModelFilterSection(modelOptions, activeModel),
+            Expanded(
+              child: records.isEmpty
+                  ? Center(
+                      child: Text(
+                        isLog
+                            ? 'Belum ada log aktivitas'
+                            : 'Belum ada laporan crash',
                       ),
-                      onPressed: () => _deleteSingleRecord(item),
                     )
-                  : null,
-              onTap: () {
-                final telemetryDetail =
-                    'App: ${item.appLabel} (${item.appKey})\n'
-                    'Level: ${item.level.toUpperCase()}\n'
-                    'Timestamp: $timeText\n'
-                    'Message: ${item.message}\n'
-                    'Error: ${item.error ?? "-"}\n'
-                    'Route: ${item.route ?? "-"}\n'
-                    'UID: ${item.uid ?? "-"}\n'
-                    'Device:\n$deviceDetailsText\n\n'
-                    'StackTrace:\n${item.stackTrace ?? "-"}';
+                  : ListView.separated(
+                      itemCount: records.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final item = records[index];
+                        final timeText = DateTime.fromMillisecondsSinceEpoch(
+                          item.timestamp,
+                        ).toLocal().toString();
 
-                showDialog<void>(
-                  context: context,
-                  builder: (dialogContext) => AlertDialog(
-                    title: Text('${item.appLabel} (${item.level})'),
-                    content: SingleChildScrollView(
-                      child: SelectableText(telemetryDetail),
-                    ),
-                    actions: [
-                      TextButton.icon(
-                        onPressed: () => _handleDownload(
-                          appKey: item.appKey,
-                          category: item.level,
-                          recordId: item.id,
-                          content: telemetryDetail,
-                          dialogContext: dialogContext,
-                        ),
-                        icon: const Icon(Icons.download_rounded),
-                        label: const Text('Download'),
-                      ),
-                      if (_canDeleteTelemetry)
-                        TextButton.icon(
-                          onPressed: () async {
-                            Navigator.of(dialogContext).pop();
-                            await _deleteSingleRecord(item);
-                          },
-                          icon: const Icon(
-                            Icons.check_circle,
-                            color: Colors.green,
+                        final isFatalOrError =
+                            item.level == 'fatal' || item.level == 'error';
+                        final deviceSummary = _formatDeviceSummary(item);
+                        final deviceMap = _extractDeviceMap(item);
+                        final deviceDetailsText = deviceMap.isEmpty
+                            ? '-'
+                            : deviceMap.entries
+                                  .map((e) => '  ${e.key}: ${e.value}')
+                                  .join('\n');
+
+                        return ListTile(
+                          leading: Icon(
+                            isLog ? Icons.info_outline : Icons.bug_report,
+                            color: isFatalOrError
+                                ? Colors.red
+                                : Colors.blueGrey,
                           ),
-                          label: const Text('Diperbaiki & Hapus'),
-                        ),
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        child: const Text('Tutup'),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
+                          title: Text(
+                            item.message.isNotEmpty
+                                ? item.message
+                                : (item.error ?? 'Tanpa pesan'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${item.appLabel} • [${item.level.toUpperCase()}] • $deviceSummary\n$timeText',
+                          ),
+                          isThreeLine: true,
+                          trailing: _canDeleteTelemetry
+                              ? IconButton(
+                                  tooltip: 'Tandai diperbaiki & hapus',
+                                  icon: const Icon(
+                                    Icons.check_circle_outline,
+                                    color: Colors.green,
+                                  ),
+                                  onPressed: () => _deleteSingleRecord(item),
+                                )
+                              : null,
+                          onTap: () {
+                            final telemetryDetail =
+                                'App: ${item.appLabel} (${item.appKey})\n'
+                                'Level: ${item.level.toUpperCase()}\n'
+                                'Timestamp: $timeText\n'
+                                'Message: ${item.message}\n'
+                                'Error: ${item.error ?? "-"}\n'
+                                'Route: ${item.route ?? "-"}\n'
+                                'UID: ${item.uid ?? "-"}\n'
+                                'Device:\n$deviceDetailsText\n\n'
+                                'StackTrace:\n${item.stackTrace ?? "-"}';
+
+                            showDialog<void>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: Text('${item.appLabel} (${item.level})'),
+                                content: SingleChildScrollView(
+                                  child: SelectableText(telemetryDetail),
+                                ),
+                                actions: [
+                                  TextButton.icon(
+                                    onPressed: () => _handleDownload(
+                                      appKey: item.appKey,
+                                      category: item.level,
+                                      recordId: item.id,
+                                      content: telemetryDetail,
+                                      dialogContext: dialogContext,
+                                    ),
+                                    icon: const Icon(Icons.download_rounded),
+                                    label: const Text('Download'),
+                                  ),
+                                  if (_canDeleteTelemetry)
+                                    TextButton.icon(
+                                      onPressed: () async {
+                                        Navigator.of(dialogContext).pop();
+                                        await _deleteSingleRecord(item);
+                                      },
+                                      icon: const Icon(
+                                        Icons.check_circle,
+                                        color: Colors.green,
+                                      ),
+                                      label: const Text('Diperbaiki & Hapus'),
+                                    ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(dialogContext).pop(),
+                                    child: const Text('Tutup'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       },
     );
