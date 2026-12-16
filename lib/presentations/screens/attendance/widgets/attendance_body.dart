@@ -5,9 +5,7 @@ import 'package:flutter/material.dart';
 
 enum AttendanceActionType { checkIn, checkOut }
 
-class AttendanceBody extends StatelessWidget {
-  final bool isCameraInitialized;
-  final CameraController? cameraController;
+class AttendanceBody extends StatefulWidget {
   final bool isLoadingLocation;
   final bool isInRange;
   final double distanceToOffice;
@@ -15,6 +13,8 @@ class AttendanceBody extends StatelessWidget {
   final String? checkInTimeText;
   final String? checkOutTimeText;
   final Future<void> Function()? onRefreshLocation;
+  final Future<CameraController?> Function()? onRequestCamera;
+  final Future<void> Function(CameraController? controller)? onReleaseCamera;
   final Future<void> Function(
     AttendanceActionType actionType,
     XFile? capturedPhoto,
@@ -26,8 +26,6 @@ class AttendanceBody extends StatelessWidget {
 
   const AttendanceBody({
     super.key,
-    required this.isCameraInitialized,
-    required this.cameraController,
     required this.isLoadingLocation,
     required this.isInRange,
     required this.distanceToOffice,
@@ -35,120 +33,148 @@ class AttendanceBody extends StatelessWidget {
     this.checkInTimeText,
     this.checkOutTimeText,
     this.onRefreshLocation,
+    this.onRequestCamera,
+    this.onReleaseCamera,
     this.onSubmitAction,
     this.onLookupEmployee,
     this.onAttendanceSubmitted,
   });
 
+  @override
+  State<AttendanceBody> createState() => _AttendanceBodyState();
+}
+
+class _AttendanceBodyState extends State<AttendanceBody> {
+  bool _isOpeningCamera = false;
+
   bool get _hasCheckedIn =>
-      checkInTimeText != null && checkInTimeText!.isNotEmpty;
+      widget.checkInTimeText != null && widget.checkInTimeText!.isNotEmpty;
   bool get _hasCheckedOut =>
-      checkOutTimeText != null && checkOutTimeText!.isNotEmpty;
+      widget.checkOutTimeText != null && widget.checkOutTimeText!.isNotEmpty;
 
   Future<void> _openCameraPopup(
     BuildContext context,
     AttendanceActionType actionType,
   ) async {
-    final controller = cameraController;
-    if (!isCameraInitialized ||
-        controller == null ||
-        !controller.value.isInitialized) {
+    if (_isOpeningCamera || widget.onRequestCamera == null) return;
+
+    setState(() => _isOpeningCamera = true);
+    CameraController? controller;
+
+    try {
+      controller = await widget.onRequestCamera!.call();
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Kamera belum siap digunakan.')),
-        );
-      return;
-    }
 
-    final title = actionType == AttendanceActionType.checkIn
-        ? 'Popup Kamera • Check-In'
-        : 'Popup Kamera • Check-Out';
+      if (controller == null || !controller.value.isInitialized) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Kamera gagal diinisialisasi.')),
+          );
+        return;
+      }
 
-    final XFile? photo = await showDialog<XFile>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        bool isCapturing = false;
+      setState(() => _isOpeningCamera = false);
 
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(title),
-              contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: AspectRatio(
-                        aspectRatio: controller.value.aspectRatio > 0
-                            ? 1 / controller.value.aspectRatio
-                            : 3 / 4,
-                        child: CameraPreview(controller),
+      final title = actionType == AttendanceActionType.checkIn
+          ? 'Popup Kamera • Check-In'
+          : 'Popup Kamera • Check-Out';
+
+      final activeController = controller;
+      final XFile? photo = await showDialog<XFile>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          bool isCapturing = false;
+
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: Text(title),
+                contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                content: SizedBox(
+                  width: double.maxFinite,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: AspectRatio(
+                          aspectRatio: activeController.value.aspectRatio > 0
+                              ? 1 / activeController.value.aspectRatio
+                              : 3 / 4,
+                          child: CameraPreview(activeController),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      isInRange
-                          ? 'Lokasi sesuai (${distanceToOffice.toStringAsFixed(1)} m)'
-                          : 'Di luar radius (${distanceToOffice.toStringAsFixed(1)} m)',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      Text(
+                        widget.isInRange
+                            ? 'Lokasi sesuai (${widget.distanceToOffice.toStringAsFixed(1)} m)'
+                            : 'Di luar radius (${widget.distanceToOffice.toStringAsFixed(1)} m)',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isCapturing
-                      ? null
-                      : () => Navigator.of(dialogContext).pop(null),
-                  child: const Text('Batal'),
-                ),
-                FilledButton.icon(
-                  onPressed: isCapturing
-                      ? null
-                      : () async {
-                          setDialogState(() => isCapturing = true);
-                          try {
-                            final captured = await controller.takePicture();
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop(captured);
+                actions: [
+                  TextButton(
+                    onPressed: isCapturing
+                        ? null
+                        : () => Navigator.of(dialogContext).pop(null),
+                    child: const Text('Batal'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: isCapturing
+                        ? null
+                        : () async {
+                            setDialogState(() => isCapturing = true);
+                            try {
+                              final captured = await activeController
+                                  .takePicture();
+                              if (dialogContext.mounted) {
+                                Navigator.of(dialogContext).pop(captured);
+                              }
+                            } catch (e) {
+                              setDialogState(() => isCapturing = false);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text('Gagal mengambil foto: $e'),
+                                    ),
+                                  );
+                              }
                             }
-                          } catch (e) {
-                            setDialogState(() => isCapturing = false);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context)
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(
-                                  SnackBar(
-                                    content: Text('Gagal mengambil foto: $e'),
-                                  ),
-                                );
-                            }
-                          }
-                        },
-                  icon: isCapturing
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.camera_alt),
-                  label: Text(isCapturing ? 'Mengambil...' : 'Ambil & Kirim'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+                          },
+                    icon: isCapturing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.camera_alt),
+                    label: Text(isCapturing ? 'Mengambil...' : 'Ambil & Kirim'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
 
-    if (photo != null && onSubmitAction != null) {
-      await onSubmitAction!(actionType, photo);
+      if (photo != null && widget.onSubmitAction != null) {
+        await widget.onSubmitAction!(actionType, photo);
+      }
+    } finally {
+      if (widget.onReleaseCamera != null) {
+        await widget.onReleaseCamera!.call(controller);
+      } else if (controller != null) {
+        await controller.dispose();
+      }
+      if (mounted) {
+        setState(() => _isOpeningCamera = false);
+      }
     }
   }
 
@@ -156,7 +182,7 @@ class AttendanceBody extends StatelessWidget {
     BuildContext context,
     AttendanceActionType actionType,
   ) async {
-    if (isProcessing) return;
+    if (widget.isProcessing || _isOpeningCamera) return;
 
     final alreadyDone = actionType == AttendanceActionType.checkIn
         ? _hasCheckedIn
@@ -187,9 +213,10 @@ class AttendanceBody extends StatelessWidget {
     final theme = Theme.of(context);
     final systemBottomInset = MediaQuery.paddingOf(context).bottom;
     final bottomPadding = 96.0 + systemBottomInset;
+    final isBusy = widget.isProcessing || _isOpeningCamera;
 
     return RefreshIndicator(
-      onRefresh: onRefreshLocation ?? () async {},
+      onRefresh: widget.onRefreshLocation ?? () async {},
       child: LayoutBuilder(
         builder: (context, constraints) {
           return SingleChildScrollView(
@@ -203,33 +230,21 @@ class AttendanceBody extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Card(
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: SizedBox(
-                        height: 320,
-                        child:
-                            (!isCameraInitialized || cameraController == null)
-                            ? const Center(child: CircularProgressIndicator())
-                            : CameraPreview(cameraController!),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Card(
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(
                           children: [
                             Icon(
-                              isLoadingLocation
+                              widget.isLoadingLocation
                                   ? Icons.my_location
-                                  : (isInRange
+                                  : (widget.isInRange
                                         ? Icons.check_circle
                                         : Icons.location_off),
-                              color: isLoadingLocation
+                              color: widget.isLoadingLocation
                                   ? theme.colorScheme.primary
-                                  : (isInRange ? Colors.green : Colors.red),
+                                  : (widget.isInRange
+                                        ? Colors.green
+                                        : Colors.red),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -237,9 +252,9 @@ class AttendanceBody extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    isLoadingLocation
+                                    widget.isLoadingLocation
                                         ? 'Memuat lokasi...'
-                                        : (isInRange
+                                        : (widget.isInRange
                                               ? 'Dalam jangkauan absensi'
                                               : 'Di luar jangkauan absensi'),
                                     style: theme.textTheme.titleSmall?.copyWith(
@@ -248,12 +263,12 @@ class AttendanceBody extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Jarak ke titik lokasi: ${distanceToOffice.toStringAsFixed(1)} m',
+                                    'Jarak ke titik lokasi: ${widget.distanceToOffice.toStringAsFixed(1)} m',
                                     style: theme.textTheme.bodySmall,
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Check-In: ${checkInTimeText ?? "Belum"}  •  Check-Out: ${checkOutTimeText ?? "Belum"}',
+                                    'Check-In: ${widget.checkInTimeText ?? "Belum"}  •  Check-Out: ${widget.checkOutTimeText ?? "Belum"}',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -272,7 +287,7 @@ class AttendanceBody extends StatelessWidget {
                           child: SizedBox(
                             height: 48,
                             child: FilledButton.icon(
-                              onPressed: isProcessing
+                              onPressed: isBusy
                                   ? null
                                   : () => _onButtonPressed(
                                       context,
@@ -282,9 +297,11 @@ class AttendanceBody extends StatelessWidget {
                                 _hasCheckedIn ? Icons.check : Icons.login,
                               ),
                               label: Text(
-                                _hasCheckedIn
-                                    ? 'In $checkInTimeText'
-                                    : 'Check-In',
+                                _isOpeningCamera
+                                    ? 'Kamera...'
+                                    : (_hasCheckedIn
+                                          ? 'In ${widget.checkInTimeText}'
+                                          : 'Check-In'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -296,7 +313,7 @@ class AttendanceBody extends StatelessWidget {
                           child: SizedBox(
                             height: 48,
                             child: OutlinedButton.icon(
-                              onPressed: isProcessing
+                              onPressed: isBusy
                                   ? null
                                   : () => _onButtonPressed(
                                       context,
@@ -306,9 +323,11 @@ class AttendanceBody extends StatelessWidget {
                                 _hasCheckedOut ? Icons.check : Icons.logout,
                               ),
                               label: Text(
-                                _hasCheckedOut
-                                    ? 'Out $checkOutTimeText'
-                                    : 'Check-Out',
+                                _isOpeningCamera
+                                    ? 'Kamera...'
+                                    : (_hasCheckedOut
+                                          ? 'Out ${widget.checkOutTimeText}'
+                                          : 'Check-Out'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),

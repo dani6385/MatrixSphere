@@ -119,6 +119,32 @@ class AttendanceScreenState extends State<AttendanceScreen>
     }
   }
 
+  Future<CameraController?> _handleRequestCamera() async {
+    final cameras = await availableCameras();
+    if (cameras.isEmpty) return null;
+
+    final frontCamera = cameras.firstWhere(
+      (cam) => cam.lensDirection == CameraLensDirection.front,
+      orElse: () => cameras.first,
+    );
+
+    final controller = CameraController(
+      frontCamera,
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
+
+    await controller.initialize();
+    return controller;
+  }
+
+  Future<void> _handleReleaseCamera(CameraController? controller) async {
+    if (controller == null) return;
+    try {
+      await controller.dispose();
+    } catch (_) {}
+  }
+
   Future<void> refreshLocation() async {
     final activeShopId = (widget.shopId ?? '').trim();
     if (!mounted) return;
@@ -334,12 +360,15 @@ class AttendanceScreenState extends State<AttendanceScreen>
       ),
       endDrawer: AttendanceEndDrawer(),
       body: AttendanceBody(
-        isCameraInitialized: _isCameraInitialized,
-        cameraController: _cameraController,
         isLoadingLocation: _isLoadingLocation,
         isInRange: _isInRange,
         distanceToOffice: _distanceToOffice,
         isProcessing: _isProcessing,
+        /*checkInTimeText: _checkInTimeText,
+        checkOutTimeText: _checkOutTimeText,
+        onRefreshLocation: _handleRefreshLocation,*/
+        onRequestCamera: _handleRequestCamera,
+        onReleaseCamera: _handleReleaseCamera,
         onSubmitAction: _handleSubmitAttendance,
         onLookupEmployee: (code) async {
           final trimmed = code.trim();
