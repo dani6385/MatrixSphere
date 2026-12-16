@@ -40,7 +40,7 @@ class SellerRoleGuard {
 
     final accessMap = await _db.getMap('uid_access/$uid');
 
-    // 1. Pemilik toko terverifikasi & aktif
+    // 1. Pemilik toko terverifikasi & aktif (wajib punya shopId valid)
     final ownedShopsRaw = accessMap?['ownedShops'];
     if (ownedShopsRaw is Map && ownedShopsRaw.isNotEmpty) {
       for (final entry in ownedShopsRaw.entries) {
@@ -63,7 +63,7 @@ class SellerRoleGuard {
       }
     }
 
-    // 2. Pekerja toko aktif pada toko terverifikasi + validasi divisi (jika ada)
+    // 2. Pekerja toko aktif (wajib punya shopId & sellerEmployeeId valid)
     final sellerShopsRaw = accessMap?['sellerShops'];
     if (sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty) {
       for (final entry in sellerShopsRaw.entries) {
@@ -126,15 +126,24 @@ class SellerRoleGuard {
       }
     }
 
-    if (signOutOnReject) {
+    // 3. Tolak akun shop / pembeli yang belum punya shopId maupun employeeId
+    final shopNode = await _db.getMap('shop_sphere/$uid');
+    final isShopAccount =
+        shopNode != null ||
+        userProfile?['hasShopAccount'] == true ||
+        userProfile?['isShopMember'] == true ||
+        (userProfile?['role']?.toString().trim().toLowerCase() == 'pembeli');
+
+    if (signOutOnReject && !isShopAccount) {
       await _auth.signOut();
     }
 
-    return const RoleGuardDecisionResult(
+    return RoleGuardDecisionResult(
       isAllowed: false,
       isSellerWorker: false,
-      rejectMessage:
-          'Akun Anda tidak terdaftar sebagai pemilik toko terverifikasi maupun pekerja seller aktif.',
+      rejectMessage: isShopAccount
+          ? 'Akun Anda belum memiliki shopId atau employeeId. Silakan lengkapi pendaftaran toko beserta foto dan titik lokasi pertemuan.'
+          : 'Akun Anda tidak terdaftar sebagai pemilik toko terverifikasi maupun pekerja seller aktif.',
     );
   }
 }

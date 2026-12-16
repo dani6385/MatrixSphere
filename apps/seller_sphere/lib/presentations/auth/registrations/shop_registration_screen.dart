@@ -1,30 +1,33 @@
 // matrixsphere/apps/seller_sphere/lib/presentations/auth/Registrations/seller_shop_regitration_screen.dart
 import 'dart:async';
+import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 
-class SellerShopRegistrationScreen extends StatefulWidget {
+class ShopRegistrationScreen extends StatefulWidget {
   final String usersPath;
+  final String? initialOwnerUid;
   final VoidCallback? onRegistrationSuccess;
   final VoidCallback? onBackToLogin;
 
-  const SellerShopRegistrationScreen({
+  const ShopRegistrationScreen({
     super.key,
     this.usersPath = 'users',
+    this.initialOwnerUid,
     this.onRegistrationSuccess,
-    this.onBackToLogin,
+    this.onBackToLogin, required String ownerUid,
   });
 
   @override
-  State<SellerShopRegistrationScreen> createState() =>
-      _SellerShopRegistrationScreenState();
+  State<ShopRegistrationScreen> createState() => _ShopRegistrationScreenState();
 }
 
-class _SellerShopRegistrationScreenState
-    extends State<SellerShopRegistrationScreen> {
+class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   static const String _appKey = 'seller_sphere';
   static const String _appTitle = 'Seller Sphere';
   static const String _packageName = 'com.seller.sphere';
@@ -36,25 +39,50 @@ class _SellerShopRegistrationScreenState
   final _nameController = TextEditingController();
   final _shopNameController = TextEditingController();
   final _shopCategoryController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _meetingNoteController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  final ImagePicker _imagePicker = ImagePicker();
+  final ImgbbService _imgbbService = ImgbbService();
+
+  File? _shopPhotoFile;
+  String? _uploadedShopPhotoUrl;
+  double? _meetingLatitude;
+  double? _meetingLongitude;
+
   bool _isLoading = false;
+  bool _isFetchingLocation = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _agreedToTerms = true;
 
+  bool get _isAlreadyAuthenticated =>
+      FirebaseAuth.instance.currentUser != null ||
+      (widget.initialOwnerUid?.trim().isNotEmpty ?? false);
+
   @override
   void initState() {
     super.initState();
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser != null) {
+      if ((currentUser.displayName ?? '').trim().isNotEmpty) {
+        _nameController.text = currentUser.displayName!.trim();
+      }
+      if ((currentUser.email ?? '').trim().isNotEmpty) {
+        _emailController.text = currentUser.email!.trim();
+      }
+    }
+
     AppTelemetryService.instance.setCurrentRoute(_routeName);
     unawaited(
       AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.sellerSphere,
         level: TelemetryLogLevel.info,
-        message: 'SellerShopRegistrationScreen dibuka',
+        message: 'ShopRegistrationScreen dibuka',
       ),
     );
   }
@@ -64,6 +92,8 @@ class _SellerShopRegistrationScreenState
     _nameController.dispose();
     _shopNameController.dispose();
     _shopCategoryController.dispose();
+    _addressController.dispose();
+    _meetingNoteController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
@@ -73,13 +103,17 @@ class _SellerShopRegistrationScreenState
 
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError
+              ? Colors.red.shade700
+              : Colors.green.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   String _mapFirebaseAuthError(FirebaseAuthException e) {
@@ -146,36 +180,139 @@ class _SellerShopRegistrationScreenState
     } catch (_) {}
 
     await rtdbService.logAppError(
-      source: 'SellerShopRegistrationScreen:$reason',
+      source: 'ShopRegistrationScreen:$reason',
       error: error,
       stackTrace: effectiveStack,
     );
   }
 
-  /// Menyimpan pengajuan toko berdasarkan `$uid` saat status masih `pending`.
-  /// `shopId` baru akan diterbitkan oleh MatrixSphere setelah di-approve.
-  Future<void> _syncPendingShopApplicationToRtdb(
-    User user, {
+  Future<void> _pickShopPhoto() async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+      if (picked == null || !mounted) return;
+      setState(() {
+        _shopPhotoFile = File(picked.path);
+        _uploadedShopPhotoUrl = null;
+      });
+    } catch (e, stack) {
+      await _reportFailure(
+        reason: 'pick_shop_photo_failed',
+        error: e,
+        stackTrace: stack,
+        extra: {'route': _routeName},
+      );
+      _showSnackBar('Gagal memilih foto toko: $e', isError: true);
+    }
+  }
+
+  Future<void> _captureMeetingLocation() async {
+    if (_isFetchingLocation) return;
+    setState(() => _isFetchingLocation = true);
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw StateError('Layanan lokasi (GPS) perangkat tidak aktif.');
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw StateError('Izin akses lokasi tidak diberikan.');
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _meetingLatitude = position.latitude;
+        _meetingLongitude = position.longitude;
+      });
+      _showSnackBar('Titik lokasi pertemuan pembeli berhasil diambil.');
+    } catch (e, stack) {
+      await _reportFailure(
+        reason: 'capture_meeting_location_failed',
+        error: e,
+        stackTrace: stack,
+        extra: {'route': _routeName},
+      );
+      _showSnackBar('Gagal mengambil lokasi: $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isFetchingLocation = false);
+      }
+    }
+  }
+
+  Future<String> _resolveShopPhotoUrl() async {
+    if ((_uploadedShopPhotoUrl ?? '').trim().isNotEmpty) {
+      return _uploadedShopPhotoUrl!.trim();
+    }
+    if (_shopPhotoFile == null) {
+      throw StateError('Foto toko wajib dipilih.');
+    }
+
+    final result = await _imgbbService.uploadFile(_shopPhotoFile!);
+    final url = result.displayUrl.trim().isNotEmpty
+        ? result.displayUrl.trim()
+        : result.url.trim();
+    if (url.isEmpty) {
+      throw StateError('URL foto toko dari server unggahan kosong.');
+    }
+    _uploadedShopPhotoUrl = url;
+    return url;
+  }
+
+  /// Menyimpan pengajuan toko beserta foto & titik lokasi pertemuan pembeli.
+  /// `shopId` baru akan diterbitkan setelah diverifikasi/disetujui.
+  Future<void> _syncPendingShopApplicationToRtdb({
+    required String uid,
+    required String email,
     required String displayName,
     required String shopName,
-    String? shopCategory,
+    required String shopCategory,
+    required String address,
+    required String meetingNote,
+    required String photoUrl,
+    required double latitude,
+    required double longitude,
     String? phoneNumber,
   }) async {
-    final uid = user.uid;
     final nowIso = DateTime.now().toIso8601String();
     final cleanName = displayName.trim();
     final cleanShopName = shopName.trim();
-    final cleanCategory = (shopCategory ?? '').trim();
+    final cleanCategory = shopCategory.trim();
+    final cleanAddress = address.trim();
+    final cleanMeetingNote = meetingNote.trim();
+    final cleanPhone = (phoneNumber ?? '').trim();
+
+    final meetingLocationPayload = <String, Object?>{
+      'latitude': latitude,
+      'longitude': longitude,
+      if (cleanMeetingNote.isNotEmpty) 'note': cleanMeetingNote,
+    };
 
     final approvalPayload = <String, Object?>{
       'uid': uid,
       'ownerUid': uid,
       'ownerName': cleanName,
-      'ownerEmail': user.email ?? '',
-      if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
-        'phoneNumber': phoneNumber.trim(),
+      'ownerEmail': email,
+      if (cleanPhone.isNotEmpty) 'phoneNumber': cleanPhone,
       'shopName': cleanShopName,
       if (cleanCategory.isNotEmpty) 'shopCategory': cleanCategory,
+      'address': cleanAddress,
+      'shopPhotoUrl': photoUrl,
+      'meetingLocation': meetingLocationPayload,
       'shopId': null,
       'approvalStatus': 'pending',
       'verificationStatus': 'Menunggu Approval MatrixSphere',
@@ -188,10 +325,9 @@ class _SellerShopRegistrationScreenState
 
     final userPayload = <String, Object?>{
       'uid': uid,
-      'email': user.email ?? '',
+      'email': email,
       'displayName': cleanName,
-      if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
-        'phoneNumber': phoneNumber.trim(),
+      if (cleanPhone.isNotEmpty) 'phoneNumber': cleanPhone,
       'isActive': true,
       'hasShopAccount': true,
       'hasShopSphereAccount': true,
@@ -199,6 +335,8 @@ class _SellerShopRegistrationScreenState
       'isSellerMember': true,
       'shopId': null,
       'shopName': cleanShopName,
+      'shopPhotoUrl': photoUrl,
+      'meetingLocation': meetingLocationPayload,
       'role': 'Calon Seller',
       'roles': <String, Object?>{'isShopMember': true, 'isSellerMember': true},
       'approvalStatus': 'pending',
@@ -214,54 +352,81 @@ class _SellerShopRegistrationScreenState
     await rtdbService.updateData('shop_sphere/$uid', <String, Object?>{
       'uid': uid,
       'displayName': cleanName,
-      'email': user.email ?? '',
-      if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
-        'phoneNumber': phoneNumber.trim(),
+      'email': email,
+      if (cleanPhone.isNotEmpty) 'phoneNumber': cleanPhone,
       'shopId': null,
       'shopName': cleanShopName,
+      'shopPhotoUrl': photoUrl,
+      'meetingLocation': meetingLocationPayload,
       'isActive': true,
       'joinedAt': nowIso,
       'updatedAt': nowIso,
     });
-    await rtdbService.updateData('$_matrixApprovalsPath/$uid', approvalPayload);
+    await rtdbService.multiPathUpdate({
+      '$_matrixApprovalsPath/$uid': approvalPayload,
+      'seller_registrations_by_user/$uid/$uid': approvalPayload,
+    });
   }
 
   Future<void> _handleRegistration() async {
     final fullName = _nameController.text.trim();
     final shopName = _shopNameController.text.trim();
     final shopCategory = _shopCategoryController.text.trim();
+    final address = _addressController.text.trim();
+    final meetingNote = _meetingNoteController.text.trim();
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
+    final latitude = _meetingLatitude!;
+    final longitude = _meetingLongitude!;
 
     await crashlyticsService.log(
-      'SellerShopRegistrationScreen: pengajuan toko "$shopName" ($email)',
+      'ShopRegistrationScreen: pengajuan toko "$shopName" ($email)',
     );
     await AppTelemetryService.instance.recordLog(
       app: MatrixAppSource.sellerSphere,
       level: TelemetryLogLevel.info,
-      message: 'Mengajukan toko baru di Seller Sphere (menunggu MatrixSphere)',
+      message:
+          'Mengajukan toko baru di Seller Sphere (foto & lokasi pertemuan)',
       extra: {'email': email, 'shopName': shopName},
     );
 
-    final credential = await FirebaseAuth.instance
-        .createUserWithEmailAndPassword(email: email, password: password);
-
-    final user = credential.user;
+    User? user = FirebaseAuth.instance.currentUser;
     if (user == null) {
+      final credential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email, password: password);
+      user = credential.user;
+    }
+
+    final resolvedUid = (user?.uid ?? widget.initialOwnerUid ?? '').trim();
+    if (resolvedUid.isEmpty) {
       throw FirebaseAuthException(
         code: 'null-user',
-        message: 'Gagal membuat akun pengguna.',
+        message: 'Gagal menentukan UID pengguna.',
       );
     }
 
-    await _bindUserTelemetry(user.uid);
-    await user.updateDisplayName(fullName);
+    final resolvedEmail = (user?.email ?? email).trim();
+    if (user != null &&
+        fullName.isNotEmpty &&
+        (user.displayName ?? '').trim() != fullName) {
+      await user.updateDisplayName(fullName);
+    }
+
+    await _bindUserTelemetry(resolvedUid);
+    final photoUrl = await _resolveShopPhotoUrl();
+
     await _syncPendingShopApplicationToRtdb(
-      user,
+      uid: resolvedUid,
+      email: resolvedEmail,
       displayName: fullName,
       shopName: shopName,
       shopCategory: shopCategory,
+      address: address,
+      meetingNote: meetingNote,
+      photoUrl: photoUrl,
+      latitude: latitude,
+      longitude: longitude,
       phoneNumber: phone,
     );
 
@@ -269,7 +434,7 @@ class _SellerShopRegistrationScreenState
       await analyticsService.setUserContext(
         appKey: _appKey,
         appLabel: _appTitle,
-        uid: user.uid,
+        uid: resolvedUid,
         role: 'Pending Seller',
       );
       await analyticsService.logEvent(
@@ -278,10 +443,12 @@ class _SellerShopRegistrationScreenState
         eventName: 'shop_application_submitted',
         route: _routeName,
         params: <String, Object?>{
-          'uid': user.uid,
+          'uid': resolvedUid,
           'shop_name': shopName,
           'approval_status': 'pending',
           'has_phone': phone.isNotEmpty,
+          'has_photo': true,
+          'has_meeting_location': true,
         },
       );
     } catch (_) {}
@@ -290,24 +457,24 @@ class _SellerShopRegistrationScreenState
       app: MatrixAppSource.sellerSphere,
       level: TelemetryLogLevel.info,
       message:
-          'Pengajuan toko "$shopName" tersimpan dengan uid ${user.uid}, menunggu approval MatrixSphere',
-      extra: {'uid': user.uid, 'shopName': shopName},
+          'Pengajuan toko "$shopName" tersimpan dengan uid $resolvedUid, menunggu approval',
+      extra: {'uid': resolvedUid, 'shopName': shopName},
     );
 
     if (!mounted) return;
     _showSnackBar(
-      'Pengajuan toko "$shopName" terkirim! Menunggu approval MatrixSphere.',
+      'Pengajuan toko "$shopName" terkirim! Menunggu verifikasi & penerbitan shopId.',
     );
-    _navigateToHomeForApprovalStatus();
+    _handleAfterSubmission();
   }
 
-  void _navigateToHomeForApprovalStatus() {
+  void _handleAfterSubmission() {
     if (!mounted) return;
     if (widget.onRegistrationSuccess != null) {
       widget.onRegistrationSuccess!();
       return;
     }
-    AppNavigation.goToHome(context);
+    _handleBackToLogin();
   }
 
   void _handleBackToLogin() {
@@ -325,6 +492,23 @@ class _SellerShopRegistrationScreenState
   Future<void> _submitRegistration() async {
     if (_isLoading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    if (_shopPhotoFile == null &&
+        (_uploadedShopPhotoUrl ?? '').trim().isEmpty) {
+      _showSnackBar(
+        'Foto toko wajib diunggah sebelum mengirim pendaftaran.',
+        isError: true,
+      );
+      return;
+    }
+
+    if (_meetingLatitude == null || _meetingLongitude == null) {
+      _showSnackBar(
+        'Titik lokasi toko / pertemuan dengan pembeli wajib diambil.',
+        isError: true,
+      );
+      return;
+    }
 
     if (!_agreedToTerms) {
       _showSnackBar(
@@ -370,6 +554,7 @@ class _SellerShopRegistrationScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final bottomSafePadding = MediaQuery.of(context).padding.bottom + 24;
 
     return Scaffold(
       appBar: AppBar(
@@ -380,7 +565,7 @@ class _SellerShopRegistrationScreenState
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: EdgeInsets.fromLTRB(24, 16, 24, bottomSafePadding),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
@@ -388,17 +573,19 @@ class _SellerShopRegistrationScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.storefront_rounded,
-                        size: 36,
-                        color: colorScheme.primary,
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.storefront_rounded,
+                          size: 36,
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -411,7 +598,7 @@ class _SellerShopRegistrationScreenState
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Setelah pengajuan dikirim, toko akan menunggu approval MatrixSphere dan Anda akan diarahkan ke Home untuk memantau statusnya.',
+                      'Lengkapi data toko, foto toko, dan titik lokasi pertemuan dengan pembeli. Akses Seller aktif setelah disetujui dan memiliki shopId.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.textTheme.bodySmall?.color,
@@ -421,6 +608,7 @@ class _SellerShopRegistrationScreenState
 
                     TextFormField(
                       controller: _nameController,
+                      enabled: !_isLoading,
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.words,
                       autofillHints: const [AutofillHints.name],
@@ -445,6 +633,7 @@ class _SellerShopRegistrationScreenState
 
                     TextFormField(
                       controller: _shopNameController,
+                      enabled: !_isLoading,
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
@@ -468,6 +657,7 @@ class _SellerShopRegistrationScreenState
 
                     TextFormField(
                       controller: _shopCategoryController,
+                      enabled: !_isLoading,
                       textInputAction: TextInputAction.next,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
@@ -480,7 +670,108 @@ class _SellerShopRegistrationScreenState
                     const SizedBox(height: 16),
 
                     TextFormField(
+                      controller: _addressController,
+                      enabled: !_isLoading,
+                      maxLines: 2,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Alamat Lengkap Toko',
+                        hintText: 'Jl. ...',
+                        prefixIcon: Icon(Icons.location_on_outlined),
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        final text = value?.trim() ?? '';
+                        if (text.isEmpty) {
+                          return 'Alamat toko wajib diisi';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Foto Toko
+                    Text(
+                      'Foto Toko / Lokasi',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    InkWell(
+                      onTap: _isLoading ? null : _pickShopPhoto,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        height: 170,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: colorScheme.outline),
+                        ),
+                        child: _shopPhotoFile != null
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.file(
+                                  _shopPhotoFile!,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                ),
+                              )
+                            : const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.add_a_photo_outlined, size: 36),
+                                  SizedBox(height: 8),
+                                  Text('Ketuk untuk memilih foto toko'),
+                                ],
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Titik Lokasi Pertemuan Pembeli
+                    Text(
+                      'Titik Lokasi Toko (Titik Pertemuan Pembeli)',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _isLoading || _isFetchingLocation
+                          ? null
+                          : _captureMeetingLocation,
+                      icon: _isFetchingLocation
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location),
+                      label: Text(
+                        _meetingLatitude != null && _meetingLongitude != null
+                            ? 'Terkunci: ${_meetingLatitude!.toStringAsFixed(6)}, ${_meetingLongitude!.toStringAsFixed(6)}'
+                            : 'Ambil Titik Lokasi GPS Saat Ini',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    TextFormField(
+                      controller: _meetingNoteController,
+                      enabled: !_isLoading,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan Titik Pertemuan Pembeli (Opsional)',
+                        hintText:
+                            'Contoh: Depan gerbang utama / area parkir toko',
+                        prefixIcon: Icon(Icons.pin_drop_outlined),
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    TextFormField(
                       controller: _emailController,
+                      enabled: !_isLoading && !_isAlreadyAuthenticated,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.email],
@@ -508,8 +799,11 @@ class _SellerShopRegistrationScreenState
 
                     TextFormField(
                       controller: _phoneController,
+                      enabled: !_isLoading,
                       keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.next,
+                      textInputAction: _isAlreadyAuthenticated
+                          ? TextInputAction.done
+                          : TextInputAction.next,
                       autofillHints: const [AutofillHints.telephoneNumber],
                       decoration: const InputDecoration(
                         labelText: 'Nomor WhatsApp / Telepon (Opsional)',
@@ -518,75 +812,79 @@ class _SellerShopRegistrationScreenState
                         border: OutlineInputBorder(),
                       ),
                     ),
-                    const SizedBox(height: 16),
 
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.newPassword],
-                      decoration: InputDecoration(
-                        labelText: 'Kata Sandi',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                    if (!_isAlreadyAuthenticated) ...[
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _passwordController,
+                        enabled: !_isLoading,
+                        obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.newPassword],
+                        decoration: InputDecoration(
+                          labelText: 'Kata Sandi',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _obscurePassword = !_obscurePassword;
+                              });
+                            },
                           ),
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
                         ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Kata sandi wajib diisi';
+                          }
+                          if (value.length < 6) {
+                            return 'Kata sandi minimal 6 karakter';
+                          }
+                          return null;
+                        },
                       ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Kata sandi wajib diisi';
-                        }
-                        if (value.length < 6) {
-                          return 'Kata sandi minimal 6 karakter';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _confirmPasswordController,
+                        enabled: !_isLoading,
+                        obscureText: _obscureConfirmPassword,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submitRegistration(),
+                        decoration: InputDecoration(
+                          labelText: 'Konfirmasi Kata Sandi',
+                          prefixIcon: const Icon(Icons.lock_reset_outlined),
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureConfirmPassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _obscureConfirmPassword =
+                                    !_obscureConfirmPassword;
+                              });
+                            },
+                          ),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Konfirmasi kata sandi wajib diisi';
+                          }
+                          if (value != _passwordController.text) {
+                            return 'Konfirmasi kata sandi tidak cocok';
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
 
-                    TextFormField(
-                      controller: _confirmPasswordController,
-                      obscureText: _obscureConfirmPassword,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _submitRegistration(),
-                      decoration: InputDecoration(
-                        labelText: 'Konfirmasi Kata Sandi',
-                        prefixIcon: const Icon(Icons.lock_reset_outlined),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscureConfirmPassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _obscureConfirmPassword =
-                                  !_obscureConfirmPassword;
-                            });
-                          },
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Konfirmasi kata sandi wajib diisi';
-                        }
-                        if (value != _passwordController.text) {
-                          return 'Konfirmasi kata sandi tidak cocok';
-                        }
-                        return null;
-                      },
-                    ),
                     const SizedBox(height: 12),
 
                     CheckboxListTile(

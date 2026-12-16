@@ -30,7 +30,7 @@ List<RouteBase> sellerRoutes({
       path: AppRoutes.shopRegistration,
       name: 'Edit Company Profile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const SellerShopRegistrationScreen(),
+      builder: (context, state) => const ShopRegistrationScreen(ownerUid: '',),
     ),/*
     GoRoute(
       path: AppRoutes.attendanceHistory,

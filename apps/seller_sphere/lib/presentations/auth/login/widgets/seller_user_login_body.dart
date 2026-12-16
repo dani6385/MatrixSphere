@@ -9,6 +9,7 @@ class SellerUserLoginBody extends StatelessWidget {
   final VoidCallback onTogglePasswordVisibility;
   final VoidCallback onSubmit;
   final VoidCallback onOpenShopRegistration;
+  final double bottomSafePadding;
 
   const SellerUserLoginBody({
     super.key,
@@ -20,16 +21,20 @@ class SellerUserLoginBody extends StatelessWidget {
     required this.onTogglePasswordVisibility,
     required this.onSubmit,
     required this.onOpenShopRegistration,
+    this.bottomSafePadding = 20,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final resolvedBottomPadding = bottomSafePadding > 0
+        ? bottomSafePadding
+        : MediaQuery.of(context).padding.bottom + 20;
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        padding: EdgeInsets.fromLTRB(24, 20, 24, resolvedBottomPadding),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
@@ -63,7 +68,7 @@ class SellerUserLoginBody extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Khusus akun pekerja/pemilik Seller yang telah disetujui atau sedang mengajukan toko.',
+                    'Khusus pemilik toko terverifikasi atau pekerja seller aktif. Akun tanpa toko akan diarahkan ke pendaftaran toko.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.textTheme.bodySmall?.color,

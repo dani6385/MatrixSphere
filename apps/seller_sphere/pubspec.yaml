@@ -44,6 +44,7 @@ dependencies:
   shared_ui: any
   flutter_bloc: any
   image_picker: any
+  geolocator: any
 
 dev_dependencies:
   flutter_test:
