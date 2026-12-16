@@ -160,9 +160,12 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
   }
 
   void _openShopRegistration({String? initialOwnerUid}) {
+  if (!mounted) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
     AppNavigation.pushToShopRegistration(context);
-  }
+  });
+}
 
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();

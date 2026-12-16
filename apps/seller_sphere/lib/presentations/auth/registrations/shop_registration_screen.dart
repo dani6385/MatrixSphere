@@ -20,7 +20,8 @@ class ShopRegistrationScreen extends StatefulWidget {
     this.usersPath = 'users',
     this.initialOwnerUid,
     this.onRegistrationSuccess,
-    this.onBackToLogin, required String ownerUid,
+    this.onBackToLogin,
+    required String ownerUid,
   });
 
   @override
@@ -76,15 +77,19 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
         _emailController.text = currentUser.email!.trim();
       }
     }
-
-    AppTelemetryService.instance.setCurrentRoute(_routeName);
-    unawaited(
-      AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.sellerSphere,
-        level: TelemetryLogLevel.info,
-        message: 'ShopRegistrationScreen dibuka',
-      ),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        AppTelemetryService.instance.setCurrentRoute(_routeName);
+        unawaited(
+          AppTelemetryService.instance.recordLog(
+            app: MatrixAppSource.sellerSphere,
+            level: TelemetryLogLevel.info,
+            message: 'ShopRegistrationScreen dibuka',
+          ),
+        );
+      } catch (_) {}
+    });
   }
 
   @override
