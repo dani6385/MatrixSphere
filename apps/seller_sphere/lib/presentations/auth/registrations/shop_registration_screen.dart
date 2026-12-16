@@ -40,7 +40,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   final _shopNameController = TextEditingController();
   final _shopCategoryController = TextEditingController();
   final _addressController = TextEditingController();
-  final _meetingNoteController = TextEditingController();
+  final _loctionNoteController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -51,8 +51,8 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
 
   File? _shopPhotoFile;
   String? _uploadedShopPhotoUrl;
-  double? _meetingLatitude;
-  double? _meetingLongitude;
+  double? _shopLatitude;
+  double? _shopLongitude;
 
   bool _isLoading = false;
   bool _isFetchingLocation = false;
@@ -93,7 +93,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     _shopNameController.dispose();
     _shopCategoryController.dispose();
     _addressController.dispose();
-    _meetingNoteController.dispose();
+    _loctionNoteController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
@@ -208,7 +208,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     }
   }
 
-  Future<void> _captureMeetingLocation() async {
+  Future<void> _captureLocation() async {
     if (_isFetchingLocation) return;
     setState(() => _isFetchingLocation = true);
 
@@ -235,13 +235,13 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
 
       if (!mounted) return;
       setState(() {
-        _meetingLatitude = position.latitude;
-        _meetingLongitude = position.longitude;
+        _shopLatitude = position.latitude;
+        _shopLongitude = position.longitude;
       });
       _showSnackBar('Titik lokasi pertemuan pembeli berhasil diambil.');
     } catch (e, stack) {
       await _reportFailure(
-        reason: 'capture_meeting_location_failed',
+        reason: 'capture_location_failed',
         error: e,
         stackTrace: stack,
         extra: {'route': _routeName},
@@ -282,7 +282,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     required String shopName,
     required String shopCategory,
     required String address,
-    required String meetingNote,
+    required String locationNote,
     required String photoUrl,
     required double latitude,
     required double longitude,
@@ -293,13 +293,13 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     final cleanShopName = shopName.trim();
     final cleanCategory = shopCategory.trim();
     final cleanAddress = address.trim();
-    final cleanMeetingNote = meetingNote.trim();
+    final cleanLocationNote = locationNote.trim();
     final cleanPhone = (phoneNumber ?? '').trim();
 
-    final meetingLocationPayload = <String, Object?>{
+    final locationPayload = <String, Object?>{
       'latitude': latitude,
       'longitude': longitude,
-      if (cleanMeetingNote.isNotEmpty) 'note': cleanMeetingNote,
+      if (cleanLocationNote.isNotEmpty) 'note': cleanLocationNote,
     };
 
     final approvalPayload = <String, Object?>{
@@ -312,7 +312,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       if (cleanCategory.isNotEmpty) 'shopCategory': cleanCategory,
       'address': cleanAddress,
       'shopPhotoUrl': photoUrl,
-      'meetingLocation': meetingLocationPayload,
+      'shopLocation': locationPayload,
       'shopId': null,
       'approvalStatus': 'pending',
       'verificationStatus': 'Menunggu Approval MatrixSphere',
@@ -336,7 +336,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       'shopId': null,
       'shopName': cleanShopName,
       'shopPhotoUrl': photoUrl,
-      'meetingLocation': meetingLocationPayload,
+      'shopLocation': locationPayload,
       'role': 'Calon Seller',
       'roles': <String, Object?>{'isShopMember': true, 'isSellerMember': true},
       'approvalStatus': 'pending',
@@ -357,7 +357,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       'shopId': null,
       'shopName': cleanShopName,
       'shopPhotoUrl': photoUrl,
-      'meetingLocation': meetingLocationPayload,
+      'shopLocation': locationPayload,
       'isActive': true,
       'joinedAt': nowIso,
       'updatedAt': nowIso,
@@ -373,12 +373,12 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     final shopName = _shopNameController.text.trim();
     final shopCategory = _shopCategoryController.text.trim();
     final address = _addressController.text.trim();
-    final meetingNote = _meetingNoteController.text.trim();
+    final locationNote = _loctionNoteController.text.trim();
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
-    final latitude = _meetingLatitude!;
-    final longitude = _meetingLongitude!;
+    final latitude = _shopLatitude!;
+    final longitude = _shopLongitude!;
 
     await crashlyticsService.log(
       'ShopRegistrationScreen: pengajuan toko "$shopName" ($email)',
@@ -423,7 +423,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       shopName: shopName,
       shopCategory: shopCategory,
       address: address,
-      meetingNote: meetingNote,
+      locationNote: locationNote,
       photoUrl: photoUrl,
       latitude: latitude,
       longitude: longitude,
@@ -448,7 +448,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           'approval_status': 'pending',
           'has_phone': phone.isNotEmpty,
           'has_photo': true,
-          'has_meeting_location': true,
+          'has_shop_location': true,
         },
       );
     } catch (_) {}
@@ -502,7 +502,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       return;
     }
 
-    if (_meetingLatitude == null || _meetingLongitude == null) {
+    if (_shopLatitude == null || _shopLongitude == null) {
       _showSnackBar(
         'Titik lokasi toko / pertemuan dengan pembeli wajib diambil.',
         isError: true,
@@ -739,7 +739,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
                     OutlinedButton.icon(
                       onPressed: _isLoading || _isFetchingLocation
                           ? null
-                          : _captureMeetingLocation,
+                          : _captureLocation,
                       icon: _isFetchingLocation
                           ? const SizedBox(
                               width: 16,
@@ -748,15 +748,15 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
                             )
                           : const Icon(Icons.my_location),
                       label: Text(
-                        _meetingLatitude != null && _meetingLongitude != null
-                            ? 'Terkunci: ${_meetingLatitude!.toStringAsFixed(6)}, ${_meetingLongitude!.toStringAsFixed(6)}'
+                        _shopLatitude != null && _shopLongitude != null
+                            ? 'Terkunci: ${_shopLatitude!.toStringAsFixed(6)}, ${_shopLongitude!.toStringAsFixed(6)}'
                             : 'Ambil Titik Lokasi GPS Saat Ini',
                       ),
                     ),
                     const SizedBox(height: 12),
 
                     TextFormField(
-                      controller: _meetingNoteController,
+                      controller: _loctionNoteController,
                       enabled: !_isLoading,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
