@@ -1,4 +1,4 @@
-// matrixsphere/lib/peresentation/screens/home/matrix_body.dart
+// matrixsphere/lib/presentations/screens/monitors/widgets/matrix_monitor_body.dart
 import 'dart:core';
 
 import 'package:flutter/material.dart';
@@ -24,7 +24,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   String _selectedDeviceModel = 'all';
   String _selectedPlatform = 'all';
   String _selectedAppKey = 'all';
-
+  bool _showFilterChips = false;
   bool _isCheckingAccess = true;
   bool _hasMonitorAccess = false;
   bool _canDeleteTelemetry = false;
@@ -383,49 +383,62 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
 
         return Column(
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: _platformFilters.map((p) {
-                  final key = p['key']!;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(p['label']!),
-                      selected: _selectedPlatform == key,
-                      onSelected: (_) {
-                        setState(() {
-                          _selectedPlatform = key;
-                          _selectedDeviceModel = 'all';
-                        });
-                      },
-                    ),
-                  );
-                }).toList(),
-              ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              child: _showFilterChips
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            children: _platformFilters.map((p) {
+                              final key = p['key']!;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(p['label']!),
+                                  selected: _selectedPlatform == key,
+                                  onSelected: (_) {
+                                    setState(() {
+                                      _selectedPlatform = key;
+                                      _selectedDeviceModel = 'all';
+                                    });
+                                  },
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        if (modelOptions.length > 1)
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                            child: Row(
+                              children: modelOptions.map((model) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    label: Text(
+                                      model == 'all' ? 'Semua Model' : model,
+                                    ),
+                                    selected: activeModel == model,
+                                    onSelected: (_) {
+                                      setState(
+                                        () => _selectedDeviceModel = model,
+                                      );
+                                    },
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                      ],
+                    )
+                  : const SizedBox.shrink(),
             ),
-
-            if (modelOptions.length > 1)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                child: Row(
-                  children: modelOptions.map((model) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(model == 'all' ? 'Semua Model' : model),
-                        selected: activeModel == model,
-                        onSelected: (_) {
-                          setState(() => _selectedDeviceModel = model);
-                        },
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-
             Expanded(
               child: filtered.isEmpty
                   ? const Center(
@@ -645,6 +658,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: SegmentedButton<_MonitorMode>(
@@ -685,8 +699,19 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                       _onModeChanged(selection.first),
                 ),
               ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: _showFilterChips
+                    ? 'Sembunyikan filter'
+                    : 'Tampilkan filter',
+                icon: Icon(
+                  _showFilterChips ? Icons.filter_list_off : Icons.filter_list,
+                ),
+                onPressed: () {
+                  setState(() => _showFilterChips = !_showFilterChips);
+                },
+              ),
               if (_canDeleteTelemetry) ...[
-                const SizedBox(width: 8),
                 IconButton(
                   tooltip: 'Hapus semua pada filter ini',
                   icon: const Icon(Icons.delete_sweep_outlined),
@@ -698,26 +723,33 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
             ],
           ),
         ),
-
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: _appFilters.map((item) {
-              final key = item['key']!;
-              final label = item['label']!;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(label),
-                  selected: _selectedAppKey == key,
-                  onSelected: (_) => _onSelectFilter(key),
-                ),
-              );
-            }).toList(),
-          ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+          child: _showFilterChips
+              ? SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: _appFilters.map((item) {
+                      final key = item['key']!;
+                      final label = item['label']!;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(label),
+                          selected: _selectedAppKey == key,
+                          onSelected: (_) => _onSelectFilter(key),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                )
+              : const SizedBox.shrink(),
         ),
-
         Expanded(
           child: _mode == _MonitorMode.analytics
               ? _buildAnalyticsBody()
