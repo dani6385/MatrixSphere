@@ -264,7 +264,10 @@ class AttendanceScreenState extends State<AttendanceScreen>
     }
   }
 
-  Future<void> _handleSubmitAttendance() async {
+  Future<void> _handleSubmitAttendance(
+    AttendanceActionType actionType,
+    XFile? capturedPhoto,
+  ) async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
     try {
@@ -273,6 +276,10 @@ class AttendanceScreenState extends State<AttendanceScreen>
         appLabel: _appSource.label,
         eventName: 'attendance_submit_tapped',
         route: _screenName,
+        params: <String, Object?>{
+          'action': actionType.name,
+          'has_captured_photo': capturedPhoto != null,
+        },
       );
       await _submissionService.submitAttendance(
         appSource: _appSource,
@@ -306,7 +313,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AttendanceAppBar(onRefreshLocation: () {  },),
+      appBar: AttendanceAppBar(onRefreshLocation: () {}),
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
       drawer: AttendanceMainDrawer(
@@ -333,7 +340,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
         isInRange: _isInRange,
         distanceToOffice: _distanceToOffice,
         isProcessing: _isProcessing,
-        onSubmit: _handleSubmitAttendance,
+        onSubmitAction: _handleSubmitAttendance,
         onLookupEmployee: (code) async {
           final trimmed = code.trim();
           if (trimmed.isEmpty) return null;
