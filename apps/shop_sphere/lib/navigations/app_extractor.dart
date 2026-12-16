@@ -6,7 +6,7 @@ export 'package:shop_sphere/presentations/auth/reset_password/shop_user_reset_pa
 export 'package:shop_sphere/presentations/screens/home/shop_home_screen.dart';
 export 'package:shop_sphere/presentations/screens/home/widgets/shop_home_end_drawer.dart';
 export 'package:shop_sphere/presentations/screens/explores/shop_explore_screen.dart';
-export 'package:shop_sphere/presentations/screens/wishlists/shop_wishlist_screen.dart';
+export 'package:shop_sphere/presentations/screens/searching/searching_screen.dart';
 export 'package:shop_sphere/presentations/screens/carts/shop_cart_screen.dart';
 export 'package:shop_sphere/presentations/screens/orders/shop_order_screen.dart';
 // export features

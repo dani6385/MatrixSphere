@@ -1,13 +1,13 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/widgets/shop_appbar.dart
+// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/widgets/searching_appbar.dart
 import 'package:flutter/material.dart';
 
-class ShopAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const ShopAppBar({super.key});
+class SearchingAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const SearchingAppBar({super.key});
 
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: const Text('Shop'),
+      title: const Text('Searching'),
       actions: [
         Builder(
           builder: (context) => IconButton(

@@ -1,8 +1,8 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_main_drawer.dart
+// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/searching_end_drawer.dart
 import 'package:flutter/material.dart';
 
-class ShopMainDrawer extends StatelessWidget {
-  const ShopMainDrawer({super.key});
+class SearchingEndDrawer extends StatelessWidget {
+  const SearchingEndDrawer({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -11,7 +11,7 @@ class ShopMainDrawer extends StatelessWidget {
         padding: EdgeInsets.zero,
         children: const [
           DrawerHeader(
-            child: Text('Main Menu'),
+            child: Text('End Drawer'),
           ),
         ],
       ),

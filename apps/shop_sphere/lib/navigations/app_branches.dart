@@ -47,10 +47,10 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes
             .wishlist, // Pastikan rute ini ditambahkan di app_routes.dart
-        name: 'shop_wishlist',
+        name: 'searching_screen',
         builder: (context, state) {
           //final uid = _currentUserId(state);
-          return ShopWishlistScreen();
+          return SearchingScreen();
         },
       ),
     ],
