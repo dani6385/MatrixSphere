@@ -143,6 +143,13 @@ class AppNavigation {
   // ===========================================================================
 
   /// Membuka halaman pengaturan (pengganti versi MaterialPageRoute lama).
+  static Future<T?> pushToChatScreen<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.chats);
+  }
+
   static void goToSetting(BuildContext context, {Object? extra}) {
     context.push(AppRoutes.settings, extra: extra);
   }

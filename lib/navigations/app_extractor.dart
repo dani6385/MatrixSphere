@@ -10,3 +10,4 @@ export 'package:matrix_sphere/presentations/screens/attendance/attendance_screen
 export 'package:matrix_sphere/presentations/features/profile/matrix_user_profile.dart';
 export 'package:matrix_sphere/presentations/features/company/company_profile_screen.dart';
 export 'package:matrix_sphere/presentations/features/company/company_edit_screen.dart';
+export 'package:matrix_sphere/presentations/features/chats/chat_screen.dart';

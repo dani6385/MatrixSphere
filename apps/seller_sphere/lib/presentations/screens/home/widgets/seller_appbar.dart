@@ -1,5 +1,6 @@
 // lib/peresentation/screens/home/widgets/SellerHome_appbar.dart
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class SellerHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const SellerHomeAppBar({super.key});
@@ -8,7 +9,22 @@ class SellerHomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     return AppBar(
       title: const Text('Home'),
+      leading: Builder(
+        builder: (context) => IconButton(
+          icon: const Icon(Icons.shopping_cart_outlined),
+          onPressed: () {
+            Scaffold.of(context).openDrawer();
+          },
+        ),
+      ),
       actions: [
+        IconButton(
+          icon: const Icon(Icons.chat_bubble_outline_rounded),
+          tooltip: 'Chat',
+          onPressed: () {
+            AppNavigation.pushToChatScreen(context);
+          },
+        ),
         Builder(
           builder: (context) => IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
