@@ -25,6 +25,36 @@ class RtdbService {
   DatabaseReference ref(String path) => _database.ref(path);
   String? newKey(String path) => _database.ref(path).push().key;
 
+// ===========================================================================
+  // CHAT HELPERS
+  // ===========================================================================
+
+  Future<void> ensureChatParticipants(
+    String chatId, {
+    required String currentUid,
+    String? peerId,
+  }) {
+    final updates = <String, Object?>{
+      currentUid: true,
+      if (peerId != null && peerId.trim().isNotEmpty) peerId.trim(): true,
+    };
+    return updateData('chats/$chatId/participants', updates);
+  }
+
+  Future<String> sendChatMessage(
+    String chatId, {
+    required String senderId,
+    required String senderName,
+    required String text,
+  }) {
+    return pushData('chats/$chatId/messages', <String, Object?>{
+      'senderId': senderId,
+      'senderName': senderName,
+      'text': text,
+      'createdAt': ServerValue.timestamp,
+    });
+  }
+
   // ===========================================================================
   // GENERIC READ, WRITE, UPDATE, DELETE & STREAM HELPERS
   // ===========================================================================
@@ -311,7 +341,8 @@ class RtdbService {
       fatal: false,
     );
   }
-/// Menyimpan absensi secara terpadu di bawah `attendance/$scopeKey/$uid/$dateKey`
+
+  /// Menyimpan absensi secara terpadu di bawah `attendance/$scopeKey/$uid/$dateKey`
   /// Contoh `scopeKey`: `'matrix'` atau `'shop_$shopId'` (atau `'$shopId'`).
   Future<void> setAttendanceRecord({
     required String scopeKey,
