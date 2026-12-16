@@ -1,15 +1,59 @@
 // matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/searching_body.dart
 import 'package:flutter/material.dart';
 
+class SearchingScreen extends StatelessWidget {
+  final String? initialQuery;
+
+  const SearchingScreen({
+    super.key,
+    this.initialQuery,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Pencarian Produk'),
+      ),
+      body: SearchingBody(initialQuery: initialQuery),
+    );
+  }
+}
+
 class SearchingBody extends StatefulWidget {
-  const SearchingBody({super.key});
+  final String? initialQuery;
+
+  const SearchingBody({
+    super.key,
+    this.initialQuery,
+  });
 
   @override
   State<SearchingBody> createState() => _SearchingBodyState();
 }
 
 class _SearchingBodyState extends State<SearchingBody> {
-  final TextEditingController _searchController = TextEditingController();
+  late final TextEditingController _searchController;
+
+  bool _isListOpen = true;
+  bool _isSortPanelOpen = true;
+  int _selectedSortIndex = 1; // 1: Paling sesuai
+
+  static const List<String> _sortOptions = [
+    'Terdekat dari lokasi',
+    'Paling sesuai',
+    'Harga terendah',
+    'Harga tertinggi',
+    'Terbaru',
+    'Ulasan',
+    'Terlaris',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController(text: widget.initialQuery ?? '');
+  }
 
   @override
   void dispose() {
@@ -17,25 +61,23 @@ class _SearchingBodyState extends State<SearchingBody> {
     super.dispose();
   }
 
+  void _toggleListOpen() {
+    setState(() => _isListOpen = !_isListOpen);
+  }
+
+  void _toggleSortPanelOpen() {
+    setState(() => _isSortPanelOpen = !_isSortPanelOpen);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    const sortOptions = [
-      'Terdekat dari lokasi',
-      'Paling sesuai',
-      'Harga terendah',
-      'Harga tertinggi',
-      'Terbaru',
-      'Ulasan',
-      'Terlaris',
-    ];
-
     return SafeArea(
       child: CustomScrollView(
         slivers: [
-          // Kolom pencarian + tombol cari dengan gambar
+          // Kolom pencarian + tombol cari dengan gambar + tombol buka/tutup list
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             sliver: SliverToBoxAdapter(
@@ -49,7 +91,7 @@ class _SearchingBodyState extends State<SearchingBody> {
                         hintText: 'Cari produk di Shop Sphere...',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: IconButton(
-                          onPressed: () {},
+                          onPressed: _searchController.clear,
                           icon: const Icon(Icons.close_rounded),
                           tooltip: 'Hapus teks',
                         ),
@@ -67,7 +109,7 @@ class _SearchingBodyState extends State<SearchingBody> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   SizedBox(
                     height: 48,
                     width: 48,
@@ -80,6 +122,25 @@ class _SearchingBodyState extends State<SearchingBody> {
                         ),
                       ),
                       child: const Icon(Icons.image_search_rounded),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 48,
+                    width: 48,
+                    child: IconButton.outlined(
+                      onPressed: _toggleListOpen,
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      tooltip: _isListOpen ? 'Tutup List' : 'Buka List',
+                      icon: AnimatedRotation(
+                        turns: _isListOpen ? 0.5 : 0.0,
+                        duration: const Duration(milliseconds: 240),
+                        child: const Icon(Icons.expand_more_rounded),
+                      ),
                     ),
                   ),
                 ],
@@ -233,137 +294,211 @@ class _SearchingBodyState extends State<SearchingBody> {
             ),
           ),
 
-          // Header hasil produk + tombol filter
+          // Header hasil produk + tombol animasi buka/tutup list & sortir
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
             sliver: SliverToBoxAdapter(
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Rekomendasi & Hasil Produk',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Text(
+                      'Rekomendasi & Hasil Produk',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: () {},
-                    icon: const Icon(Icons.tune_rounded, size: 18),
-                    label: const Text('Filter'),
+                    onPressed: _toggleSortPanelOpen,
+                    icon: Icon(
+                      _isSortPanelOpen
+                          ? Icons.unfold_less_rounded
+                          : Icons.unfold_more_rounded,
+                      size: 18,
+                    ),
+                    label: const Text('Sortir'),
+                  ),
+                  TextButton.icon(
+                    onPressed: _toggleListOpen,
+                    icon: Icon(
+                      _isListOpen
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 18,
+                    ),
+                    label: Text(_isListOpen ? 'Tutup' : 'Buka'),
                   ),
                 ],
               ),
             ),
           ),
 
-          // Bar sortir: Terdekat dari lokasi, Paling sesuai, Harga terendah, Harga tertinggi, Terbaru, Ulasan, Terlaris
+          // Animasi buka/tutup bar sortir
           SliverToBoxAdapter(
-            child: SizedBox(
-              height: 42,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                scrollDirection: Axis.horizontal,
-                itemCount: sortOptions.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final label = sortOptions[index];
-                  final isSelected = index == 1; // Tampilan default: Paling sesuai
-                  return ChoiceChip(
-                    label: Text(label),
-                    selected: isSelected,
-                    onSelected: (_) {},
-                  );
-                },
-              ),
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeInOutCubic,
+              child: _isSortPanelOpen
+                  ? SizedBox(
+                      height: 42,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _sortOptions.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final label = _sortOptions[index];
+                          return ChoiceChip(
+                            label: Text(label),
+                            selected: _selectedSortIndex == index,
+                            onSelected: (_) {
+                              setState(() => _selectedSortIndex = index);
+                            },
+                          );
+                        },
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 12)),
 
-          // Grid kartu produk dengan slot gambar
+          // Animasi list/grid produk terbuka & tertutup
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.72,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  return Card(
-                    clipBehavior: Clip.antiAlias,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: colorScheme.outlineVariant),
-                    ),
-                    child: InkWell(
-                      onTap: () {},
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Container(
-                              width: double.infinity,
-                              color: colorScheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.5),
-                              child: Icon(
-                                Icons.image_outlined,
-                                size: 42,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+            sliver: SliverToBoxAdapter(
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeInOutCubic,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SizeTransition(
+                        sizeFactor: animation,
+                        alignment: Alignment.topCenter,
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: _isListOpen
+                      ? GridView.builder(
+                          key: const ValueKey('open_product_list'),
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            childAspectRatio: 0.72,
                           ),
-                          Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Nama Produk ${index + 1}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                          itemCount: 6,
+                          itemBuilder: (context, index) {
+                            return Card(
+                              clipBehavior: Clip.antiAlias,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: colorScheme.outlineVariant,
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Rp 125.000',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
+                              ),
+                              child: InkWell(
+                                onTap: () {},
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      Icons.storefront_outlined,
-                                      size: 14,
-                                      color: theme.textTheme.bodySmall?.color,
-                                    ),
-                                    const SizedBox(width: 4),
                                     Expanded(
-                                      child: Text(
-                                        'Nama Toko',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodySmall,
+                                      child: Container(
+                                        width: double.infinity,
+                                        color: colorScheme
+                                            .surfaceContainerHighest
+                                            .withValues(alpha: 0.5),
+                                        child: Icon(
+                                          Icons.image_outlined,
+                                          size: 42,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.all(10),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Nama Produk ${index + 1}',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Rp 125.000',
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                              color: colorScheme.primary,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                Icons.storefront_outlined,
+                                                size: 14,
+                                                color: theme
+                                                    .textTheme.bodySmall?.color,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Expanded(
+                                                child: Text(
+                                                  'Nama Toko',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style:
+                                                      theme.textTheme.bodySmall,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            );
+                          },
+                        )
+                      : Card(
+                          key: const ValueKey('closed_product_list'),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(color: colorScheme.outlineVariant),
                           ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-                childCount: 6,
+                          child: ListTile(
+                            onTap: _toggleListOpen,
+                            leading: const Icon(Icons.view_list_rounded),
+                            title: const Text('List Produk Tertutup'),
+                            subtitle: const Text(
+                              'Ketuk untuk membuka kembali daftar produk',
+                            ),
+                            trailing: const Icon(Icons.keyboard_arrow_down),
+                          ),
+                        ),
+                ),
               ),
             ),
           ),

@@ -6,7 +6,7 @@ import 'widgets/searching_main_drawer.dart';
 import 'widgets/searching_end_drawer.dart';
 
 class SearchingScreen extends StatefulWidget {
-  const SearchingScreen({super.key});
+  const SearchingScreen({super.key, required String initialQuery});
 
   @override
   State<SearchingScreen> createState() => _SearchingScreenState();

@@ -6,8 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_services/shared_services.dart';
 
+import 'package:shop_sphere/navigations/app_extractor.dart';
+
 class ShopBody extends StatefulWidget {
-  const ShopBody({super.key});
+  final ValueChanged<String>? onOpenSearch;
+
+  const ShopBody({
+    super.key,
+    this.onOpenSearch,
+  });
 
   @override
   State<ShopBody> createState() => _ShopBodyState();
@@ -17,6 +24,8 @@ class _ShopBodyState extends State<ShopBody> {
   static const double _maxRadiusKm = 5.0;
 
   late final Stream<List<Map<String, dynamic>>> _shopsStream;
+  final TextEditingController _searchController = TextEditingController();
+
   Position? _currentPosition;
   String? _locationStatus;
   bool _loadingLocation = true;
@@ -42,6 +51,30 @@ class _ShopBodyState extends State<ShopBody> {
       fromMap: (json, key) => <String, dynamic>{...json, 'id': key},
     );
     unawaited(_initLocation());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _navigateToSearchingScreen([String? submittedQuery]) {
+    final query = (submittedQuery ?? _searchController.text).trim();
+    if (query.isEmpty) return;
+
+    FocusScope.of(context).unfocus();
+
+    if (widget.onOpenSearch != null) {
+      widget.onOpenSearch!(query);
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchingScreen(initialQuery: query),
+      ),
+    );
   }
 
   Future<void> _initLocation() async {
@@ -263,9 +296,7 @@ class _ShopBodyState extends State<ShopBody> {
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: InkWell(
-        onTap: () {
-          // Arahkan ke halaman detail toko memakai shop['id'] / shop['shopId']
-        },
+        onTap: () {},
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -470,7 +501,7 @@ class _ShopBodyState extends State<ShopBody> {
         return SafeArea(
           child: CustomScrollView(
             slivers: [
-              // Header Home Screen & status lokasi GPS
+              // Header Home Screen + Kolom Pencarian ke Searching Screen
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 sliver: SliverToBoxAdapter(
@@ -525,6 +556,58 @@ class _ShopBodyState extends State<ShopBody> {
                             ),
                           ],
                         ),
+                      const SizedBox(height: 12),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _searchController,
+                        builder: (context, value, _) {
+                          final hasText = value.text.trim().isNotEmpty;
+                          return TextField(
+                            controller: _searchController,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (text) =>
+                                _navigateToSearchingScreen(text),
+                            decoration: InputDecoration(
+                              hintText: 'Ketik kata kunci lalu cari...',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (hasText)
+                                    IconButton(
+                                      onPressed: () =>
+                                          _searchController.clear(),
+                                      icon: const Icon(Icons.close_rounded),
+                                      tooltip: 'Hapus',
+                                    ),
+                                  IconButton(
+                                    onPressed: hasText
+                                        ? () => _navigateToSearchingScreen()
+                                        : null,
+                                    icon: Icon(
+                                      Icons.arrow_forward_rounded,
+                                      color: hasText
+                                          ? colorScheme.primary
+                                          : theme.disabledColor,
+                                    ),
+                                    tooltip: 'Buka Searching Screen',
+                                  ),
+                                ],
+                              ),
+                              filled: true,
+                              fillColor: colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.45),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),

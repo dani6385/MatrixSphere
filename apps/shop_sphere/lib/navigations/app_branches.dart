@@ -50,7 +50,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         name: 'searching_screen',
         builder: (context, state) {
           //final uid = _currentUserId(state);
-          return SearchingScreen();
+          return SearchingScreen(initialQuery: '',);
         },
       ),
     ],
