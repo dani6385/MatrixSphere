@@ -29,6 +29,14 @@ class ShopAppBar extends StatelessWidget implements PreferredSizeWidget {
           builder: (context) => IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
             onPressed: () {
+              AppNavigation.pushToChatScreen(context);
+            },
+          ),
+        ),
+        Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu_open_rounded),
+            onPressed: () {
               Scaffold.of(context).openEndDrawer();
             },
           ),

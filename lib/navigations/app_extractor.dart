@@ -11,3 +11,4 @@ export 'package:matrix_sphere/presentations/features/profile/matrix_user_profile
 export 'package:matrix_sphere/presentations/features/company/company_profile_screen.dart';
 export 'package:matrix_sphere/presentations/features/company/company_edit_screen.dart';
 export 'package:matrix_sphere/presentations/features/chats/chat_screen.dart';
+export 'package:matrix_sphere/presentations/features/notifications/notification_screen.dart';

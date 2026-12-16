@@ -29,6 +29,14 @@ class MatrixAppBar extends StatelessWidget implements PreferredSizeWidget {
           builder: (context) => IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
             onPressed: () {
+              AppNavigation.pushToNotification(context);
+            },
+          ),
+        ),
+        Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.shopping_bag_outlined),
+            onPressed: () {
               Scaffold.of(context).openEndDrawer();
             },
           ),

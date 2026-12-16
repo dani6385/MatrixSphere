@@ -154,8 +154,11 @@ class AppNavigation {
     context.push(AppRoutes.settings, extra: extra);
   }
 
-  static void openNotifications(BuildContext context) {
-    context.push(AppRoutes.notifications);
+  static Future<T?> pushToNotification<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.notifications);
   }
 
   static void openMessages(BuildContext context) {
