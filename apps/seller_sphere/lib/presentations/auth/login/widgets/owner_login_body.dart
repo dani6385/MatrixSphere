@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-class SellerUserLoginBody extends StatelessWidget {
+class OwnerLoginBody extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController emailController;
   final TextEditingController passwordController;
@@ -11,7 +11,7 @@ class SellerUserLoginBody extends StatelessWidget {
   final VoidCallback onOpenShopRegistration;
   final double bottomSafePadding;
 
-  const SellerUserLoginBody({
+  const OwnerLoginBody({
     super.key,
     required this.formKey,
     required this.emailController,

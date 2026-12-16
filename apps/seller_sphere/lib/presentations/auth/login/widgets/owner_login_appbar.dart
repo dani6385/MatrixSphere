@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-class SellerUserLoginAppBar extends StatelessWidget
+class OwnerLoginAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   final String title;
   final List<Widget>? actions;
 
-  const SellerUserLoginAppBar({
+  const OwnerLoginAppBar({
     super.key,
     this.title = 'Masuk ke Seller Sphere',
     this.actions,

@@ -23,9 +23,16 @@ class SellerRoleGuard {
       );
     }
 
-    final uid = user.uid;
+    final uid = user.uid.trim();
+    if (uid.isEmpty) {
+      if (signOutOnReject) await _auth.signOut();
+      return const RoleGuardDecisionResult(
+        isAllowed: false,
+        rejectMessage: 'UID pengguna tidak valid.',
+      );
+    }
 
-    // 0. Cek apakah UID diblokir
+    // 0. Cek blokir UID
     final blocked = await _db.getValue<bool>(
       'matrix_access_control/blocked_uids/$uid',
     );
@@ -40,7 +47,7 @@ class SellerRoleGuard {
 
     final accessMap = await _db.getMap('uid_access/$uid');
 
-    // 1. Pemilik toko terverifikasi & aktif (wajib punya shopId valid)
+    // 1. Pemilik toko terverifikasi & aktif (wajib punya shopId non-kosong)
     final ownedShopsRaw = accessMap?['ownedShops'];
     if (ownedShopsRaw is Map && ownedShopsRaw.isNotEmpty) {
       for (final entry in ownedShopsRaw.entries) {
@@ -48,11 +55,13 @@ class SellerRoleGuard {
         if (shopId.isEmpty) continue;
 
         final shopNode = await _db.getMap('seller/$shopId');
-        final ownerId = shopNode?['ownerId']?.toString().trim();
-        final verified = shopNode?['verified'] == true;
-        final active = shopNode?['active'] != false;
+        if (shopNode == null) continue;
 
-        if (shopNode != null && ownerId == uid && verified && active) {
+        final ownerId = shopNode['ownerId']?.toString().trim() ?? '';
+        final verified = shopNode['verified'] == true;
+        final active = shopNode['active'] != false;
+
+        if (ownerId == uid && verified && active) {
           return RoleGuardDecisionResult(
             isAllowed: true,
             role: 'shop_owner',
@@ -63,7 +72,7 @@ class SellerRoleGuard {
       }
     }
 
-    // 2. Pekerja toko aktif (wajib punya shopId & sellerEmployeeId valid)
+    // 2. Pekerja toko aktif (wajib punya shopId & sellerEmployeeId non-kosong)
     final sellerShopsRaw = accessMap?['sellerShops'];
     if (sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty) {
       for (final entry in sellerShopsRaw.entries) {
@@ -77,24 +86,23 @@ class SellerRoleGuard {
         if (shopId.isEmpty || sellerEmpId.isEmpty) continue;
 
         final shopNode = await _db.getMap('seller/$shopId');
-        final shopActive = shopNode?['active'] != false;
-        final shopVerified = shopNode?['verified'] == true;
+        if (shopNode == null) continue;
+
+        final shopActive = shopNode['active'] != false;
+        final shopVerified = shopNode['verified'] == true;
         final empNode = await _db.getMap(
           'seller/$shopId/employees/$sellerEmpId',
         );
+        if (empNode == null) continue;
 
-        final empActive = empNode?['active'] == true;
-        final empUid = empNode?['uid']?.toString().trim();
+        final empActive = empNode['active'] == true;
+        final empUid = empNode['uid']?.toString().trim() ?? '';
         final empDivision =
-            (empNode?['divisions'] ?? shopAccess['divisions'] ?? '')
+            (empNode['divisions'] ?? shopAccess['divisions'] ?? '')
                 .toString()
                 .trim();
 
-        if (shopActive &&
-            shopVerified &&
-            empNode != null &&
-            empActive &&
-            empUid == uid) {
+        if (shopActive && shopVerified && empActive && empUid == uid) {
           if (requiredDivision != null &&
               requiredDivision.trim().isNotEmpty &&
               empDivision != requiredDivision.trim()) {
@@ -126,7 +134,7 @@ class SellerRoleGuard {
       }
     }
 
-    // 3. Tolak akun shop / pembeli yang belum punya shopId maupun employeeId
+    // 3. Tolak tegas jika tidak punya shopId maupun employeeId valid
     final shopNode = await _db.getMap('shop_sphere/$uid');
     final isShopAccount =
         shopNode != null ||
@@ -134,7 +142,7 @@ class SellerRoleGuard {
         userProfile?['isShopMember'] == true ||
         (userProfile?['role']?.toString().trim().toLowerCase() == 'pembeli');
 
-    if (signOutOnReject && !isShopAccount) {
+    if (signOutOnReject) {
       await _auth.signOut();
     }
 
@@ -142,7 +150,7 @@ class SellerRoleGuard {
       isAllowed: false,
       isSellerWorker: false,
       rejectMessage: isShopAccount
-          ? 'Akun Anda belum memiliki shopId atau employeeId. Silakan lengkapi pendaftaran toko beserta foto dan titik lokasi pertemuan.'
+          ? 'Akun Anda belum memiliki shopId atau employeeId aktif. Silakan lengkapi pendaftaran toko (foto & titik lokasi).'
           : 'Akun Anda tidak terdaftar sebagai pemilik toko terverifikasi maupun pekerja seller aktif.',
     );
   }

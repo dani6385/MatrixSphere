@@ -4,10 +4,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
+import 'package:seller_sphere/presentations/auth/registrations/shop_registration_screen.dart';
 import 'package:shared_services/shared_services.dart';
 
-import 'widgets/seller_user_login_appbar.dart';
-import 'widgets/seller_user_login_body.dart';
+import 'widgets/owner_login_appbar.dart';
+import 'widgets/owner_login_body.dart';
 
 class OwnerLoginScreen extends StatefulWidget {
   final String usersPath;
@@ -160,12 +161,16 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
   }
 
   void _openShopRegistration({String? initialOwnerUid}) {
-  if (!mounted) return;
-  WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
-    AppNavigation.pushToShopRegistration(context);
-  });
-}
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ShopRegistrationScreen(ownerUid: FirebaseAuth.instance.currentUser!.uid),
+        ),
+      );
+    });
+  }
 
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
@@ -351,8 +356,8 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const SellerUserLoginAppBar(),
-      body: SellerUserLoginBody(
+      appBar: const OwnerLoginAppBar(),
+      body: OwnerLoginBody(
         formKey: _formKey,
         emailController: _emailController,
         passwordController: _passwordController,
