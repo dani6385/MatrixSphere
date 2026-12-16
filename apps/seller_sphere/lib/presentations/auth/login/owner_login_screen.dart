@@ -27,6 +27,7 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
   static const String _appKey = 'seller_sphere';
   static const String _appTitle = 'Seller Sphere';
   static const String _packageName = 'com.seller.sphere';
+  static const String _routeName = '/auth/login';
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -35,16 +36,33 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
 
   bool _isLoading = false;
   bool _obscurePassword = true;
+  String _currentLoginStep = 'idle';
 
   @override
   void initState() {
     super.initState();
-    AppTelemetryService.instance.setCurrentRoute('/auth/login');
+    _initScreenTelemetry();
+  }
+
+  Future<void> _initScreenTelemetry() async {
+    AppTelemetryService.instance.setCurrentRoute(_routeName);
+    await crashlyticsService.bindDeviceMetadata();
+
     unawaited(
       AppTelemetryService.instance.recordLog(
         app: MatrixAppSource.sellerSphere,
         level: TelemetryLogLevel.info,
         message: 'OwnerLoginScreen dibuka',
+        extra: const {'packageName': _packageName},
+      ),
+    );
+
+    unawaited(
+      analyticsService.logScreenView(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        screenName: 'owner_login_screen',
+        screenClass: 'OwnerLoginScreen',
       ),
     );
   }
@@ -90,6 +108,11 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
     }
   }
 
+  /// Pelaporan crash terpusat menggunakan:
+  /// - DeviceInfoHelper (metadata perangkat)
+  /// - CrashlyticsService (breadcrumb & non-fatal/fatal error)
+  /// - AppTelemetryService (RTDB `telemetry/crashes/seller_sphere` — satu pintu agar tidak ganda dengan CrashReportRtdbService)
+  /// - RtdbService.logAppError (log error kompatibilitas)
   Future<void> _reportFailure({
     required String reason,
     required Object error,
@@ -98,13 +121,10 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
     Map<String, dynamic> extra = const {},
   }) async {
     final effectiveStack = stackTrace ?? StackTrace.current;
+    final deviceInfo = await DeviceInfoHelper.getDeviceInfo();
 
-    await crashlyticsService.recordError(
-      error,
-      effectiveStack,
-      reason: reason,
-      fatal: fatal,
-    );
+    await crashlyticsService.setCustomKey('last_login_step', _currentLoginStep);
+    await crashlyticsService.setCustomKey('package_name', _packageName);
 
     await AppTelemetryService.instance.recordCrash(
       app: MatrixAppSource.sellerSphere,
@@ -112,33 +132,31 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
       stackTrace: effectiveStack,
       reason: reason,
       fatal: fatal,
-      extra: extra,
+      extra: <String, dynamic>{
+        'appTitle': _appTitle,
+        'packageName': _packageName,
+        'step': _currentLoginStep,
+        'device': deviceInfo,
+        ...extra,
+      },
     );
 
     try {
-      await crashReportRtdbService.saveReport(
-        appKey: _appKey,
-        appTitle: _appTitle,
-        packageName: _packageName,
-        reason: reason,
-        message: error.toString(),
+      await rtdbService.logAppError(
+        source: 'OwnerLoginScreen:$reason',
+        error: error,
         stackTrace: effectiveStack,
-        fatal: fatal,
       );
     } catch (_) {}
-
-    await rtdbService.logAppError(
-      source: 'OwnerLoginScreen:$reason',
-      error: error,
-      stackTrace: effectiveStack,
-    );
   }
 
   Future<void> _bindUserTelemetry(String uid) async {
-    await crashlyticsService.setUserIdentifier(uid);
-    await crashlyticsService.setCustomKey('app_name', _appKey);
-    await crashlyticsService.setCustomKey('app_key', _appKey);
-    await crashlyticsService.setCustomKey('app_label', _appTitle);
+    await AppTelemetryService.instance.bindUser(
+      uid,
+      app: MatrixAppSource.sellerSphere,
+    );
+    await crashlyticsService.bindDeviceMetadata();
+    await crashlyticsService.setCustomKey('package_name', _packageName);
   }
 
   void _openShopRegistration({String? initialOwnerUid}) {
@@ -150,12 +168,13 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
+    _currentLoginStep = 'sign_in_with_email';
     await crashlyticsService.log('OwnerLoginScreen: mencoba login ($email)');
     await AppTelemetryService.instance.recordLog(
       app: MatrixAppSource.sellerSphere,
       level: TelemetryLogLevel.info,
       message: 'Mencoba login ke Seller Sphere',
-      extra: {'email': email},
+      extra: {'email': email, 'packageName': _packageName},
     );
 
     final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
@@ -171,8 +190,10 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
       );
     }
 
+    _currentLoginStep = 'bind_user_telemetry';
     await _bindUserTelemetry(user.uid);
 
+    _currentLoginStep = 'evaluate_seller_access';
     final accessResult = await _roleGuard.evaluateSellerAccess(
       signOutOnReject: false,
     );
@@ -190,7 +211,21 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
         app: MatrixAppSource.sellerSphere,
         level: TelemetryLogLevel.warning,
         message: 'Akses login ditolak oleh SellerRoleGuard: $rejectMsg',
-        extra: {'uid': user.uid, 'email': email},
+        extra: {
+          'uid': user.uid,
+          'email': email,
+          'packageName': _packageName,
+          'shopId': accessResult.shopId,
+          'employeeId': accessResult.employeeId,
+        },
+      );
+
+      await analyticsService.logEvent(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        eventName: 'auth_login_rejected_guard',
+        route: _routeName,
+        params: <String, Object?>{'uid': user.uid, 'reason': rejectMsg},
       );
 
       _showSnackBar(rejectMsg, color: Colors.orange.shade800);
@@ -200,6 +235,7 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
 
     final resolvedRole = accessResult.role ?? 'SellerMember';
 
+    _currentLoginStep = 'analytics_set_context';
     await analyticsService.setUserContext(
       appKey: _appKey,
       appLabel: _appTitle,
@@ -211,7 +247,7 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
       appKey: _appKey,
       appLabel: _appTitle,
       eventName: 'login_success',
-      route: '/auth/login',
+      route: _routeName,
       params: <String, Object?>{
         'uid': user.uid,
         'role': resolvedRole,
@@ -228,9 +264,11 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
         'role': resolvedRole,
         'shopId': accessResult.shopId,
         'employeeId': accessResult.employeeId,
+        'packageName': _packageName,
       },
     );
 
+    _currentLoginStep = 'completed';
     if (!mounted) return;
     _showSnackBar('Berhasil masuk ke Seller Sphere!');
     _navigateAfterSuccess();
@@ -271,8 +309,12 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
         appKey: _appKey,
         appLabel: _appTitle,
         eventName: 'auth_login_failed',
-        route: '/auth/login',
-        params: <String, Object?>{'mode': 'login', 'error_code': e.code},
+        route: _routeName,
+        params: <String, Object?>{
+          'mode': 'login',
+          'error_code': e.code,
+          'step': _currentLoginStep,
+        },
       );
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
     } catch (e, stack) {
@@ -287,11 +329,16 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
         appKey: _appKey,
         appLabel: _appTitle,
         eventName: 'auth_login_failed',
-        route: '/auth/login',
-        params: <String, Object?>{'mode': 'login', 'error_code': 'unknown'},
+        route: _routeName,
+        params: <String, Object?>{
+          'mode': 'login',
+          'error_code': 'unknown',
+          'step': _currentLoginStep,
+        },
       );
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
     } finally {
+      _currentLoginStep = 'idle';
       if (mounted) {
         setState(() => _isLoading = false);
       }
