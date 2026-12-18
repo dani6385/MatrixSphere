@@ -199,6 +199,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: HomeAppBar(),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: HomeMainDrawer(
         activeSection: HomeNavSection.home,
         onSelectSection: _handleDrawerNav,

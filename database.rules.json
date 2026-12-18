@@ -35,8 +35,8 @@
         "role"
       ],
       "employees": {
+        ".read": "auth != null",
         "$matrixEmployeeId": {
-          ".read": "auth != null && (root.child('matrix').child($matrixEmployeeId).child('uid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
           ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || (root.child('uid_access').child(auth.uid).child('matrixEmployeeId').val() != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)))"
         }
       },
@@ -62,8 +62,8 @@
             "active",
             "role"
           ],
+          ".read": "auth != null",
           "$sellerEmployeeId": {
-            ".read": "auth != null && (data.child('uid').val() === auth.uid || root.child('seller').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).exists() || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
             ".write": "auth != null && (root.child('seller').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).exists() || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)"
           }
         },

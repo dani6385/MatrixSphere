@@ -217,6 +217,8 @@ class _SystemScreenState extends State<SystemScreen>
       appBar: SystemAppBar(
         onRefresh: _handleRefresh,
       ),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: SystemMainDrawer(
         selectedTabIndex: currentTab,
         onSelectTab: (index) => _tabController.animateTo(index),

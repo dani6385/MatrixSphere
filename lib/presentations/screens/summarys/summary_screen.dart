@@ -78,6 +78,8 @@ class _SummaryScreenState extends State<SummaryScreen> {
       appBar: SummaryAppBar(
         onRefresh: _handleRefresh,
       ),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
       drawer: SummaryMainDrawer(
         selectedPeriod: _selectedPeriod,
         onSelectPeriod: (period) {
