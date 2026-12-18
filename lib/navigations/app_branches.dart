@@ -20,7 +20,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.system,
         name: 'Systems',
-        builder: (context, state) => const MatrixSystemScreen(),
+        builder: (context, state) => const SystemScreen(),
       ),
     ],
   ),
@@ -31,7 +31,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.analytics,
         name: 'analytics',
-        builder: (context, state) => const MatrixAnalyticsScreen(),
+        builder: (context, state) => const SummaryScreen(),
       ),
     ],
   ),
