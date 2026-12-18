@@ -1,136 +1,69 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/login_appbar.dart';
 import 'widgets/login_body.dart';
 
-class HardcodedUser {
-  final String uid;
-  final String username;
-  final String email;
-  final String password;
-  final String role;
+class LoginSreen extends StatefulWidget {
+  final String usersPath;
+  final VoidCallback? onAuthSuccess;
 
-  const HardcodedUser({
-    required this.uid,
-    required this.username,
-    required this.email,
-    required this.password,
-    required this.role,
+  const LoginSreen({
+    super.key,
+    this.usersPath = 'users',
+    this.onAuthSuccess,
   });
-}
-
-class LoginScreen extends StatefulWidget {
-  final VoidCallback? onLoginSuccess;
-
-  const LoginScreen({super.key, this.onLoginSuccess});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<LoginSreen> createState() => _LoginSreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  static const List<HardcodedUser> _hardcodedUsers = [
-    HardcodedUser(
-      uid: 'usr_admin_001',
-      username: 'admin',
-      email: 'admin@matrixsphere.local',
-      password: 'Admin123!',
-      role: 'Admin',
-    ),
-    HardcodedUser(
-      uid: 'usr_staff_002',
-      username: 'dani',
-      email: 'dani@matrixsphere.local',
-      password: 'Dani123!',
-      role: 'Staff',
-    ),
-  ];
+class _LoginSreenState extends State<LoginSreen> {
+  static const String _appKey = 'matrix_sphere';
+  static const String _appTitle = 'Matrix Sphere';
 
-  bool _isLoading = false;
-  String? _errorMessage;
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
 
-  Future<void> _handleLogin(String identifier, String password) async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  final bool _isLoading = false;
 
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-
-    final normalizedId = identifier.trim().toLowerCase();
-    HardcodedUser? matchedUser;
-    for (final user in _hardcodedUsers) {
-      final matchesEmail = user.email.toLowerCase() == normalizedId;
-      final matchesUsername = user.username.toLowerCase() == normalizedId;
-      if ((matchesEmail || matchesUsername) && user.password == password) {
-        matchedUser = user;
-        break;
-      }
-    }
-
-    if (!mounted) return;
-
-    if (matchedUser == null) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Email/username atau password tidak sesuai.';
-      });
-
-      unawaited(
-        telemetryService.recordLog(
-          app: MatrixAppSource.matrixSphere,
-          level: TelemetryLogLevel.warning,
-          message: 'Percobaan login gagal untuk: $identifier',
-        ),
-      );
-      return;
-    }
-
-    await telemetryService.bindUser(
-      matchedUser.uid,
-      app: MatrixAppSource.matrixSphere,
+  @override
+  void initState() {
+    super.initState();
+    UnifiedService.instance.setCurrentRoute('/auth/login');
+    unawaited(
+      UnifiedService.instance.logScreenView(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        screenName: 'matrix_user_login_screen',
+        screenClass: 'LoginSreen',
+      ),
     );
-    await telemetryService.setUserContext(
-      appKey: MatrixAppSource.matrixSphere.key,
-      appLabel: MatrixAppSource.matrixSphere.label,
-      uid: matchedUser.uid,
-      role: matchedUser.role,
+    unawaited(
+      UnifiedService.instance.recordLog(
+        app: MatrixAppSource.matrixSphere,
+        level: TelemetryLogLevel.info,
+        message: 'LoginSreen dibuka',
+      ),
     );
-    await telemetryService.logEvent(
-      appKey: MatrixAppSource.matrixSphere.key,
-      appLabel: MatrixAppSource.matrixSphere.label,
-      eventName: 'login_success',
-      params: <String, Object?>{
-        'auth_mode': 'hardcoded',
-        'role': matchedUser.role,
-      },
-    );
-    if (!mounted) return;
-    AppNavigation.goToHome(context);
-    if (widget.onLoginSuccess != null) {
-      widget.onLoginSuccess!();
-    } else {
-      AppNavigation.goToHome(context);
-    }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: LoginAppBar(
-        title: 'Login MatrixSphere',
-        onBack: Navigator.canPop(context) ? () => Navigator.pop(context) : null,
-      ),
+      appBar: const LoginAppBar(),
       body: LoginBody(
         isLoading: _isLoading,
-        errorMessage: _errorMessage,
-        demoHintText:
-            'Akun Hardcode:\n• admin / admin@matrixsphere.local (Pass: Admin123!)\n• dani / dani@matrixsphere.local (Pass: Dani123!)',
-        onSubmit: _handleLogin,
+        onSubmit: (String identifier, String password) {},
       ),
     );
   }

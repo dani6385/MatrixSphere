@@ -12,7 +12,7 @@ List<RouteBase> authRoutes({
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const MatrixUserLoginScreen(),
+      builder: (context, state) => const LoginSreen(),
     ),
 
     /*/ Halaman pilihan metode masuk (opsional)
