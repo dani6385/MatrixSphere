@@ -57,7 +57,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
   @override
   void initState() {
     super.initState();
-    _loadCompanyProfile();
+    unawaited(_loadCompanyProfile());
   }
 
   Future<void> _loadCompanyProfile() async {
@@ -73,19 +73,21 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
         _rtdbTagline = (raw['tagline'] ?? raw['subtitle'] ?? raw['address'])
             ?.toString()
             .trim();
-        _rtdbLogoUrl = (raw['logoPhotoUrl'] ??
-                raw['logoUrl'] ??
-                raw['logo_url'] ??
-                raw['photoUrl'] ??
-                raw['photo_url'])
-            ?.toString()
-            .trim();
-        _rtdbBannerUrl = (raw['bannerUrl'] ??
-                raw['banner_url'] ??
-                raw['coverUrl'] ??
-                raw['cover_url'])
-            ?.toString()
-            .trim();
+        _rtdbLogoUrl =
+            (raw['logoPhotoUrl'] ??
+                    raw['logoUrl'] ??
+                    raw['logo_url'] ??
+                    raw['photoUrl'] ??
+                    raw['photo_url'])
+                ?.toString()
+                .trim();
+        _rtdbBannerUrl =
+            (raw['bannerUrl'] ??
+                    raw['banner_url'] ??
+                    raw['coverUrl'] ??
+                    raw['cover_url'])
+                ?.toString()
+                .trim();
       });
     } catch (_) {}
   }
@@ -106,10 +108,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
       return;
     }
 
-    widget.onSelectSection(HomeNavSection.companyProfile);
-    navigator.push(
-      AppNavigation.pushToCompanyProfile(context) as Route<Object?>
-    );
+    AppNavigation.pushToCompanyProfile(context);
   }
 
   @override
@@ -123,7 +122,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
         _firstNonEmpty([widget.companyName, _rtdbName]) ?? 'Matrix Sphere';
     final tagline =
         _firstNonEmpty([widget.companyTagline, _rtdbTagline]) ??
-            'Profil Perusahaan • Ketuk untuk buka';
+        'Profil Perusahaan • Ketuk untuk buka';
 
     return Drawer(
       child: SafeArea(
@@ -333,11 +332,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
   }
 
   Widget _logoFallback(ColorScheme colorScheme) {
-    return Icon(
-      Icons.hub_rounded,
-      color: colorScheme.primary,
-      size: 28,
-    );
+    return Icon(Icons.hub_rounded, color: colorScheme.primary, size: 28);
   }
 
   Widget _buildTile({

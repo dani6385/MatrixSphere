@@ -194,14 +194,13 @@ class AttendanceScreenState extends State<AttendanceScreen>
     final dateKey =
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
-      await rtdbService.setAttendanceRecord(
-        scopeKey: scopeKey,
-        uid: uid,
-        dateKey: dateKey,
-        attendanceData: Map<String, Object?>.from(record),
-        shopId: activeShopId.isNotEmpty ? activeShopId : null,
-      );
-
+    await rtdbService.setAttendanceRecord(
+      scopeKey: scopeKey,
+      uid: uid,
+      dateKey: dateKey,
+      attendanceData: Map<String, Object?>.from(record),
+      shopId: activeShopId.isNotEmpty ? activeShopId : null,
+    );
   }
 
   Future<void> _handleSubmitAttendance(
@@ -210,17 +209,16 @@ class AttendanceScreenState extends State<AttendanceScreen>
   ) async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
-    
-      await _submissionService.submitAttendance(
-        appSource: _appSource,
-        screenName: _screenName,
-        shopId: widget.shopId,
-        cameraController: _cameraController,
-        isCameraInitialized: _isCameraInitialized,
-        isInRange: _isInRange,
-        distanceToOffice: _distanceToOffice,
-      );
-    
+
+    await _submissionService.submitAttendance(
+      appSource: _appSource,
+      screenName: _screenName,
+      shopId: widget.shopId,
+      cameraController: _cameraController,
+      isCameraInitialized: _isCameraInitialized,
+      isInRange: _isInRange,
+      distanceToOffice: _distanceToOffice,
+    );
   }
 
   void _handleSelectRoute(AttendanceDrawerRoute route) {

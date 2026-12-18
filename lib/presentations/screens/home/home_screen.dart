@@ -150,7 +150,8 @@ class _HomeScreenState extends State<HomeScreen> {
       category: 'Ekosistem',
       icon: Icons.notifications_none,
       color: Colors.purple,
-      onTap: () => _openPage(AppNavigation.pushToNotification(context) as Widget),
+      onTap: () =>
+          _openPage(AppNavigation.pushToNotification(context) as Widget),
     ),
   ];
 
