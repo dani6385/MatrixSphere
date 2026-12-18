@@ -1,4 +1,6 @@
 // matrixsphere/lib/navigations/app_router.dart
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -91,7 +93,6 @@ class _MatrixAccessNotifier extends ChangeNotifier {
       notifyListeners(); // Hapus baris ini jika kelas tidak memakai ChangeNotifier
     }
   }
-  
 }
 
 final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
@@ -131,9 +132,9 @@ final GoRouter appRouter = GoRouter(
 
     if (allowed == null) {
       if (!_matrixAccessNotifier.isCheckingFor(uid)) {
-        _matrixAccessNotifier.verify(uid);
+        unawaited(_matrixAccessNotifier.verify(uid));
       }
-      return null;
+      return isAuthRoute ? null : AppRoutes.login;
     }
 
     if (!allowed) {

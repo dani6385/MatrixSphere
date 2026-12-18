@@ -16,7 +16,7 @@ List<RouteBase> matrixFullScreen({
       path: AppRoutes.userProfile,
       name: 'userProfile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => MatrixUserProfile(),
+      builder: (context, state) => UserProfileScreen(),
     ),/*
     GoRoute(
       path: AppRoutes.companyProfile,

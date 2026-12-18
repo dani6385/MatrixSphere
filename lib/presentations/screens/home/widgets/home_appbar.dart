@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 
-class MatrixAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const MatrixAppBar({super.key});
+class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const HomeAppBar({super.key});
 
   @override
   Widget build(BuildContext context) {
