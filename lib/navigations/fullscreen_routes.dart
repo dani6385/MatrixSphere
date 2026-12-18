@@ -11,14 +11,14 @@ List<RouteBase> fullScreen({
   return <RouteBase>[
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
-    // =========================================================================
+    /*// =========================================================================
     GoRoute(
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) =>
           CompanyProfileScreen(),
-    ),/*
+    ),
     GoRoute(
       path: AppRoutes.attendanceHistory,
       name: 'Attendance History',

@@ -9,7 +9,6 @@ import 'package:shared_services/shared_services.dart';
 import 'widgets/matrix_user_login_appbar.dart';
 import 'widgets/matrix_user_login_body.dart';
 
-
 class MatrixUserLoginScreen extends StatefulWidget {
   final String usersPath;
   final VoidCallback? onAuthSuccess;
@@ -40,9 +39,17 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
   @override
   void initState() {
     super.initState();
-    AppTelemetryService.instance.setCurrentRoute('/auth/login');
+    UnifiedService.instance.setCurrentRoute('/auth/login');
     unawaited(
-      AppTelemetryService.instance.recordLog(
+      UnifiedService.instance.logScreenView(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        screenName: 'matrix_user_login_screen',
+        screenClass: 'MatrixUserLoginScreen',
+      ),
+    );
+    unawaited(
+      UnifiedService.instance.recordLog(
         app: MatrixAppSource.matrixSphere,
         level: TelemetryLogLevel.info,
         message: 'MatrixUserLoginScreen dibuka',
@@ -88,69 +95,58 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
     }
   }
 
-  Future<void> _reportFailure({
+  void _reportFailure({
     required String reason,
     required Object error,
     StackTrace? stackTrace,
     bool fatal = false,
     Map<String, dynamic> extra = const {},
-  }) async {
+  }) {
     final effectiveStack = stackTrace ?? StackTrace.current;
 
-    await crashlyticsService.recordError(
-      error,
-      effectiveStack,
-      reason: reason,
-      fatal: fatal,
-    );
-
-    await AppTelemetryService.instance.recordCrash(
-      app: MatrixAppSource.matrixSphere,
-      error: error,
-      stackTrace: effectiveStack,
-      reason: reason,
-      fatal: fatal,
-      extra: extra,
-    );
-
-    try {
-      await crashReportRtdbService.saveReport(
-        appKey: _appKey,
-        appTitle: _appTitle,
-        packageName: _packageName,
-        reason: reason,
-        message: error.toString(),
+    unawaited(
+      UnifiedService.instance.recordCrash(
+        app: MatrixAppSource.matrixSphere,
+        error: error,
         stackTrace: effectiveStack,
+        reason: reason,
         fatal: fatal,
-      );
-    } catch (_) {}
-
-    await rtdbService.logAppError(
-      source: 'MatrixUserLoginScreen:$reason',
-      error: error,
-      stackTrace: effectiveStack,
+        extra: <String, dynamic>{
+          'appTitle': _appTitle,
+          'packageName': _packageName,
+          'source': 'MatrixUserLoginScreen:$reason',
+          ...extra,
+        },
+      ),
     );
   }
 
-  Future<void> _bindUserTelemetry(String uid) async {
-    await crashlyticsService.setUserIdentifier(uid);
-    await crashlyticsService.setCustomKey('app_name', _appKey);
-    await crashlyticsService.setCustomKey('app_key', _appKey);
-    await crashlyticsService.setCustomKey('app_label', _appTitle);
+  void _bindUserTelemetry(String uid, {String? role}) {
+    unawaited(
+      UnifiedService.instance
+          .bindUser(uid, app: MatrixAppSource.matrixSphere)
+          .then(
+            (_) => UnifiedService.instance.setUserContext(
+              appKey: _appKey,
+              appLabel: _appTitle,
+              uid: uid,
+              role: role,
+            ),
+          ),
+    );
   }
 
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    await crashlyticsService.log(
-      'MatrixUserLoginScreen: mencoba login ($email)',
-    );
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.matrixSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Mencoba login ke Matrix Sphere',
-      extra: {'email': email},
+    unawaited(
+      UnifiedService.instance.recordLog(
+        app: MatrixAppSource.matrixSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Mencoba login ke Matrix Sphere',
+        extra: {'email': email},
+      ),
     );
 
     final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
@@ -166,8 +162,6 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
       );
     }
 
-    await _bindUserTelemetry(user.uid);
-
     final accessResult = await _roleGuard.evaluateMatrixAccess(
       signOutOnReject: true,
     );
@@ -176,11 +170,13 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
       final rejectMsg =
           accessResult.rejectMessage ?? 'Akses ke Matrix Sphere ditolak.';
 
-      await AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.matrixSphere,
-        level: TelemetryLogLevel.warning,
-        message: 'Akses login ditolak oleh MatrixRoleGuard: $rejectMsg',
-        extra: {'uid': user.uid, 'email': email},
+      unawaited(
+        UnifiedService.instance.recordLog(
+          app: MatrixAppSource.matrixSphere,
+          level: TelemetryLogLevel.warning,
+          message: 'Akses login ditolak oleh MatrixRoleGuard: $rejectMsg',
+          extra: {'uid': user.uid, 'email': email},
+        ),
       );
 
       _showSnackBar(rejectMsg, isError: true);
@@ -189,30 +185,29 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
 
     final resolvedRole = accessResult.role ?? 'MatrixMember';
 
-    await analyticsService.setUserContext(
-      appKey: _appKey,
-      appLabel: _appTitle,
-      uid: user.uid,
-      role: resolvedRole,
+    _bindUserTelemetry(user.uid, role: resolvedRole);
+
+    unawaited(
+      UnifiedService.instance.logEvent(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        eventName: 'login_success',
+        route: '/auth/login',
+        params: <String, Object?>{
+          'uid': user.uid,
+          'role': resolvedRole,
+          'method': 'email_password',
+        },
+      ),
     );
 
-    await analyticsService.logEvent(
-      appKey: _appKey,
-      appLabel: _appTitle,
-      eventName: 'login_success',
-      route: '/auth/login',
-      params: <String, Object?>{
-        'uid': user.uid,
-        'role': resolvedRole,
-        'method': 'email_password',
-      },
-    );
-
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.matrixSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Login berhasil untuk uid ${user.uid}',
-      extra: {'uid': user.uid, 'role': resolvedRole},
+    unawaited(
+      UnifiedService.instance.recordLog(
+        app: MatrixAppSource.matrixSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Login berhasil untuk uid ${user.uid}',
+        extra: {'uid': user.uid, 'role': resolvedRole},
+      ),
     );
 
     if (!mounted) return;
@@ -244,41 +239,45 @@ class _MatrixUserLoginScreenState extends State<MatrixUserLoginScreen> {
     try {
       await _handleLogin();
     } on FirebaseAuthException catch (e, stack) {
-      await _reportFailure(
+      _reportFailure(
         reason: 'matrix_user_login_auth_exception_login',
         error: e,
         stackTrace: stack,
         fatal: false,
         extra: {'mode': 'login', 'email': email, 'code': e.code},
       );
-      await analyticsService.logEvent(
-        appKey: _appKey,
-        appLabel: _appTitle,
-        eventName: 'auth_login_failed',
-        route: '/auth/login',
-        params: <String, Object?>{
-          'mode': 'login',
-          'error_code': e.code,
-        },
+      unawaited(
+        UnifiedService.instance.logEvent(
+          appKey: _appKey,
+          appLabel: _appTitle,
+          eventName: 'auth_login_failed',
+          route: '/auth/login',
+          params: <String, Object?>{
+            'mode': 'login',
+            'error_code': e.code,
+          },
+        ),
       );
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
     } catch (e, stack) {
-      await _reportFailure(
+      _reportFailure(
         reason: 'matrix_user_login_error_login',
         error: e,
         stackTrace: stack,
         fatal: false,
         extra: {'mode': 'login', 'email': email},
       );
-      await analyticsService.logEvent(
-        appKey: _appKey,
-        appLabel: _appTitle,
-        eventName: 'auth_login_failed',
-        route: '/auth/login',
-        params: <String, Object?>{
-          'mode': 'login',
-          'error_code': 'unknown',
-        },
+      unawaited(
+        UnifiedService.instance.logEvent(
+          appKey: _appKey,
+          appLabel: _appTitle,
+          eventName: 'auth_login_failed',
+          route: '/auth/login',
+          params: <String, Object?>{
+            'mode': 'login',
+            'error_code': 'unknown',
+          },
+        ),
       );
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
     } finally {

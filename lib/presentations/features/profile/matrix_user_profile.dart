@@ -81,35 +81,6 @@ class MatrixUserProfile extends StatelessWidget {
     return 'Pengguna ($shortUid)';
   }
 
-  Future<void> _logout(BuildContext context) async {
-    try {
-      await crashlyticsService.log('MatrixUserProfile: mulai logout');
-      await FirebaseAuth.instance.signOut();
-      await crashlyticsService.setUserIdentifier('');
-      if (!context.mounted) return;
-      AppNavigation.goToHome(context);
-    } catch (e, stack) {
-      await crashlyticsService.recordError(
-        e,
-        stack,
-        reason: 'matrix_user_profile_logout_failed',
-      );
-      await rtdbService.logAppError(
-        source: 'MatrixUserProfile._logout',
-        error: e,
-        stackTrace: stack,
-      );
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal keluar: $e'),
-          backgroundColor: Colors.red.shade700,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
   Future<void> _openEditEmploymentDialog(
     BuildContext context, {
     required String viewedUid,
@@ -129,11 +100,6 @@ class MatrixUserProfile extends StatelessWidget {
     bool isShopMember = currentData['isShopMember'] == true;
     bool isAdmin = currentData['isAdmin'] == true;
     bool isSaving = false;
-
-    await crashlyticsService.log(
-      'MatrixUserProfile: buka dialog edit kepegawaian',
-    );
-    if (!context.mounted) return;
 
     await showDialog<void>(
       context: context,
@@ -212,7 +178,7 @@ class MatrixUserProfile extends StatelessWidget {
                       ? null
                       : () async {
                           setDialogState(() => isSaving = true);
-                          try {
+                          
                             final roleVal = roleController.text.trim();
                             final statusVal = statusController.text.trim();
                             final verifiedByVal =
@@ -235,9 +201,6 @@ class MatrixUserProfile extends StatelessWidget {
                               '$usersPath/$viewedUid',
                               updates,
                             );
-                            await crashlyticsService.log(
-                              'MatrixUserProfile: owner memperbarui kepegawaian $viewedUid',
-                            );
 
                             if (!dialogContext.mounted) return;
                             Navigator.of(dialogContext).pop();
@@ -249,26 +212,7 @@ class MatrixUserProfile extends StatelessWidget {
                                 ),
                               ),
                             );
-                          } catch (e, stack) {
-                            await crashlyticsService.recordError(
-                              e,
-                              stack,
-                              reason: 'matrix_update_employment_failed',
-                            );
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Gagal memperbarui data kepegawaian: $e',
-                                ),
-                                backgroundColor: Colors.red.shade700,
-                              ),
-                            );
-                          } finally {
-                            if (dialogContext.mounted) {
-                              setDialogState(() => isSaving = false);
-                            }
-                          }
+                          
                         },
                   child: isSaving
                       ? const SizedBox(
@@ -337,10 +281,7 @@ class MatrixUserProfile extends StatelessWidget {
               return StreamBuilder<Map<String, dynamic>?>(
                 stream: rtdbService.watchMap('$usersPath/$viewedUid'),
                 builder: (context, targetSnapshot) {
-                  unawaited(crashlyticsService.setUserIdentifier(authUser.uid));
-                  unawaited(
-                    crashlyticsService.setCustomKey('app_name', 'matrix_sphere'),
-                  );
+                  
 
                   if (targetSnapshot.connectionState ==
                           ConnectionState.waiting &&
@@ -349,13 +290,7 @@ class MatrixUserProfile extends StatelessWidget {
                   }
 
                   if (targetSnapshot.hasError) {
-                    unawaited(
-                      crashlyticsService.recordError(
-                        targetSnapshot.error!,
-                        targetSnapshot.stackTrace,
-                        reason: 'matrix_user_profile_watch_user_error',
-                      ),
-                    );
+                    
                   }
 
                   final Map<String, dynamic> data =
@@ -399,8 +334,7 @@ class MatrixUserProfile extends StatelessWidget {
                         profileData: data,
                         isOwner: isOwner,
                         onEditEmployment: onEditEmployment,
-                        onLogout:
-                            isOwnProfile ? () => _logout(context) : null,
+                        
                       ),
                     ],
                   );

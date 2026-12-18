@@ -38,14 +38,6 @@ class AttendanceScreenState extends State<AttendanceScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    AppTelemetryService.instance.setCurrentRoute(_screenName);
-    analyticsService.logScreenView(
-      appKey: _appSource.key,
-      appLabel: _appSource.label,
-      screenName: _screenName,
-      screenClass: 'AttendanceScreen',
-    );
-
     _initCamera();
     refreshLocation();
   }
@@ -76,47 +68,29 @@ class AttendanceScreenState extends State<AttendanceScreen>
   }
 
   Future<void> _initCamera() async {
-    try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) {
-        await AppTelemetryService.instance.recordLog(
-          app: _appSource,
-          level: TelemetryLogLevel.warning,
-          message: 'Kamera tidak ditemukan di AttendanceScreen',
-        );
-        return;
-      }
+    final cameras = await availableCameras();
 
-      final frontCamera = cameras.firstWhere(
-        (cam) => cam.lensDirection == CameraLensDirection.front,
-        orElse: () => cameras.first,
-      );
+    final frontCamera = cameras.firstWhere(
+      (cam) => cam.lensDirection == CameraLensDirection.front,
+      orElse: () => cameras.first,
+    );
 
-      final controller = CameraController(
-        frontCamera,
-        ResolutionPreset.medium,
-        enableAudio: false,
-      );
-      await controller.initialize();
+    final controller = CameraController(
+      frontCamera,
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
+    await controller.initialize();
 
-      if (!mounted) {
-        await controller.dispose();
-        return;
-      }
-
-      setState(() {
-        _cameraController = controller;
-        _isCameraInitialized = true;
-      });
-    } catch (e, stack) {
-      await AppTelemetryService.instance.recordCrash(
-        app: _appSource,
-        error: e,
-        stackTrace: stack,
-        reason: 'AttendanceScreen._initCamera gagal',
-        fatal: false,
-      );
+    if (!mounted) {
+      await controller.dispose();
+      return;
     }
+
+    setState(() {
+      _cameraController = controller;
+      _isCameraInitialized = true;
+    });
   }
 
   Future<CameraController?> _handleRequestCamera() async {
@@ -150,99 +124,63 @@ class AttendanceScreenState extends State<AttendanceScreen>
     if (!mounted) return;
     setState(() => _isLoadingLocation = true);
 
-    try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        throw StateError('Layanan lokasi (GPS) perangkat tidak aktif.');
-      }
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      throw StateError('Layanan lokasi (GPS) perangkat tidak aktif.');
+    }
 
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        throw StateError('Izin akses lokasi tidak diberikan.');
-      }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      throw StateError('Izin akses lokasi tidak diberikan.');
+    }
 
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+    );
 
-      double? targetLat;
-      double? targetLng;
-      double allowedRadiusMeters = 100.0;
+    double? targetLat;
+    double? targetLng;
+    double allowedRadiusMeters = 100.0;
 
-      final configPath = activeShopId.isNotEmpty
-          ? 'shops/$activeShopId'
-          : 'attendance_config/matrix';
-      final configMap = await rtdbService.getMap(configPath);
-      if (configMap != null) {
-        final rawLat = configMap['latitude'] ?? configMap['lat'];
-        final rawLng = configMap['longitude'] ?? configMap['lng'];
-        final rawRadius = configMap['radiusMeters'] ?? configMap['radius'];
+    final configPath = activeShopId.isNotEmpty
+        ? 'shops/$activeShopId'
+        : 'attendance_config/matrix';
+    final configMap = await rtdbService.getMap(configPath);
+    if (configMap != null) {
+      final rawLat = configMap['latitude'] ?? configMap['lat'];
+      final rawLng = configMap['longitude'] ?? configMap['lng'];
+      final rawRadius = configMap['radiusMeters'] ?? configMap['radius'];
 
-        if (rawLat is num) targetLat = rawLat.toDouble();
-        if (rawLng is num) targetLng = rawLng.toDouble();
-        if (rawRadius is num && rawRadius > 0) {
-          allowedRadiusMeters = rawRadius.toDouble();
-        }
-      }
-
-      double distanceMeters = 0.0;
-      bool inRange = true;
-
-      if (targetLat != null && targetLng != null) {
-        distanceMeters = Geolocator.distanceBetween(
-          position.latitude,
-          position.longitude,
-          targetLat,
-          targetLng,
-        );
-        inRange = distanceMeters <= allowedRadiusMeters;
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _isLoadingLocation = false;
-        _distanceToOffice = distanceMeters;
-        _isInRange = inRange;
-      });
-
-      await analyticsService.logEvent(
-        appKey: _appSource.key,
-        appLabel: _appSource.label,
-        eventName: 'attendance_location_refreshed',
-        route: _screenName,
-        params: <String, Object?>{
-          'shop_id': activeShopId.isEmpty ? 'matrix' : activeShopId,
-          'in_range': inRange,
-          'distance_m': distanceMeters.round(),
-          'radius_m': allowedRadiusMeters.round(),
-        },
-      );
-    } catch (e, stack) {
-      if (mounted) {
-        setState(() {
-          _isLoadingLocation = false;
-          _isInRange = false;
-        });
-      }
-      await AppTelemetryService.instance.recordCrash(
-        app: _appSource,
-        error: e,
-        stackTrace: stack,
-        reason: 'AttendanceScreen._refreshLocation gagal',
-        fatal: false,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Gagal memuat lokasi: $e')));
+      if (rawLat is num) targetLat = rawLat.toDouble();
+      if (rawLng is num) targetLng = rawLng.toDouble();
+      if (rawRadius is num && rawRadius > 0) {
+        allowedRadiusMeters = rawRadius.toDouble();
       }
     }
+
+    double distanceMeters = 0.0;
+    bool inRange = true;
+
+    if (targetLat != null && targetLng != null) {
+      distanceMeters = Geolocator.distanceBetween(
+        position.latitude,
+        position.longitude,
+        targetLat,
+        targetLng,
+      );
+      inRange = distanceMeters <= allowedRadiusMeters;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isLoadingLocation = false;
+      _distanceToOffice = distanceMeters;
+      _isInRange = inRange;
+    });
   }
 
   Future<void> _handleAttendanceSubmitted(Map<dynamic, dynamic>? record) async {
@@ -256,7 +194,6 @@ class AttendanceScreenState extends State<AttendanceScreen>
     final dateKey =
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
-    try {
       await rtdbService.setAttendanceRecord(
         scopeKey: scopeKey,
         uid: uid,
@@ -265,29 +202,6 @@ class AttendanceScreenState extends State<AttendanceScreen>
         shopId: activeShopId.isNotEmpty ? activeShopId : null,
       );
 
-      await analyticsService.logEvent(
-        appKey: _appSource.key,
-        appLabel: _appSource.label,
-        eventName: 'attendance_submitted',
-        route: _screenName,
-        params: <String, Object?>{
-          'scope_key': scopeKey,
-          'date_key': dateKey,
-          'in_range': _isInRange,
-          'distance_m': _distanceToOffice,
-        },
-      );
-    } catch (e, stack) {
-      await AppTelemetryService.instance.recordCrash(
-        app: _appSource,
-        error: e,
-        stackTrace: stack,
-        reason: 'Gagal menyimpan absensi ke RTDB',
-        fatal: false,
-        extra: <String, dynamic>{'scopeKey': scopeKey, 'dateKey': dateKey},
-      );
-      rethrow;
-    }
   }
 
   Future<void> _handleSubmitAttendance(
@@ -296,17 +210,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
   ) async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
-    try {
-      await analyticsService.logEvent(
-        appKey: _appSource.key,
-        appLabel: _appSource.label,
-        eventName: 'attendance_submit_tapped',
-        route: _screenName,
-        params: <String, Object?>{
-          'action': actionType.name,
-          'has_captured_photo': capturedPhoto != null,
-        },
-      );
+    
       await _submissionService.submitAttendance(
         appSource: _appSource,
         screenName: _screenName,
@@ -316,11 +220,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
         isInRange: _isInRange,
         distanceToOffice: _distanceToOffice,
       );
-    } finally {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-      }
-    }
+    
   }
 
   void _handleSelectRoute(AttendanceDrawerRoute route) {

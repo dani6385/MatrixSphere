@@ -10,33 +10,29 @@ void main() {
     () async {
       // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
       WidgetsFlutterBinding.ensureInitialized();
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-      await AppTelemetryService.instance.initializeForApp(MatrixAppSource.matrixSphere);
 
       try {
-        // 2. Inisialisasi Crashlytics bawaan dan set metadata aplikasi
-        //await crashlyticsService.initialize(enableInDebug: true);
-        await crashlyticsService.setCustomKey('app_name', 'Matrix_sphere');
-        await crashlyticsService.setCustomKey('module', 'Matrix_sphere');
-
-        // 3. Inisialisasi telemetri terpusat (log & crash ke RTDB + Crashlytics)
-        await AppTelemetryService.instance.initializeForApp(
-          MatrixAppSource.matrixSphere,
-          //isReleaseMode: true, // set false jika tidak ingin kirim di mode debug
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
         );
+
+        // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
+        await UnifiedService.instance.initializeForApp(
+          MatrixAppSource.matrixSphere,
+          enableCrashlyticsInDebug: false,
+        );
+        await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
       } catch (e, stack) {
-        debugPrint('Gagal inisialisasi Crashlytics / Telemetry: $e\n$stack');
+        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e\n$stack');
       }
 
-      // 4. Menjalankan aplikasi utama
+      // 3. Menjalankan aplikasi utama
       runApp(const MatrixSphere());
     },
     (error, stackTrace) {
       debugPrint('Uncaught error di MatrixSphere: $error\n$stackTrace');
       unawaited(
-        AppTelemetryService.instance.recordCrash(
+        UnifiedService.instance.recordCrash(
           app: MatrixAppSource.matrixSphere,
           error: error,
           stackTrace: stackTrace,

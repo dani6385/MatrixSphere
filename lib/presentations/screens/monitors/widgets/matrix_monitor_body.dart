@@ -1,4 +1,5 @@
 // matrixsphere/lib/presentations/screens/monitors/widgets/matrix_monitor_body.dart
+import 'dart:async';
 import 'dart:core';
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ class MatrixMonitorBody extends StatefulWidget {
 class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   final MatrixRoleGuard _roleGuard = MatrixRoleGuard();
   final DivisionAccessService _divisionAccessService = DivisionAccessService();
+  final UnifiedService _unifiedService = UnifiedService.instance;
 
   _MonitorMode _mode = _MonitorMode.crashes;
   late Stream<List<TelemetryRecord>> _telemetryStream;
@@ -33,7 +35,16 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   @override
   void initState() {
     super.initState();
-    _verifyMonitorAccess();
+    _unifiedService.setCurrentRoute('/monitors');
+    unawaited(
+      _unifiedService.logScreenView(
+        appKey: MatrixAppSource.matrixSphere.key,
+        appLabel: MatrixAppSource.matrixSphere.label,
+        screenName: 'matrix_monitor_body',
+        screenClass: 'MatrixMonitorBody',
+      ),
+    );
+    unawaited(_verifyMonitorAccess());
   }
 
   Future<void> _verifyMonitorAccess() async {
@@ -85,7 +96,10 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
 
   Stream<List<AnalyticsEventRecord>> _buildAnalyticsStream() {
     if (_selectedAppKey != 'all') {
-      return analyticsService.watchEventsByApp(_selectedAppKey, limit: 100);
+      return _unifiedService.watchAnalyticsEventsByApp(
+        _selectedAppKey,
+        limit: 100,
+      );
     }
 
     final appKeys = _appFilters
@@ -98,17 +112,18 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         for (final key in appKeys) key: <AnalyticsEventRecord>[],
       };
       final subs = appKeys.map((key) {
-        return analyticsService.watchEventsByApp(key, limit: 100).listen((
-          items,
-        ) {
-          latestByApp[key] = items;
-          final merged = <AnalyticsEventRecord>[
-            for (final list in latestByApp.values) ...list,
-          ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-          if (!controller.isClosed) {
-            controller.add(merged.take(100).toList());
-          }
-        }, onError: controller.addError);
+        return _unifiedService.watchAnalyticsEventsByApp(key, limit: 100).listen(
+          (items) {
+            latestByApp[key] = items;
+            final merged = <AnalyticsEventRecord>[
+              for (final list in latestByApp.values) ...list,
+            ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+            if (!controller.isClosed) {
+              controller.add(merged.take(100).toList());
+            }
+          },
+          onError: controller.addError,
+        );
       }).toList();
 
       controller.onCancel = () async {
@@ -122,11 +137,8 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   void _updateStream() {
     final filter = _resolveFilter(_selectedAppKey);
     _telemetryStream = _mode == _MonitorMode.logs
-        ? AppTelemetryService.instance.watchLogs(filterApp: filter, limit: 100)
-        : AppTelemetryService.instance.watchCrashes(
-            filterApp: filter,
-            limit: 100,
-          );
+        ? _unifiedService.watchLogs(filterApp: filter, limit: 100)
+        : _unifiedService.watchCrashes(filterApp: filter, limit: 100);
     _analyticsStream = _buildAnalyticsStream();
   }
 
@@ -162,7 +174,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     }
     final isLog = _mode == _MonitorMode.logs;
     try {
-      await AppTelemetryService.instance.deleteRecord(
+      await _unifiedService.deleteRecord(
         appKey: item.appKey,
         recordId: item.id,
         isLog: isLog,
@@ -236,7 +248,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     if (confirmed != true) return;
 
     try {
-      await AppTelemetryService.instance.clearRecords(
+      await _unifiedService.clearRecords(
         filterApp: filter,
         isLog: isLog,
       );

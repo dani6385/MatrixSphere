@@ -78,7 +78,7 @@ class _ChatBodyState extends State<ChatBody> {
       });
     } catch (e, stack) {
       unawaited(
-        AppTelemetryService.instance.recordCrash(
+        UnifiedService.instance.recordCrash(
           app: MatrixAppSource.shopSphere,
           error: e,
           stackTrace: stack,
@@ -97,7 +97,7 @@ class _ChatBodyState extends State<ChatBody> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(
-        AppTelemetryService.instance.recordCrash(
+        UnifiedService.instance.recordCrash(
           app: MatrixAppSource.shopSphere,
           error: error,
           stackTrace: stackTrace,
@@ -154,7 +154,7 @@ class _ChatBodyState extends State<ChatBody> {
     } catch (e, stack) {
       _messageController.text = text;
       unawaited(
-        AppTelemetryService.instance.recordCrash(
+        UnifiedService.instance.recordCrash(
           app: MatrixAppSource.shopSphere,
           error: e,
           stackTrace: stack,
