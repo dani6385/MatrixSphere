@@ -119,4 +119,5 @@ class AppRoutes {
   static const String workCalendar = '/work-calendar';
   static const String splash = '/splash';
   static const String chats = '/chat';
+  static const String monitor = '/monitor';
 }

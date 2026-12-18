@@ -314,7 +314,7 @@ class SellerHomeEndDrawer extends StatelessWidget {
                 if (onOpenShopRegistration != null) {
                   onOpenShopRegistration!.call();
                 } else {
-                  AppNavigation.goToTransactions(context);
+                  AppNavigation.pushToTransaction(context);
                 }
               },
             ),
@@ -355,7 +355,7 @@ class SellerHomeEndDrawer extends StatelessWidget {
               }
 
               if (allowed && context.mounted) {
-                AppNavigation.goToTransactions(context);
+                AppNavigation.pushToTransaction(context);
               }
             },
           ),

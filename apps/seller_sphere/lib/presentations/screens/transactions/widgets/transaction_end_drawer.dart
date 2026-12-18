@@ -134,7 +134,7 @@ class TransactionEndDrawer extends StatelessWidget {
             title: const Text('Pesanan Saya'),
             onTap: () {
               Navigator.pop(context);
-              AppNavigation.goToTransactions(context);
+              AppNavigation.pushToTransaction(context);
             },
           ),
           const Divider(),

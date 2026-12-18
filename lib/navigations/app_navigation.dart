@@ -74,16 +74,38 @@ class AppNavigation {
     context.go(AppRoutes.system);
   }
 
+  static Future<T?> pushToSystem<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.system);
+  }
   static void goToAnalytics(BuildContext context) {
     context.go(AppRoutes.analytics);
   }
+  
+  static Future<T?> pushToAnalytics<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.analytics);
+  }
 
-  static void goToTransactions(BuildContext context) {
-    context.go(AppRoutes.transactions);
+  static Future<T?> pushToMonitor<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.monitor);
   }
 
   static void goToAttendance(BuildContext context) {
     context.go(AppRoutes.attendance);
+  }
+  static Future<T?> pushToAttendance<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.attendance);
   }
 
   // ===========================================================================
@@ -94,6 +116,13 @@ class AppNavigation {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.product);
+  }
+
+  static Future<T?> pushToTransaction<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.transaction);
   }
 
   // ===========================================================================

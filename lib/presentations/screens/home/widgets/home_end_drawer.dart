@@ -1,4 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/features/profile/user_profile_screen.dart';
+import 'package:shared_services/shared_services.dart';
 
 class HomeEndFilterResult {
   final String category;
@@ -13,13 +16,28 @@ class HomeEndFilterResult {
 class HomeEndDrawer extends StatefulWidget {
   final String initialCategory;
   final bool initialShowMetrics;
-  final ValueChanged<HomeEndFilterResult> onApplyFilter;
+  final ValueChanged<HomeEndFilterResult>? onApplyFilter;
+
+  final String? displayName;
+  final String? email;
+  final String? role;
+  final String? photoUrl;
+  final String? bannerUrl;
+  final String usersPath;
+  final VoidCallback? onOpenProfile;
 
   const HomeEndDrawer({
     super.key,
-    required this.initialCategory,
-    required this.initialShowMetrics,
-    required this.onApplyFilter,
+    this.initialCategory = 'Semua',
+    this.initialShowMetrics = true,
+    this.onApplyFilter,
+    this.displayName,
+    this.email,
+    this.role,
+    this.photoUrl,
+    this.bannerUrl,
+    this.usersPath = 'users',
+    this.onOpenProfile,
   });
 
   @override
@@ -36,98 +54,319 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
   late String _category;
   late bool _showMetrics;
 
+  String? _rtdbName;
+  String? _rtdbEmail;
+  String? _rtdbRole;
+  String? _rtdbPhotoUrl;
+  String? _rtdbBannerUrl;
+
   @override
   void initState() {
     super.initState();
     _category = widget.initialCategory;
     _showMetrics = widget.initialShowMetrics;
+    _loadProfileFromRtdb();
+  }
+
+  Future<void> _loadProfileFromRtdb() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final uid = (user?.uid ?? rtdbService.currentUid ?? '').trim();
+    if (uid.isEmpty) return;
+
+    try {
+      final raw = await rtdbService.getMap('${widget.usersPath}/$uid');
+      if (raw == null || !mounted) return;
+
+      setState(() {
+        _rtdbName = (raw['displayName'] ?? raw['display_name'])?.toString().trim();
+        _rtdbEmail = raw['email']?.toString().trim();
+        _rtdbRole = raw['role']?.toString().trim();
+        _rtdbPhotoUrl = (raw['photoUrl'] ?? raw['photo_url'])?.toString().trim();
+        _rtdbBannerUrl =
+            (raw['bannerUrl'] ?? raw['banner_url'])?.toString().trim();
+      });
+    } catch (_) {}
+  }
+
+  void _handleOpenProfile() {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+
+    if (widget.onOpenProfile != null) {
+      widget.onOpenProfile!();
+      return;
+    }
+
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const UserProfileScreen(),
+      ),
+    );
+  }
+
+  String? _firstNonEmpty(List<String?> candidates) {
+    for (final item in candidates) {
+      if (item != null && item.trim().isNotEmpty) return item.trim();
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final authUser = FirebaseAuth.instance.currentUser;
+
+    final bannerUrl = _firstNonEmpty([widget.bannerUrl, _rtdbBannerUrl]);
+    final photoUrl = _firstNonEmpty([
+      widget.photoUrl,
+      _rtdbPhotoUrl,
+      authUser?.photoURL,
+    ]);
+    final displayName = _firstNonEmpty([
+          widget.displayName,
+          _rtdbName,
+          authUser?.displayName,
+        ]) ??
+        'Pengguna Matrix Sphere';
+    final role = _firstNonEmpty([widget.role, _rtdbRole]) ?? 'Member';
+    final email = _firstNonEmpty([widget.email, _rtdbEmail, authUser?.email]) ?? '';
 
     return Drawer(
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.tune_rounded),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Filter & Tampilan Home',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Material(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _handleOpenProfile,
+                  child: SizedBox(
+                    height: 152,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                colorScheme.primary,
+                                colorScheme.tertiary,
+                              ],
+                            ),
+                          ),
+                          child: bannerUrl != null
+                              ? Image.network(
+                                  bannerUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      const SizedBox.shrink(),
+                                )
+                              : null,
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.14),
+                                Colors.black.withValues(alpha: 0.70),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 13,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 14,
+                          right: 14,
+                          bottom: 14,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: colorScheme.primaryContainer,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2.2,
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: photoUrl != null
+                                    ? Image.network(
+                                        photoUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) =>
+                                            _avatarFallback(colorScheme),
+                                      )
+                                    : _avatarFallback(colorScheme),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      displayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      email.isNotEmpty ? email : role,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.88,
+                                            ),
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Ketuk untuk buka profil',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.8,
+                                            ),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Kategori Modul',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _categories.map((cat) {
-                  return ChoiceChip(
-                    label: Text(cat),
-                    selected: _category == cat,
-                    onSelected: (_) => setState(() => _category = cat),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 20),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Tampilkan Ringkasan Metrik'),
-                subtitle: const Text('User aktif, approval & crash-free'),
-                value: _showMetrics,
-                onChanged: (val) => setState(() => _showMetrics = val),
-              ),
-              const Spacer(),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        setState(() {
-                          _category = 'Semua';
-                          _showMetrics = true;
-                        });
-                      },
-                      child: const Text('Reset'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        widget.onApplyFilter(
-                          HomeEndFilterResult(
-                            category: _category,
-                            showMetricsSummary: _showMetrics,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.tune_rounded),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Filter & Tampilan Home',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
-                        );
-                        Navigator.of(context).pop();
-                      },
-                      child: const Text('Terapkan'),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 20),
+                    Text(
+                      'Kategori Modul',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _categories.map((cat) {
+                        return ChoiceChip(
+                          label: Text(cat),
+                          selected: _category == cat,
+                          onSelected: (_) => setState(() => _category = cat),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Tampilkan Ringkasan Metrik'),
+                      subtitle: const Text('User aktif, approval & crash-free'),
+                      value: _showMetrics,
+                      onChanged: (val) => setState(() => _showMetrics = val),
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setState(() {
+                                _category = 'Semua';
+                                _showMetrics = true;
+                              });
+                            },
+                            child: const Text('Reset'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () {
+                              widget.onApplyFilter?.call(
+                                HomeEndFilterResult(
+                                  category: _category,
+                                  showMetricsSummary: _showMetrics,
+                                ),
+                              );
+                              Navigator.of(context).pop();
+                            },
+                            child: const Text('Terapkan'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _avatarFallback(ColorScheme colorScheme) {
+    return Icon(
+      Icons.person_rounded,
+      size: 28,
+      color: colorScheme.onPrimaryContainer,
     );
   }
 }

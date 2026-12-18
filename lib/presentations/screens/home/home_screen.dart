@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/navigations/app_extractor.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/home_appbar.dart';
@@ -20,8 +20,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final UnifiedService _unifiedService = UnifiedService.instance;
 
-  String _selectedCategory = 'Semua';
-  bool _showMetricsSummary = true;
+  final String _selectedCategory = 'Semua';
+  final bool _showMetricsSummary = true;
 
   final List<HomeQuickStatItem> _quickStats = const [
     HomeQuickStatItem(
@@ -70,26 +70,29 @@ class _HomeScreenState extends State<HomeScreen> {
       case HomeNavSection.home:
         break;
       case HomeNavSection.systems:
-        _openPage(const SystemScreen());
+        _openPage(AppNavigation.pushToSystem(context) as Widget);
         break;
       case HomeNavSection.analytics:
-        _openPage(const SummaryScreen());
+        _openPage(AppNavigation.pushToAnalytics(context) as Widget);
         break;
       case HomeNavSection.transactions:
-        _openPage(const MatrixMonitorScreen());
+        _openPage(AppNavigation.pushToMonitor(context) as Widget);
         break;
       case HomeNavSection.attendance:
-        _openPage(const AttendanceScreen());
+        _openPage(AppNavigation.pushToAttendance(context) as Widget);
         break;
       case HomeNavSection.messages:
-        _openPage(const ChatScreen());
+        _openPage(AppNavigation.pushToChatScreen(context) as Widget);
         break;
       case HomeNavSection.notifications:
-        _openPage(const NotificationScreen());
+        _openPage(AppNavigation.pushToNotification(context) as Widget);
         break;
       case HomeNavSection.profile:
-        _openPage(const UserProfileScreen());
+        _openPage(AppNavigation.pushToUserProfile(context) as Widget);
         break;
+      case HomeNavSection.companyProfile:
+        _openPage(AppNavigation.pushToCompanyProfile(context) as Widget);
+        throw UnimplementedError();
     }
   }
 
@@ -101,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
       category: 'Operasional',
       icon: Icons.fingerprint,
       color: Colors.green,
-      onTap: () => _openPage(const AttendanceScreen()),
+      onTap: () => _openPage(AppNavigation.pushToAttendance(context) as Widget),
     ),
     HomeModuleCardItem(
       id: 'monitor',
@@ -110,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
       category: 'Operasional',
       icon: Icons.monitor,
       color: Colors.blue,
-      onTap: () => _openPage(const MatrixMonitorScreen()),
+      onTap: () => _openPage(AppNavigation.pushToMonitor(context) as Widget),
     ),
     HomeModuleCardItem(
       id: 'summary',
@@ -119,7 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
       category: 'Operasional',
       icon: Icons.bar_chart,
       color: Colors.indigo,
-      onTap: () => _openPage(const SummaryScreen()),
+      onTap: () => _openPage(AppNavigation.pushToAnalytics(context) as Widget),
     ),
     HomeModuleCardItem(
       id: 'system',
@@ -129,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
       icon: Icons.admin_panel_settings,
       color: Colors.deepOrange,
       badgeCount: '2',
-      onTap: () => _openPage(const SystemScreen()),
+      onTap: () => _openPage(AppNavigation.pushToSystem(context) as Widget),
     ),
     HomeModuleCardItem(
       id: 'messages',
@@ -138,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
       category: 'Ekosistem',
       icon: Icons.chat_bubble_outline,
       color: Colors.teal,
-      onTap: () => _openPage(const ChatScreen()),
+      onTap: () => _openPage(AppNavigation.pushToChatScreen(context) as Widget),
     ),
     HomeModuleCardItem(
       id: 'notifications',
@@ -147,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
       category: 'Ekosistem',
       icon: Icons.notifications_none,
       color: Colors.purple,
-      onTap: () => _openPage(const NotificationScreen()),
+      onTap: () => _openPage(AppNavigation.pushToNotification(context) as Widget),
     ),
   ];
 
@@ -197,16 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onSelectSection: _handleDrawerNav,
         onLogout: _handleLogout,
       ),
-      endDrawer: HomeEndDrawer(
-        initialCategory: _selectedCategory,
-        initialShowMetrics: _showMetricsSummary,
-        onApplyFilter: (result) {
-          setState(() {
-            _selectedCategory = result.category;
-            _showMetricsSummary = result.showMetricsSummary;
-          });
-        },
-      ),
+      endDrawer: HomeEndDrawer(),
       body: HomeBody(
         showMetricsSummary: _showMetricsSummary,
         selectedCategory: _selectedCategory,

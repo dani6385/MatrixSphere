@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:shared_services/shared_services.dart';
 
 enum HomeNavSection {
   home,
@@ -9,66 +13,238 @@ enum HomeNavSection {
   messages,
   notifications,
   profile,
+  companyProfile,
 }
 
-class HomeMainDrawer extends StatelessWidget {
+class HomeMainDrawer extends StatefulWidget {
   final HomeNavSection activeSection;
   final ValueChanged<HomeNavSection> onSelectSection;
   final VoidCallback? onLogout;
+  final VoidCallback? onOpenCompanyProfile;
+
+  // Parameter opsional Company Profile (jika kosong, otomatis baca dari RTDB)
+  final String? companyName;
+  final String? companyTagline;
+  final String? logoPhotoUrl;
+  final String? bannerUrl;
+  final String companyPath;
 
   const HomeMainDrawer({
     super.key,
-    required this.activeSection,
-    required this.onSelectSection,
+    this.activeSection = HomeNavSection.home,
+    this.onSelectSection = _defaultSelectSection,
     this.onLogout,
+    this.onOpenCompanyProfile,
+    this.companyName,
+    this.companyTagline,
+    this.logoPhotoUrl,
+    this.bannerUrl,
+    this.companyPath = 'company_profile',
   });
+
+  static void _defaultSelectSection(HomeNavSection _) {}
+
+  @override
+  State<HomeMainDrawer> createState() => _HomeMainDrawerState();
+}
+
+class _HomeMainDrawerState extends State<HomeMainDrawer> {
+  String? _rtdbName;
+  String? _rtdbTagline;
+  String? _rtdbLogoUrl;
+  String? _rtdbBannerUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCompanyProfile();
+  }
+
+  Future<void> _loadCompanyProfile() async {
+    try {
+      var raw = await rtdbService.getMap(widget.companyPath);
+      raw ??= await rtdbService.getMap('company');
+      if (raw == null || !mounted) return;
+
+      setState(() {
+        _rtdbName = (raw!['name'] ?? raw['companyName'] ?? raw['displayName'])
+            ?.toString()
+            .trim();
+        _rtdbTagline = (raw['tagline'] ?? raw['subtitle'] ?? raw['address'])
+            ?.toString()
+            .trim();
+        _rtdbLogoUrl = (raw['logoPhotoUrl'] ??
+                raw['logoUrl'] ??
+                raw['logo_url'] ??
+                raw['photoUrl'] ??
+                raw['photo_url'])
+            ?.toString()
+            .trim();
+        _rtdbBannerUrl = (raw['bannerUrl'] ??
+                raw['banner_url'] ??
+                raw['coverUrl'] ??
+                raw['cover_url'])
+            ?.toString()
+            .trim();
+      });
+    } catch (_) {}
+  }
+
+  String? _firstNonEmpty(List<String?> items) {
+    for (final item in items) {
+      if (item != null && item.trim().isNotEmpty) return item.trim();
+    }
+    return null;
+  }
+
+  void _handleOpenCompanyProfile(BuildContext context) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+
+    if (widget.onOpenCompanyProfile != null) {
+      widget.onOpenCompanyProfile!();
+      return;
+    }
+
+    widget.onSelectSection(HomeNavSection.companyProfile);
+    navigator.push(
+      AppNavigation.pushToCompanyProfile(context) as Route<Object?>
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    final bannerUrl = _firstNonEmpty([widget.bannerUrl, _rtdbBannerUrl]);
+    final logoUrl = _firstNonEmpty([widget.logoPhotoUrl, _rtdbLogoUrl]);
+    final companyName =
+        _firstNonEmpty([widget.companyName, _rtdbName]) ?? 'Matrix Sphere';
+    final tagline =
+        _firstNonEmpty([widget.companyTagline, _rtdbTagline]) ??
+            'Profil Perusahaan • Ketuk untuk buka';
+
     return Drawer(
       child: SafeArea(
         child: Column(
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [colorScheme.primary, colorScheme.primaryContainer],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Material(
+                color: colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _handleOpenCompanyProfile(context),
+                  child: SizedBox(
+                    height: 168,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                colorScheme.primary,
+                                colorScheme.primaryContainer,
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                          child: bannerUrl != null
+                              ? Image.network(
+                                  bannerUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      const SizedBox.shrink(),
+                                )
+                              : null,
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.16),
+                                Colors.black.withValues(alpha: 0.72),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 13,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: 16,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 54,
+                                height: 54,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: colorScheme.surface,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2.2,
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: logoUrl != null
+                                    ? Image.network(
+                                        logoUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) =>
+                                            _logoFallback(colorScheme),
+                                      )
+                                    : _logoFallback(colorScheme),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                companyName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                tagline,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 26,
-                    backgroundColor: colorScheme.surface,
-                    child: Icon(
-                      Icons.hub_rounded,
-                      color: colorScheme.primary,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Matrix Sphere',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: colorScheme.onPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    'Navigasi Utama & Ekosistem',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onPrimary.withValues(alpha: 0.88),
-                    ),
-                  ),
-                ],
               ),
             ),
             Expanded(
@@ -124,10 +300,16 @@ class HomeMainDrawer extends StatelessWidget {
                     icon: Icons.person_outline_rounded,
                     label: 'User Profile',
                   ),
+                  _buildTile(
+                    context: context,
+                    section: HomeNavSection.companyProfile,
+                    icon: Icons.apartment_rounded,
+                    label: 'Company Profile',
+                  ),
                 ],
               ),
             ),
-            if (onLogout != null) ...[
+            if (widget.onLogout != null) ...[
               const Divider(height: 1),
               ListTile(
                 leading: Icon(Icons.logout_rounded, color: colorScheme.error),
@@ -140,7 +322,7 @@ class HomeMainDrawer extends StatelessWidget {
                 ),
                 onTap: () {
                   Navigator.of(context).pop();
-                  onLogout!();
+                  widget.onLogout!();
                 },
               ),
             ],
@@ -150,20 +332,28 @@ class HomeMainDrawer extends StatelessWidget {
     );
   }
 
+  Widget _logoFallback(ColorScheme colorScheme) {
+    return Icon(
+      Icons.hub_rounded,
+      color: colorScheme.primary,
+      size: 28,
+    );
+  }
+
   Widget _buildTile({
     required BuildContext context,
     required HomeNavSection section,
     required IconData icon,
     required String label,
   }) {
-    final isSelected = activeSection == section;
+    final isSelected = widget.activeSection == section;
     return ListTile(
       selected: isSelected,
       leading: Icon(icon),
       title: Text(label),
       onTap: () {
         Navigator.of(context).pop();
-        onSelectSection(section);
+        widget.onSelectSection(section);
       },
     );
   }
