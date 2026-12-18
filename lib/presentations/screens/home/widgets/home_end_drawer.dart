@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/presentations/features/profile/user_profile_screen.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -25,6 +28,7 @@ class HomeEndDrawer extends StatefulWidget {
   final String? bannerUrl;
   final String usersPath;
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpensettings;
 
   const HomeEndDrawer({
     super.key,
@@ -38,6 +42,7 @@ class HomeEndDrawer extends StatefulWidget {
     this.bannerUrl,
     this.usersPath = 'users',
     this.onOpenProfile,
+    this.onOpensettings,
   });
 
   @override
@@ -45,11 +50,7 @@ class HomeEndDrawer extends StatefulWidget {
 }
 
 class _HomeEndDrawerState extends State<HomeEndDrawer> {
-  static const List<String> _categories = [
-    'Semua',
-    'Operasional',
-    'Ekosistem',
-  ];
+  static const List<String> _categories = ['Semua', 'Operasional', 'Ekosistem'];
 
   late String _category;
   late bool _showMetrics;
@@ -78,12 +79,17 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       if (raw == null || !mounted) return;
 
       setState(() {
-        _rtdbName = (raw['displayName'] ?? raw['display_name'])?.toString().trim();
+        _rtdbName = (raw['displayName'] ?? raw['display_name'])
+            ?.toString()
+            .trim();
         _rtdbEmail = raw['email']?.toString().trim();
         _rtdbRole = raw['role']?.toString().trim();
-        _rtdbPhotoUrl = (raw['photoUrl'] ?? raw['photo_url'])?.toString().trim();
-        _rtdbBannerUrl =
-            (raw['bannerUrl'] ?? raw['banner_url'])?.toString().trim();
+        _rtdbPhotoUrl = (raw['photoUrl'] ?? raw['photo_url'])
+            ?.toString()
+            .trim();
+        _rtdbBannerUrl = (raw['bannerUrl'] ?? raw['banner_url'])
+            ?.toString()
+            .trim();
       });
     } catch (_) {}
   }
@@ -98,9 +104,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
     }
 
     navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => const UserProfileScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const UserProfileScreen()),
     );
   }
 
@@ -109,6 +113,17 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       if (item != null && item.trim().isNotEmpty) return item.trim();
     }
     return null;
+  }
+
+  void _handleOpenSettings() {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+
+    if (widget.onOpensettings != null) {
+      widget.onOpensettings!();
+      return;
+    }
+    unawaited(AppNavigation.pushToSettings<void>(context));
   }
 
   @override
@@ -123,14 +138,16 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       _rtdbPhotoUrl,
       authUser?.photoURL,
     ]);
-    final displayName = _firstNonEmpty([
+    final displayName =
+        _firstNonEmpty([
           widget.displayName,
           _rtdbName,
           authUser?.displayName,
         ]) ??
         'Pengguna Matrix Sphere';
     final role = _firstNonEmpty([widget.role, _rtdbRole]) ?? 'Member';
-    final email = _firstNonEmpty([widget.email, _rtdbEmail, authUser?.email]) ?? '';
+    final email =
+        _firstNonEmpty([widget.email, _rtdbEmail, authUser?.email]) ?? '';
 
     return Drawer(
       child: SafeArea(
@@ -312,6 +329,15 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                           onSelected: (_) => setState(() => _category = cat),
                         );
                       }).toList(),
+                    ),
+                    const Divider(height: 24),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.settings_outlined),
+                      title: const Text('Pengaturan'),
+                      subtitle: const Text('Tema, sinkronisasi & telemetri'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _handleOpenSettings,
                     ),
                     const SizedBox(height: 20),
                     SwitchListTile.adaptive(

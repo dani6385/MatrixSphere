@@ -6,12 +6,12 @@ import 'widgets/chat_body.dart';
 import 'widgets/chat_main_drawer.dart';
 import 'widgets/chat_end_drawer.dart';
 
-class ChatScreen extends StatefulWidget {
+class MessangerScreen extends StatefulWidget {
   final String? peerId;
   final String? peerName;
   final String? currentUserId;
   final String? currentUserName;
-  const ChatScreen({
+  const MessangerScreen({
     super.key,
     this.peerId,
     this.peerName,
@@ -20,10 +20,10 @@ class ChatScreen extends StatefulWidget {
   });
 
   @override
-  State<ChatScreen> createState() => _ChatScreenState();
+  State<MessangerScreen> createState() => _MessangerScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _MessangerScreenState extends State<MessangerScreen> {
   String buildDirectChatId(String uidA, String uidB) {
     final sorted = [uidA.trim(), uidB.trim()]..sort();
     return '${sorted[0]}_${sorted[1]}';

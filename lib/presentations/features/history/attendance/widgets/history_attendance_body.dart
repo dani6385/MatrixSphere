@@ -1,187 +1,291 @@
-// lib/presentations/features/history/attendance/widgets/history_attendance_body.dart
 import 'package:flutter/material.dart';
 
-/// Model data sederhana untuk riwayat absensi.
-/// Sesuaikan dengan model yang sudah ada di project kamu.
+enum AttendanceStatus {
+  all('all', 'Semua'),
+  present('present', 'Hadir'),
+  late('late', 'Terlambat'),
+  absent('absent', 'Alpa'),
+  leave('leave', 'Izin/Cuti');
+
+  final String key;
+  final String label;
+
+  const AttendanceStatus(this.key, this.label);
+
+  static AttendanceStatus fromRaw(String? raw) {
+    final normalized = (raw ?? '').trim().toLowerCase();
+    for (final s in AttendanceStatus.values) {
+      if (s.key == normalized || s.name.toLowerCase() == normalized) {
+        return s;
+      }
+    }
+    return AttendanceStatus.present;
+  }
+}
+
 class AttendanceHistoryItem {
   final String id;
-  final DateTime date;
+  final String dateLabel;
   final String checkInTime;
-  final String? checkOutTime;
-  final String status; // Contoh: 'Hadir', 'Terlambat', 'Izin', 'Alpha'
-  final String? location;
+  final String checkOutTime;
+  final String location;
+  final AttendanceStatus status;
   final String? note;
 
   const AttendanceHistoryItem({
     required this.id,
-    required this.date,
-    required this.checkInTime,
-    this.checkOutTime,
-    required this.status,
-    this.location,
+    required this.dateLabel,
+    this.checkInTime = '-',
+    this.checkOutTime = '-',
+    this.location = '-',
+    this.status = AttendanceStatus.present,
     this.note,
   });
 }
 
 class HistoryAttendanceBody extends StatelessWidget {
   final List<AttendanceHistoryItem> items;
+  final AttendanceStatus selectedFilter;
   final bool isLoading;
   final String? errorMessage;
-  final Future<void> Function()? onRefresh;
-  final ValueChanged<AttendanceHistoryItem>? onItemTap;
+  final Future<void> Function() onRefresh;
+  final ValueChanged<AttendanceStatus> onFilterChanged;
+  final ValueChanged<AttendanceHistoryItem>? onTapItem;
 
   const HistoryAttendanceBody({
     super.key,
     required this.items,
-    this.isLoading = false,
+    required this.selectedFilter,
+    required this.isLoading,
     this.errorMessage,
-    this.onRefresh,
-    this.onItemTap,
+    required this.onRefresh,
+    required this.onFilterChanged,
+    this.onTapItem,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
-    if (isLoading && items.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
-    }
+    final presentCount =
+        items.where((e) => e.status == AttendanceStatus.present).length;
+    final lateCount =
+        items.where((e) => e.status == AttendanceStatus.late).length;
+    final absentCount =
+        items.where((e) => e.status == AttendanceStatus.absent).length;
+    final leaveCount =
+        items.where((e) => e.status == AttendanceStatus.leave).length;
 
-    if (errorMessage != null && items.isEmpty) {
-      return _buildErrorState(theme);
-    }
+    final filteredItems = selectedFilter == AttendanceStatus.all
+        ? items
+        : items.where((e) => e.status == selectedFilter).toList();
 
-    if (items.isEmpty) {
-      return _buildEmptyState(theme);
-    }
-
-    final content = ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return _AttendanceHistoryCard(
-          item: item,
-          onTap: onItemTap != null ? () => onItemTap!(item) : null,
-        );
-      },
-    );
-
-    if (onRefresh != null) {
-      return RefreshIndicator(
-        onRefresh: onRefresh!,
-        child: content,
-      );
-    }
-
-    return content;
-  }
-
-  Widget _buildEmptyState(ThemeData theme) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.event_busy_outlined,
-              size: 56,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Belum ada riwayat absensi',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          // Ringkasan statistik
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryStatCard(
+                  label: 'Hadir',
+                  count: presentCount,
+                  color: Colors.green.shade600,
+                ),
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Data kehadiran akan tampil di sini setelah kamu melakukan absensi.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryStatCard(
+                  label: 'Terlambat',
+                  count: lateCount,
+                  color: Colors.orange.shade700,
+                ),
               ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildErrorState(ThemeData theme) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 56,
-              color: theme.colorScheme.error,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Gagal memuat data',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryStatCard(
+                  label: 'Izin',
+                  count: leaveCount,
+                  color: colorScheme.primary,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              errorMessage ?? 'Terjadi kesalahan saat mengambil riwayat absensi.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            if (onRefresh != null) ...[
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () => onRefresh!(),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Coba Lagi'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryStatCard(
+                  label: 'Alpa',
+                  count: absentCount,
+                  color: colorScheme.error,
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 14),
+
+          // Filter status
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final filter in AttendanceStatus.values) ...[
+                  ChoiceChip(
+                    label: Text(filter.label),
+                    selected: selectedFilter == filter,
+                    onSelected: (_) => onFilterChanged(filter),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          if (errorMessage != null && errorMessage!.trim().isNotEmpty) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colorScheme.errorContainer.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                errorMessage!.trim(),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onErrorContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
           ],
-        ),
+
+          if (filteredItems.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.event_busy_outlined,
+                    size: 48,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Belum ada riwayat absensi',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            for (final item in filteredItems) ...[
+              _AttendanceCard(
+                item: item,
+                onTap: onTapItem != null ? () => onTapItem!(item) : null,
+              ),
+              const SizedBox(height: 10),
+            ],
+        ],
       ),
     );
   }
 }
 
-class _AttendanceHistoryCard extends StatelessWidget {
-  final AttendanceHistoryItem item;
-  final VoidCallback? onTap;
+class _SummaryStatCard extends StatelessWidget {
+  final String label;
+  final int count;
+  final Color color;
 
-  const _AttendanceHistoryCard({
-    required this.item,
-    this.onTap,
+  const _SummaryStatCard({
+    required this.label,
+    required this.count,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final statusStyle = _resolveStatusStyle(item.status, theme);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Column(
+        children: [
+          Text(
+            count.toString(),
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AttendanceCard extends StatelessWidget {
+  final AttendanceHistoryItem item;
+  final VoidCallback? onTap;
+
+  const _AttendanceCard({required this.item, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    Color statusColor;
+    switch (item.status) {
+      case AttendanceStatus.present:
+        statusColor = Colors.green.shade600;
+      case AttendanceStatus.late:
+        statusColor = Colors.orange.shade700;
+      case AttendanceStatus.leave:
+        statusColor = colorScheme.primary;
+      case AttendanceStatus.absent:
+      case AttendanceStatus.all:
+        statusColor = colorScheme.error;
+    }
 
     return Card(
       elevation: 0,
       margin: EdgeInsets.zero,
+      color: colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -189,12 +293,13 @@ class _AttendanceHistoryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    _formatDate(item.date),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      item.dateLabel,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   Container(
@@ -203,14 +308,14 @@ class _AttendanceHistoryCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: statusStyle.backgroundColor,
-                      borderRadius: BorderRadius.circular(20),
+                      color: statusColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      item.status,
+                      item.status.label,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: statusStyle.foregroundColor,
-                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -219,44 +324,64 @@ class _AttendanceHistoryCard extends StatelessWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(
-                    child: _TimeInfoTile(
-                      label: 'Masuk',
-                      time: item.checkInTime,
-                      icon: Icons.login_rounded,
+                  Icon(
+                    Icons.login_rounded,
+                    size: 16,
+                    color: colorScheme.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Masuk: ${item.checkInTime}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _TimeInfoTile(
-                      label: 'Pulang',
-                      time: item.checkOutTime ?? '--:--',
-                      icon: Icons.logout_rounded,
+                  const SizedBox(width: 16),
+                  Icon(
+                    Icons.logout_rounded,
+                    size: 16,
+                    color: colorScheme.secondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Pulang: ${item.checkOutTime}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
-              if (item.location != null && item.location!.isNotEmpty) ...[
-                const SizedBox(height: 10),
+              if (item.location.isNotEmpty && item.location != '-') ...[
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Icon(
                       Icons.location_on_outlined,
-                      size: 16,
-                      color: theme.colorScheme.onSurfaceVariant,
+                      size: 15,
+                      color: colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        item.location!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                        item.location,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
+                ),
+              ],
+              if (item.note != null && item.note!.trim().isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  item.note!.trim(),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
+                  ),
                 ),
               ],
             ],
@@ -265,128 +390,4 @@ class _AttendanceHistoryCard extends StatelessWidget {
       ),
     );
   }
-
-  String _formatDate(DateTime date) {
-    const weekdays = [
-      'Senin',
-      'Selasa',
-      'Rabu',
-      'Kamis',
-      'Jumat',
-      'Sabtu',
-      'Minggu',
-    ];
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agt',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    final dayName = weekdays[date.weekday - 1];
-    final monthName = months[date.month - 1];
-    return '$dayName, ${date.day} $monthName ${date.year}';
-  }
-
-  _StatusBadgeStyle _resolveStatusStyle(String status, ThemeData theme) {
-    switch (status.toLowerCase()) {
-      case 'hadir':
-      case 'tepat waktu':
-        return _StatusBadgeStyle(
-          backgroundColor: Colors.green.withValues(alpha: 0.14),
-          foregroundColor: Colors.green.shade800,
-        );
-      case 'terlambat':
-        return _StatusBadgeStyle(
-          backgroundColor: Colors.orange.withValues(alpha: 0.16),
-          foregroundColor: Colors.orange.shade900,
-        );
-      case 'izin':
-      case 'sakit':
-      case 'cuti':
-        return _StatusBadgeStyle(
-          backgroundColor: Colors.blue.withValues(alpha: 0.14),
-          foregroundColor: Colors.blue.shade800,
-        );
-      case 'alpha':
-      case 'tidak hadir':
-        return _StatusBadgeStyle(
-          backgroundColor: theme.colorScheme.error.withValues(alpha: 0.14),
-          foregroundColor: theme.colorScheme.error,
-        );
-      default:
-        return _StatusBadgeStyle(
-          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-          foregroundColor: theme.colorScheme.onSurfaceVariant,
-        );
-    }
-  }
-}
-
-class _TimeInfoTile extends StatelessWidget {
-  final String label;
-  final String time;
-  final IconData icon;
-
-  const _TimeInfoTile({
-    required this.label,
-    required this.time,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 16,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              Text(
-                time,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusBadgeStyle {
-  final Color backgroundColor;
-  final Color foregroundColor;
-
-  const _StatusBadgeStyle({
-    required this.backgroundColor,
-    required this.foregroundColor,
-  });
 }

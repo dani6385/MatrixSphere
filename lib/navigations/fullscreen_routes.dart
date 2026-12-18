@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/presentations/features/settings/setting_screen.dart';
 import 'app_extractor.dart';
 
 
@@ -11,7 +12,7 @@ List<RouteBase> fullScreen({
   return <RouteBase>[
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
-    /*// =========================================================================
+    // =========================================================================
     GoRoute(
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
@@ -23,8 +24,8 @@ List<RouteBase> fullScreen({
       path: AppRoutes.attendanceHistory,
       name: 'Attendance History',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const AttendanceHistoryScreen(),
-    ),*/
+      builder: (context, state) => const HistoryAttendanceScreen(),
+    ),
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
     // =========================================================================
@@ -32,20 +33,20 @@ List<RouteBase> fullScreen({
       path: AppRoutes.messages,
       name: 'Messages',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ChatScreen(),
+      builder: (context, state) => const MessangerScreen(),
     ),
     GoRoute(
       path: AppRoutes.notifications,
       name: 'Notifications',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const NotificationScreen(),
-    ),/*
+    ),
     GoRoute(
       path: AppRoutes.settings,
       name: 'Setting',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const SettingsScreen(),
-    ),
+      builder: (context, state) => const SettingScreen(),
+    ),/*
     GoRoute(
       path: AppRoutes.helpCenter,
       name: 'Pusat BAntusa',
@@ -55,28 +56,6 @@ List<RouteBase> fullScreen({
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================
-    
-    GoRoute(
-      path: AppRoutes.scanQr,
-      name: 'scanQr',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ScannerScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.simulation,
-      name: 'simulation',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const SimulationScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.stream,
-      name: 'stream',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) {
-        final String streamId = state.uri.queryParameters['id'] ?? '';
-        return StreamingScreen(streamId: streamId);
-      },
-    ),
     */
   ];
 }

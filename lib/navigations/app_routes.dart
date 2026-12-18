@@ -87,6 +87,7 @@ class AppRoutes {
   static const String billing = '/billing';
   static const String calendar = '/calendar';
   static const String cart = '/carts';
+  static const String chats = '/chat';
   static const String contacts = '/contacts';
   static const String explore = '/explore';
   static const String files = '/files';
@@ -94,6 +95,7 @@ class AppRoutes {
   static const String integrations = '/integrations';
   static const String marketing = '/marketing';
   static const String messages = '/messages';
+  static const String monitor = '/monitor';
   static const String notifications = '/notifications';
   static const String orders = '/orders';
   static const String product = '/product';
@@ -104,6 +106,7 @@ class AppRoutes {
   static const String scanQr = '/scan-qr';
   static const String settings = '/settings';
   static const String simulation = '/simulation';
+  static const String splash = '/splash';
   static const String stream = '/stream';
   static const String streaming = '/streaming';
   static const String subscription = '/subscription';
@@ -117,7 +120,4 @@ class AppRoutes {
   static const String webhooks = '/webhooks';
   static const String wishlist = '/wishlist';
   static const String workCalendar = '/work-calendar';
-  static const String splash = '/splash';
-  static const String chats = '/chat';
-  static const String monitor = '/monitor';
 }

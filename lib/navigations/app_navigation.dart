@@ -199,15 +199,33 @@ class AppNavigation {
   // ===========================================================================
 
   /// Membuka halaman pengaturan (pengganti versi MaterialPageRoute lama).
+  // chat / messages ===========================================================
+  static void openMessages(BuildContext context) {
+    context.push(AppRoutes.messages);
+  }
+
   static Future<T?> pushToChatScreen<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.chats);
   }
+  
+  // Settings ==================================================================
 
-  static void goToSetting(BuildContext context, {Object? extra}) {
+  static void goToSettings(BuildContext context, {Object? extra}) {
     context.push(AppRoutes.settings, extra: extra);
+  }
+
+  static void openSettings(BuildContext context) {
+    context.push(AppRoutes.settings);
+  }
+
+  static Future<void> pushToSettings<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.settings);
   }
 
   static Future<T?> pushToNotification<T extends Object?>(
@@ -217,9 +235,6 @@ class AppNavigation {
     return context.push<T>(AppRoutes.notifications);
   }
 
-  static void openMessages(BuildContext context) {
-    context.push(AppRoutes.messages);
-  }
 
   static void openScanQr(BuildContext context) {
     context.push(AppRoutes.scanQr);
@@ -241,19 +256,8 @@ class AppNavigation {
     context.push(AppRoutes.helpCenter);
   }
 
-  static void openSettings(BuildContext context) {
-    context.push(AppRoutes.settings);
-  }
-
   /*
-  static Future<void> openSettings(BuildContext context) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: AppRoutes.settings),
-        builder: (_) => const SettingsScreen(),
-      ),
-    );
-  }
+  
   
   static Future<void> openReset(BuildContext context) async {
     await Navigator.of(context).push(
