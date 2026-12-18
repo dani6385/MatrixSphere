@@ -51,7 +51,7 @@ List<RouteBase> fullScreen({
       path: AppRoutes.userManagement,
       name: 'Pusat BAntusa',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ManagementScreen(),
+      builder: (context, state) => const WorkListScreen(),
     ),
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)

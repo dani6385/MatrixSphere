@@ -14,7 +14,7 @@ enum HomeNavSection {
   notifications,
   profile,
   companyProfile,
-  management,
+  workList,
 }
 
 class HomeMainDrawer extends StatefulWidget {
@@ -270,7 +270,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                   if (widget.showManagementMenu)
                     _buildTile(
                       context: context,
-                      section: HomeNavSection.management,
+                      section: HomeNavSection.workList,
                       icon: Icons.manage_accounts_rounded,
                       label: 'Management & Approval',
                       onTap: () => _handleOpenManagement(context),
