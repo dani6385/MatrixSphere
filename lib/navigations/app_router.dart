@@ -5,11 +5,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'package:matrix_sphere/navigations/context_navigation.dart';
-import 'package:matrix_sphere/navigations/fullscreen_matrix_routes.dart';
-import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
-import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
-import 'package:matrix_sphere/navigations/refresh_stream.dart';
+import 'context_navigation.dart';
+import 'fullscreen_matrix_routes.dart';
+import 'fullscreen_routes.dart';
+import 'matrix_role_guard.dart';
+import 'refresh_stream.dart';
 import 'app_branches.dart';
 import 'app_navigator.dart';
 import 'app_routes.dart';
@@ -118,7 +118,8 @@ final GoRouter appRouter = GoRouter(
         location == AppRoutes.login || location == AppRoutes.loginOption;
 
     logger.i(
-      '--- MATRIX REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
+      '--- MATRIX REDIRECT --- LoggedIn: ${currentUser != null} '
+      '(${currentUser?.uid}) | Location: $location',
     );
 
     if (currentUser == null) {

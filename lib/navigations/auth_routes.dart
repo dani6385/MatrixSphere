@@ -12,7 +12,7 @@ List<RouteBase> authRoutes({
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const LoginSreen(),
+      builder: (context, state) => const LoginScreen(),
     ),
 
     /*/ Halaman pilihan metode masuk (opsional)
