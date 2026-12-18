@@ -68,7 +68,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
   Future<void> _loadCompanyProfile() async {
     try {
       var raw = await rtdbService.getMap(widget.companyPath);
-      raw ??= await rtdbService.getMap('company');
+      raw ??= await rtdbService.getMap('company_profile');
       if (raw == null || !mounted) return;
 
       setState(() {

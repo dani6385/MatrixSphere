@@ -62,7 +62,7 @@ class AppRoutes {
   // 6. SELLER SPHERE
   // ===========================================================================
   static const String financial = '/financial';
-  static const String management = '/management';
+  //static const String management = '/management';
   static const String sellers = '/sellers';
 
   // ===========================================================================

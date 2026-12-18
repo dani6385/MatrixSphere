@@ -96,7 +96,7 @@
       ".write": "auth != null"
     },
     "company_profile": {
-      ".read": "auth != null",
+      ".read": true,
       ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
     },
     "crash_reports": {

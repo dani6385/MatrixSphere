@@ -22,6 +22,13 @@ class AppNavigation {
     }
   }
 
+  static Future<T?> goToHome<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.home, extra: targetUid);
+  }
+
   // ===========================================================================
   // 2. AUTENTIKASI (AUTH)
   // ===========================================================================
@@ -63,13 +70,6 @@ class AppNavigation {
   // 3. HALAMAN UTAMA & CABANG SHELL (MATRIX SPHERE)
   // ===========================================================================
 
-  static Future<T?> goToHome<T extends Object?>(
-    BuildContext context, {
-    String? targetUid,
-  }) {
-    return context.push<T>(AppRoutes.home, extra: targetUid);
-  }
-
   static void goToSystems(BuildContext context) {
     context.go(AppRoutes.system);
   }
@@ -80,6 +80,8 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.system);
   }
+
+  // Analytics =================================================================
 
   static void goToAnalytics(BuildContext context) {
     context.go(AppRoutes.analytics);
@@ -92,12 +94,16 @@ class AppNavigation {
     return context.push<T>(AppRoutes.analytics);
   }
 
+  // Monitor ===================================================================
+
   static Future<T?> pushToMonitor<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.monitor);
   }
+
+  // Attendance ================================================================
 
   static void goToAttendance(BuildContext context) {
     context.go(AppRoutes.attendance);
@@ -110,9 +116,14 @@ class AppNavigation {
     return context.push<T>(AppRoutes.attendance);
   }
 
+  static void openAttendanceHistory(BuildContext context) {
+    context.push(AppRoutes.attendanceHistory);
+  }
+
   // ===========================================================================
   // 4. HALAMAN UTAMA & CABANG SHELL (SELLER SPHERE)
   // ===========================================================================
+
   static Future<T?> pushToProduct<T extends Object?>(
     BuildContext context, {
     String? targetUid,
@@ -142,6 +153,8 @@ class AppNavigation {
     return context.push<T>(AppRoutes.userProfile);
   }
 
+  // Company ===================================================================
+
   static Future<T?> pushToCompanyProfile<T extends Object?>(
     BuildContext context, {
     String? targetUid,
@@ -157,6 +170,8 @@ class AppNavigation {
       },
     );
   }
+
+  // Managemant ==================================================================
 
   static void openUserManagement(BuildContext context) {
     context.push(AppRoutes.userManagement);
@@ -176,10 +191,6 @@ class AppNavigation {
         'mode': 'troubleshoot',
       },
     );
-  }
-
-  static void openShopProfile(BuildContext context) {
-    context.push(AppRoutes.shopProfile);
   }
 
   static void openEditProfile(BuildContext context) {
@@ -210,7 +221,7 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.chats);
   }
-  
+
   // Settings ==================================================================
 
   static void goToSettings(BuildContext context, {Object? extra}) {
@@ -228,13 +239,14 @@ class AppNavigation {
     return context.push<T>(AppRoutes.settings);
   }
 
+  // Notification ==============================================================
+
   static Future<T?> pushToNotification<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.notifications);
   }
-
 
   static void openScanQr(BuildContext context) {
     context.push(AppRoutes.scanQr);
@@ -244,10 +256,6 @@ class AppNavigation {
     context.push(AppRoutes.scanFace);
   }
 
-  static void openAttendanceHistory(BuildContext context) {
-    context.push(AppRoutes.attendanceHistory);
-  }
-
   static void openResetPassword(BuildContext context) {
     context.push(AppRoutes.resetPassword);
   }
@@ -255,16 +263,4 @@ class AppNavigation {
   static void openHelpCenter(BuildContext context) {
     context.push(AppRoutes.helpCenter);
   }
-
-  /*
-  
-  
-  static Future<void> openReset(BuildContext context) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        reset: const RouteReset(name: AppRoutes.resetPassword),
-        builder: (_) => const ResetPasswordScreen(),
-      ),
-    );
-  }*/
 }
