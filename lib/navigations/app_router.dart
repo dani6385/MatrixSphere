@@ -21,6 +21,7 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 class _MatrixAccessNotifier extends ChangeNotifier {
   final MatrixRoleGuard _guard;
+  final Logger _logger;
 
   String? _checkedUid;
   bool? _isAllowed;
@@ -28,8 +29,9 @@ class _MatrixAccessNotifier extends ChangeNotifier {
   String? _rejectMessage;
   String? _welcomeMessage;
 
-  _MatrixAccessNotifier({MatrixRoleGuard? guard})
-    : _guard = guard ?? MatrixRoleGuard();
+  _MatrixAccessNotifier({MatrixRoleGuard? guard, Logger? logger})
+    : _logger = logger ?? Logger(),
+      _guard = guard ?? MatrixRoleGuard(logger: logger ?? Logger());
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
@@ -75,14 +77,18 @@ class _MatrixAccessNotifier extends ChangeNotifier {
             : 'Selamat datang di Matrix Sphere!';
         _rejectMessage = null;
       } else {
+        _logger.i('Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere');
         _welcomeMessage = null;
         _rejectMessage = (result.rejectMessage ?? '').trim().isNotEmpty
             ? result.rejectMessage!.trim()
-            : 'Akses ke Matrix Sphere ditolak.';
-        await FirebaseAuth.instance.signOut();
+            : 'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere.';
+        if (FirebaseAuth.instance.currentUser?.uid == targetUid) {
+          await FirebaseAuth.instance.signOut();
+        }
       }
     } catch (e) {
       if (_checkedUid != targetUid) return;
+      _logger.i('Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere');
       _isAllowed = false;
       _welcomeMessage = null;
       _rejectMessage = 'Gagal memverifikasi akses Matrix Sphere: $e';
@@ -90,12 +96,14 @@ class _MatrixAccessNotifier extends ChangeNotifier {
       if (_checkedUid == targetUid) {
         _isChecking = false;
       }
-      notifyListeners(); // Hapus baris ini jika kelas tidak memakai ChangeNotifier
+      notifyListeners();
     }
   }
 }
 
-final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
+final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier(
+  logger: logger,
+);
 
 String? consumeMatrixRejectMessage() {
   final msg = _matrixAccessNotifier._rejectMessage;

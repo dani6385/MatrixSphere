@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:logger/logger.dart';
 import 'package:shared_services/shared_services.dart';
 
 class RoleGuardDecisionResult {
@@ -22,12 +23,17 @@ class RoleGuardDecisionResult {
 }
 
 class MatrixRoleGuard {
-  MatrixRoleGuard({RtdbService? db, FirebaseAuth? auth})
+  MatrixRoleGuard({RtdbService? db, FirebaseAuth? auth, Logger? logger})
     : _db = db ?? rtdbService,
-      _auth = auth ?? FirebaseAuth.instance;
+      _auth = auth ?? FirebaseAuth.instance,
+      _logger = logger ?? Logger();
 
   final RtdbService _db;
   final FirebaseAuth _auth;
+  final Logger _logger;
+
+  static const String _notMemberLogMessage =
+      'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere';
 
   Future<RoleGuardDecisionResult> evaluateMatrixAccess({
     bool signOutOnReject = true,
@@ -36,7 +42,8 @@ class MatrixRoleGuard {
     if (user == null) {
       return const RoleGuardDecisionResult(
         isAllowed: false,
-        rejectMessage: 'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
+        rejectMessage:
+            'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
       );
     }
 
@@ -44,11 +51,11 @@ class MatrixRoleGuard {
     final accessMap = await _db.getMap('uid_access/$uid');
 
     final sellerShopsRaw = accessMap?['sellerShops'];
-    final hasSellerShops =
-        sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty;
+    final hasSellerShops = sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty;
 
     final matrixEmpId = accessMap?['matrixEmployeeId']?.toString().trim();
     if (matrixEmpId == null || matrixEmpId.isEmpty) {
+      _logger.i('$_notMemberLogMessage (uid: $uid)');
       if (signOutOnReject) {
         await _auth.signOut();
       }
@@ -64,6 +71,7 @@ class MatrixRoleGuard {
     // Tolak keras jika ID merupakan ID pekerja seller (EMP_...)
     if (matrixEmpId.startsWith('EMP_') ||
         matrixEmpId.toUpperCase().contains('SELLER_SPHERE')) {
+      _logger.i('$_notMemberLogMessage (uid: $uid, empId: $matrixEmpId)');
       if (signOutOnReject) {
         await _auth.signOut();
       }
@@ -85,7 +93,11 @@ class MatrixRoleGuard {
     final validAppKey =
         appKey == null || appKey.isEmpty || appKey == 'matrix_sphere';
 
-    if (matrixRecord == null || !isActive || recordUid != uid || !validAppKey) {
+    if (matrixRecord == null ||
+        !isActive ||
+        recordUid != uid ||
+        !validAppKey) {
+      _logger.i('$_notMemberLogMessage (uid: $uid, empId: $matrixEmpId)');
       if (signOutOnReject) {
         await _auth.signOut();
       }
