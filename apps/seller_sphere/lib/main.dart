@@ -10,37 +10,33 @@ void main() {
     () async {
       // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
       WidgetsFlutterBinding.ensureInitialized();
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-      await AppTelemetryService.instance.initializeForApp(MatrixAppSource.sellerSphere);
 
       try {
-        // 2. Inisialisasi Crashlytics bawaan dan set metadata aplikasi
-        //await crashlyticsService.initialize(enableInDebug: true);
-        await crashlyticsService.setCustomKey('app_name', 'seller_sphere');
-        await crashlyticsService.setCustomKey('module', 'seller_sphere');
-
-        // 3. Inisialisasi telemetri terpusat (log & crash ke RTDB + Crashlytics)
-        await AppTelemetryService.instance.initializeForApp(
-          MatrixAppSource.sellerSphere,
-          //isReleaseMode: true, // set false jika tidak ingin kirim di mode debug
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
         );
+
+        // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
+        await UnifiedService.instance.initializeForApp(
+          MatrixAppSource.sellerSphere,
+          enableCrashlyticsInDebug: false,
+        );
+        await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
       } catch (e, stack) {
-        debugPrint('Gagal inisialisasi Crashlytics / Telemetry: $e\n$stack');
+        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e\n$stack');
       }
 
-      // 4. Menjalankan aplikasi utama
+      // 3. Menjalankan aplikasi utama
       runApp(const SellerSphere());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di SellerSphere: $error\n$stackTrace');
+      debugPrint('Uncaught error di SS Seller Sphere: $error\n$stackTrace');
       unawaited(
-        AppTelemetryService.instance.recordCrash(
+        UnifiedService.instance.recordCrash(
           app: MatrixAppSource.sellerSphere,
           error: error,
           stackTrace: stackTrace,
-          reason: 'Uncaught Zone Error (Sphere)',
+          reason: 'Uncaught Zone Error (SS Seller Sphere)',
           fatal: true,
         ),
       );
@@ -55,7 +51,7 @@ class SellerSphere extends StatelessWidget {
   Widget build(BuildContext context) {
     // Menggunakan MaterialApp.router agar navigasi dikendalikan sepenuhnya oleh go_router
     return MaterialApp.router(
-      title: 'SellerSphere',
+      title: 'SS Seller Sphere',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),

@@ -28,6 +28,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
   static const String _appTitle = 'Shop Sphere';
   static const String _packageName = 'com.shop.sphere';
 
+  final UnifiedService _unifiedService = UnifiedService.instance;
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -46,9 +47,17 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
   @override
   void initState() {
     super.initState();
-    AppTelemetryService.instance.setCurrentRoute('/auth/login');
+    _unifiedService.setCurrentRoute('/auth/login');
     unawaited(
-      AppTelemetryService.instance.recordLog(
+      _unifiedService.logScreenView(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        screenName: 'shop_user_login_screen',
+        screenClass: 'ShopUserLoginScreen',
+      ),
+    );
+    unawaited(
+      _unifiedService.recordLog(
         app: MatrixAppSource.shopSphere,
         level: TelemetryLogLevel.info,
         message: 'ShopUserLoginScreen dibuka',
@@ -72,7 +81,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       _formKey.currentState?.reset();
     });
     unawaited(
-      AppTelemetryService.instance.recordLog(
+      _unifiedService.recordLog(
         app: MatrixAppSource.shopSphere,
         level: TelemetryLogLevel.info,
         message: 'Berpindah mode autentikasi ke ${newMode.name}',
@@ -115,55 +124,45 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     }
   }
 
-  Future<void> _reportFailure({
+  void _reportFailure({
     required String reason,
     required Object error,
     StackTrace? stackTrace,
     bool fatal = false,
     Map<String, dynamic> extra = const {},
-  }) async {
+  }) {
     final effectiveStack = stackTrace ?? StackTrace.current;
 
-    await crashlyticsService.recordError(
-      error,
-      effectiveStack,
-      reason: reason,
-      fatal: fatal,
-    );
-
-    await AppTelemetryService.instance.recordCrash(
-      app: MatrixAppSource.shopSphere,
-      error: error,
-      stackTrace: effectiveStack,
-      reason: reason,
-      fatal: fatal,
-      extra: extra,
-    );
-
-    try {
-      await crashReportRtdbService.saveReport(
-        appKey: _appKey,
-        appTitle: _appTitle,
-        packageName: _packageName,
-        reason: reason,
-        message: error.toString(),
+    unawaited(
+      _unifiedService.recordCrash(
+        app: MatrixAppSource.shopSphere,
+        error: error,
         stackTrace: effectiveStack,
+        reason: reason,
         fatal: fatal,
-      );
-    } catch (_) {}
-
-    await rtdbService.logAppError(
-      source: 'ShopUserLoginScreen:$reason',
-      error: error,
-      stackTrace: effectiveStack,
+        extra: <String, dynamic>{
+          'appTitle': _appTitle,
+          'packageName': _packageName,
+          'source': 'ShopUserLoginScreen:$reason',
+          ...extra,
+        },
+      ),
     );
   }
 
-  Future<void> _bindUserTelemetry(String uid) async {
-    await crashlyticsService.setUserIdentifier(uid);
-    await crashlyticsService.setCustomKey('app_name', _appKey);
-    await crashlyticsService.setCustomKey('app_key', _appKey);
-    await crashlyticsService.setCustomKey('app_label', _appTitle);
+  void _bindUserTelemetry(String uid, {String? role}) {
+    unawaited(
+      _unifiedService
+          .bindUser(uid, app: MatrixAppSource.shopSphere)
+          .then(
+            (_) => _unifiedService.setUserContext(
+              appKey: _appKey,
+              appLabel: _appTitle,
+              uid: uid,
+              role: role,
+            ),
+          ),
+    );
   }
 
   Future<void> _syncUserProfileToRtdb(
@@ -221,12 +220,13 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    await crashlyticsService.log('ShopUserLoginScreen: mencoba login ($email)');
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.shopSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Mencoba login ke Shop Sphere',
-      extra: {'email': email},
+    unawaited(
+      _unifiedService.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Mencoba login ke Shop Sphere',
+        extra: {'email': email},
+      ),
     );
 
     final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
@@ -242,8 +242,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       );
     }
 
-    await _bindUserTelemetry(user.uid);
-
     final accessResult = await _roleGuard.evaluateShopAccess(
       signOutOnReject: true,
     );
@@ -251,11 +249,13 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     if (!accessResult.isAllowed) {
       final rejectMsg =
           accessResult.rejectMessage ?? 'Akses ke Shop Sphere ditolak.';
-      await AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.shopSphere,
-        level: TelemetryLogLevel.warning,
-        message: 'Akses login ditolak oleh ShopRoleGuard: $rejectMsg',
-        extra: {'uid': user.uid, 'email': email},
+      unawaited(
+        _unifiedService.recordLog(
+          app: MatrixAppSource.shopSphere,
+          level: TelemetryLogLevel.warning,
+          message: 'Akses login ditolak oleh ShopRoleGuard: $rejectMsg',
+          extra: {'uid': user.uid, 'email': email},
+        ),
       );
       _showSnackBar(rejectMsg, isError: true);
       return;
@@ -265,30 +265,30 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       await _syncUserProfileToRtdb(user, isNewUser: false);
     }
 
-    await analyticsService.setUserContext(
-      appKey: _appKey,
-      appLabel: _appTitle,
-      uid: user.uid,
-      role: accessResult.role ?? 'Pembeli',
+    final resolvedRole = accessResult.role ?? 'Pembeli';
+    _bindUserTelemetry(user.uid, role: resolvedRole);
+
+    unawaited(
+      _unifiedService.logEvent(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        eventName: 'login_success',
+        route: '/auth/login',
+        params: <String, Object?>{
+          'uid': user.uid,
+          'role': resolvedRole,
+          'method': 'email_password',
+        },
+      ),
     );
 
-    await analyticsService.logEvent(
-      appKey: _appKey,
-      appLabel: _appTitle,
-      eventName: 'login_success',
-      route: '/auth/login',
-      params: <String, Object?>{
-        'uid': user.uid,
-        'role': accessResult.role ?? 'Pembeli',
-        'method': 'email_password',
-      },
-    );
-
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.shopSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Login berhasil untuk uid ${user.uid}',
-      extra: {'uid': user.uid, 'role': accessResult.role ?? 'Pembeli'},
+    unawaited(
+      _unifiedService.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Login berhasil untuk uid ${user.uid}',
+        extra: {'uid': user.uid, 'role': resolvedRole},
+      ),
     );
 
     if (!mounted) return;
@@ -302,14 +302,13 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
 
-    await crashlyticsService.log(
-      'ShopUserLoginScreen: registrasi akun baru ($email)',
-    );
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.shopSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Mencoba registrasi akun baru di Shop Sphere',
-      extra: {'email': email},
+    unawaited(
+      _unifiedService.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Mencoba registrasi akun baru di Shop Sphere',
+        extra: {'email': email},
+      ),
     );
 
     final credential = await FirebaseAuth.instance
@@ -323,7 +322,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       );
     }
 
-    await _bindUserTelemetry(user.uid);
     await user.updateDisplayName(fullName);
     await _syncUserProfileToRtdb(
       user,
@@ -332,11 +330,29 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
       isNewUser: true,
     );
 
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.shopSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Registrasi berhasil untuk uid ${user.uid}',
-      extra: {'uid': user.uid, 'email': email},
+    _bindUserTelemetry(user.uid, role: 'Pembeli');
+
+    unawaited(
+      _unifiedService.logEvent(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        eventName: 'register_success',
+        route: '/auth/login',
+        params: <String, Object?>{
+          'uid': user.uid,
+          'role': 'Pembeli',
+          'method': 'email_password',
+        },
+      ),
+    );
+
+    unawaited(
+      _unifiedService.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Registrasi berhasil untuk uid ${user.uid}',
+        extra: {'uid': user.uid, 'email': email},
+      ),
     );
 
     if (!mounted) return;
@@ -347,22 +363,33 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
   Future<void> _handleForgotPassword() async {
     final email = _emailController.text.trim();
 
-    await crashlyticsService.log(
-      'ShopUserLoginScreen: kirim reset password ($email)',
-    );
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.shopSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Mengirim email reset kata sandi',
-      extra: {'email': email},
+    unawaited(
+      _unifiedService.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Mengirim email reset kata sandi',
+        extra: {'email': email},
+      ),
     );
 
     await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
 
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.shopSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Tautan reset kata sandi berhasil dikirim ke $email',
+    unawaited(
+      _unifiedService.logEvent(
+        appKey: _appKey,
+        appLabel: _appTitle,
+        eventName: 'forgot_password_sent',
+        route: '/auth/login',
+        params: <String, Object?>{'email': email},
+      ),
+    );
+
+    unawaited(
+      _unifiedService.recordLog(
+        app: MatrixAppSource.shopSphere,
+        level: TelemetryLogLevel.info,
+        message: 'Tautan reset kata sandi berhasil dikirim ke $email',
+      ),
     );
 
     if (!mounted) return;
@@ -406,15 +433,15 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
           break;
       }
     } on FirebaseAuthException catch (e, stack) {
-      await _reportFailure(
+      _reportFailure(
         reason: 'shop_user_login_auth_exception_${_authMode.name}',
         error: e,
         stackTrace: stack,
         fatal: false,
         extra: {'mode': _authMode.name, 'email': email, 'code': e.code},
       );
-      try {
-        await analyticsService.logEvent(
+      unawaited(
+        _unifiedService.logEvent(
           appKey: _appKey,
           appLabel: _appTitle,
           eventName: 'auth_${_authMode.name}_failed',
@@ -423,19 +450,19 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
             'mode': _authMode.name,
             'error_code': e.code,
           },
-        );
-      } catch (_) {}
+        ),
+      );
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
     } catch (e, stack) {
-      await _reportFailure(
+      _reportFailure(
         reason: 'shop_user_login_error_${_authMode.name}',
         error: e,
         stackTrace: stack,
         fatal: false,
         extra: {'mode': _authMode.name, 'email': email},
       );
-      try {
-        await analyticsService.logEvent(
+      unawaited(
+        _unifiedService.logEvent(
           appKey: _appKey,
           appLabel: _appTitle,
           eventName: 'auth_${_authMode.name}_failed',
@@ -444,8 +471,8 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
             'mode': _authMode.name,
             'error_code': 'unknown',
           },
-        );
-      } catch (_) {}
+        ),
+      );
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
     } finally {
       if (mounted) {

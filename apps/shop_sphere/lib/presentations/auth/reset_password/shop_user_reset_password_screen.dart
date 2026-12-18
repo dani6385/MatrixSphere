@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:shared_services/shared_services.dart';
 
 class ShopUserResetPasswordScreen extends StatefulWidget {
   final String? initialEmail;
@@ -24,10 +23,6 @@ class ShopUserResetPasswordScreen extends StatefulWidget {
 
 class _ShopUserResetPasswordScreenState
     extends State<ShopUserResetPasswordScreen> {
-  static const String _appKey = 'shop_sphere';
-  static const String _appTitle = 'Shop Sphere';
-  static const String _packageName = 'com.shop.sphere';
-  static const String _routeName = '/auth/forgot-password';
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _emailController;
@@ -42,15 +37,6 @@ class _ShopUserResetPasswordScreenState
   @override
   void initState() {
     super.initState();
-    _emailController = TextEditingController(text: widget.initialEmail ?? '');
-    AppTelemetryService.instance.setCurrentRoute(_routeName);
-    unawaited(
-      AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.shopSphere,
-        level: TelemetryLogLevel.info,
-        message: 'ShopUserResetPasswordScreen dibuka',
-      ),
-    );
   }
 
   @override
@@ -107,49 +93,6 @@ class _ShopUserResetPasswordScreenState
     }
   }
 
-  Future<void> _reportFailure({
-    required String reason,
-    required Object error,
-    StackTrace? stackTrace,
-    bool fatal = false,
-    Map<String, dynamic> extra = const {},
-  }) async {
-    final effectiveStack = stackTrace ?? StackTrace.current;
-
-    await crashlyticsService.recordError(
-      error,
-      effectiveStack,
-      reason: reason,
-      fatal: fatal,
-    );
-
-    await AppTelemetryService.instance.recordCrash(
-      app: MatrixAppSource.shopSphere,
-      error: error,
-      stackTrace: effectiveStack,
-      reason: reason,
-      fatal: fatal,
-      extra: extra,
-    );
-
-    try {
-      await crashReportRtdbService.saveReport(
-        appKey: _appKey,
-        appTitle: _appTitle,
-        packageName: _packageName,
-        reason: reason,
-        message: error.toString(),
-        stackTrace: effectiveStack,
-        fatal: fatal,
-      );
-    } catch (_) {}
-
-    await rtdbService.logAppError(
-      source: 'ShopUserResetPasswordScreen:$reason',
-      error: error,
-      stackTrace: effectiveStack,
-    );
-  }
 
   Future<void> _sendResetEmail() async {
     if (_isLoading || _resendCooldownSeconds > 0) return;
@@ -161,33 +104,10 @@ class _ShopUserResetPasswordScreenState
     final email = _emailController.text.trim();
 
     try {
-      await crashlyticsService.log(
-        'ShopUserResetPasswordScreen: kirim reset password ($email)',
-      );
-      await AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.shopSphere,
-        level: TelemetryLogLevel.info,
-        message: 'Mengirim email reset kata sandi',
-        extra: {'email': email},
-      );
+      
 
       await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-
-      try {
-        await analyticsService.logEvent(
-          appKey: _appKey,
-          appLabel: _appTitle,
-          eventName: 'forgot_password_email_sent',
-          route: _routeName,
-          params: <String, Object?>{'email': email},
-        );
-      } catch (_) {}
-
-      await AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.shopSphere,
-        level: TelemetryLogLevel.info,
-        message: 'Tautan reset kata sandi berhasil dikirim ke $email',
-      );
+    
 
       if (!mounted) return;
       setState(() {
@@ -199,41 +119,11 @@ class _ShopUserResetPasswordScreenState
         'Tautan reset kata sandi telah dikirim ke $email.',
       );
       widget.onResetSent?.call();
-    } on FirebaseAuthException catch (e, stack) {
-      await _reportFailure(
-        reason: 'shop_user_forgot_password_auth_exception',
-        error: e,
-        stackTrace: stack,
-        fatal: false,
-        extra: {'email': email, 'code': e.code},
-      );
-      try {
-        await analyticsService.logEvent(
-          appKey: _appKey,
-          appLabel: _appTitle,
-          eventName: 'auth_forgot_password_failed',
-          route: _routeName,
-          params: <String, Object?>{'error_code': e.code},
-        );
-      } catch (_) {}
+    } on FirebaseAuthException catch (e) {
+      
       _showSnackBar(_mapFirebaseAuthError(e), isError: true);
-    } catch (e, stack) {
-      await _reportFailure(
-        reason: 'shop_user_forgot_password_error',
-        error: e,
-        stackTrace: stack,
-        fatal: false,
-        extra: {'email': email},
-      );
-      try {
-        await analyticsService.logEvent(
-          appKey: _appKey,
-          appLabel: _appTitle,
-          eventName: 'auth_forgot_password_failed',
-          route: _routeName,
-          params: <String, Object?>{'error_code': 'unknown'},
-        );
-      } catch (_) {}
+    } catch (e) {
+      
       _showSnackBar('Terjadi kesalahan: $e', isError: true);
     } finally {
       if (mounted) {

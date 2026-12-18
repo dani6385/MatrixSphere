@@ -124,7 +124,7 @@ class _ShopBodyState extends State<ShopBody> {
       });
     } catch (e, stack) {
       unawaited(
-        AppTelemetryService.instance.recordCrash(
+        UnifiedService.instance.recordCrash(
           app: MatrixAppSource.shopSphere,
           error: e,
           stackTrace: stack,
@@ -181,7 +181,7 @@ class _ShopBodyState extends State<ShopBody> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(
-        AppTelemetryService.instance.recordCrash(
+        UnifiedService.instance.recordCrash(
           app: MatrixAppSource.shopSphere,
           error: error,
           stackTrace: stackTrace,

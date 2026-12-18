@@ -12,26 +12,26 @@ List<RouteBase> sellerRoutes({
   return <RouteBase>[
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
-    // =========================================================================
+    /*/ =========================================================================
     GoRoute(
       path: AppRoutes.userProfile,
       name: 'userProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => SellerUserProfile(),
-    ),/*
+    ),
     GoRoute(
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) =>
           MatrixCompanyEditScreen(profile: state.extra as dynamic),
-    ),*/
+    ),
     GoRoute(
       path: AppRoutes.shopRegistration,
       name: 'Edit Company Profile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const ShopRegistrationScreen(ownerUid: '',),
-    ),/*
+    ),
     GoRoute(
       path: AppRoutes.attendanceHistory,
       name: 'Attendance History',

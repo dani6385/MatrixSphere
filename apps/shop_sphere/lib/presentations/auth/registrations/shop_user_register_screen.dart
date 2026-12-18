@@ -24,9 +24,6 @@ class ShopUserRegistrationScreen extends StatefulWidget {
 
 class _ShopUserRegistrationScreenState extends State<ShopUserRegistrationScreen> {
   static const String _appKey = 'shop_sphere';
-  static const String _appTitle = 'Shop Sphere';
-  static const String _packageName = 'com.Shop.sphere';
-  static const String _routeName = '/auth/register';
 
   final _formKey = GlobalKey<FormState>();
 
@@ -46,14 +43,6 @@ class _ShopUserRegistrationScreenState extends State<ShopUserRegistrationScreen>
   @override
   void initState() {
     super.initState();
-    AppTelemetryService.instance.setCurrentRoute(_routeName);
-    unawaited(
-      AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.shopSphere,
-        level: TelemetryLogLevel.info,
-        message: 'ShopUserRegistrationScreen dibuka',
-      ),
-    );
   }
 
   @override
@@ -77,74 +66,8 @@ class _ShopUserRegistrationScreenState extends State<ShopUserRegistrationScreen>
     );
   }
 
-  String _mapFirebaseAuthError(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'email-already-in-use':
-        return 'Email ini sudah terdaftar. Silakan masuk atau gunakan email lain.';
-      case 'weak-password':
-        return 'Kata sandi terlalu lemah (minimal 6 karakter).';
-      case 'invalid-email':
-        return 'Format alamat email tidak valid.';
-      case 'operation-not-allowed':
-        return 'Registrasi email/kata sandi belum diaktifkan di Firebase.';
-      case 'too-many-requests':
-        return 'Terlalu banyak percobaan. Silakan coba beberapa saat lagi.';
-      case 'network-request-failed':
-        return 'Koneksi internet bermasalah. Periksa jaringan Anda.';
-      default:
-        return e.message ?? 'Terjadi kesalahan saat registrasi (${e.code}).';
-    }
-  }
 
   Future<void> _bindUserTelemetry(String uid) async {
-    await crashlyticsService.setUserIdentifier(uid);
-    await crashlyticsService.setCustomKey('app_name', _appKey);
-    await crashlyticsService.setCustomKey('app_key', _appKey);
-    await crashlyticsService.setCustomKey('app_label', _appTitle);
-  }
-
-  Future<void> _reportFailure({
-    required String reason,
-    required Object error,
-    StackTrace? stackTrace,
-    bool fatal = false,
-    Map<String, dynamic> extra = const {},
-  }) async {
-    final effectiveStack = stackTrace ?? StackTrace.current;
-
-    await crashlyticsService.recordError(
-      error,
-      effectiveStack,
-      reason: reason,
-      fatal: fatal,
-    );
-
-    await AppTelemetryService.instance.recordCrash(
-      app: MatrixAppSource.shopSphere,
-      error: error,
-      stackTrace: effectiveStack,
-      reason: reason,
-      fatal: fatal,
-      extra: extra,
-    );
-
-    try {
-      await crashReportRtdbService.saveReport(
-        appKey: _appKey,
-        appTitle: _appTitle,
-        packageName: _packageName,
-        reason: reason,
-        message: error.toString(),
-        stackTrace: effectiveStack,
-        fatal: fatal,
-      );
-    } catch (_) {}
-
-    await rtdbService.logAppError(
-      source: 'ShopUserRegistrationScreen:$reason',
-      error: error,
-      stackTrace: effectiveStack,
-    );
   }
 
   Future<void> _syncUserProfileToRtdb(
@@ -189,15 +112,6 @@ class _ShopUserRegistrationScreenState extends State<ShopUserRegistrationScreen>
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
 
-    await crashlyticsService.log(
-      'ShopUserRegistrationScreen: registrasi akun baru ($email)',
-    );
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.shopSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Mencoba mendaftarkan akun baru di Shop Sphere',
-      extra: {'email': email},
-    );
 
     final credential = await FirebaseAuth.instance
         .createUserWithEmailAndPassword(email: email, password: password);
@@ -224,60 +138,13 @@ class _ShopUserRegistrationScreenState extends State<ShopUserRegistrationScreen>
     if (!accessResult.isAllowed) {
       final rejectMsg =
           accessResult.rejectMessage ?? 'Akses ke Shop Sphere ditolak.';
-      await AppTelemetryService.instance.recordLog(
-        app: MatrixAppSource.shopSphere,
-        level: TelemetryLogLevel.warning,
-        message: 'Akses setelah registrasi ditolak: $rejectMsg',
-        extra: {'uid': user.uid},
-      );
+      
       _showSnackBar(rejectMsg, isError: true);
       return;
     }
 
-    // Catat event analitik ke Firebase Analytics & RTDB (setelah auth sukses)
-    try {
-      await analyticsService.setUserContext(
-         appKey: _appKey,
-         appLabel: _appTitle,
-         uid: user.uid,
-         role: accessResult.role ?? 'Pembeli',
-       );
-       await analyticsService.logEvent(
-         appKey: _appKey,
-         appLabel: _appTitle,
-         eventName: 'registration_success',
-         route: _routeName,
-         params: <String, Object?>{
-           'uid': user.uid,
-           'role': accessResult.role ?? 'Pembeli',
-           'has_phone': phone.isNotEmpty,
-         },
-      );
-    } catch (_) {}
-
-    await AppTelemetryService.instance.recordLog(
-      app: MatrixAppSource.shopSphere,
-      level: TelemetryLogLevel.info,
-      message: 'Registrasi akun berhasil untuk uid ${user.uid}',
-      extra: {'uid': user.uid, 'email': email},
-    );
-
-    if (!mounted) return;
-    _showSnackBar('Registrasi berhasil! Selamat datang di Shop Sphere.');
-    _navigateAfterSuccess();
   }
 
-  void _navigateAfterSuccess() {
-    if (widget.onRegistrationSuccess != null) {
-      widget.onRegistrationSuccess!();
-      return;
-    }
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop(true);
-    } else {
-      AppNavigation.goToHome(context);
-    }
-  }
 
   void _handleBackToLogin() {
     if (widget.onBackToLogin != null) {
@@ -306,27 +173,11 @@ class _ShopUserRegistrationScreenState extends State<ShopUserRegistrationScreen>
     FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
 
-    final email = _emailController.text.trim();
+    _emailController.text.trim();
 
     try {
       await _handleRegistration();
-    } on FirebaseAuthException catch (e, stack) {
-      await _reportFailure(
-        reason: 'shop_user_registration_auth_exception',
-        error: e,
-        stackTrace: stack,
-        fatal: false,
-        extra: {'email': email, 'code': e.code},
-      );
-      _showSnackBar(_mapFirebaseAuthError(e), isError: true);
-    } catch (e, stack) {
-      await _reportFailure(
-        reason: 'shop_user_registration_error',
-        error: e,
-        stackTrace: stack,
-        fatal: false,
-        extra: {'email': email},
-      );
+    } on FirebaseAuthException catch (e) {
       _showSnackBar('Terjadi kesalahan saat mendaftar: $e', isError: true);
     } finally {
       if (mounted) {

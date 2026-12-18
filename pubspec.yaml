@@ -50,8 +50,10 @@ dependencies:
   logger: ^2.8.0
   path_provider: ^2.1.6
   share_plus: ^13.3.1
-  shared_services: ^0.0.1
-  shared_ui: ^0.0.1
+  shared_services:
+    path: packages/shared_services
+  shared_ui:
+    path: packages/shared_ui
   web: ^1.1.1
   geolocator_platform_interface: ^4.5.0
   camera: ^0.12.2

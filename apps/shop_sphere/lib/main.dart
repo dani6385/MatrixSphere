@@ -10,37 +10,33 @@ void main() {
     () async {
       // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
       WidgetsFlutterBinding.ensureInitialized();
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-      await AppTelemetryService.instance.initializeForApp(MatrixAppSource.shopSphere);
 
       try {
-        // 2. Inisialisasi Crashlytics bawaan dan set metadata aplikasi
-        //await crashlyticsService.initialize(enableInDebug: true);
-        await crashlyticsService.setCustomKey('app_name', 'shop_sphere');
-        await crashlyticsService.setCustomKey('module', 'shop_sphere');
-
-        // 3. Inisialisasi telemetri terpusat (log & crash ke RTDB + Crashlytics)
-        await AppTelemetryService.instance.initializeForApp(
-          MatrixAppSource.shopSphere,
-          //isReleaseMode: true, // set false jika tidak ingin kirim di mode debug
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
         );
+
+        // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
+        await UnifiedService.instance.initializeForApp(
+          MatrixAppSource.shopSphere,
+          enableCrashlyticsInDebug: false,
+        );
+        await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
       } catch (e, stack) {
-        debugPrint('Gagal inisialisasi Crashlytics / Telemetry: $e\n$stack');
+        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e\n$stack');
       }
 
-      // 4. Menjalankan aplikasi utama
+      // 3. Menjalankan aplikasi utama
       runApp(const ShopSphere());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di ShopSphere: $error\n$stackTrace');
+      debugPrint('Uncaught error di SS Shop Sphere: $error\n$stackTrace');
       unawaited(
-        AppTelemetryService.instance.recordCrash(
+        UnifiedService.instance.recordCrash(
           app: MatrixAppSource.shopSphere,
           error: error,
           stackTrace: stackTrace,
-          reason: 'Uncaught Zone Error (ShopSphere)',
+          reason: 'Uncaught Zone Error (SS Shop Sphere)',
           fatal: true,
         ),
       );
@@ -55,7 +51,7 @@ class ShopSphere extends StatelessWidget {
   Widget build(BuildContext context) {
     // Menggunakan MaterialApp.router agar navigasi dikendalikan sepenuhnya oleh go_router
     return MaterialApp.router(
-      title: 'ShopSphere',
+      title: 'SS Shop Sphere',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
