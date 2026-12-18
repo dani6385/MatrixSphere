@@ -14,6 +14,7 @@ enum HomeNavSection {
   notifications,
   profile,
   companyProfile,
+  management,
 }
 
 class HomeMainDrawer extends StatefulWidget {
@@ -28,6 +29,8 @@ class HomeMainDrawer extends StatefulWidget {
   final String? logoPhotoUrl;
   final String? bannerUrl;
   final String companyPath;
+  final VoidCallback? onOpenManagement;
+  final bool showManagementMenu;
 
   const HomeMainDrawer({
     super.key,
@@ -40,6 +43,8 @@ class HomeMainDrawer extends StatefulWidget {
     this.logoPhotoUrl,
     this.bannerUrl,
     this.companyPath = 'company_profile',
+    this.onOpenManagement,
+    this.showManagementMenu = true,
   });
 
   static void _defaultSelectSection(HomeNavSection _) {}
@@ -109,6 +114,18 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     }
 
     AppNavigation.pushToCompanyProfile(context);
+  }
+
+  void _handleOpenManagement(BuildContext context) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+
+    if (widget.onOpenManagement != null) {
+      widget.onOpenManagement!();
+      return;
+    }
+
+    unawaited(AppNavigation.pushToUserManagement<void>(context));
   }
 
   @override
@@ -250,6 +267,14 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
+                  if (widget.showManagementMenu)
+                    _buildTile(
+                      context: context,
+                      section: HomeNavSection.management,
+                      icon: Icons.manage_accounts_rounded,
+                      label: 'Management & Approval',
+                      onTap: () => _handleOpenManagement(context),
+                    ),
                   _buildTile(
                     context: context,
                     section: HomeNavSection.home,
@@ -340,15 +365,17 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     required HomeNavSection section,
     required IconData icon,
     required String label,
+    VoidCallback? onTap,
   }) {
     final isSelected = widget.activeSection == section;
     return ListTile(
       selected: isSelected,
       leading: Icon(icon),
       title: Text(label),
-      onTap: () {
-        Navigator.of(context).pop();
-        widget.onSelectSection(section);
+      onTap: onTap ??
+        () {
+          Navigator.of(context).pop();
+          widget.onSelectSection(section);
       },
     );
   }

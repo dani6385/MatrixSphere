@@ -80,10 +80,11 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.system);
   }
+
   static void goToAnalytics(BuildContext context) {
     context.go(AppRoutes.analytics);
   }
-  
+
   static Future<T?> pushToAnalytics<T extends Object?>(
     BuildContext context, {
     String? targetUid,
@@ -101,6 +102,7 @@ class AppNavigation {
   static void goToAttendance(BuildContext context) {
     context.go(AppRoutes.attendance);
   }
+
   static Future<T?> pushToAttendance<T extends Object?>(
     BuildContext context, {
     String? targetUid,
@@ -143,12 +145,37 @@ class AppNavigation {
   static Future<T?> pushToCompanyProfile<T extends Object?>(
     BuildContext context, {
     String? targetUid,
+    String? incidentId,
   }) {
-    return context.push<T>(AppRoutes.userProfile);
+    return context.push<T>(
+      AppRoutes.companyProfile,
+      extra: <String, dynamic>{
+        if (targetUid != null && targetUid.isNotEmpty) 'targetUid': targetUid,
+        if (incidentId != null && incidentId.isNotEmpty)
+          'incidentId': incidentId,
+        'mode': 'troubleshoot',
+      },
+    );
   }
 
-  static void openManagementUser(BuildContext context) {
+  static void openUserManagement(BuildContext context) {
     context.push(AppRoutes.userManagement);
+  }
+
+  static Future<T?> pushToUserManagement<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+    String? incidentId,
+  }) {
+    return context.push<T>(
+      AppRoutes.userManagement,
+      extra: <String, dynamic>{
+        if (targetUid != null && targetUid.isNotEmpty) 'targetUid': targetUid,
+        if (incidentId != null && incidentId.isNotEmpty)
+          'incidentId': incidentId,
+        'mode': 'troubleshoot',
+      },
+    );
   }
 
   static void openShopProfile(BuildContext context) {
