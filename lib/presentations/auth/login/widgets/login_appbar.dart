@@ -6,29 +6,37 @@ class LoginAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   const LoginAppBar({
     super.key,
-    this.title = 'Masuk Akun',
+    this.title = 'Login MatrixSphere',
     this.onBack,
   });
 
   @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return AppBar(
-      title: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
       centerTitle: true,
       elevation: 0,
+      scrolledUnderElevation: 0,
+      backgroundColor: colorScheme.surfaceContainerLowest,
+      foregroundColor: colorScheme.onSurface,
       leading: onBack != null
           ? IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: 'Kembali',
+              icon: const Icon(Icons.arrow_back_rounded),
               onPressed: onBack,
             )
           : null,
+      title: Text(
+        title,
+        style: theme.textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+        ),
+      ),
     );
   }
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }

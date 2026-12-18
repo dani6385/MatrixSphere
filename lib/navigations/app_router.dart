@@ -100,13 +100,16 @@ class _MatrixAccessNotifier extends ChangeNotifier {
     }
   }
 }
+final ValueNotifier<String?> matrixRejectMessageNotifier =
+    ValueNotifier<String?>(null);
 
 final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier(
   logger: logger,
 );
 
 String? consumeMatrixRejectMessage() {
-  final msg = _matrixAccessNotifier._rejectMessage;
+  final msg = matrixRejectMessageNotifier.value;
+  matrixRejectMessageNotifier.value = null;
   _matrixAccessNotifier._rejectMessage = null;
   return msg;
 }
