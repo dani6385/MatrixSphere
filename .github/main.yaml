@@ -25,6 +25,12 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
+            admim_mikrotik:
+              - 'apps/client_connect/**'
+            client_connectivity:
+              - 'apps/client_connect/**'
+            shop_sphere:
+              - 'apps/shop_sphere/**'
             seller_sphere:
               - 'apps/seller_sphere/**'
             matrix_sphere:
@@ -35,12 +41,24 @@ jobs:
         run: |
           MATRIX="[]"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MATRIX='["admin_mikrotik", "matrix_sphere"]'
+          MATRIX="[]"
+          else [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MATRIX='["client_connect", "matrix_sphere"]'
+          MATRIX="[]"
+          else [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MATRIX='["shop_sphere", "matrix_sphere"]'
+          MATRIX="[]"
+          else [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             MATRIX='["seller_sphere", "matrix_sphere"]'
           else
             SELLER="${{ steps.filter.outputs.seller_sphere }}"
             MATRIX_SPHERE="${{ steps.filter.outputs.matrix_sphere }}"
 
             LIST=()
+            [ "$admin" = "true" ] && LIST+=('"admin_mikrotik"')
+            [ "$client" = "true" ] && LIST+=('"client_connect"')
+            [ "$shop" = "true" ] && LIST+=('"shop_sphere"')
             [ "$SELLER" = "true" ] && LIST+=('"seller_sphere"')
             [ "$MATRIX_SPHERE" = "true" ] && LIST+=('"matrix_sphere"')
 

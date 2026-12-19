@@ -122,7 +122,7 @@ class ShopEndDrawer extends StatelessWidget {
               if (onOpenLogin != null) {
                 onOpenLogin!.call();
               } else {
-                AppNavigation.pushToLogin(context);
+                AppNavigation.pushToLoginId(context);
               }
             },
           ),
@@ -169,7 +169,7 @@ class ShopEndDrawer extends StatelessWidget {
         ? (user!.email ??
               user.phoneNumber ??
               'ID: ${user.uid.substring(0, 8)}...')
-        : 'Belum login ke akun toko';
+        : 'Anda Belum login';
 
     return SizedBox(
       height: 185,
