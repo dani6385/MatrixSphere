@@ -4,6 +4,8 @@ class WorkWorkerItem {
   final String uid;
   final String employeeId;
   final String name;
+  final String? photoUrl;
+  final String? bannerUrl;
   final String roleLabel;
   final String shopOrDivision;
   final bool active;
@@ -13,6 +15,8 @@ class WorkWorkerItem {
     required this.uid,
     this.employeeId = '',
     this.name = '',
+    this.photoUrl,
+    this.bannerUrl,
     this.roleLabel = 'Staff',
     this.shopOrDivision = '-',
     this.active = true,
@@ -31,6 +35,7 @@ class WorkListBody extends StatelessWidget {
   final ValueChanged<bool> onOnlyActiveChanged;
   final Future<void> Function() onRefresh;
   final VoidCallback onScanQrAddWorker;
+  final ValueChanged<WorkWorkerItem>? onAvatarTap;
   final ValueChanged<WorkWorkerItem> onWorkerTap;
 
   const WorkListBody({
@@ -45,8 +50,10 @@ class WorkListBody extends StatelessWidget {
     required this.onOnlyActiveChanged,
     required this.onRefresh,
     required this.onScanQrAddWorker,
+    this.onAvatarTap,
     required this.onWorkerTap,
   });
+
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +94,9 @@ class WorkListBody extends StatelessWidget {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.6,
+                        ),
                       ),
                     ),
                   ),
@@ -176,17 +185,34 @@ class WorkListBody extends StatelessWidget {
                     horizontal: 14,
                     vertical: 6,
                   ),
-                  leading: CircleAvatar(
-                    backgroundColor: worker.active
-                        ? colorScheme.primaryContainer
-                        : colorScheme.surfaceContainerHighest,
-                    foregroundColor: worker.active
-                        ? colorScheme.onPrimaryContainer
-                        : colorScheme.onSurfaceVariant,
-                    child: const Icon(Icons.badge_outlined),
+                  leading: GestureDetector(
+                    onTap: isBusy
+                        ? null
+                        : () => (onAvatarTap ?? onWorkerTap)(worker),
+                    child: CircleAvatar(
+                      radius: 22,
+                      backgroundColor: worker.active
+                          ? colorScheme.primaryContainer
+                          : colorScheme.surfaceContainerHighest,
+                      foregroundColor: worker.active
+                          ? colorScheme.onPrimaryContainer
+                          : colorScheme.onSurfaceVariant,
+                      backgroundImage:
+                          (worker.photoUrl != null &&
+                              worker.photoUrl!.trim().isNotEmpty)
+                          ? NetworkImage(worker.photoUrl!.trim())
+                          : null,
+                      child:
+                          (worker.photoUrl == null ||
+                              worker.photoUrl!.trim().isEmpty)
+                          ? const Icon(Icons.person_rounded)
+                          : null,
+                    ),
                   ),
                   title: Text(
-                    worker.name.isNotEmpty ? worker.name : 'UID: ${worker.uid}',
+                    worker.name.trim().isNotEmpty
+                        ? worker.name.trim()
+                        : 'Pekerja (${worker.uid})',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(

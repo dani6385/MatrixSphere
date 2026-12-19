@@ -18,6 +18,7 @@ class WorkListScreen extends StatefulWidget {
   final MatrixAppSource appSource;
   final String? defaultShopId;
   final WorkQrScannerCallback? onScanQr;
+  final String? targetUid;
 
   const WorkListScreen({
     super.key,
@@ -25,6 +26,7 @@ class WorkListScreen extends StatefulWidget {
     this.appSource = MatrixAppSource.matrixSphere,
     this.defaultShopId,
     this.onScanQr,
+    this.targetUid,
   });
 
   @override
@@ -146,15 +148,22 @@ class _WorkListScreenState extends State<WorkListScreen> {
           if (uid.isEmpty) continue;
 
           final role = MatrixManagementRole.fromRaw(map['role']?.toString());
-          final division =
-              (map['division'] ?? map['department'] ?? 'Matrix')
-                  .toString()
-                  .trim();
+          final division = (map['division'] ?? map['department'] ?? 'Matrix')
+              .toString()
+              .trim();
+          final photoUrl = (map['photoUrl'] ?? map['photo_url'])
+              ?.toString()
+              .trim();
+          final bannerUrl = (map['bannerUrl'] ?? map['banner_url'])
+              ?.toString()
+              .trim();
 
           byKey['matrix:$empId'] = WorkWorkerItem(
             uid: uid,
             employeeId: empId,
             name: (map['name'] ?? map['displayName'] ?? '').toString().trim(),
+            photoUrl: (photoUrl?.isNotEmpty ?? false) ? photoUrl : null,
+            bannerUrl: (bannerUrl?.isNotEmpty ?? false) ? bannerUrl : null,
             roleLabel: role.label,
             shopOrDivision: division.isEmpty ? 'Matrix' : division,
             active: map['active'] == true,
@@ -164,8 +173,9 @@ class _WorkListScreenState extends State<WorkListScreen> {
 
       final shopId = (widget.defaultShopId ?? '').trim();
       if (shopId.isNotEmpty) {
-        final sellerEmployees =
-            await rtdbService.getMap('seller/$shopId/employees');
+        final sellerEmployees = await rtdbService.getMap(
+          'seller/$shopId/employees',
+        );
         if (sellerEmployees != null) {
           for (final entry in sellerEmployees.entries) {
             final value = entry.value;
@@ -238,12 +248,15 @@ class _WorkListScreenState extends State<WorkListScreen> {
       if (decoded is Map) {
         return <String, String>{
           'uid': (decoded['uid'] ?? '').toString().trim(),
-          'employeeId':
-              (decoded['employeeId'] ?? decoded['empId'] ?? '').toString().trim(),
-          'shopId':
-              (decoded['shopId'] ?? decoded['shop_id'] ?? '').toString().trim(),
-          'name':
-              (decoded['name'] ?? decoded['displayName'] ?? '').toString().trim(),
+          'employeeId': (decoded['employeeId'] ?? decoded['empId'] ?? '')
+              .toString()
+              .trim(),
+          'shopId': (decoded['shopId'] ?? decoded['shop_id'] ?? '')
+              .toString()
+              .trim(),
+          'name': (decoded['name'] ?? decoded['displayName'] ?? '')
+              .toString()
+              .trim(),
         };
       }
     } catch (_) {
@@ -254,10 +267,12 @@ class _WorkListScreenState extends State<WorkListScreen> {
   }
 
   Future<void> _handleScanQrAddWorker() async {
-    final canAdd =
-        _policy.canApproveSeller || _policy.canEditMatrixMembership;
+    final canAdd = _policy.canApproveSeller || _policy.canEditMatrixMembership;
     if (!canAdd) {
-      _showSnackBar('Role Anda tidak memiliki izin menambah pekerja.', isError: true);
+      _showSnackBar(
+        'Role Anda tidak memiliki izin menambah pekerja.',
+        isError: true,
+      );
       return;
     }
 
@@ -297,13 +312,16 @@ class _WorkListScreenState extends State<WorkListScreen> {
 
       if (shopId.isNotEmpty) {
         final workerKey = empId.isNotEmpty ? empId : uid;
-        await rtdbService.updateData('seller/$shopId/employees/$workerKey', <String, Object?>{
-          'uid': uid,
-          if (name.isNotEmpty) 'name': name,
-          'active': true,
-          'status': 'pending_qr',
-          'updatedAt': nowIso,
-        });
+        await rtdbService.updateData(
+          'seller/$shopId/employees/$workerKey',
+          <String, Object?>{
+            'uid': uid,
+            if (name.isNotEmpty) 'name': name,
+            'active': true,
+            'status': 'pending_qr',
+            'updatedAt': nowIso,
+          },
+        );
       }
 
       unawaited(
@@ -339,16 +357,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
       await _loadWorkers();
 
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ManagementScreen(
-            initialTargetUid: uid,
-            initialShopId: shopId.isEmpty ? null : shopId,
-            actorRole: widget.actorRole,
-            appSource: widget.appSource,
-          ),
-        ),
-      );
+      await AppNavigation.pushToUserManagement(context);
     } catch (e, st) {
       _recordError(
         e,
@@ -393,19 +402,148 @@ class _WorkListScreenState extends State<WorkListScreen> {
     return result;
   }
 
-  void _openWorkerManagement(WorkWorkerItem worker) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ManagementScreen(
-          initialTargetUid: worker.uid,
-          initialShopId: worker.shopOrDivision == '-'
-              ? null
-              : worker.shopOrDivision,
-          actorRole: widget.actorRole,
-          appSource: widget.appSource,
-        ),
-      ),
+  void _showWorkerBannerPreview(WorkWorkerItem worker) {
+    final canEditManagement =
+        _policy.canApproveSeller ||
+        _policy.canRevokeSeller ||
+        _policy.canEditMatrixMembership;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final colorScheme = theme.colorScheme;
+        final hasBanner =
+            worker.bannerUrl != null && worker.bannerUrl!.trim().isNotEmpty;
+        final hasPhoto =
+            worker.photoUrl != null && worker.photoUrl!.trim().isNotEmpty;
+
+        return Dialog(
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 170,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [colorScheme.primary, colorScheme.tertiary],
+                        ),
+                      ),
+                      child: hasBanner
+                          ? Image.network(
+                              worker.bannerUrl!.trim(),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            )
+                          : null,
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: 0.15),
+                            Colors.black.withValues(alpha: 0.65),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: IconButton.filledTonal(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ),
+                    Positioned(
+                      left: 16,
+                      bottom: 14,
+                      child: CircleAvatar(
+                        radius: 38,
+                        backgroundColor: colorScheme.primaryContainer,
+                        backgroundImage: hasPhoto
+                            ? NetworkImage(worker.photoUrl!.trim())
+                            : null,
+                        child: !hasPhoto
+                            ? const Icon(Icons.person_rounded, size: 36)
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      worker.name.trim().isNotEmpty
+                          ? worker.name.trim()
+                          : 'Pekerja (${worker.uid})',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${worker.roleLabel} • ${worker.shopOrDivision}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.of(dialogContext).pop();
+                              AppNavigation.pushToUserProfile(context);
+                            },
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            label: const Text('User Profile'),
+                          ),
+                        ),
+                        if (canEditManagement) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () {
+                                Navigator.of(dialogContext).pop();
+                                _openWorkerManagement(worker);
+                              },
+                              icon: const Icon(Icons.edit_rounded),
+                              label: const Text('Edit Akses'),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
+  }
+
+  void _openWorkerManagement(WorkWorkerItem worker) {
+    AppNavigation.pushToUserManagement(context);
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -431,8 +569,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
         canAddWorker: canAddWorker,
         onRefresh: () => unawaited(_loadWorkers()),
         onScanQrAddWorker: () => unawaited(_handleScanQrAddWorker()),
-        onOpenManagement: () =>
-            AppNavigation.openUserManagement(context),
+        onOpenManagement: () => AppNavigation.openUserManagement(context),
       ),
       body: WorkListBody(
         workers: _workers,
@@ -445,6 +582,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
         onOnlyActiveChanged: (val) => setState(() => _onlyActive = val),
         onRefresh: _loadWorkers,
         onScanQrAddWorker: () => unawaited(_handleScanQrAddWorker()),
+        onAvatarTap: _showWorkerBannerPreview,
         onWorkerTap: _openWorkerManagement,
       ),
     );

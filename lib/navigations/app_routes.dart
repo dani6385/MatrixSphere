@@ -80,6 +80,7 @@ class AppRoutes {
   // ===========================================================================
   // 9. OPERATIONAL, TOOLS & GENERAL FEATURES
   // ===========================================================================
+  static const String about = '/about';
   static const String apiKeys = '/api-keys';
   static const String assets = '/assets';
   static const String attendanceHistory = '/attendance-history';
