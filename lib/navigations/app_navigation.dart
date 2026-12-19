@@ -39,6 +39,13 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.login, extra: targetUid);
   }
+  
+  static Future<T?> pushToLoginId<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.loginId, extra: targetUid);
+  }
 
   static void goToLoginOption(BuildContext context) {
     context.go(AppRoutes.loginOption);

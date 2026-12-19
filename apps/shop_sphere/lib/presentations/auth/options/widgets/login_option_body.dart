@@ -1,0 +1,294 @@
+import 'package:flutter/material.dart';
+
+enum LoginOptionType {
+  emailPassword,
+  otp,
+  biometric,
+  sso,
+}
+
+class LoginOptionBody extends StatelessWidget {
+  final String appName;
+  final String? activeSessionHint;
+  final bool isLoading;
+  final bool showBiometric;
+  final bool showSso;
+  final bool isBiometricAvailable;
+  final ValueChanged<LoginOptionType>? onSelectOption;
+  final VoidCallback? onForgotPassword;
+
+  const LoginOptionBody({
+    super.key,
+    this.appName = 'MatrixSphere',
+    this.activeSessionHint,
+    this.isLoading = false,
+    this.showBiometric = true,
+    this.showSso = false,
+    this.isBiometricAvailable = true,
+    this.onSelectOption,
+    this.onForgotPassword,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header Banner
+          Card(
+            elevation: 0,
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: theme.colorScheme.primary,
+                    child: Icon(
+                      Icons.security_outlined,
+                      size: 28,
+                      color: theme.colorScheme.onPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pilih Metode Masuk',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Akses dashboard $appName menggunakan metode autentikasi yang tersedia.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          if (isLoading) ...[
+            const LinearProgressIndicator(),
+            const SizedBox(height: 16),
+          ],
+
+          Text(
+            'Metode Autentikasi',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[700],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Opsi Email & Password
+          _buildOptionCard(
+            context,
+            icon: Icons.password_outlined,
+            title: 'Email & Kata Sandi',
+            subtitle: 'Masuk menggunakan kredensial akun admin yang terdaftar.',
+            badge: 'Utama',
+            enabled: !isLoading,
+            onTap: () => onSelectOption?.call(LoginOptionType.emailPassword),
+          ),
+          const SizedBox(height: 10),
+
+          // Opsi OTP
+          _buildOptionCard(
+            context,
+            icon: Icons.phonelink_lock_outlined,
+            title: 'Kode OTP (Email / SMS)',
+            subtitle: 'Verifikasi cepat 6 digit tanpa perlu mengingat kata sandi.',
+            enabled: !isLoading,
+            onTap: () => onSelectOption?.call(LoginOptionType.otp),
+          ),
+
+          // Opsi Biometrik
+          if (showBiometric) ...[
+            const SizedBox(height: 10),
+            _buildOptionCard(
+              context,
+              icon: Icons.fingerprint,
+              title: 'Kunci Biometrik',
+              subtitle: isBiometricAvailable
+                  ? 'Buka kunci sesi aktif dengan sidik jari atau wajah.'
+                  : 'Perangkat belum mengaktifkan atau tidak mendukung biometrik.',
+              enabled: !isLoading && isBiometricAvailable,
+              onTap: () => onSelectOption?.call(LoginOptionType.biometric),
+            ),
+          ],
+
+          // Opsi SSO (Opsional)
+          if (showSso) ...[
+            const SizedBox(height: 10),
+            _buildOptionCard(
+              context,
+              icon: Icons.badge_outlined,
+              title: 'SSO / Akun Terintegrasi',
+              subtitle: 'Masuk melalui penyedia identitas organisasi.',
+              enabled: !isLoading,
+              onTap: () => onSelectOption?.call(LoginOptionType.sso),
+            ),
+          ],
+
+          const SizedBox(height: 20),
+
+          // Tautan Lupa Kata Sandi
+          if (onForgotPassword != null)
+            Center(
+              child: TextButton.icon(
+                onPressed: isLoading ? null : onForgotPassword,
+                icon: const Icon(Icons.lock_reset, size: 18),
+                label: const Text('Lupa kata sandi? Reset di sini'),
+              ),
+            ),
+
+          if (activeSessionHint != null && activeSessionHint!.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.verified_user_outlined,
+                  size: 16,
+                  color: Colors.green,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    activeSessionHint!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.grey[600],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOptionCard(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    String? badge,
+    bool enabled = true,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: theme.dividerColor.withValues(alpha: enabled ? 0.6 : 0.25),
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: enabled
+                      ? theme.colorScheme.primary.withValues(alpha: 0.1)
+                      : theme.disabledColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icon,
+                  color: enabled
+                      ? theme.colorScheme.primary
+                      : theme.disabledColor,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: enabled ? null : theme.disabledColor,
+                            ),
+                          ),
+                        ),
+                        if (badge != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              badge,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: enabled ? Colors.grey[700] : theme.disabledColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                color: enabled ? Colors.grey : theme.disabledColor,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
