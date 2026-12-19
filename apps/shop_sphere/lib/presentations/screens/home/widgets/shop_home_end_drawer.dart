@@ -122,7 +122,7 @@ class ShopEndDrawer extends StatelessWidget {
               if (onOpenLogin != null) {
                 onOpenLogin!.call();
               } else {
-                AppNavigation.pushToNotification(context);
+                AppNavigation.pushToLogin(context);
               }
             },
           ),
