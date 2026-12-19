@@ -14,7 +14,6 @@ List<RouteBase> authRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const LoginScreen(),
     ),
-
     /*/ Halaman pilihan metode masuk (opsional)
     GoRoute(
       path: AppRoutes.loginOption,

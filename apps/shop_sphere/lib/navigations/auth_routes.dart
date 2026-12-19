@@ -11,11 +11,18 @@ List<RouteBase> authRoutes({
   return <RouteBase>[
     // Halaman masuk utama
     GoRoute(
-      path: AppRoutes.login,
+      path: AppRoutes.loginId,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ShopUserLoginScreen(),
-    ),
+    ),/*
+    // Halaman pilihan metode masuk (opsional)
+    GoRoute(
+      path: AppRoutes.loginOption,
+      name: 'loginOption',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const LoginOptionScreen(),
+    ),*/
     // Halaman pendaftaran pengguna baru
     GoRoute(
       path: AppRoutes.userRegistration,
@@ -28,47 +35,14 @@ List<RouteBase> authRoutes({
       path: AppRoutes.forgotPassword,
       name: 'forgotPassword',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ShopUserResetPasswordScreen(),
-    ) 
-    /*/ Halaman pilihan metode masuk (opsional)
-    GoRoute(
-      path: AppRoutes.loginOption,
-      name: 'loginOption',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const LoginOptionScreen(),
+      builder: (context, state) => const ResetPasswordScreen(),
     ),
-    // Halaman lupa kata sandi
-    GoRoute(
-      path: AppRoutes.forgotPassword,
-      name: 'forgotPassword',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ForgotPasswordScreen(),
-    ),
-
-    
-
-    // Halaman pendaftaran toko / shop
-    GoRoute(
-      path: AppRoutes.shopRegistration,
-      name: 'shopRegistration',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const SellerRegistrationScreen(),
-    ),
-
     // Halaman verifikasi email
     GoRoute(
       path: AppRoutes.verifyEmail,
       name: 'verifyEmail',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const VerifyEmailScreen(),
+      builder: (context, state) => const VerificationScreen(targetContact: '',),
     ),
-
-    // Halaman atur ulang kata sandi
-    GoRoute(
-      path: AppRoutes.resetPassword,
-      name: 'resetPassword',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ResetPasswordScreen(),
-    ),*/
   ];
 }

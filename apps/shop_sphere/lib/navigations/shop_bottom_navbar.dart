@@ -63,7 +63,7 @@ class ShopBottomNavbar extends StatelessWidget {
         backgroundColor: selectedBackgroundColor,
       ),
       GButton(
-        icon: Icons.border_outer_rounded,
+        icon: Icons.account_balance,
         text: 'Order',
         iconColor: unselectedColor,
         iconActiveColor: selectedColor,

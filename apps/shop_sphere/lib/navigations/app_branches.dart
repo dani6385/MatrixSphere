@@ -41,22 +41,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
     ],
   ),
 
-  // Branch 2: Wishlist / Produk Favorit (Pengganti Profile)
-  StatefulShellBranch(
-    routes: <RouteBase>[
-      GoRoute(
-        path: AppRoutes
-            .wishlist, // Pastikan rute ini ditambahkan di app_routes.dart
-        name: 'searching_screen',
-        builder: (context, state) {
-          //final uid = _currentUserId(state);
-          return SearchingScreen(initialQuery: '',);
-        },
-      ),
-    ],
-  ),
-
-  // Branch 3: Keranjang / Checkout
+  // Branch 2: Keranjang / Checkout
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
@@ -70,7 +55,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
     ],
   ),
 
-  // Branch 4: Pesanan / Riwayat Transaksi
+  // Branch 3: Pesanan / Riwayat Transaksi
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
@@ -79,6 +64,20 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
         builder: (context, state) {
           //final uid = _currentUserId(state);
           return ShopOrderScreen();
+        },
+      ),
+    ],
+  ),
+
+  // Branch 4: Wishlist / Produk Favorit (Pengganti Profile)
+  StatefulShellBranch(
+    routes: <RouteBase>[
+      GoRoute(
+        path: AppRoutes.wishlist,
+        name: 'searching_screen',
+        builder: (context, state) {
+          //final uid = _currentUserId(state);
+          return AccountScreen();
         },
       ),
     ],

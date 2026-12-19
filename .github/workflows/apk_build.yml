@@ -25,10 +25,10 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
-            seller_sphere:
-              - 'apps/seller_sphere/**'
             shop_sphere:
               - 'apps/shop_sphere/**'
+            seller_sphere:
+              - 'apps/seller_sphere/**'
             admin_mikrotik:
               - 'apps/admin_mikrotik/**'
             client_connectivity:
@@ -41,17 +41,17 @@ jobs:
         run: |
           MATRIX="[]"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            MATRIX='["seller_sphere", "shop_sphere", "admin_mikrotik", "client_connectivity", "matrix_sphere"]'
+            MATRIX='["shop_sphere", "seller_sphere", "admin_mikrotik", "client_connectivity", "matrix_sphere"]'
           else
-            SELLER="${{ steps.filter.outputs.seller_sphere }}"
             SHOP="${{ steps.filter.outputs.shop_sphere }}"
+            SELLER="${{ steps.filter.outputs.seller_sphere }}"
             ADMIN="${{ steps.filter.outputs.admin_mikrotik }}"
             CLIENT="${{ steps.filter.outputs.client_connectivity }}"
             MATRIX_SPHERE="${{ steps.filter.outputs.matrix_sphere }}"
 
             LIST=()
-            [ "$SELLER" = "true" ] && LIST+=('"seller_sphere"')
             [ "$SHOP" = "true" ] && LIST+=('"shop_sphere"')
+            [ "$SELLER" = "true" ] && LIST+=('"seller_sphere"')
             [ "$ADMIN" = "true" ] && LIST+=('"admin_mikrotik"')
             [ "$CLIENT" = "true" ] && LIST+=('"client_connectivity"')
             [ "$MATRIX_SPHERE" = "true" ] && LIST+=('"matrix_sphere"')
@@ -86,14 +86,14 @@ jobs:
         run: |
           PROJECT="${{ matrix.project }}"
 
-          if [ "$PROJECT" = "seller_sphere" ]; then
-            DIR="apps/seller_sphere"
-            echo "dir=$DIR" >> $GITHUB_OUTPUT
-            echo "app_id=${{ secrets.FIREBASE_APP_ID_SELLER }}" >> $GITHUB_OUTPUT
-          elif [ "$PROJECT" = "shop_sphere" ]; then
+          if [ "$PROJECT" = "shop_sphere" ]; then
             DIR="apps/shop_sphere"
             echo "dir=$DIR" >> $GITHUB_OUTPUT
             echo "app_id=${{ secrets.FIREBASE_APP_ID_SHOP }}" >> $GITHUB_OUTPUT
+          elif [ "$PROJECT" = "seller_sphere" ]; then
+            DIR="apps/seller_sphere"
+            echo "dir=$DIR" >> $GITHUB_OUTPUT
+            echo "app_id=${{ secrets.FIREBASE_APP_ID_SELLER }}" >> $GITHUB_OUTPUT
           elif [ "$PROJECT" = "admin_mikrotik" ]; then
             DIR="apps/admin_mikrotik"
             echo "dir=$DIR" >> $GITHUB_OUTPUT
