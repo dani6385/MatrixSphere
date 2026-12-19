@@ -8,6 +8,7 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'package:shared_services/shared_services.dart';
 import 'app_branches.dart';
 import 'auth_routes.dart';
 import 'shop_routes.dart';
@@ -25,14 +26,15 @@ class _ShopAccessNotifier extends ChangeNotifier {
   String? _rejectMessage;
 
   _ShopAccessNotifier({ShopRoleGuard? guard})
-      : _guard = guard ?? ShopRoleGuard();
+    : _guard = guard ?? ShopRoleGuard();
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
 
   void reset() {
-    final hadState = _checkedUid != null ||
+    final hadState =
+        _checkedUid != null ||
         _isAllowed != null ||
         _isChecking ||
         _rejectMessage != null;
@@ -86,11 +88,13 @@ final GoRouter appRouter = GoRouter(
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
     _shopAccessNotifier,
+    matrixSessionAuth,
   ]),
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
-    final bool isAuthRoute = location == AppRoutes.loginId ||
+    final bool isAuthRoute =
+        location == AppRoutes.loginId ||
         location == AppRoutes.loginOption ||
         location == AppRoutes.userRegistration;
 
@@ -100,6 +104,9 @@ final GoRouter appRouter = GoRouter(
 
     if (currentUser == null) {
       _shopAccessNotifier.reset();
+      if (matrixSessionAuth.isAuthenticated) {
+        matrixSessionAuth.signOutSession();
+      }
       return null;
     }
 
