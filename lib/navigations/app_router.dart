@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
+import 'package:shared_services/shared_services.dart';
 import 'context_navigation.dart';
 import 'fullscreen_matrix_routes.dart';
 import 'fullscreen_routes.dart';
@@ -43,11 +44,13 @@ class _MatrixAccessNotifier extends ChangeNotifier {
         _checkedUid != null ||
         _isAllowed != null ||
         _isChecking ||
-        _rejectMessage != null;
+        _rejectMessage != null ||
+        _welcomeMessage != null;
     _checkedUid = null;
     _isAllowed = null;
     _isChecking = false;
     _rejectMessage = null;
+    _welcomeMessage = null;
     if (hadState) notifyListeners();
   }
 
@@ -61,6 +64,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
     _isAllowed = null;
     _rejectMessage = null;
     _welcomeMessage = null;
+    matrixRejectMessageNotifier.value = null;
     notifyListeners();
 
     try {
@@ -76,22 +80,28 @@ class _MatrixAccessNotifier extends ChangeNotifier {
             ? 'Selamat datang, $name!'
             : 'Selamat datang di Matrix Sphere!';
         _rejectMessage = null;
+        matrixRejectMessageNotifier.value = null;
       } else {
-        _logger.i('Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere');
-        _welcomeMessage = null;
-        _rejectMessage = (result.rejectMessage ?? '').trim().isNotEmpty
+        final msg = (result.rejectMessage ?? '').trim().isNotEmpty
             ? result.rejectMessage!.trim()
             : 'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere.';
+        _logger.i(msg);
+        _welcomeMessage = null;
+        _rejectMessage = msg;
+        matrixRejectMessageNotifier.value = msg;
+
         if (FirebaseAuth.instance.currentUser?.uid == targetUid) {
           await FirebaseAuth.instance.signOut();
         }
       }
     } catch (e) {
       if (_checkedUid != targetUid) return;
-      _logger.i('Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere');
+      final msg = 'Gagal memverifikasi akses Matrix Sphere: $e';
+      _logger.i(msg);
       _isAllowed = false;
       _welcomeMessage = null;
-      _rejectMessage = 'Gagal memverifikasi akses Matrix Sphere: $e';
+      _rejectMessage = msg;
+      matrixRejectMessageNotifier.value = msg;
     } finally {
       if (_checkedUid == targetUid) {
         _isChecking = false;
@@ -100,6 +110,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
     }
   }
 }
+
 final ValueNotifier<String?> matrixRejectMessageNotifier =
     ValueNotifier<String?>(null);
 
@@ -108,23 +119,26 @@ final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier(
 );
 
 String? consumeMatrixRejectMessage() {
-  final msg = matrixRejectMessageNotifier.value;
+  final msg =
+      matrixRejectMessageNotifier.value ?? _matrixAccessNotifier.rejectMessage;
   matrixRejectMessageNotifier.value = null;
   _matrixAccessNotifier._rejectMessage = null;
   return msg;
 }
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.login,
+  initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
     _matrixAccessNotifier,
+    matrixSessionAuth,
   ]),
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
+
     final bool isAuthRoute =
         location == AppRoutes.login || location == AppRoutes.loginOption;
 
@@ -133,26 +147,31 @@ final GoRouter appRouter = GoRouter(
       '(${currentUser?.uid}) | Location: $location',
     );
 
+    // 1. Belum login -> arahkan ke loginOption (atau biarkan jika sudah di login/loginOption)
     if (currentUser == null) {
       _matrixAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.login;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
+    // 2. Sudah login FirebaseAuth -> cek akses MatrixRoleGuard
     final String uid = currentUser.uid;
     final bool? allowed = _matrixAccessNotifier.allowanceFor(uid);
     logger.i('MatrixAccess for $uid -> allowed: $allowed');
 
+    // Sedang / belum dicek
     if (allowed == null) {
       if (!_matrixAccessNotifier.isCheckingFor(uid)) {
         unawaited(_matrixAccessNotifier.verify(uid));
       }
-      return isAuthRoute ? null : AppRoutes.login;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
+    // Ditolak oleh MatrixRoleGuard
     if (!allowed) {
-      return isAuthRoute ? null : AppRoutes.login;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
+    // 3. Diizinkan -> keluar dari halaman auth menuju Home
     if (isAuthRoute) {
       return AppRoutes.home;
     }

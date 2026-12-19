@@ -1,11 +1,7 @@
+// matrixsphere/lib/presentations/auth/options/widgets/login_option_body.dart
 import 'package:flutter/material.dart';
 
-enum LoginOptionType {
-  emailPassword,
-  otp,
-  biometric,
-  sso,
-}
+enum LoginOptionType { emailPassword, otp, biometric, sso }
 
 class LoginOptionBody extends StatelessWidget {
   final String appName;
@@ -16,6 +12,7 @@ class LoginOptionBody extends StatelessWidget {
   final bool isBiometricAvailable;
   final ValueChanged<LoginOptionType>? onSelectOption;
   final VoidCallback? onForgotPassword;
+  final LoginOptionType? selectedOption;
 
   const LoginOptionBody({
     super.key,
@@ -27,6 +24,7 @@ class LoginOptionBody extends StatelessWidget {
     this.isBiometricAvailable = true,
     this.onSelectOption,
     this.onForgotPassword,
+    this.selectedOption,
   });
 
   @override
@@ -100,6 +98,7 @@ class LoginOptionBody extends StatelessWidget {
           // Opsi Email & Password
           _buildOptionCard(
             context,
+            optionType: LoginOptionType.emailPassword,
             icon: Icons.password_outlined,
             title: 'Email & Kata Sandi',
             subtitle: 'Masuk menggunakan kredensial akun admin yang terdaftar.',
@@ -112,9 +111,11 @@ class LoginOptionBody extends StatelessWidget {
           // Opsi OTP
           _buildOptionCard(
             context,
+            optionType: LoginOptionType.otp,
             icon: Icons.phonelink_lock_outlined,
             title: 'Kode OTP (Email / SMS)',
-            subtitle: 'Verifikasi cepat 6 digit tanpa perlu mengingat kata sandi.',
+            subtitle:
+                'Verifikasi cepat 6 digit tanpa perlu mengingat kata sandi.',
             enabled: !isLoading,
             onTap: () => onSelectOption?.call(LoginOptionType.otp),
           ),
@@ -124,6 +125,7 @@ class LoginOptionBody extends StatelessWidget {
             const SizedBox(height: 10),
             _buildOptionCard(
               context,
+              optionType: LoginOptionType.biometric,
               icon: Icons.fingerprint,
               title: 'Kunci Biometrik',
               subtitle: isBiometricAvailable
@@ -139,6 +141,7 @@ class LoginOptionBody extends StatelessWidget {
             const SizedBox(height: 10),
             _buildOptionCard(
               context,
+              optionType: LoginOptionType.sso,
               icon: Icons.badge_outlined,
               title: 'SSO / Akun Terintegrasi',
               subtitle: 'Masuk melalui penyedia identitas organisasi.',
@@ -191,6 +194,7 @@ class LoginOptionBody extends StatelessWidget {
 
   Widget _buildOptionCard(
     BuildContext context, {
+    required LoginOptionType optionType,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -199,6 +203,7 @@ class LoginOptionBody extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     final theme = Theme.of(context);
+    final bool isSelectedLoading = isLoading && selectedOption == optionType;
 
     return Card(
       elevation: 0,
@@ -255,8 +260,9 @@ class LoginOptionBody extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary
-                                  .withValues(alpha: 0.12),
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: 0.12,
+                              ),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
@@ -281,10 +287,17 @@ class LoginOptionBody extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right,
-                color: enabled ? Colors.grey : theme.disabledColor,
-              ),
+              if (isSelectedLoading)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Icon(
+                  Icons.chevron_right,
+                  color: enabled ? Colors.grey : theme.disabledColor,
+                ),
             ],
           ),
         ),

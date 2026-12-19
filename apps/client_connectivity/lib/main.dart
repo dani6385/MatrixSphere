@@ -1,3 +1,4 @@
+// matrixsphere/apps/client_connectivity/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -22,16 +23,17 @@ void main() {
           MatrixAppSource.clientConnect,
           enableCrashlyticsInDebug: false,
         );
-        await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
+        await UnifiedService.instance.setCustomKey('module', 'Client_Connect');
+        await matrixSessionAuth.syncWithFirebaseAuth();
       } catch (e, stack) {
-        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e\n$stack');
+        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e/n$stack');
       }
 
       // 3. Menjalankan aplikasi utama
       runApp(const ClientConnect());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di ClientConnect: $error\n$stackTrace');
+      debugPrint('Uncaught error di ClientConnect: $error/n$stackTrace');
       unawaited(
         UnifiedService.instance.recordCrash(
           app: MatrixAppSource.clientConnect,

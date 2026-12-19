@@ -1,3 +1,4 @@
+// matrixsphere/apps/shop_sphere/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -21,16 +22,17 @@ void main() {
           MatrixAppSource.shopSphere,
           enableCrashlyticsInDebug: false,
         );
-        await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
+        await UnifiedService.instance.setCustomKey('module', 'Shop_Sphere');
+        await matrixSessionAuth.syncWithFirebaseAuth();
       } catch (e, stack) {
-        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e\n$stack');
+        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e/n$stack');
       }
 
       // 3. Menjalankan aplikasi utama
       runApp(const ShopSphere());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di SS Shop Sphere: $error\n$stackTrace');
+      debugPrint('Uncaught error di SS Shop Sphere: $error/n$stackTrace');
       unawaited(
         UnifiedService.instance.recordCrash(
           app: MatrixAppSource.shopSphere,

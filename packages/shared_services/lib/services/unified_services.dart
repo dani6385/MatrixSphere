@@ -930,6 +930,23 @@ class UnifiedService {
   }
 }
 
+extension UnifiedServiceAuthExtension on UnifiedService {
+  Future<Map<String, dynamic>?> readUserByShopUid(String shopUid) async {
+    final normalizedUid = shopUid.trim();
+    if (normalizedUid.isEmpty) return null;
+    if (Firebase.apps.isEmpty) return null;
+
+    final snapshot = await _db.ref('users/$normalizedUid').get();
+    if (!snapshot.exists || snapshot.value == null) return null;
+
+    final raw = snapshot.value;
+    if (raw is Map) {
+      return raw.map((key, value) => MapEntry(key.toString(), value));
+    }
+    return null;
+  }
+}
+
 final telemetryService = UnifiedService.instance;
 
 /// Fungsi kompatibilitas untuk memanggil pelaporan error/crash lintas modul.

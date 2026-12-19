@@ -1,3 +1,4 @@
+// matrixsphere/apps/admin_mikrotik/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -22,16 +23,17 @@ void main() {
           MatrixAppSource.adminMikrotik,
           enableCrashlyticsInDebug: false,
         );
-        await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
+        await UnifiedService.instance.setCustomKey('module', 'Admin_mikrotik');
+        await matrixSessionAuth.syncWithFirebaseAuth();
       } catch (e, stack) {
-        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e\n$stack');
+        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e/n$stack');
       }
 
       // 3. Menjalankan aplikasi utama
       runApp(const AdminMikrotik());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di AdminMikrotik: $error\n$stackTrace');
+      debugPrint('Uncaught error di AdminMikrotik: $error/n$stackTrace');
       unawaited(
         UnifiedService.instance.recordCrash(
           app: MatrixAppSource.adminMikrotik,

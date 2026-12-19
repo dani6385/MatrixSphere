@@ -1,5 +1,6 @@
 // auth
 export 'package:matrix_sphere/presentations/auth/login/login_screen.dart';
+export 'package:matrix_sphere/presentations/auth/options/login_option_screen.dart';
 // bottom navbar
 export 'package:matrix_sphere/presentations/screens/home/home_screen.dart';
 export 'package:matrix_sphere/presentations/screens/systems/system_screen.dart';
