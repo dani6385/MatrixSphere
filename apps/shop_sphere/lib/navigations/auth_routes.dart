@@ -15,14 +15,14 @@ List<RouteBase> authRoutes({
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ShopUserLoginScreen(),
-    ),/*
+    ),
     // Halaman pilihan metode masuk (opsional)
     GoRoute(
       path: AppRoutes.loginOption,
       name: 'loginOption',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const LoginOptionScreen(),
-    ),*/
+    ),
     // Halaman pendaftaran pengguna baru
     GoRoute(
       path: AppRoutes.userRegistration,
