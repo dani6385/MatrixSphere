@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:shared_services/shared_services.dart';
 import 'context_navigation.dart';
-import 'fullscreen_matrix_routes.dart';
+import 'matrix_routes.dart';
 import 'fullscreen_routes.dart';
 import 'matrix_role_guard.dart';
 import 'refresh_stream.dart';
@@ -217,6 +217,6 @@ final GoRouter appRouter = GoRouter(
       branches: appBranches,
     ),
     ...fullScreen(rootNavigatorKey: rootNavigatorKey),
-    ...matrixFullScreen(rootNavigatorKey: rootNavigatorKey),
+    ...matrixROutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );

@@ -6,11 +6,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
-import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:matrix_sphere/presentations/auth/login/widgets/login_appbar.dart';
 import 'package:matrix_sphere/presentations/auth/login/widgets/login_body.dart';
 import 'package:shared_services/shared_services.dart';
-
+import 'package:shop_sphere/navigations/shop_role_guard.dart';
 
 class ShopUserLoginScreen extends StatefulWidget {
   final VoidCallback? onLoginSuccess;
@@ -22,7 +21,7 @@ class ShopUserLoginScreen extends StatefulWidget {
 }
 
 class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
-  final MatrixRoleGuard _roleGuard = MatrixRoleGuard(logger: logger);
+  final ShopRoleGuard _roleGuard = ShopRoleGuard();
 
   bool _isLoading = false;
   String? _errorMessage;
@@ -40,7 +39,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
           .logScreenView(
             appKey: MatrixAppSource.shopSphere.key,
             appLabel: MatrixAppSource.shopSphere.label,
-            screenName: 'shop_user_login_screen',
+            screenName: 'login_screen',
             screenClass: 'ShopUserLoginScreen',
           )
           .then(
@@ -137,14 +136,18 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
         throw StateError('FirebaseAuth mengembalikan user null.');
       }
 
-      final guardResult = await _roleGuard
-          .evaluateMatrixAccess(signOutOnReject: true)
-          .timeout(const Duration(seconds: 15));
+      String? rejectReason;
+      final allowed = await _roleGuard.verifyShopAccess(
+        onRejected: (msg) {
+          rejectReason = msg;
+          debugPrint('Akses Shop Sphere ditolak: $msg');
+        },
+      );
 
-      if (!guardResult.isAllowed) {
-        final rejectText = (guardResult.rejectMessage ?? '').trim().isNotEmpty
-            ? guardResult.rejectMessage!.trim()
-            : 'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere.';
+      if (!allowed) {
+        final rejectText = (rejectReason ?? '').trim().isNotEmpty
+            ? rejectReason!.trim()
+            : 'Maaf, Anda tidak terdaftar sebagai anggota Shop Sphere.';
 
         if (!mounted) return;
         setState(() {
@@ -160,7 +163,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                 eventName: 'login_rejected_not_member',
                 params: <String, Object?>{
                   'uid': user.uid,
-                  'is_seller_worker': guardResult.isSellerWorker,
+                  'is_seller_worker': false,
                 },
               )
               .then(
@@ -174,6 +177,12 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
         );
         return;
       }
+
+      matrixSessionAuth.bindIdentity(
+        shopUid: user.uid,
+        email: user.email,
+        loginMethod: 'emailPassword',
+      );
 
       final displayLabel = (user.displayName?.trim().isNotEmpty ?? false)
           ? user.displayName!.trim()
@@ -197,7 +206,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                 params: <String, Object?>{
                   'auth_mode': 'firebase_email_password',
                   'uid': user.uid,
-                  'role': guardResult.role ?? 'matrix_staff',
+                  'role': 'shop_user',
                 },
               ),
             )
@@ -302,7 +311,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: LoginAppBar(
-        title: 'Login ShopSphere',
+        title: 'Login Shop Sphere',
         onBack: Navigator.canPop(context) ? () => Navigator.pop(context) : null,
       ),
       body: SafeArea(

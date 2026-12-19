@@ -5,7 +5,7 @@ import 'package:matrix_sphere/navigations/app_extractor.dart';
 
 import 'app_routes.dart';
 
-List<RouteBase> matrixFullScreen({
+List<RouteBase> matrixROutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
@@ -26,5 +26,5 @@ List<RouteBase> matrixFullScreen({
 List<RouteBase> buildFullscreenRoutes(
   GlobalKey<NavigatorState> rootNavigatorKey,
 ) {
-  return matrixFullScreen(rootNavigatorKey: rootNavigatorKey);
+  return matrixROutes(rootNavigatorKey: rootNavigatorKey);
 }
