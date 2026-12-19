@@ -90,7 +90,7 @@ final GoRouter appRouter = GoRouter(
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
-    final bool isAuthRoute = location == AppRoutes.login ||
+    final bool isAuthRoute = location == AppRoutes.loginId ||
         location == AppRoutes.loginOption ||
         location == AppRoutes.userRegistration;
 
