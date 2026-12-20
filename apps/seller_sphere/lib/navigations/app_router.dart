@@ -142,16 +142,16 @@ String? consumeSellerRejectMessage() {
 
 bool _isPublicRoute(String location) {
   return location == AppRoutes.home ||
-      location == AppRoutes.login ||
+      location == AppRoutes.loginSeller ||
       location == AppRoutes.loginOption ||
-      location == '/auth/shopId/register' ||
+      location == AppRoutes.shopRegistration ||
       location.startsWith('/auth/');
 }
 
 bool _isAuthOnlyRoute(String location) {
-  return location == AppRoutes.login ||
+  return location == AppRoutes.loginSeller ||
       location == AppRoutes.loginOption ||
-      location == '/auth/shopId/register';
+      location == AppRoutes.shopRegistration;
 }
 
 final GoRouter appRouter = GoRouter(
