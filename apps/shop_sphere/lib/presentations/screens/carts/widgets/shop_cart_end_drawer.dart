@@ -1,4 +1,3 @@
-// D:\matrixsphere\apps\shop_sphere\lib\presentations\screens\cart\widgets\shop_cart_end_drawer.dart
 import 'package:flutter/material.dart';
 
 class ShopCartEndDrawer extends StatefulWidget {
@@ -6,10 +5,9 @@ class ShopCartEndDrawer extends StatefulWidget {
   final String initialVoucher;
   final String selectedCourier;
   final ValueChanged<String>? onApplyVoucher;
-  final void Function({
-    required String note,
-    required String courier,
-  })? onSavePreferences;
+  final void Function({required String note, required String courier})?
+  onSavePreferences;
+  final VoidCallback? onScanQr;
   final VoidCallback? onReset;
 
   const ShopCartEndDrawer({
@@ -19,6 +17,7 @@ class ShopCartEndDrawer extends StatefulWidget {
     this.selectedCourier = 'Reguler',
     this.onApplyVoucher,
     this.onSavePreferences,
+    this.onScanQr,
     this.onReset,
   });
 
@@ -71,6 +70,17 @@ class _ShopCartEndDrawerState extends State<ShopCartEndDrawer> {
                 ),
               ],
             ),
+            if (widget.onScanQr != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onScanQr?.call();
+                },
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Scan QR Produk Toko'),
+              ),
+            ],
             const SizedBox(height: 16),
             Text(
               'Metode Pengiriman',

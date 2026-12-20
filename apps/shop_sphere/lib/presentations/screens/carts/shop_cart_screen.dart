@@ -1,5 +1,6 @@
 // D:\matrixsphere\apps\shop_sphere\lib\presentations\screens\carts\shop_cart_screen.dart
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -9,8 +10,76 @@ import 'package:shop_sphere/services/shop_cart_repository.dart';
 
 import 'widgets/shop_appbar.dart';
 import 'widgets/shop_body.dart';
-import 'widgets/shop_end_drawer.dart';
+import 'widgets/shop_cart_end_drawer.dart';
 import 'widgets/shop_main_drawer.dart';
+
+class _ScannedProductPayload {
+  final String? shopId;
+  final String productId;
+  final String? name;
+  final int? price;
+  final String? imageUrl;
+
+  const _ScannedProductPayload({
+    this.shopId,
+    required this.productId,
+    this.name,
+    this.price,
+    this.imageUrl,
+  });
+}
+
+_ScannedProductPayload? _parseProductQr(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+
+  try {
+    final decoded = jsonDecode(trimmed);
+    if (decoded is Map) {
+      final productId =
+          (decoded['productId'] ?? decoded['id'] ?? decoded['sku'] ?? '')
+              .toString()
+              .trim();
+      if (productId.isEmpty) return null;
+
+      final shopId = (decoded['shopId'] ?? decoded['shop_id'] ?? '')
+          .toString()
+          .trim();
+      final rawPrice = decoded['price'];
+      final price = rawPrice is int
+          ? rawPrice
+          : int.tryParse(rawPrice?.toString() ?? '');
+
+      return _ScannedProductPayload(
+        shopId: shopId.isEmpty ? null : shopId,
+        productId: productId,
+        name: decoded['name']?.toString().trim(),
+        price: price,
+        imageUrl: (decoded['imageUrl'] ?? decoded['photoUrl'])
+            ?.toString()
+            .trim(),
+      );
+    }
+  } catch (_) {
+    // Bukan JSON: cek format "shopId:productId"
+  }
+
+  if (trimmed.contains(':')) {
+    final parts = trimmed.split(':');
+    if (parts.length >= 2) {
+      final shopId = parts[0].trim();
+      final productId = parts.sublist(1).join(':').trim();
+      if (productId.isNotEmpty) {
+        return _ScannedProductPayload(
+          shopId: shopId.isEmpty ? null : shopId,
+          productId: productId,
+        );
+      }
+    }
+  }
+
+  return _ScannedProductPayload(productId: trimmed);
+}
 
 class ShopCartScreen extends StatefulWidget {
   const ShopCartScreen({super.key});
@@ -58,8 +127,8 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
 
     try {
       final items = await _cartRepository.loadItems(
-      shopUid: matrixSessionAuth.shopUid,
-    );
+        shopUid: matrixSessionAuth.shopUid,
+      );
 
       await Future<void>.delayed(const Duration(milliseconds: 150));
       if (!mounted) return;
@@ -86,6 +155,176 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
     }
   }
 
+  Future<void> _handleScanProductQr() async {
+    if (_isLoading || !mounted) return;
+
+    final activeShopId = (matrixSessionAuth.shopId ?? '').trim();
+    if (activeShopId.isEmpty) {
+      _showCartSnackBar(
+        'Pilih atau masuk ke toko (shopId) terlebih dahulu sebelum scan QR.',
+        isError: true,
+      );
+      return;
+    }
+
+    final rawPayload = await _showQrScanOrInputDialog(
+      activeShopId: activeShopId,
+    );
+    if (rawPayload == null || rawPayload.trim().isEmpty || !mounted) return;
+
+    final parsed = _parseProductQr(rawPayload);
+    if (parsed == null) {
+      _showCartSnackBar('Format QR produk tidak valid.', isError: true);
+      return;
+    }
+
+    final scannedShopId = (parsed.shopId ?? '').trim();
+    if (scannedShopId.isNotEmpty && scannedShopId != activeShopId) {
+      _showCartSnackBar(
+        'QR ini milik toko "$scannedShopId", bukan toko aktif "$activeShopId".',
+        isError: true,
+      );
+      unawaited(
+        UnifiedService.instance
+            .logEvent(
+              appKey: MatrixAppSource.shopSphere.key,
+              appLabel: MatrixAppSource.shopSphere.label,
+              eventName: 'cart_qr_shop_mismatch',
+              params: <String, Object?>{
+                'active_shop_id': activeShopId,
+                'scanned_shop_id': scannedShopId,
+                'product_id': parsed.productId,
+              },
+            )
+            .catchError((_) {}),
+      );
+      return;
+    }
+
+    final productMap = await rtdbService.getMap(
+      'seller/$activeShopId/products/${parsed.productId}',
+    );
+    if (scannedShopId.isEmpty && productMap == null) {
+      _showCartSnackBar(
+        'Produk "${parsed.productId}" tidak ditemukan di toko $activeShopId.',
+        isError: true,
+      );
+      return;
+    }
+
+    if (!mounted) return;
+
+    final existingIndex = _items.indexWhere(
+      (item) => item.id == parsed.productId,
+    );
+
+    setState(() {
+      if (existingIndex >= 0) {
+        final current = _items[existingIndex];
+        final updated = current.copyWith(
+          quantity: current.quantity + 1,
+          selected: true,
+        );
+        final next = List<ShopCartItem>.from(_items);
+        next[existingIndex] = updated;
+        _items = next;
+      } else {
+        final resolvedName = (parsed.name?.isNotEmpty == true)
+            ? parsed.name!
+            : (productMap?['name'] ?? parsed.productId).toString();
+        final rawPrice = parsed.price ?? productMap?['price'];
+        final resolvedPrice = rawPrice is int
+            ? rawPrice
+            : int.tryParse(rawPrice?.toString() ?? '') ?? 0;
+
+        _items = <ShopCartItem>[
+          ..._items,
+          ShopCartItem(
+            id: parsed.productId,
+            name: resolvedName,
+            price: resolvedPrice,
+            quantity: 1,
+            selected: true,
+          ),
+        ];
+      }
+    });
+
+    unawaited(
+      UnifiedService.instance
+          .logEvent(
+            appKey: MatrixAppSource.shopSphere.key,
+            appLabel: MatrixAppSource.shopSphere.label,
+            eventName: 'cart_item_added_via_qr',
+            params: <String, Object?>{
+              'shop_id': activeShopId,
+              'product_id': parsed.productId,
+            },
+          )
+          .catchError((_) {}),
+    );
+
+    _showCartSnackBar(
+      'Produk "${parsed.productId}" ditambahkan ke keranjang ($activeShopId).',
+    );
+  }
+
+  Future<String?> _showQrScanOrInputDialog({
+    required String activeShopId,
+  }) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Scan QR Produk'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Toko aktif: $activeShopId',
+              style: Theme.of(dialogContext).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'Payload QR / JSON / shopId:productId',
+                hintText: '{"shopId":"$activeShopId","productId":"PRD_01"}',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Tambah'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  void _showCartSnackBar(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Colors.red.shade700 : null,
+        ),
+      );
+  }
+
   void _toggleSelect(String itemId) {
     setState(() {
       _items = _items
@@ -100,7 +339,9 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
 
   void _toggleSelectAll(bool selectAll) {
     setState(() {
-      _items = _items.map((item) => item.copyWith(selected: selectAll)).toList();
+      _items = _items
+          .map((item) => item.copyWith(selected: selectAll))
+          .toList();
     });
   }
 
@@ -248,6 +489,7 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
         initialNote: _sellerNote,
         initialVoucher: _voucherCode,
         selectedCourier: _selectedCourier,
+        onScanQr: () => unawaited(_handleScanProductQr()),
         onApplyVoucher: _applyVoucher,
         onSavePreferences: _savePreferences,
         onReset: () {
