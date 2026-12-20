@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:matrix_sphere/presentations/features/profile/user_profile_screen.dart';
 import 'package:shared_services/shared_services.dart';
 
 class HomeEndFilterResult {
@@ -95,17 +94,14 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
   }
 
   void _handleOpenProfile() {
-    final navigator = Navigator.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
     navigator.pop();
 
     if (widget.onOpenProfile != null) {
       widget.onOpenProfile!();
       return;
     }
-
-    navigator.push(
-      MaterialPageRoute<void>(builder: (_) => const UserProfileScreen()),
-    );
+    AppNavigation.pushToUserProfile(context);
   }
 
   String? _firstNonEmpty(List<String?> candidates) {
