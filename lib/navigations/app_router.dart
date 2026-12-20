@@ -19,6 +19,7 @@ import 'shell_route.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+final Set<String> _loggedMissingRoutes = <String>{};
 
 class _MatrixAccessNotifier extends ChangeNotifier {
   final MatrixRoleGuard _guard;
@@ -179,6 +180,24 @@ final GoRouter appRouter = GoRouter(
     return null;
   },
   errorBuilder: (BuildContext context, GoRouterState state) {
+    final failedPath = state.uri.toString();
+    final extraMap = state.extra is Map ? state.extra as Map : null;
+    final targetUid = extraMap?['targetUid']?.toString();
+    final dedupKey = '$failedPath|${targetUid ?? ''}';
+
+    if (_loggedMissingRoutes.add(dedupKey)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(
+          UnifiedService.instance
+              .logRouteNotFound(
+                failedPath: failedPath,
+                targetUid: targetUid,
+                recordNonFatalCrash: false,
+              )
+              .catchError((_) {}),
+        );
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(

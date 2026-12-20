@@ -1,7 +1,6 @@
 // matrixsphere/lib/navigations/app_navigation.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-//import 'app_extractor.dart';
 import 'app_routes.dart';
 
 class AppNavigation {
@@ -39,7 +38,7 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.login, extra: targetUid);
   }
-  
+
   static Future<T?> pushToLoginId<T extends Object?>(
     BuildContext context, {
     String? targetUid,

@@ -523,6 +523,68 @@ class UnifiedService {
     );
   }
 
+  /// Mencatat navigasi ke rute yang tidak ditemukan / gagal dibuka.
+  Future<void> logRouteNotFound({
+    MatrixAppSource? app,
+    required String failedPath,
+    String? fromRoute,
+    String? targetUid,
+    Object? error,
+    StackTrace? stackTrace,
+    bool recordNonFatalCrash = false,
+  }) async {
+    final targetApp = app ?? activeApp;
+    final resolvedFromRoute = (fromRoute != null && fromRoute.trim().isNotEmpty)
+        ? fromRoute.trim()
+        : (_currentRoute?.trim().isNotEmpty == true
+            ? _currentRoute!.trim()
+            : '-');
+    final errObj = error ?? StateError('Route not found: $failedPath');
+    final st = stackTrace ?? StackTrace.current;
+
+    await recordLog(
+      app: targetApp,
+      level: TelemetryLogLevel.error,
+      message:
+          'Kesalahan navigasi ke $failedPath (dari: $resolvedFromRoute, targetUid: ${targetUid ?? '-'})',
+      error: errObj,
+      stackTrace: st,
+      extra: <String, dynamic>{
+        'logType': 'navigation_error',
+        'failedPath': failedPath,
+        'fromRoute': resolvedFromRoute,
+        if (targetUid != null && targetUid.isNotEmpty) 'targetUid': targetUid,
+      },
+    );
+
+    await logEvent(
+      appKey: targetApp.key,
+      appLabel: targetApp.label,
+      eventName: 'navigation_route_not_found',
+      route: failedPath,
+      params: <String, Object?>{
+        'failed_path': failedPath,
+        'from_route': resolvedFromRoute,
+        if (targetUid != null && targetUid.isNotEmpty) 'target_uid': targetUid,
+      },
+    );
+
+    if (recordNonFatalCrash) {
+      await recordCrash(
+        app: targetApp,
+        error: errObj,
+        stackTrace: st,
+        reason: 'GoRouter route not found: $failedPath',
+        fatal: false,
+        extra: <String, dynamic>{
+          'failedPath': failedPath,
+          'fromRoute': resolvedFromRoute,
+          if (targetUid != null && targetUid.isNotEmpty) 'targetUid': targetUid,
+        },
+      );
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // CRASH REPORTING (CRASHLYTICS + RTDB)
   // ---------------------------------------------------------------------------

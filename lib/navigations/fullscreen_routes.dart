@@ -21,6 +21,13 @@ List<RouteBase> fullScreen({
           CompanyProfileScreen(),
     ),
     GoRoute(
+      path: AppRoutes.userProfile,
+      name: 'companyProfile',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) =>
+          UserProfileScreen(),
+    ),
+    GoRoute(
       path: AppRoutes.attendanceHistory,
       name: 'Attendance History',
       parentNavigatorKey: rootNavigatorKey,
