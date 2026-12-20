@@ -8,6 +8,12 @@ List<RouteBase> shopFullScreen({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
+    GoRoute(
+      path: AppRoutes.loginId,
+      name: 'userProfile',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => ShopUserLoginScreen(),
+    ),
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
     // =========================================================================

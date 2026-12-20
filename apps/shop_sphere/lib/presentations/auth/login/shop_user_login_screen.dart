@@ -1,4 +1,4 @@
-// D:/matrixsphere/lib/presentations/auth/login/login_screen.dart
+// D:\matrixsphere\lib\presentations\auth\login\login_screen.dart
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -6,10 +6,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
+import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:matrix_sphere/presentations/auth/login/widgets/login_appbar.dart';
 import 'package:matrix_sphere/presentations/auth/login/widgets/login_body.dart';
 import 'package:shared_services/shared_services.dart';
-import 'package:shop_sphere/navigations/shop_role_guard.dart';
 
 class ShopUserLoginScreen extends StatefulWidget {
   final VoidCallback? onLoginSuccess;
@@ -17,11 +17,11 @@ class ShopUserLoginScreen extends StatefulWidget {
   const ShopUserLoginScreen({super.key, this.onLoginSuccess});
 
   @override
-  State<ShopUserLoginScreen> createState() => _ShopUserLoginScreenState();
+  State<ShopUserLoginScreen> createState() => _ShopUserLoginScreen();
 }
 
-class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
-  final ShopRoleGuard _roleGuard = ShopRoleGuard();
+class _ShopUserLoginScreen extends State<ShopUserLoginScreen> {
+  final MatrixRoleGuard _roleGuard = MatrixRoleGuard(logger: logger);
 
   bool _isLoading = false;
   String? _errorMessage;
@@ -40,13 +40,13 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
             appKey: MatrixAppSource.shopSphere.key,
             appLabel: MatrixAppSource.shopSphere.label,
             screenName: 'login_screen',
-            screenClass: 'ShopUserLoginScreen',
+            screenClass: 'LoginScreen',
           )
           .then(
             (_) => UnifiedService.instance.recordLog(
               app: MatrixAppSource.shopSphere,
               level: TelemetryLogLevel.info,
-              message: 'Membuka ShopUserLoginScreen',
+              message: 'Membuka LoginScreen',
             ),
           )
           .catchError((_) {}),
@@ -136,18 +136,14 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
         throw StateError('FirebaseAuth mengembalikan user null.');
       }
 
-      String? rejectReason;
-      final allowed = await _roleGuard.verifyShopAccess(
-        onRejected: (msg) {
-          rejectReason = msg;
-          debugPrint('Akses Shop Sphere ditolak: $msg');
-        },
-      );
+      final guardResult = await _roleGuard
+          .evaluateMatrixAccess(signOutOnReject: true)
+          .timeout(const Duration(seconds: 15));
 
-      if (!allowed) {
-        final rejectText = (rejectReason ?? '').trim().isNotEmpty
-            ? rejectReason!.trim()
-            : 'Maaf, Anda tidak terdaftar sebagai anggota Shop Sphere.';
+      if (!guardResult.isAllowed) {
+        final rejectText = (guardResult.rejectMessage ?? '').trim().isNotEmpty
+            ? guardResult.rejectMessage!.trim()
+            : 'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere.';
 
         if (!mounted) return;
         setState(() {
@@ -163,7 +159,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                 eventName: 'login_rejected_not_member',
                 params: <String, Object?>{
                   'uid': user.uid,
-                  'is_seller_worker': false,
+                  'is_seller_worker': guardResult.isSellerWorker,
                 },
               )
               .then(
@@ -177,12 +173,6 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
         );
         return;
       }
-
-      matrixSessionAuth.bindIdentity(
-        shopUid: user.uid,
-        email: user.email,
-        loginMethod: 'emailPassword',
-      );
 
       final displayLabel = (user.displayName?.trim().isNotEmpty ?? false)
           ? user.displayName!.trim()
@@ -206,7 +196,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
                 params: <String, Object?>{
                   'auth_mode': 'firebase_email_password',
                   'uid': user.uid,
-                  'role': 'shop_user',
+                  'role': guardResult.role ?? 'matrix_staff',
                 },
               ),
             )
@@ -311,7 +301,7 @@ class _ShopUserLoginScreenState extends State<ShopUserLoginScreen> {
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: LoginAppBar(
-        title: 'Login Shop Sphere',
+        title: 'Login ShopSPhere',
         onBack: Navigator.canPop(context) ? () => Navigator.pop(context) : null,
       ),
       body: SafeArea(
