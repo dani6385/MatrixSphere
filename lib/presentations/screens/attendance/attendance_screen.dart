@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
@@ -213,6 +214,36 @@ class AttendanceScreenState extends State<AttendanceScreen>
       _distanceToOffice = distanceMeters;
       _isInRange = inRange;
     });
+  }
+
+  Future<CameraController?> tryCreateCameraController({
+    CameraLensDirection preferredLens = CameraLensDirection.front,
+    ResolutionPreset resolution = ResolutionPreset.medium,
+  }) async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) return null;
+
+      final selected = cameras.firstWhere(
+        (cam) => cam.lensDirection == preferredLens,
+        orElse: () => cameras.first,
+      );
+
+      final controller = CameraController(
+        selected,
+        resolution,
+        enableAudio: false,
+      );
+      await controller.initialize();
+      return controller;
+    } on CameraException catch (e) {
+      if (kDebugMode) {
+        debugPrint('[CAMERA] ${e.code}: ${e.description}');
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _handleAttendanceSubmitted(Map<dynamic, dynamic>? record) async {
