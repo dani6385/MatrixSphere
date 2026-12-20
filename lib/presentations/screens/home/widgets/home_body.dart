@@ -37,8 +37,9 @@ class HomeModuleCardItem {
 
 class _CrashFreeStatCard extends StatelessWidget {
   final CrashFreeMetrics metrics;
+  final VoidCallback? onTap;
 
-  const _CrashFreeStatCard({required this.metrics});
+  const _CrashFreeStatCard({required this.metrics, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +57,7 @@ class _CrashFreeStatCard extends StatelessWidget {
 
     return Card(
       elevation: 0,
+      clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.symmetric(horizontal: 4),
       color: colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
@@ -64,29 +66,37 @@ class _CrashFreeStatCard extends StatelessWidget {
           color: colorScheme.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        child: Column(
-          children: [
-            Icon(Icons.health_and_safety_rounded, color: accentColor, size: 22),
-            const SizedBox(height: 6),
-            Text(
-              metrics.formatted,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+          child: Column(
+            children: [
+              Icon(
+                Icons.health_and_safety_rounded,
+                color: accentColor,
+                size: 22,
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Crash-Free',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+              const SizedBox(height: 6),
+              Text(
+                metrics.formatted,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                'Crash-Free',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -101,6 +111,7 @@ class HomeBody extends StatelessWidget {
   final List<HomeModuleCardItem> modules;
   final List<String> recentActivities;
   final Future<void> Function() onRefresh;
+  final dynamic onCrashFreeTap;
 
   const HomeBody({
     super.key,
@@ -111,6 +122,7 @@ class HomeBody extends StatelessWidget {
     required this.recentActivities,
     required this.onRefresh,
     this.crashFreeMetrics,
+    this.onCrashFreeTap,
   });
 
   @override
@@ -178,7 +190,10 @@ class HomeBody extends StatelessWidget {
                 }),
                 if (crashFreeMetrics != null)
                   Expanded(
-                    child: _CrashFreeStatCard(metrics: crashFreeMetrics!),
+                    child: _CrashFreeStatCard(
+                      metrics: crashFreeMetrics!,
+                      onTap: onCrashFreeTap,
+                    ),
                   ),
               ],
             ),

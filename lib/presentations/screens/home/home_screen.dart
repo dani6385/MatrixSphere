@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/presentations/helpers/crash_free_calculator.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/home_appbar.dart';
@@ -22,6 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final String _selectedCategory = 'Semua';
   final bool _showMetricsSummary = true;
+  CrashFreeMetrics? _crashFreeMetrics;
 
   final List<HomeQuickStatItem> _quickStats = const [
     HomeQuickStatItem(
@@ -50,19 +52,83 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _unifiedService.setCurrentRoute('/');
-    unawaited(
-      _unifiedService.logScreenView(
-        appKey: MatrixAppSource.matrixSphere.key,
-        appLabel: MatrixAppSource.matrixSphere.label,
-        screenName: 'home_screen',
-        screenClass: 'HomeScreen',
-      ),
-    );
+    unawaited(_loadCrashFreeMetrics());
+  }
+
+  Future<void> _loadCrashFreeMetrics() async {
+    try {
+      final sinceMs = DateTime.now()
+          .subtract(const Duration(days: 7))
+          .millisecondsSinceEpoch;
+
+      final analyticsMap = await rtdbService.getMap(
+        'telemetry/analytics/matrix_sphere',
+      );
+      final crashesMap = await rtdbService.getMap(
+        'telemetry/crashes/matrix_sphere',
+      );
+
+      final metrics = CrashFreeMetrics.fromTelemetryMaps(
+        analyticsMap: analyticsMap,
+        crashesMap: crashesMap,
+        sinceTimestampMs: sinceMs,
+      );
+
+      if (!mounted) return;
+      setState(() => _crashFreeMetrics = metrics);
+    } catch (_) {
+      // Biarkan fallback null / nilai sebelumnya jika gagal membaca telemetri.
+    }
   }
 
   void _openPage(Widget page) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
+  void _showCrashFreeDetails() {
+    final metrics = _crashFreeMetrics;
+    if (metrics == null || !mounted) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ringkasan Crash-Free (7 Hari)',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text('Persentase: ${metrics.formatted}'),
+                Text('Total Sesi/Event: ${metrics.totalSessions}'),
+                Text('Sesi/Crash Fatal: ${metrics.crashedSessions}'),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      // Arahkan ke rute monitor/telemetry jika tersedia, misal:
+                      // context.go('/monitor'); atau AppNavigation.pushToMonitor(context);
+                    },
+                    icon: const Icon(Icons.monitor_heart_outlined),
+                    label: const Text('Buka Monitor Telemetri'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _handleDrawerNav(HomeNavSection section) {
@@ -211,9 +277,19 @@ class _HomeScreenState extends State<HomeScreen> {
         showMetricsSummary: _showMetricsSummary,
         selectedCategory: _selectedCategory,
         quickStats: _quickStats,
+        crashFreeMetrics: _crashFreeMetrics,
+        onCrashFreeTap: _crashFreeMetrics == null
+            ? null
+            : _showCrashFreeDetails,
         modules: _filteredModules,
         recentActivities: _recentActivities,
-        onRefresh: _handleRefresh,
+        onRefresh: () async {
+          await Future.wait([
+            _handleRefresh,
+            _loadCrashFreeMetrics(),
+            //_refreshHomeData(),
+          ]as Iterable<Future<dynamic>>);
+        },
       ),
     );
   }
