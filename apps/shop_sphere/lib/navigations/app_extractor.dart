@@ -1,4 +1,5 @@
 // export auth
+export 'package:shop_sphere/presentations/auth/options/login_option_screen.dart';
 export 'package:shop_sphere/presentations/auth/login/shop_user_login_screen.dart';
 export 'package:shop_sphere/presentations/auth/registrations/shop_user_register_screen.dart';
 export 'package:shop_sphere/presentations/auth/reset_password/reset_password_screen.dart';

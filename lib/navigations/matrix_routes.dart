@@ -1,8 +1,7 @@
 // matrixsphere/lib/navigations/fullscreen_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_extractor.dart';
-
+import 'app_extractor.dart';
 import 'app_routes.dart';
 
 List<RouteBase> matrixROutes({
@@ -15,6 +14,12 @@ List<RouteBase> matrixROutes({
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.loginOption,
+      name: 'login',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const LoginOptionScreen(),
     ),
   ];
 }
