@@ -47,7 +47,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   late final TextEditingController _aboutController;
 
   CompanyProfileData _company = const CompanyProfileData();
-  String _resolvedPath = 'matrix/company_profile';
+  String _resolvedPath = 'company_profile';
   bool _isLoading = true;
   bool _isSaving = false;
   bool _isUploadingLogo = false;
@@ -174,9 +174,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     });
 
     try {
-      final customPath = widget.companyPath == 'company_profile'
-          ? null
-          : widget.companyPath;
+      final customPath =
+          widget.companyPath == 'company_profile' ? null : widget.companyPath;
 
       final candidatePaths = CompanyProfileLoader.buildCandidatePaths(
         shopId: widget.shopId,
@@ -191,11 +190,12 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
       );
 
       Map<dynamic, dynamic>? raw;
-      var pathUsed =
-          loaderData?.sourcePath ??
+      var pathUsed = loaderData?.sourcePath ??
           (candidatePaths.isNotEmpty
               ? candidatePaths.first
               : widget.companyPath);
+
+      Object? lastError;
 
       for (final path in candidatePaths) {
         try {
@@ -203,26 +203,23 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
           if (map != null && map.isNotEmpty) {
             raw = map;
             pathUsed = path;
+            lastError = null;
             break;
           }
-        } catch (_) {
-          // Lewati path yang permission-denied agar fallback tetap berjalan.
+          if (path == 'company_profile' && raw == null) {
+            pathUsed = path;
+          }
+        } catch (e) {
+          lastError = e;
         }
       }
 
-      if (raw == null && widget.companyPath != 'company') {
-        try {
-          final companyMap = await rtdbService.getMap('company');
-          if (companyMap != null && companyMap.isNotEmpty) {
-            raw = companyMap;
-            pathUsed = 'company';
-          }
-        } catch (_) {}
+      if (raw == null && loaderData == null && lastError != null) {
+        throw lastError;
       }
 
       final data = raw ?? const <String, dynamic>{};
-      final logoUrl =
-          (data['logoUrl'] ??
+      final logoUrl = (data['logoUrl'] ??
                   data['logo_url'] ??
                   data['logoPhotoUrl'] ??
                   data['photoUrl'] ??
@@ -230,8 +227,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                   loaderData?.logoUrl)
               ?.toString()
               .trim();
-      final bannerUrl =
-          (data['bannerUrl'] ??
+      final bannerUrl = (data['bannerUrl'] ??
                   data['banner_url'] ??
                   data['coverUrl'] ??
                   data['cover_url'] ??
@@ -241,38 +237,40 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
       final loaded = CompanyProfileData(
         sourcePath: pathUsed,
-        name:
-            (data['name'] ??
-                    data['companyName'] ??
-                    data['displayName'] ??
-                    loaderData?.name ??
-                    '')
-                .toString()
-                .trim(),
-        tagline:
-            (data['tagline'] ?? data['subtitle'] ?? loaderData?.tagline ?? '')
-                .toString()
-                .trim(),
+        name: (data['name'] ??
+                data['companyName'] ??
+                data['displayName'] ??
+                loaderData?.name ??
+                '')
+            .toString()
+            .trim(),
+        tagline: (data['tagline'] ??
+                data['subtitle'] ??
+                loaderData?.tagline ??
+                '')
+            .toString()
+            .trim(),
         industry: (data['industry'] ?? loaderData?.industry ?? 'Enterprise')
             .toString()
             .trim(),
         email: (data['email'] ?? loaderData?.email ?? '').toString().trim(),
-        phone: (data['phone'] ?? data['phoneNumber'] ?? loaderData?.phone ?? '')
+        phone: (data['phone'] ??
+                data['phoneNumber'] ??
+                loaderData?.phone ??
+                '')
             .toString()
             .trim(),
-        website: (data['website'] ?? loaderData?.website ?? '')
-            .toString()
-            .trim(),
-        address: (data['address'] ?? loaderData?.address ?? '')
-            .toString()
-            .trim(),
-        about: (data['about'] ?? data['description'] ?? loaderData?.about ?? '')
+        website: (data['website'] ?? loaderData?.website ?? '').toString().trim(),
+        address: (data['address'] ?? loaderData?.address ?? '').toString().trim(),
+        about: (data['about'] ??
+                data['description'] ??
+                loaderData?.about ??
+                '')
             .toString()
             .trim(),
         logoUrl: (logoUrl != null && logoUrl.isNotEmpty) ? logoUrl : null,
-        bannerUrl: (bannerUrl != null && bannerUrl.isNotEmpty)
-            ? bannerUrl
-            : null,
+        bannerUrl:
+            (bannerUrl != null && bannerUrl.isNotEmpty) ? bannerUrl : null,
         latitude: loaderData?.latitude,
         longitude: loaderData?.longitude,
         radiusMeters: loaderData?.radiusMeters,
@@ -302,9 +300,10 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
             .catchError((_) {}),
       );
     } catch (e, st) {
+      final stack = st == StackTrace.empty ? StackTrace.current : st;
       _recordError(
         e,
-        st,
+        stack,
         'Gagal memuat profil perusahaan',
         eventName: 'company_profile_load_failed',
       );
@@ -671,43 +670,44 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_errorMessage!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: () => unawaited(_loadCompany()),
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Coba Lagi'),
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_errorMessage!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: () => unawaited(_loadCompany()),
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Coba Lagi'),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                )
+              : CompanyBody(
+                  company: _company,
+                  isEditing: _isEditing,
+                  isUploadingLogo: _isUploadingLogo,
+                  isUploadingBanner: _isUploadingBanner,
+                  canEdit: widget.canEdit,
+                  formKey: _formKey,
+                  nameController: _nameController,
+                  taglineController: _taglineController,
+                  industryController: _industryController,
+                  emailController: _emailController,
+                  phoneController: _phoneController,
+                  websiteController: _websiteController,
+                  addressController: _addressController,
+                  aboutController: _aboutController,
+                  onPickLogo: () =>
+                      unawaited(_pickAndUploadMedia(isBanner: false)),
+                  onPickBanner: () =>
+                      unawaited(_pickAndUploadMedia(isBanner: true)),
+                  onRefresh: _loadCompany,
                 ),
-              ),
-            )
-          : CompanyBody(
-              company: _company,
-              isEditing: _isEditing,
-              isUploadingLogo: _isUploadingLogo,
-              isUploadingBanner: _isUploadingBanner,
-              canEdit: widget.canEdit,
-              formKey: _formKey,
-              nameController: _nameController,
-              taglineController: _taglineController,
-              industryController: _industryController,
-              emailController: _emailController,
-              phoneController: _phoneController,
-              websiteController: _websiteController,
-              addressController: _addressController,
-              aboutController: _aboutController,
-              onPickLogo: () => unawaited(_pickAndUploadMedia(isBanner: false)),
-              onPickBanner: () =>
-                  unawaited(_pickAndUploadMedia(isBanner: true)),
-              onRefresh: _loadCompany,
-            ),
       bottomNavigationBar: _isEditing
           ? SafeArea(
               child: Padding(
