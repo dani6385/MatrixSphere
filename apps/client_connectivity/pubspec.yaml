@@ -41,6 +41,9 @@ dependencies:
   shared_ui:
     path: ../../packages/shared_ui
   firebase_core: any
+  firebase_auth: any
+  logger: any
+  go_router: any
 
 dev_dependencies:
   flutter_test:

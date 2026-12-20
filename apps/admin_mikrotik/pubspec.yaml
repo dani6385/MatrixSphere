@@ -44,7 +44,7 @@ dependencies:
   firebase_core: any
   firebase_auth: any
   logger: any
-  go_router: ^18.2.1
+  go_router: any
 
 dev_dependencies:
   flutter_test:

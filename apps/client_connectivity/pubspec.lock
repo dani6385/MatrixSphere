@@ -306,7 +306,7 @@ packages:
     source: hosted
     version: "0.6.4+16"
   firebase_auth:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: firebase_auth
       sha256: "3425c2bf76f00c85dad171bc7458f313cfb01bf4f31fe264ca7f499061d1bf18"
@@ -702,7 +702,7 @@ packages:
     source: hosted
     version: "0.3.1"
   go_router:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: go_router
       sha256: e6a22be350fee0b36b17cbb9f786fec804d314b9187149353877a575ef25ef2c
@@ -926,7 +926,7 @@ packages:
     source: hosted
     version: "6.1.0"
   logger:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: logger
       sha256: "2a0dc097e7b01d942475bdd552356db2d0f768b05540bd4b2b53f1840f2239a7"
