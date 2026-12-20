@@ -9,10 +9,7 @@ class RevenuePoint {
   final String label;
   final double amount;
 
-  const RevenuePoint({
-    required this.label,
-    required this.amount,
-  });
+  const RevenuePoint({required this.label, required this.amount});
 }
 
 class SummaryBody extends StatefulWidget {
@@ -52,7 +49,8 @@ class _SummaryBodyState extends State<SummaryBody> {
   }
 
   String _format(double amount) {
-    return widget.formatCurrency?.call(amount) ?? _defaultFormatCurrency(amount);
+    return widget.formatCurrency?.call(amount) ??
+        _defaultFormatCurrency(amount);
   }
 
   String _periodTitle(RevenuePeriod period) {
@@ -76,6 +74,11 @@ class _SummaryBodyState extends State<SummaryBody> {
     }
   }
 
+  double _bottomNavPadding(BuildContext context) {
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    return bottomInset + 96.0;
+  }
+
   void _handleChartTap(TapDownDetails details, Size size, int count) {
     if (count == 0 || size.width <= 0) return;
     final step = size.width / count;
@@ -90,14 +93,15 @@ class _SummaryBodyState extends State<SummaryBody> {
     final points = widget.dataByPeriod[widget.selectedPeriod] ?? const [];
     final total = points.fold<double>(0, (sum, item) => sum + item.amount);
     final average = points.isEmpty ? 0.0 : total / points.length;
-    final activePoint = (_selectedIndex != null &&
+    final activePoint =
+        (_selectedIndex != null &&
             _selectedIndex! >= 0 &&
             _selectedIndex! < points.length)
         ? points[_selectedIndex!]
         : null;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(12, 12, 12, _bottomNavPadding(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -150,7 +154,10 @@ class _SummaryBodyState extends State<SummaryBody> {
                       children: [
                         Text(
                           'Total (${_periodTitle(widget.selectedPeriod)})',
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -213,15 +220,17 @@ class _SummaryBodyState extends State<SummaryBody> {
                     children: [
                       Text(
                         'Grafik Pendapatan ${_periodTitle(widget.selectedPeriod)}',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       Text(
                         widget.chartStyle == SummaryChartStyle.bar
                             ? 'Batang'
                             : 'Garis',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),
@@ -262,8 +271,9 @@ class _SummaryBodyState extends State<SummaryBody> {
                               points: points,
                               chartStyle: widget.chartStyle,
                               selectedIndex: _selectedIndex,
-                              primaryColor:
-                                  Theme.of(context).colorScheme.primary,
+                              primaryColor: Theme.of(
+                                context,
+                              ).colorScheme.primary,
                               gridColor: Theme.of(context).dividerColor,
                             ),
                           ),
@@ -280,9 +290,9 @@ class _SummaryBodyState extends State<SummaryBody> {
           // Daftar Rincian Data
           Text(
             'Rincian Data (${_periodTitle(widget.selectedPeriod)})',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           ...List.generate(points.length, (index) {
@@ -291,13 +301,13 @@ class _SummaryBodyState extends State<SummaryBody> {
             return Card(
               margin: const EdgeInsets.only(bottom: 8),
               color: isSelected
-                  ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4)
+                  ? Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer.withValues(alpha: 0.4)
                   : null,
               child: ListTile(
                 onTap: () => setState(() => _selectedIndex = index),
-                leading: CircleAvatar(
-                  child: Text('${index + 1}'),
-                ),
+                leading: CircleAvatar(child: Text('${index + 1}')),
                 title: Text(item.label),
                 trailing: Text(
                   _format(item.amount),
@@ -334,10 +344,7 @@ class _RevenueChartPainter extends CustomPainter {
     const bottomLabelHeight = 24.0;
     const topPadding = 12.0;
     final plotHeight = max(1.0, size.height - bottomLabelHeight - topPadding);
-    final maxValue = max(
-      1.0,
-      points.map((e) => e.amount).reduce(max),
-    );
+    final maxValue = max(1.0, points.map((e) => e.amount).reduce(max));
 
     final gridPaint = Paint()
       ..color = gridColor.withValues(alpha: 0.35)
@@ -373,7 +380,14 @@ class _RevenueChartPainter extends CustomPainter {
               : primaryColor.withValues(alpha: 0.72);
 
         canvas.drawRRect(rect, paint);
-        _drawXLabel(canvas, points[i].label, centerX, size.height - bottomLabelHeight + 4, slotWidth, selectedIndex == i);
+        _drawXLabel(
+          canvas,
+          points[i].label,
+          centerX,
+          size.height - bottomLabelHeight + 4,
+          slotWidth,
+          selectedIndex == i,
+        );
       }
     } else {
       final offsets = <Offset>[];
@@ -411,7 +425,14 @@ class _RevenueChartPainter extends CustomPainter {
         canvas.drawCircle(offsets[i], isSelected ? 6 : 4.5, dotPaint);
         canvas.drawCircle(offsets[i], isSelected ? 6 : 4.5, borderPaint);
 
-        _drawXLabel(canvas, points[i].label, offsets[i].dx, size.height - bottomLabelHeight + 4, slotWidth, isSelected);
+        _drawXLabel(
+          canvas,
+          points[i].label,
+          offsets[i].dx,
+          size.height - bottomLabelHeight + 4,
+          slotWidth,
+          isSelected,
+        );
       }
     }
   }
@@ -438,10 +459,7 @@ class _RevenueChartPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: max(20.0, maxWidth - 4));
 
-    textPainter.paint(
-      canvas,
-      Offset(centerX - (textPainter.width / 2), y),
-    );
+    textPainter.paint(canvas, Offset(centerX - (textPainter.width / 2), y));
   }
 
   @override
