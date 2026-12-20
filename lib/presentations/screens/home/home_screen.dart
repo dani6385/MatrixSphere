@@ -52,7 +52,33 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadCrashFreeMetrics());
+    unawaited(_loadData());
+  }
+
+  Future<void> _loadData({bool logRefreshEvent = false}) async {
+    await _loadCrashFreeMetrics();
+
+    if (logRefreshEvent) {
+      unawaited(
+        _unifiedService
+            .logEvent(
+              appKey: MatrixAppSource.matrixSphere.key,
+              appLabel: MatrixAppSource.matrixSphere.label,
+              eventName: 'home_refresh',
+              params: <String, Object?>{'category': _selectedCategory},
+            )
+            .catchError((_) {}),
+      );
+    }
+  }
+
+  Future<void> _refreshData() => _loadData(logRefreshEvent: true);
+  Future<void> _handlePullToRefresh() async {
+    await _refreshData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Ringkasan Home diperbarui')));
   }
 
   Future<void> _loadCrashFreeMetrics() async {
@@ -229,22 +255,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return _allModules.where((m) => m.category == _selectedCategory).toList();
   }
 
-  Future<void> _handleRefresh() async {
-    unawaited(
-      _unifiedService.logEvent(
-        appKey: MatrixAppSource.matrixSphere.key,
-        appLabel: MatrixAppSource.matrixSphere.label,
-        eventName: 'home_refresh',
-        params: <String, Object?>{'category': _selectedCategory},
-      ),
-    );
-    if (!mounted) return;
-    setState(() {});
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Ringkasan Home diperbarui')));
-  }
-
   Future<void> _handleLogout() async {
     try {
       await FirebaseAuth.instance.signOut();
@@ -283,13 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
             : _showCrashFreeDetails,
         modules: _filteredModules,
         recentActivities: _recentActivities,
-        onRefresh: () async {
-          await Future.wait([
-            _handleRefresh,
-            _loadCrashFreeMetrics(),
-            //_refreshHomeData(),
-          ]as Iterable<Future<dynamic>>);
-        },
+        onRefresh: _handlePullToRefresh,
       ),
     );
   }
