@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'package:shop_sphere/navigations/app_extractor.dart';
+import 'app_extractor.dart';
 
 List<RouteBase> shopFullScreen({
   required GlobalKey<NavigatorState> rootNavigatorKey,

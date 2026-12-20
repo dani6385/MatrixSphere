@@ -6,7 +6,7 @@ import 'package:matrix_sphere/presentations/features/settings/setting_screen.dar
 import 'app_extractor.dart';
 
 
-List<RouteBase> fullScreen({
+List<RouteBase> fullScreenRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
@@ -71,5 +71,5 @@ List<RouteBase> fullScreen({
 List<RouteBase> buildFullscreenRoutes(
   GlobalKey<NavigatorState> rootNavigatorKey,
 ) {
-  return fullScreen(rootNavigatorKey: rootNavigatorKey);
+  return fullScreenRoutes(rootNavigatorKey: rootNavigatorKey);
 }

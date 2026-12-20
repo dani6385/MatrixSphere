@@ -1,127 +1,126 @@
+// matrixsphere/apps/shop_sphere/lib/navigations/shop_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:logger/logger.dart';
 import 'package:shared_services/shared_services.dart';
 
-class RoleGuardDecisionResult {
-  final bool isAllowed;
+class ClientAccessResult {
+  final bool isAuthenticated;
+  final bool hasShopAccount;
   final String? role;
-  final String? shopId;
-  final String? employeeId;
-  final bool isSellerWorker;
-  final bool isClientVerified;
   final String? rejectMessage;
 
-  const RoleGuardDecisionResult({
-    required this.isAllowed,
+  const ClientAccessResult({
+    required this.isAuthenticated,
+    required this.hasShopAccount,
     this.role,
-    this.shopId,
-    this.employeeId,
-    this.isSellerWorker = false,
-    this.isClientVerified = false,
     this.rejectMessage,
   });
+
+  /// Di Client Sphere versi longgar, user yang sudah login Firebase
+  /// dan tidak dinonaktifkan diizinkan masuk meskipun profil/akun
+  /// `Client_sphere` belum lengkap.
+  bool get isAllowed => isAuthenticated;
+
+  const ClientAccessResult.guest()
+    : isAuthenticated = false,
+      hasShopAccount = false,
+      role = null,
+      rejectMessage =
+          'Silakan login menggunakan akun Firebase terlebih dahulu.';
 }
 
 class ClientRoleGuard {
-  ClientRoleGuard({RtdbService? db, FirebaseAuth? auth, Logger? logger})
-    : _db = db ?? rtdbService,
-      _auth = auth ?? FirebaseAuth.instance,
-      _logger = logger ?? Logger();
-
-  final RtdbService _db;
+  final RtdbService _rtdbService;
   final FirebaseAuth _auth;
-  final Logger _logger;
 
-  static const String _notMemberLogMessage =
-      'Maaf, Anda tidak terdaftar sebagai anggota Client Connect';
+  ClientRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
+    : _rtdbService = rtdbService ?? RtdbService(),
+      _auth = auth ?? FirebaseAuth.instance;
 
-  Future<RoleGuardDecisionResult> evaluateClientAccess({
-    bool signOutOnReject = true,
+  /// Mengembalikan `true` jika pengguna sudah login Firebase dan akunnya tidak dinonaktifkan.
+  Future<bool> verifyClientAccess({
+    String? messageOnReject,
+    void Function(String message)? onRejected,
+    bool signOutOnReject = false,
+  }) async {
+    final result = await evaluateClientAccess(
+      messageOnReject: messageOnReject,
+      onRejected: onRejected,
+      signOutOnReject: signOutOnReject,
+    );
+    return result.isAllowed;
+  }
+
+  /// Mengevaluasi akses masuk `Client_sphere` secara longgar:
+  /// - Semua user yang login Firebase boleh masuk (selama `isActive != false`).
+  /// - `hasClientAccount` hanya menjadi penanda kelengkapan akun/profil toko,
+  ///   bukan penghalang masuk.
+  Future<ClientAccessResult> evaluateClientAccess({
+    String? messageOnReject,
+    void Function(String message)? onRejected,
+    bool signOutOnReject = false,
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
-      return const RoleGuardDecisionResult(
-        isAllowed: false,
-        rejectMessage:
-            'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
+      final msg =
+          messageOnReject ??
+          'Silakan login menggunakan autentikasi Firebase untuk masuk ke Client Sphere.';
+      onRejected?.call(msg);
+      return ClientAccessResult(
+        isAuthenticated: false,
+        hasShopAccount: false,
+        rejectMessage: msg,
       );
     }
 
     final uid = user.uid;
-    final accessMap = await _db.getMap('uid_access/$uid');
 
-    final sellerShopsRaw = accessMap?['sellerShops'];
-    final hasSellerShops = sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty;
+    Map<String, dynamic>? userProfile;
+    Map<String, dynamic>? shopAccountNode;
 
-    final clientEmpId = accessMap?['clientEmployeeId']?.toString().trim();
-    if (clientEmpId == null || clientEmpId.isEmpty) {
-      _logger.i('$_notMemberLogMessage (uid: $uid)');
+    try {
+      userProfile = await _rtdbService.getMap('users/$uid');
+    } catch (_) {
+      userProfile = null;
+    }
+
+    try {
+      shopAccountNode = await _rtdbService.getMap('shop_sphere/$uid');
+    } catch (_) {
+      shopAccountNode = null;
+    }
+
+    if (userProfile != null && userProfile['isActive'] == false) {
+      final msg = messageOnReject ?? 'Akun pengguna sedang dinonaktifkan.';
       if (signOutOnReject) {
         await _auth.signOut();
       }
-      return RoleGuardDecisionResult(
-        isAllowed: false,
-        isSellerWorker: hasSellerShops,
-        isClientVerified: false,
-        rejectMessage:
-            'Akses Client Connect ditolak: akun Anda belum terdaftar sebagai pekerja/anggota aktif Client Connect.',
+      onRejected?.call(msg);
+      return ClientAccessResult(
+        isAuthenticated: !signOutOnReject,
+        hasShopAccount: false,
+        rejectMessage: msg,
       );
     }
 
-    // Tolak keras jika ID merupakan ID pekerja seller (EMP_...)
-    if (clientEmpId.startsWith('EMP_') ||
-        clientEmpId.toUpperCase().contains('SELLER_SPHERE')) {
-      _logger.i('$_notMemberLogMessage (uid: $uid, empId: $clientEmpId)');
-      if (signOutOnReject) {
-        await _auth.signOut();
-      }
-      return RoleGuardDecisionResult(
-        isAllowed: false,
-        employeeId: clientEmpId,
-        isSellerWorker: true,
-        isClientVerified: false,
-        rejectMessage:
-            'Akses Client Connect ditolak: ID pekerja Seller tidak dapat digunakan untuk masuk ke Client Connect.',
-      );
-    }
+    final rolesMap = userProfile?['roles'] is Map
+        ? Map<String, dynamic>.from(userProfile!['roles'] as Map)
+        : <String, dynamic>{};
 
-    final clientRecord = await _db.getMap('client/employees/$clientEmpId');
-    final isActive = clientRecord?['active'] == true;
-    final recordUid = clientRecord?['uid']?.toString().trim();
-    final appKey = clientRecord?['appKey']?.toString().trim();
+    final hasShopAccount =
+        rolesMap['isShopMember'] == true ||
+        rolesMap['isSeller'] == true ||
+        userProfile?['hasShopAccount'] == true ||
+        userProfile?['isShopMember'] == true ||
+        shopAccountNode != null;
 
-    final validAppKey =
-        appKey == null || appKey.isEmpty || appKey == 'client_connect';
+    final roleText = (userProfile?['role']?.toString().trim() ?? '').isNotEmpty
+        ? userProfile!['role'].toString().trim()
+        : 'Pembeli';
 
-    if (clientRecord == null ||
-        !isActive ||
-        recordUid != uid ||
-        !validAppKey) {
-      _logger.i('$_notMemberLogMessage (uid: $uid, empId: $clientEmpId)');
-      if (signOutOnReject) {
-        await _auth.signOut();
-      }
-      return RoleGuardDecisionResult(
-        isAllowed: false,
-        employeeId: clientEmpId,
-        isSellerWorker: hasSellerShops,
-        isClientVerified: false,
-        rejectMessage:
-            'Akses Client Connect ditolak: status kepegawaian Cliect tidak aktif atau tidak sesuai dengan akun Anda.',
-      );
-    }
-
-    final resolvedRole =
-        clientRecord['role']?.toString().trim().isNotEmpty == true
-        ? clientRecord['role'].toString().trim()
-        : 'client_staff';
-
-    return RoleGuardDecisionResult(
-      isAllowed: true,
-      role: resolvedRole,
-      employeeId: clientEmpId,
-      isSellerWorker: hasSellerShops,
-      isClientVerified: true,
+    return ClientAccessResult(
+      isAuthenticated: true,
+      hasShopAccount: hasShopAccount,
+      role: roleText,
     );
   }
 }
