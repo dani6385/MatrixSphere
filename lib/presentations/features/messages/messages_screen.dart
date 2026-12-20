@@ -1,10 +1,10 @@
 // lib/peresentation/screens//Chat__screen.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'widgets/chat_appbar.dart';
-import 'widgets/chat_body.dart';
-import 'widgets/chat_main_drawer.dart';
-import 'widgets/chat_end_drawer.dart';
+import 'widgets/messages_appbar.dart';
+import 'widgets/messages_body.dart';
+import 'widgets/messages_main_drawer.dart';
+import 'widgets/messages_end_drawer.dart';
 
 class MessangerScreen extends StatefulWidget {
   final String? peerId;
@@ -47,7 +47,7 @@ class _MessangerScreenState extends State<MessangerScreen> {
       endDrawerEnableOpenDragGesture: false,
       drawer: ChatMainDrawer(),
       endDrawer: ChatEndDrawer(),
-      body: ChatBody(
+      body: MessangerBody(
         chatId: buildDirectChatId(currentUid, peerUid),
         peerId: peerDisplayName,
         peerName: 'Nama Toko / Pembeli',

@@ -1,18 +1,20 @@
-// lib/peresentation/screens/chats/widgets/chat_body.dart
+// D:/matrixsphere/lib/presentations/features/messages/widgets/messages_body.dart
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
 
-class ChatBody extends StatefulWidget {
+import 'user_chats_sync.dart';
+
+class MessangerBody extends StatefulWidget {
   final String chatId;
   final String? peerId;
   final String? peerName;
   final String? currentUserId;
   final String? currentUserName;
 
-  const ChatBody({
+  const MessangerBody({
     super.key,
     required this.chatId,
     this.peerId,
@@ -22,10 +24,10 @@ class ChatBody extends StatefulWidget {
   });
 
   @override
-  State<ChatBody> createState() => _ChatBodyState();
+  State<MessangerBody> createState() => _MessangerBodyState();
 }
 
-class _ChatBodyState extends State<ChatBody> {
+class _MessangerBodyState extends State<MessangerBody> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
@@ -41,15 +43,16 @@ class _ChatBodyState extends State<ChatBody> {
   void initState() {
     super.initState();
     final authUser = FirebaseAuth.instance.currentUser;
-    _myUid = (widget.currentUserId?.trim().isNotEmpty == true
+    _myUid =
+        (widget.currentUserId?.trim().isNotEmpty == true
             ? widget.currentUserId!.trim()
             : authUser?.uid) ??
         'guest_user';
     _myName = (widget.currentUserName?.trim().isNotEmpty == true
-            ? widget.currentUserName!.trim()
-            : (authUser?.displayName?.trim().isNotEmpty == true
-                ? authUser!.displayName!.trim()
-                : 'Pengguna'));
+        ? widget.currentUserName!.trim()
+        : (authUser?.displayName?.trim().isNotEmpty == true
+              ? authUser!.displayName!.trim()
+              : 'Pengguna'));
 
     _messagesPath = 'chats/${widget.chatId}/messages';
     _messagesStream = rtdbService.watchList<Map<String, dynamic>>(
@@ -68,21 +71,39 @@ class _ChatBodyState extends State<ChatBody> {
   }
 
   Future<void> _ensureParticipantsNode() async {
-    if (_myUid == 'guest_user') return;
+    final text = _messageController.text.trim();
+    if (text.isEmpty || _isSending) return;
+
+    setState(() => _isSending = true);
+    _messageController.clear();
 
     try {
-      await rtdbService.updateData('chats/${widget.chatId}/participants', <String, dynamic>{
-        _myUid: true,
-        if (widget.peerId != null && widget.peerId!.trim().isNotEmpty)
-          widget.peerId!.trim(): true,
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      await rtdbService.pushData(_messagesPath, <String, dynamic>{
+        'senderId': _myUid,
+        'senderName': _myName,
+        'text': text,
+        'createdAt': nowMs,
       });
+
+      await UserChatsSync.syncLastMessage(
+        chatId: widget.chatId,
+        myUid: _myUid,
+        myName: _myName,
+        text: text,
+        updatedAtMs: nowMs,
+        peerId: widget.peerId,
+        peerName: widget.peerName,
+      );
+
+      _scrollToBottom();
     } catch (e, stack) {
       unawaited(
         UnifiedService.instance.recordCrash(
           app: MatrixAppSource.shopSphere,
           error: e,
           stackTrace: stack,
-          reason: 'ChatBody._ensureParticipantsNode_error',
+          reason: 'MessangerBody._ensureParticipantsNode_error',
           fatal: false,
           extra: {'path': 'chats/${widget.chatId}/participants'},
         ),
@@ -101,7 +122,7 @@ class _ChatBodyState extends State<ChatBody> {
           app: MatrixAppSource.shopSphere,
           error: error,
           stackTrace: stackTrace,
-          reason: 'ChatBody.watchMessages_error',
+          reason: 'MessangerBody.watchMessages_error',
           fatal: false,
           extra: {'path': _messagesPath},
         ),
@@ -158,15 +179,15 @@ class _ChatBodyState extends State<ChatBody> {
           app: MatrixAppSource.shopSphere,
           error: e,
           stackTrace: stack,
-          reason: 'ChatBody._sendMessage_error',
+          reason: 'MessangerBody._sendMessage_error',
           fatal: false,
           extra: {'path': _messagesPath},
         ),
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengirim pesan: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal mengirim pesan: $e')));
       }
     } finally {
       if (mounted) {
@@ -260,17 +281,19 @@ class _ChatBodyState extends State<ChatBody> {
                   _lastReportedErrorKey = null;
                 }
 
-                final messages = <Map<String, dynamic>>[
-                  ...(snapshot.data ?? const <Map<String, dynamic>>[]),
-                ]..sort(
-                    (a, b) => _parseTimestamp(a['createdAt'])
-                        .compareTo(_parseTimestamp(b['createdAt'])),
-                  );
+                final messages =
+                    <Map<String, dynamic>>[
+                      ...(snapshot.data ?? const <Map<String, dynamic>>[]),
+                    ]..sort(
+                      (a, b) => _parseTimestamp(
+                        a['createdAt'],
+                      ).compareTo(_parseTimestamp(b['createdAt'])),
+                    );
 
                 if (messages.isEmpty) {
                   return Center(
                     child: Text(
-                      'Belum ada pesan.\nMulai obrolan dengan $peerTitle.',
+                      'Belum ada pesan./nMulai obrolan dengan $peerTitle.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
@@ -291,15 +314,17 @@ class _ChatBodyState extends State<ChatBody> {
                     final isMe = senderId == _myUid;
                     final senderName =
                         msg['senderName']?.toString().trim().isNotEmpty == true
-                            ? msg['senderName'].toString().trim()
-                            : (isMe ? _myName : peerTitle);
+                        ? msg['senderName'].toString().trim()
+                        : (isMe ? _myName : peerTitle);
                     final text = msg['text']?.toString() ?? '';
-                    final timeLabel =
-                        _formatTime(_parseTimestamp(msg['createdAt']));
+                    final timeLabel = _formatTime(
+                      _parseTimestamp(msg['createdAt']),
+                    );
 
                     return Align(
-                      alignment:
-                          isMe ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment: isMe
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.symmetric(
@@ -351,8 +376,9 @@ class _ChatBodyState extends State<ChatBody> {
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontSize: 10,
                                   color: isMe
-                                      ? colorScheme.onPrimary
-                                          .withValues(alpha: 0.75)
+                                      ? colorScheme.onPrimary.withValues(
+                                          alpha: 0.75,
+                                        )
                                       : colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -388,8 +414,9 @@ class _ChatBodyState extends State<ChatBody> {
                     decoration: InputDecoration(
                       hintText: 'Tulis pesan...',
                       filled: true,
-                      fillColor: colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.45),
+                      fillColor: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.45,
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 10,
@@ -403,7 +430,9 @@ class _ChatBodyState extends State<ChatBody> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: _isSending ? null : () => unawaited(_sendMessage()),
+                  onPressed: _isSending
+                      ? null
+                      : () => unawaited(_sendMessage()),
                   icon: _isSending
                       ? const SizedBox(
                           width: 18,

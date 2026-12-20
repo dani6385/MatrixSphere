@@ -28,6 +28,23 @@
       ".read": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
       ".write": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
     },
+    "chats": {
+      "$chatId": {
+        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        ".write": "auth != null && (!data.exists() || data.child('participants').child(auth.uid).val() === true || newData.child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        "messages": {
+          ".indexOn": [
+            "createdAt"
+          ]
+        }
+      }
+    },
+    "user_chats": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        ".write": "auth != null"
+      }
+    },
     "matrix": {
       ".indexOn": [
         "uid",
