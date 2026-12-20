@@ -66,8 +66,11 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
   }
 
   Future<void> _loadCompanyProfile() async {
+    final primaryPath = widget.companyPath.trim().isEmpty
+        ? 'matrix/company_profile'
+        : widget.companyPath.trim();
     try {
-      var raw = await rtdbService.getMap(widget.companyPath);
+      var raw = await rtdbService.getMap(primaryPath);
       raw ??= await rtdbService.getMap('company_profile');
       if (raw == null || !mounted) return;
 
@@ -94,7 +97,19 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                 ?.toString()
                 .trim();
       });
-    } catch (_) {}
+    } catch (e, st) {
+      unawaited(
+        UnifiedService.instance
+            .recordLog(
+              app: MatrixAppSource.matrixSphere,
+              level: TelemetryLogLevel.warning,
+              message: 'Gagal memuat company profile di drawer: $e',
+              error: e,
+              stackTrace: st,
+            )
+            .catchError((_) {}),
+      );
+    }
   }
 
   String? _firstNonEmpty(List<String?> items) {
