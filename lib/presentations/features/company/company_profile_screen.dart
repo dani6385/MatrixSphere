@@ -34,7 +34,7 @@ class CompanyProfileScreen extends StatefulWidget {
 class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   final UnifiedService _unifiedService = UnifiedService.instance;
   final ImagePickerService _imagePickerService = imagePickerService;
-  final ImgbbService _imgbbService = ImgbbService();
+  final ImgbbService _imgbbService = imgbbService;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
@@ -174,8 +174,9 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     });
 
     try {
-      final customPath =
-          widget.companyPath == 'company_profile' ? null : widget.companyPath;
+      final customPath = widget.companyPath == 'company_profile'
+          ? null
+          : widget.companyPath;
 
       final candidatePaths = CompanyProfileLoader.buildCandidatePaths(
         shopId: widget.shopId,
@@ -190,7 +191,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
       );
 
       Map<dynamic, dynamic>? raw;
-      var pathUsed = loaderData?.sourcePath ??
+      var pathUsed =
+          loaderData?.sourcePath ??
           (candidatePaths.isNotEmpty
               ? candidatePaths.first
               : widget.companyPath);
@@ -219,7 +221,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
       }
 
       final data = raw ?? const <String, dynamic>{};
-      final logoUrl = (data['logoUrl'] ??
+      final logoUrl =
+          (data['logoUrl'] ??
                   data['logo_url'] ??
                   data['logoPhotoUrl'] ??
                   data['photoUrl'] ??
@@ -227,7 +230,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                   loaderData?.logoUrl)
               ?.toString()
               .trim();
-      final bannerUrl = (data['bannerUrl'] ??
+      final bannerUrl =
+          (data['bannerUrl'] ??
                   data['banner_url'] ??
                   data['coverUrl'] ??
                   data['cover_url'] ??
@@ -237,40 +241,38 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
       final loaded = CompanyProfileData(
         sourcePath: pathUsed,
-        name: (data['name'] ??
-                data['companyName'] ??
-                data['displayName'] ??
-                loaderData?.name ??
-                '')
-            .toString()
-            .trim(),
-        tagline: (data['tagline'] ??
-                data['subtitle'] ??
-                loaderData?.tagline ??
-                '')
-            .toString()
-            .trim(),
+        name:
+            (data['name'] ??
+                    data['companyName'] ??
+                    data['displayName'] ??
+                    loaderData?.name ??
+                    '')
+                .toString()
+                .trim(),
+        tagline:
+            (data['tagline'] ?? data['subtitle'] ?? loaderData?.tagline ?? '')
+                .toString()
+                .trim(),
         industry: (data['industry'] ?? loaderData?.industry ?? 'Enterprise')
             .toString()
             .trim(),
         email: (data['email'] ?? loaderData?.email ?? '').toString().trim(),
-        phone: (data['phone'] ??
-                data['phoneNumber'] ??
-                loaderData?.phone ??
-                '')
+        phone: (data['phone'] ?? data['phoneNumber'] ?? loaderData?.phone ?? '')
             .toString()
             .trim(),
-        website: (data['website'] ?? loaderData?.website ?? '').toString().trim(),
-        address: (data['address'] ?? loaderData?.address ?? '').toString().trim(),
-        about: (data['about'] ??
-                data['description'] ??
-                loaderData?.about ??
-                '')
+        website: (data['website'] ?? loaderData?.website ?? '')
+            .toString()
+            .trim(),
+        address: (data['address'] ?? loaderData?.address ?? '')
+            .toString()
+            .trim(),
+        about: (data['about'] ?? data['description'] ?? loaderData?.about ?? '')
             .toString()
             .trim(),
         logoUrl: (logoUrl != null && logoUrl.isNotEmpty) ? logoUrl : null,
-        bannerUrl:
-            (bannerUrl != null && bannerUrl.isNotEmpty) ? bannerUrl : null,
+        bannerUrl: (bannerUrl != null && bannerUrl.isNotEmpty)
+            ? bannerUrl
+            : null,
         latitude: loaderData?.latitude,
         longitude: loaderData?.longitude,
         radiusMeters: loaderData?.radiusMeters,
@@ -315,22 +317,27 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     }
   }
 
-  Future<String?> _uploadToImgbb(File file) async {
-    final dynamic service = _imgbbService;
-    final dynamic result = await service.uploadImage(file);
-    if (result is String) return result;
-    if (result is Map && result['url'] != null) {
-      return result['url'].toString();
-    }
-    try {
-      return result?.url?.toString();
-    } catch (_) {
-      return null;
-    }
+  Future<String?> _uploadXFileToImgbb(
+    XFile xFile, {
+    required String fileName,
+  }) async {
+    final ImgbbUploadResult result = await _imgbbService.uploadXFile(
+      xFile,
+      fileName: fileName,
+    );
+    final url = result.displayUrl.trim().isNotEmpty
+        ? result.displayUrl.trim()
+        : result.url.trim();
+    return url.isEmpty ? null : url;
   }
 
   Future<void> _pickAndUploadMedia({required bool isBanner}) async {
-    if (!widget.canEdit) return;
+    if (!widget.canEdit ||
+        _isSaving ||
+        _isUploadingLogo ||
+        _isUploadingBanner) {
+      return;
+    }
     final mediaType = isBanner ? 'banner' : 'logo';
 
     final source = await showModalBottomSheet<ImageSource>(
@@ -354,7 +361,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
       ),
     );
 
-    if (source == null) return;
+    if (source == null || !mounted) return;
 
     setState(() {
       if (isBanner) {
@@ -365,7 +372,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     });
 
     try {
-      final pickedFile = await _imagePickerService.pickSingleImage(
+      final XFile? pickedFile = await _imagePickerService.pickSingleXFile(
         source: source,
         imageQuality: 85,
         maxWidth: isBanner ? 1600 : 900,
@@ -373,7 +380,12 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
       );
       if (pickedFile == null) return;
 
-      final uploadedUrl = await _uploadToImgbb(pickedFile);
+      final fileName =
+          'company_${mediaType}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final uploadedUrl = await _uploadXFileToImgbb(
+        pickedFile,
+        fileName: fileName,
+      );
       if (uploadedUrl == null || uploadedUrl.trim().isEmpty) {
         throw Exception('URL hasil unggahan ImgBB kosong');
       }
@@ -435,9 +447,10 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
             : 'Logo perusahaan diperbarui.',
       );
     } catch (e, st) {
+      final stack = st == StackTrace.empty ? StackTrace.current : st;
       _recordError(
         e,
-        st,
+        stack,
         isBanner
             ? 'Gagal upload banner perusahaan'
             : 'Gagal upload logo perusahaan',
@@ -541,9 +554,10 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
       _showSnackBar('Profil perusahaan berhasil disimpan.');
     } catch (e, st) {
+      final stack = st == StackTrace.empty ? StackTrace.current : st;
       _recordError(
         e,
-        st,
+        stack,
         'Gagal menyimpan profil perusahaan',
         eventName: 'company_profile_save_failed',
       );
@@ -618,9 +632,10 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
       _showSnackBar('Telemetri disimpan: $savedPath');
     } catch (e, st) {
+      final stack = st == StackTrace.empty ? StackTrace.current : st;
       _recordError(
         e,
-        st,
+        stack,
         'Gagal ekspor telemetri profil perusahaan',
         eventName: 'company_telemetry_export_failed',
       );
@@ -670,44 +685,43 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_errorMessage!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: () => unawaited(_loadCompany()),
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Coba Lagi'),
-                        ),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_errorMessage!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () => unawaited(_loadCompany()),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Coba Lagi'),
                     ),
-                  ),
-                )
-              : CompanyBody(
-                  company: _company,
-                  isEditing: _isEditing,
-                  isUploadingLogo: _isUploadingLogo,
-                  isUploadingBanner: _isUploadingBanner,
-                  canEdit: widget.canEdit,
-                  formKey: _formKey,
-                  nameController: _nameController,
-                  taglineController: _taglineController,
-                  industryController: _industryController,
-                  emailController: _emailController,
-                  phoneController: _phoneController,
-                  websiteController: _websiteController,
-                  addressController: _addressController,
-                  aboutController: _aboutController,
-                  onPickLogo: () =>
-                      unawaited(_pickAndUploadMedia(isBanner: false)),
-                  onPickBanner: () =>
-                      unawaited(_pickAndUploadMedia(isBanner: true)),
-                  onRefresh: _loadCompany,
+                  ],
                 ),
+              ),
+            )
+          : CompanyBody(
+              company: _company,
+              isEditing: _isEditing,
+              isUploadingLogo: _isUploadingLogo,
+              isUploadingBanner: _isUploadingBanner,
+              canEdit: widget.canEdit,
+              formKey: _formKey,
+              nameController: _nameController,
+              taglineController: _taglineController,
+              industryController: _industryController,
+              emailController: _emailController,
+              phoneController: _phoneController,
+              websiteController: _websiteController,
+              addressController: _addressController,
+              aboutController: _aboutController,
+              onPickLogo: () => unawaited(_pickAndUploadMedia(isBanner: false)),
+              onPickBanner: () =>
+                  unawaited(_pickAndUploadMedia(isBanner: true)),
+              onRefresh: _loadCompany,
+            ),
       bottomNavigationBar: _isEditing
           ? SafeArea(
               child: Padding(

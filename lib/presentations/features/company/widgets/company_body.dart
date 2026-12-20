@@ -46,15 +46,18 @@ class CompanyBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final hasBanner =
-        company.bannerUrl != null && company.bannerUrl!.trim().isNotEmpty;
-    final hasLogo = company.logoUrl != null && company.logoUrl!.trim().isNotEmpty;
+    final bannerUrl = company.bannerUrl?.trim() ?? '';
+    final logoUrl = company.logoUrl?.trim() ?? '';
+    final hasBanner = bannerUrl.isNotEmpty;
+    final hasLogo = logoUrl.isNotEmpty;
+    final isBusy = isUploadingLogo || isUploadingBanner;
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(bottom: isEditing ? 104 : 36),
+        padding: EdgeInsets.only(bottom: (isEditing ? 104 : 36) + bottomInset),
         children: [
           SizedBox(
             height: 248,
@@ -80,8 +83,10 @@ class CompanyBody extends StatelessWidget {
                     children: [
                       if (hasBanner)
                         Image.network(
-                          company.bannerUrl!,
+                          bannerUrl,
+                          key: ValueKey('banner_$bannerUrl'),
                           fit: BoxFit.cover,
+                          gaplessPlayback: true,
                           errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
                       DecoratedBox(
@@ -105,7 +110,7 @@ class CompanyBody extends StatelessWidget {
                             borderRadius: BorderRadius.circular(999),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(999),
-                              onTap: isUploadingBanner ? null : onPickBanner,
+                              onTap: isBusy ? null : onPickBanner,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -175,8 +180,10 @@ class CompanyBody extends StatelessWidget {
                         clipBehavior: Clip.antiAlias,
                         child: hasLogo
                             ? Image.network(
-                                company.logoUrl!,
+                                logoUrl,
+                                key: ValueKey('logo_$logoUrl'),
                                 fit: BoxFit.cover,
+                                gaplessPlayback: true,
                                 errorBuilder: (_, _, _) =>
                                     _logoFallback(colorScheme),
                               )
@@ -192,7 +199,7 @@ class CompanyBody extends StatelessWidget {
                             elevation: 3,
                             child: InkWell(
                               customBorder: const CircleBorder(),
-                              onTap: isUploadingLogo ? null : onPickLogo,
+                              onTap: isBusy ? null : onPickLogo,
                               child: Padding(
                                 padding: const EdgeInsets.all(8),
                                 child: isUploadingLogo
@@ -266,7 +273,7 @@ class CompanyBody extends StatelessWidget {
                     websiteController: websiteController,
                     addressController: addressController,
                     aboutController: aboutController,
-                    enabled: !(isUploadingLogo || isUploadingBanner),
+                    enabled: !isBusy,
                   )
                 else
                   _ReadOnlyCompanySection(company: company),
@@ -481,11 +488,31 @@ class _ReadOnlyCompanySection extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     final rows = [
-      (Icons.mail_outline_rounded, 'Email', company.email.isEmpty ? '-' : company.email),
-      (Icons.phone_outlined, 'Telepon', company.phone.isEmpty ? '-' : company.phone),
-      (Icons.language_rounded, 'Website', company.website.isEmpty ? '-' : company.website),
-      (Icons.location_on_outlined, 'Alamat', company.address.isEmpty ? '-' : company.address),
-      (Icons.notes_rounded, 'Tentang', company.about.isEmpty ? '-' : company.about),
+      (
+        Icons.mail_outline_rounded,
+        'Email',
+        company.email.isEmpty ? '-' : company.email,
+      ),
+      (
+        Icons.phone_outlined,
+        'Telepon',
+        company.phone.isEmpty ? '-' : company.phone,
+      ),
+      (
+        Icons.language_rounded,
+        'Website',
+        company.website.isEmpty ? '-' : company.website,
+      ),
+      (
+        Icons.location_on_outlined,
+        'Alamat',
+        company.address.isEmpty ? '-' : company.address,
+      ),
+      (
+        Icons.notes_rounded,
+        'Tentang',
+        company.about.isEmpty ? '-' : company.about,
+      ),
     ];
 
     return Card(

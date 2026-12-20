@@ -10,6 +10,63 @@ class ImagePickerService {
 
   ImagePickerService({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
 
+  /// Picks a single [XFile] from [source] (safe for Mobile & Web).
+  Future<XFile?> pickSingleXFile({
+    ImageSource source = ImageSource.gallery,
+    int imageQuality = 80,
+    double? maxWidth,
+    double? maxHeight,
+  }) async {
+    try {
+      return await _picker.pickImage(
+        source: source,
+        imageQuality: imageQuality,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
+    } catch (e, stack) {
+      _logError('pickSingleXFile($source)', e, stack);
+      rethrow;
+    }
+  }
+
+  /// Picks multiple [XFile] from gallery, limited to [maxImages] (default 5).
+  Future<List<XFile>> pickMultipleXFiles({
+    int maxImages = 5,
+    int imageQuality = 80,
+    double? maxWidth,
+    double? maxHeight,
+  }) async {
+    if (maxImages <= 0) return <XFile>[];
+
+    try {
+      final List<XFile> pickedFiles = await _picker.pickMultiImage(
+        imageQuality: imageQuality,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
+      if (pickedFiles.isEmpty) return <XFile>[];
+      return pickedFiles.take(maxImages).toList();
+    } catch (e, stack) {
+      _logError('pickMultipleXFiles(maxImages: $maxImages)', e, stack);
+      rethrow;
+    }
+  }
+
+  /// Captures a single [XFile] using the device camera.
+  Future<XFile?> captureXFileFromCamera({
+    int imageQuality = 80,
+    double? maxWidth,
+    double? maxHeight,
+  }) async {
+    return pickSingleXFile(
+      source: ImageSource.camera,
+      imageQuality: imageQuality,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+    );
+  }
+
   /// Picks a single image from [source] (gallery or camera).
   Future<File?> pickSingleImage({
     ImageSource source = ImageSource.gallery,
@@ -17,19 +74,14 @@ class ImagePickerService {
     double? maxWidth,
     double? maxHeight,
   }) async {
-    try {
-      final XFile? picked = await _picker.pickImage(
-        source: source,
-        imageQuality: imageQuality,
-        maxWidth: maxWidth,
-        maxHeight: maxHeight,
-      );
-      if (picked == null) return null;
-      return File(picked.path);
-    } catch (e, stack) {
-      _logError('pickSingleImage($source)', e, stack);
-      rethrow;
-    }
+    final XFile? picked = await pickSingleXFile(
+      source: source,
+      imageQuality: imageQuality,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+    );
+    if (picked == null) return null;
+    return File(picked.path);
   }
 
   /// Picks multiple images from gallery, limited to [maxImages] (default 5).
@@ -39,24 +91,14 @@ class ImagePickerService {
     double? maxWidth,
     double? maxHeight,
   }) async {
-    if (maxImages <= 0) return <File>[];
-
-    try {
-      final List<XFile> pickedFiles = await _picker.pickMultiImage(
-        imageQuality: imageQuality,
-        maxWidth: maxWidth,
-        maxHeight: maxHeight,
-      );
-      if (pickedFiles.isEmpty) return <File>[];
-
-      return pickedFiles
-          .take(maxImages)
-          .map((xFile) => File(xFile.path))
-          .toList();
-    } catch (e, stack) {
-      _logError('pickMultipleImages(maxImages: $maxImages)', e, stack);
-      rethrow;
-    }
+    final List<XFile> pickedFiles = await pickMultipleXFiles(
+      maxImages: maxImages,
+      imageQuality: imageQuality,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+    );
+    if (pickedFiles.isEmpty) return <File>[];
+    return pickedFiles.map((xFile) => File(xFile.path)).toList();
   }
 
   /// Captures a single photo using the device camera.

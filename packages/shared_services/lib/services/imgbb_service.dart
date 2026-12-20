@@ -2,8 +2,10 @@
 
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../config/api_keys.dart';
 
@@ -37,7 +39,8 @@ class ImgbbUploadResult {
       id: data['id']?.toString() ?? '',
       title: data['title']?.toString() ?? '',
       url: data['url']?.toString() ?? '',
-      displayUrl: data['display_url']?.toString() ?? data['url']?.toString() ?? '',
+      displayUrl:
+          data['display_url']?.toString() ?? data['url']?.toString() ?? '',
       thumbUrl: thumb['url']?.toString() ?? data['url']?.toString() ?? '',
       deleteUrl: data['delete_url']?.toString() ?? '',
       size: int.tryParse(data['size']?.toString() ?? '0') ?? 0,
@@ -68,16 +71,31 @@ class ImgbbService {
   })  : apiKey = apiKey ?? ApiKeys.imgbbApiKey,
         _client = client ?? http.Client();
 
-  /// Upload gambar dari [File] (misalnya hasil jepretan kamera absensi)
-  /// [expirationSeconds]: opsional, otomatis hapus gambar setelah sekian detik (60 - 15552000)
-  Future<ImgbbUploadResult> uploadFile(
+  /// Alias kompatibilitas untuk pemanggil lama yang memakai `uploadImage(File)`.
+  Future<ImgbbUploadResult> uploadImage(
     File imageFile, {
     String? fileName,
     int? expirationSeconds,
+  }) {
+    return uploadFile(
+      imageFile,
+      fileName: fileName,
+      expirationSeconds: expirationSeconds,
+    );
+  }
+
+  /// Upload gambar dari [XFile] (aman untuk Mobile & Flutter Web).
+  Future<ImgbbUploadResult> uploadXFile(
+    XFile xFile, {
+    String? fileName,
+    int? expirationSeconds,
   }) async {
-    final Uint8List bytes = await imageFile.readAsBytes();
-    final String resolvedName =
-        fileName ?? imageFile.uri.pathSegments.last;
+    final Uint8List bytes = await xFile.readAsBytes();
+    final String resolvedName = (fileName?.trim().isNotEmpty == true)
+        ? fileName!.trim()
+        : (xFile.name.trim().isNotEmpty
+            ? xFile.name.trim()
+            : 'upload_${DateTime.now().millisecondsSinceEpoch}.jpg');
 
     return uploadBytes(
       bytes,
@@ -86,7 +104,23 @@ class ImgbbService {
     );
   }
 
-  /// Upload gambar dari [Uint8List] (mendukung Mobile & Flutter Web)
+  /// Upload gambar dari [File] (misalnya hasil jepretan kamera absensi).
+  Future<ImgbbUploadResult> uploadFile(
+    File imageFile, {
+    String? fileName,
+    int? expirationSeconds,
+  }) async {
+    final Uint8List bytes = await imageFile.readAsBytes();
+    final String resolvedName = fileName ?? imageFile.uri.pathSegments.last;
+
+    return uploadBytes(
+      bytes,
+      fileName: resolvedName,
+      expirationSeconds: expirationSeconds,
+    );
+  }
+
+  /// Upload gambar dari [Uint8List] (mendukung Mobile & Flutter Web).
   Future<ImgbbUploadResult> uploadBytes(
     Uint8List bytes, {
     String? fileName,
@@ -106,24 +140,32 @@ class ImgbbService {
       queryParameters: queryParams,
     );
 
+    final String resolvedName = (fileName?.trim().isNotEmpty == true)
+        ? fileName!.trim()
+        : 'upload_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
     final http.MultipartRequest request = http.MultipartRequest('POST', uri)
       ..files.add(
         http.MultipartFile.fromBytes(
           'image',
           bytes,
-          filename: fileName ?? 'upload_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          filename: resolvedName,
         ),
-      );
-
-    if (fileName != null && fileName.trim().isNotEmpty) {
-      request.fields['name'] = fileName.trim();
-    }
+      )
+      ..fields['name'] = resolvedName;
 
     final http.StreamedResponse streamedResponse = await _client.send(request);
     final String responseBody = await streamedResponse.stream.bytesToString();
 
-    final Map<String, dynamic> decoded =
-        jsonDecode(responseBody) as Map<String, dynamic>;
+    Map<String, dynamic> decoded = <String, dynamic>{};
+    try {
+      final Object? raw = jsonDecode(responseBody);
+      if (raw is Map<String, dynamic>) {
+        decoded = raw;
+      }
+    } catch (_) {
+      decoded = <String, dynamic>{};
+    }
 
     if (streamedResponse.statusCode != 200 || decoded['success'] != true) {
       final dynamic errorObj = decoded['error'];
@@ -136,21 +178,24 @@ class ImgbbService {
     return ImgbbUploadResult.fromJson(decoded);
   }
 
-  /// Upload gambar dalam format Base64
+  /// Upload gambar dalam format Base64.
   Future<ImgbbUploadResult> uploadBase64(
     String base64Image, {
     String? fileName,
     int? expirationSeconds,
   }) async {
-    final String cleanBase64 = base64Image.contains(',')
-        ? base64Image.split(',').last
-        : base64Image;
+    final String cleanBase64 =
+        base64Image.contains(',') ? base64Image.split(',').last : base64Image;
     final Uint8List bytes = base64Decode(cleanBase64);
     return uploadBytes(
       bytes,
       fileName: fileName,
       expirationSeconds: expirationSeconds,
     );
+  }
+
+  void dispose() {
+    _client.close();
   }
 }
 

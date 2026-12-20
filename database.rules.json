@@ -32,17 +32,31 @@
       "$chatId": {
         ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
         ".write": "auth != null && (!data.exists() || data.child('participants').child(auth.uid).val() === true || newData.child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        "participants": {
+          "$uid": {
+            ".read": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+            ".write": "auth != null && (auth.uid === $uid || root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
+          }
+        },
         "messages": {
           ".indexOn": [
             "createdAt"
-          ]
+          ],
+          ".read": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+          ".write": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+          "$messageId": {
+            ".validate": "newData.child('senderId').val() === auth.uid && newData.child('createdAt').isNumber()"
+          }
         }
       }
     },
     "user_chats": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-        ".write": "auth != null"
+        "$chatId": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+          ".write": "auth != null && (auth.uid === $uid || root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
+        }
       }
     },
     "matrix": {
