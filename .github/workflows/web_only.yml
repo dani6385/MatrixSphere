@@ -39,30 +39,27 @@ jobs:
 
       - name: Generate Dynamic Matrix JSON
         id: set-matrix
+        shell: bash
         run: |
-          MATRIX="[]"
+          echo "admin=${{ steps.filter.outputs.admin_mikrotik }} client=${{ steps.filter.outputs.client_connect }}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            MATRIX='["seller_sphere", "shop_sphere", "admin_mikrotik", "client_connect", "matrix_sphere"]'
+            MATRIX='["seller_sphere","shop_sphere","admin_mikrotik","client_connect","matrix_sphere"]'
           else
-            ADMIN="${{ steps.filter.outputs.admin_mikrotik }}"
-            CLIENT="${{ steps.filter.outputs.client_connect }}"
-            SHOP="${{ steps.filter.outputs.shop_sphere }}"
-            SELLER="${{ steps.filter.outputs.seller_sphere }}"
-            MATRIX_SPHERE="${{ steps.filter.outputs.matrix_sphere }}"
-
             LIST=()
-            [ "$ADMIN" = "true" ] && LIST+=('"admin_mikrotik"')
-            [ "$CLIENT" = "true" ] && LIST+=('"client_connect"')
-            [ "$SHOP" = "true" ] && LIST+=('"shop_sphere"')
-            [ "$SELLER" = "true" ] && LIST+=('"seller_sphere"')
-            [ "$MATRIX_SPHERE" = "true" ] && LIST+=('"matrix_sphere"')
+            [ "${{ steps.filter.outputs.admin_mikrotik }}" = "true" ] && LIST+=('"admin_mikrotik"')
+            [ "${{ steps.filter.outputs.client_connect }}" = "true" ] && LIST+=('"client_connect"')
+            [ "${{ steps.filter.outputs.shop_sphere }}" = "true" ] && LIST+=('"shop_sphere"')
+            [ "${{ steps.filter.outputs.seller_sphere }}" = "true" ] && LIST+=('"seller_sphere"')
+            [ "${{ steps.filter.outputs.matrix_sphere }}" = "true" ] && LIST+=('"matrix_sphere"')
 
             if [ ${#LIST[@]} -gt 0 ]; then
-              IFS=,
-              MATRIX="[${LIST[*]}]"
+              MATRIX="[$(IFS=,; echo "${LIST[*]}")]"
+            else
+              MATRIX="[]"
             fi
           fi
-          echo "matrix=$MATRIX" >> $GITHUB_OUTPUT
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
 
 
   # 2. JOB UNTUK MEMBANGUN FLUTTER WEB
@@ -158,9 +155,9 @@ jobs:
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
-          cd ${{ steps.vars.outputs.dir }}
+          cd "${{ steps.vars.outputs.dir }}"
           npx firebase-tools deploy \
-            --only hosting \
+            --only "hosting:${{ steps.vars.outputs.site_id }}" \
             --project "matrixsphere-c3de9"
 
       # Mengunggah hasil kompilasi folder build/web ke Artifact GitHub
