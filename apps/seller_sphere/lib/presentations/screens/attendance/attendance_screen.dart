@@ -35,7 +35,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
   double _distanceToOffice = 0.0;
   bool _isProcessing = false;
 
-  MatrixAppSource get _appSource => MatrixAppSource.matrixSphere;
+  MatrixAppSource get _appSource => MatrixAppSource.sellerSphere;
 
   @override
   void dispose() {
