@@ -136,6 +136,34 @@ class HomeBody extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
+          const SizedBox(height: 22),
+          Text(
+            'Aktivitas Terbaru',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            elevation: 0,
+            color: colorScheme.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              children: recentActivities.map((activity) {
+                return ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.fiber_manual_record_rounded,
+                    size: 10,
+                    color: colorScheme.primary,
+                  ),
+                  title: Text(activity),
+                );
+              }).toList(),
+            ),
+          ),
           if (showMetricsSummary) ...[
             Row(
               children: [
@@ -302,34 +330,6 @@ class HomeBody extends StatelessWidget {
                 ),
               );
             },
-          ),
-          const SizedBox(height: 22),
-          Text(
-            'Aktivitas Terbaru',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            elevation: 0,
-            color: colorScheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              children: recentActivities.map((activity) {
-                return ListTile(
-                  dense: true,
-                  leading: Icon(
-                    Icons.fiber_manual_record_rounded,
-                    size: 10,
-                    color: colorScheme.primary,
-                  ),
-                  title: Text(activity),
-                );
-              }).toList(),
-            ),
           ),
         ],
       ),
