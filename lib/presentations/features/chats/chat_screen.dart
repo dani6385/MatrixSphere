@@ -6,6 +6,7 @@ import 'package:shared_services/shared_services.dart';
 
 import 'widgets/chat_appbar.dart';
 import 'widgets/chat_body.dart';
+import 'widgets/chat_room_body.dart';
 
 class ChatScreen extends StatefulWidget {
   final String? currentUserId;
@@ -64,58 +65,64 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final peerIdController = TextEditingController();
     final peerNameController = TextEditingController();
+    bool? created;
+    String peerId = '';
+    String peerName = 'Obrolan';
 
-    final created = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: const Color(0xFF1F2C34),
-          title: const Text(
-            'Obrolan Baru',
-            style: TextStyle(color: Colors.white),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: peerIdController,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'UID Lawan Bicara',
-                  labelStyle: TextStyle(color: Color(0xFF8696A0)),
+    try {
+      created = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1F2C34),
+            title: const Text(
+              'Obrolan Baru',
+              style: TextStyle(color: Colors.white),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: peerIdController,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'UID Lawan Bicara',
+                    labelStyle: TextStyle(color: Color(0xFF8696A0)),
+                  ),
                 ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: peerNameController,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    labelText: 'Nama (opsional)',
+                    labelStyle: TextStyle(color: Color(0xFF8696A0)),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Batal'),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: peerNameController,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Nama (opsional)',
-                  labelStyle: TextStyle(color: Color(0xFF8696A0)),
-                ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Mulai'),
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Mulai'),
-            ),
-          ],
-        );
-      },
-    );
+          );
+        },
+      );
 
-    final peerId = peerIdController.text.trim();
-    final peerName = peerNameController.text.trim().isNotEmpty
-        ? peerNameController.text.trim()
-        : 'Obrolan';
-    peerIdController.dispose();
-    peerNameController.dispose();
+      peerId = peerIdController.text.trim();
+      peerName = peerNameController.text.trim().isNotEmpty
+          ? peerNameController.text.trim()
+          : 'Obrolan';
+    } finally {
+      peerIdController.dispose();
+      peerNameController.dispose();
+    }
 
     if (created != true || peerId.isEmpty || !mounted) return;
 
@@ -153,7 +160,7 @@ class _ChatScreenState extends State<ChatScreen> {
             foregroundColor: Colors.white,
             title: Text(peerName),
           ),
-          body: ChatBody(
+          body: ChatRoomBody(
             chatId: chatId,
             peerId: peerId,
             peerName: peerName,
@@ -169,7 +176,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_myUid == 'guest_user') return;
     try {
       final chats = await rtdbService.getMap('user_chats/$_myUid');
-      for (final chatId in chats!.keys) {
+      if (chats == null || chats.isEmpty) return;
+      for (final chatId in chats.keys) {
         await rtdbService.updateData(
           'user_chats/$_myUid/$chatId',
           <String, dynamic>{'unreadCount': 0},

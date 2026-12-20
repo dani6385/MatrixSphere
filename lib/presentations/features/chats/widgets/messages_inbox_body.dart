@@ -60,7 +60,7 @@ class _MessagesInboxBodyState extends State<MessagesInboxBody> {
 
   void _openChat(BuildContext context, Map<String, dynamic> item) {
     final chatId = item['chatId']?.toString() ?? '';
-    final peerId = item['peerId']?.toString();
+    item['peerId']?.toString();
     final peerName = item['peerName']?.toString().trim().isNotEmpty == true
         ? item['peerName'].toString().trim()
         : 'Obrolan';
@@ -72,9 +72,6 @@ class _MessagesInboxBodyState extends State<MessagesInboxBody> {
         builder: (_) => Scaffold(
           appBar: AppBar(title: Text(peerName)),
           body: ChatBody(
-            chatId: chatId,
-            peerId: peerId,
-            peerName: peerName,
             currentUserId: _myUid,
             currentUserName: _myName,
           ),
