@@ -9,15 +9,20 @@ import 'package:shared_services/shared_services.dart';
 import 'company_edit_screen.dart';
 import 'widgets/company_appbar.dart';
 import 'widgets/company_body.dart';
+import 'widgets/company_profile_loader.dart';
 
 class CompanyProfileScreen extends StatefulWidget {
   final String companyPath;
+  final String? shopId;
+  final bool isMatrixWorker;
   final MatrixAppSource appSource;
   final bool canEdit;
 
   const CompanyProfileScreen({
     super.key,
     this.companyPath = 'company_profile',
+    this.shopId,
+    this.isMatrixWorker = false,
     this.appSource = MatrixAppSource.matrixSphere,
     this.canEdit = true,
   });
@@ -42,7 +47,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   late final TextEditingController _aboutController;
 
   CompanyProfileData _company = const CompanyProfileData();
-  String _resolvedPath = 'company_profile';
+  String _resolvedPath = 'matrix/company_profile';
   bool _isLoading = true;
   bool _isSaving = false;
   bool _isUploadingLogo = false;
@@ -151,6 +156,17 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     );
   }
 
+  String _resolveWritablePath(String candidatePath) {
+    if (candidatePath == 'attendance_config/matrix') {
+      final shopId = (widget.shopId ?? matrixSessionAuth.shopId ?? '').trim();
+      if (shopId.isNotEmpty && !widget.isMatrixWorker) {
+        return 'seller/$shopId/company_profile';
+      }
+      return 'matrix/company_profile';
+    }
+    return candidatePath;
+  }
+
   Future<void> _loadCompany() async {
     setState(() {
       _isLoading = true;
@@ -158,11 +174,50 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     });
 
     try {
-      var raw = await rtdbService.getMap(widget.companyPath);
-      var pathUsed = widget.companyPath;
+      final customPath = widget.companyPath == 'company_profile'
+          ? null
+          : widget.companyPath;
+
+      final candidatePaths = CompanyProfileLoader.buildCandidatePaths(
+        shopId: widget.shopId,
+        isMatrixWorker: widget.isMatrixWorker,
+        customPath: customPath,
+      );
+
+      final loaderData = await CompanyProfileLoader.load(
+        shopId: widget.shopId,
+        isMatrixWorker: widget.isMatrixWorker,
+        customPath: customPath,
+      );
+
+      Map<dynamic, dynamic>? raw;
+      var pathUsed =
+          loaderData?.sourcePath ??
+          (candidatePaths.isNotEmpty
+              ? candidatePaths.first
+              : widget.companyPath);
+
+      for (final path in candidatePaths) {
+        try {
+          final map = await rtdbService.getMap(path);
+          if (map != null && map.isNotEmpty) {
+            raw = map;
+            pathUsed = path;
+            break;
+          }
+        } catch (_) {
+          // Lewati path yang permission-denied agar fallback tetap berjalan.
+        }
+      }
+
       if (raw == null && widget.companyPath != 'company') {
-        raw = await rtdbService.getMap('company');
-        if (raw != null) pathUsed = 'company';
+        try {
+          final companyMap = await rtdbService.getMap('company');
+          if (companyMap != null && companyMap.isNotEmpty) {
+            raw = companyMap;
+            pathUsed = 'company';
+          }
+        } catch (_) {}
       }
 
       final data = raw ?? const <String, dynamic>{};
@@ -171,37 +226,62 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                   data['logo_url'] ??
                   data['logoPhotoUrl'] ??
                   data['photoUrl'] ??
-                  data['photo_url'])
+                  data['photo_url'] ??
+                  loaderData?.logoUrl)
               ?.toString()
               .trim();
       final bannerUrl =
           (data['bannerUrl'] ??
                   data['banner_url'] ??
                   data['coverUrl'] ??
-                  data['cover_url'])
+                  data['cover_url'] ??
+                  loaderData?.bannerUrl)
               ?.toString()
               .trim();
 
       final loaded = CompanyProfileData(
-        name: (data['name'] ?? data['companyName'] ?? data['displayName'] ?? '')
+        sourcePath: pathUsed,
+        name:
+            (data['name'] ??
+                    data['companyName'] ??
+                    data['displayName'] ??
+                    loaderData?.name ??
+                    '')
+                .toString()
+                .trim(),
+        tagline:
+            (data['tagline'] ?? data['subtitle'] ?? loaderData?.tagline ?? '')
+                .toString()
+                .trim(),
+        industry: (data['industry'] ?? loaderData?.industry ?? 'Enterprise')
             .toString()
             .trim(),
-        tagline: (data['tagline'] ?? data['subtitle'] ?? '').toString().trim(),
-        industry: (data['industry'] ?? 'Enterprise').toString().trim(),
-        email: (data['email'] ?? '').toString().trim(),
-        phone: (data['phone'] ?? data['phoneNumber'] ?? '').toString().trim(),
-        website: (data['website'] ?? '').toString().trim(),
-        address: (data['address'] ?? '').toString().trim(),
-        about: (data['about'] ?? data['description'] ?? '').toString().trim(),
+        email: (data['email'] ?? loaderData?.email ?? '').toString().trim(),
+        phone: (data['phone'] ?? data['phoneNumber'] ?? loaderData?.phone ?? '')
+            .toString()
+            .trim(),
+        website: (data['website'] ?? loaderData?.website ?? '')
+            .toString()
+            .trim(),
+        address: (data['address'] ?? loaderData?.address ?? '')
+            .toString()
+            .trim(),
+        about: (data['about'] ?? data['description'] ?? loaderData?.about ?? '')
+            .toString()
+            .trim(),
         logoUrl: (logoUrl != null && logoUrl.isNotEmpty) ? logoUrl : null,
         bannerUrl: (bannerUrl != null && bannerUrl.isNotEmpty)
             ? bannerUrl
             : null,
+        latitude: loaderData?.latitude,
+        longitude: loaderData?.longitude,
+        radiusMeters: loaderData?.radiusMeters,
+        active: loaderData?.active ?? true,
       );
 
       if (!mounted) return;
       setState(() {
-        _resolvedPath = pathUsed;
+        _resolvedPath = _resolveWritablePath(pathUsed);
         _company = loaded;
         _syncControllers(loaded);
         _isLoading = false;
@@ -213,7 +293,11 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
               appKey: widget.appSource.key,
               appLabel: widget.appSource.label,
               eventName: 'company_profile_loaded',
-              params: <String, Object?>{'company_path': pathUsed},
+              params: <String, Object?>{
+                'company_path': pathUsed,
+                'writable_path': _resolvedPath,
+                'source_path': loaderData?.sourcePath ?? pathUsed,
+              },
             )
             .catchError((_) {}),
       );
@@ -305,15 +389,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
       if (!mounted) return;
       setState(() {
-        _company = CompanyProfileData(
-          name: _company.name,
-          tagline: _company.tagline,
-          industry: _company.industry,
-          email: _company.email,
-          phone: _company.phone,
-          website: _company.website,
-          address: _company.address,
-          about: _company.about,
+        _company = _company.copyWith(
           logoUrl: isBanner ? _company.logoUrl : cleanUrl,
           bannerUrl: isBanner ? cleanUrl : _company.bannerUrl,
         );
@@ -399,7 +475,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     setState(() => _isSaving = true);
 
     try {
-      final updated = CompanyProfileData(
+      final updated = _company.copyWith(
+        sourcePath: _resolvedPath,
         name: _nameController.text.trim(),
         tagline: _taglineController.text.trim(),
         industry: _industryController.text.trim().isEmpty
@@ -410,8 +487,6 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         website: _websiteController.text.trim(),
         address: _addressController.text.trim(),
         about: _aboutController.text.trim(),
-        logoUrl: _company.logoUrl,
-        bannerUrl: _company.bannerUrl,
       );
 
       await rtdbService.updateData(_resolvedPath, <String, Object?>{

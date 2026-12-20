@@ -1,30 +1,6 @@
 import 'package:flutter/material.dart';
 
-class CompanyProfileData {
-  final String name;
-  final String tagline;
-  final String industry;
-  final String email;
-  final String phone;
-  final String website;
-  final String address;
-  final String about;
-  final String? logoUrl;
-  final String? bannerUrl;
-
-  const CompanyProfileData({
-    this.name = '',
-    this.tagline = '',
-    this.industry = 'Enterprise',
-    this.email = '',
-    this.phone = '',
-    this.website = '',
-    this.address = '',
-    this.about = '',
-    this.logoUrl,
-    this.bannerUrl,
-  });
-}
+import 'company_profile_loader.dart';
 
 class CompanyBody extends StatelessWidget {
   final CompanyProfileData company;

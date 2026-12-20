@@ -7,6 +7,7 @@ import 'package:shared_services/shared_services.dart';
 
 import 'widgets/company_appbar.dart';
 import 'widgets/company_body.dart';
+import 'widgets/company_profile_loader.dart';
 
 class CompanyEditScreen extends StatefulWidget {
   final CompanyProfileData initialCompany;
