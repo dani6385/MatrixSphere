@@ -1,4 +1,6 @@
 // matrixsphere/apps/shop_sphere/lib/navigations/app_router.dart
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
+import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
@@ -16,6 +19,7 @@ import 'shop_role_guard.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+final Set<String> _loggedMissingRoutes = <String>{};
 
 class _ShopAccessNotifier extends ChangeNotifier {
   final ShopRoleGuard _guard;
@@ -104,10 +108,7 @@ final GoRouter appRouter = GoRouter(
 
     if (currentUser == null) {
       _shopAccessNotifier.reset();
-      if (matrixSessionAuth.isAuthenticated) {
-        matrixSessionAuth.signOutSession();
-      }
-      return null;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
     final String uid = currentUser.uid;
@@ -116,9 +117,9 @@ final GoRouter appRouter = GoRouter(
 
     if (allowed == null) {
       if (!_shopAccessNotifier.isCheckingFor(uid)) {
-        _shopAccessNotifier.verify(uid);
+        unawaited(_shopAccessNotifier.verify(uid));
       }
-      return null;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
     if (!allowed) {
@@ -135,6 +136,24 @@ final GoRouter appRouter = GoRouter(
     return null;
   },
   errorBuilder: (BuildContext context, GoRouterState state) {
+    final failedPath = state.uri.toString();
+    final extraMap = state.extra is Map ? state.extra as Map : null;
+    final targetUid = extraMap?['targetUid']?.toString();
+    final dedupKey = '$failedPath|${targetUid ?? ''}';
+
+    if (_loggedMissingRoutes.add(dedupKey)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(
+          UnifiedService.instance
+              .logRouteNotFound(
+                failedPath: failedPath,
+                targetUid: targetUid,
+                recordNonFatalCrash: false,
+              )
+              .catchError((_) {}),
+        );
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(
@@ -172,7 +191,7 @@ final GoRouter appRouter = GoRouter(
       },
       branches: appBranches,
     ),
+    ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
     ...shopFullScreen(rootNavigatorKey: rootNavigatorKey),
-    //...fullScreen(rootNavigatorKey: rootNavigatorKey),
   ],
 );
