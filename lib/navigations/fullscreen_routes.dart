@@ -10,22 +10,22 @@ List<RouteBase> fullScreen({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
+    
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
     // =========================================================================
+    GoRoute(
+      path: AppRoutes.userProfile,
+      name: 'userProfile',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => UserProfileScreen(),
+    ),
     GoRoute(
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) =>
           CompanyProfileScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userProfile,
-      name: 'companyProfile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) =>
-          UserProfileScreen(),
     ),
     GoRoute(
       path: AppRoutes.attendanceHistory,

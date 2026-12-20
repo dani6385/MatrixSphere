@@ -16,15 +16,6 @@ List<RouteBase> matrixROutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const LoginScreen(),
     ),
-    // =========================================================================
-    // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
-    // =========================================================================
-    GoRoute(
-      path: AppRoutes.userProfile,
-      name: 'userProfile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => UserProfileScreen(),
-    ),
   ];
 }
 
