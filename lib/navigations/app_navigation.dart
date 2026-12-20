@@ -221,11 +221,11 @@ class AppNavigation {
     context.push(AppRoutes.messages);
   }
 
-  static Future<T?> pushToChatScreen<T extends Object?>(
+  static Future<T?> pushToMessages<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
-    return context.push<T>(AppRoutes.chats);
+    return context.push<T>(AppRoutes.messages);
   }
 
   // Settings ==================================================================

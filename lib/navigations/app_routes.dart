@@ -90,7 +90,6 @@ class AppRoutes {
   static const String billing = '/billing';
   static const String calendar = '/calendar';
   static const String cart = '/carts';
-  static const String chats = '/chat';
   static const String contacts = '/contacts';
   static const String explore = '/explore';
   static const String files = '/files';

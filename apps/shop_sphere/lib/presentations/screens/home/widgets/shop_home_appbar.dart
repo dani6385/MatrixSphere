@@ -22,14 +22,14 @@ class ShopAppBar extends StatelessWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.chat_bubble_outline_rounded),
           tooltip: 'Chat',
           onPressed: () {
-            AppNavigation.pushToChatScreen(context);
+            AppNavigation.pushToMessages(context);
           },
         ),
         Builder(
           builder: (context) => IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
             onPressed: () {
-              AppNavigation.pushToChatScreen(context);
+              AppNavigation.pushToMessages(context);
             },
           ),
         ),

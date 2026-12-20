@@ -82,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _openPage(AppNavigation.pushToAttendance(context) as Widget);
         break;
       case HomeNavSection.messages:
-        _openPage(AppNavigation.pushToChatScreen(context) as Widget);
+        _openPage(AppNavigation.pushToMessages(context) as Widget);
         break;
       case HomeNavSection.notifications:
         _openPage(AppNavigation.pushToNotification(context) as Widget);
@@ -144,7 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
       category: 'Ekosistem',
       icon: Icons.chat_bubble_outline,
       color: Colors.teal,
-      onTap: () => _openPage(AppNavigation.pushToChatScreen(context) as Widget),
+      onTap: () => _openPage(AppNavigation.pushToMessages(context) as Widget),
     ),
     HomeModuleCardItem(
       id: 'notifications',

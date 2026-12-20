@@ -22,7 +22,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.chat_bubble_outline_rounded),
           tooltip: 'Chat',
           onPressed: () {
-            AppNavigation.pushToChatScreen(context);
+            AppNavigation.pushToMessages(context);
           },
         ),
         Builder(
