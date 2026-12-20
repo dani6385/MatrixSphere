@@ -29,6 +29,8 @@ class HomeMainDrawer extends StatefulWidget {
   final String? logoPhotoUrl;
   final String? bannerUrl;
   final String companyPath;
+  final String? shopId;
+  final bool isMatrixWorker;
   final VoidCallback? onOpenManagement;
   final bool showManagementMenu;
 
@@ -42,7 +44,9 @@ class HomeMainDrawer extends StatefulWidget {
     this.companyTagline,
     this.logoPhotoUrl,
     this.bannerUrl,
-    this.companyPath = 'company_profile',
+    this.companyPath = 'matrix/company_profile',
+    this.shopId,
+    this.isMatrixWorker = false,
     this.onOpenManagement,
     this.showManagementMenu = true,
   });
@@ -65,51 +69,91 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     unawaited(_loadCompanyProfile());
   }
 
-  Future<void> _loadCompanyProfile() async {
-    final primaryPath = widget.companyPath.trim().isEmpty
-        ? 'matrix/company_profile'
-        : widget.companyPath.trim();
-    try {
-      var raw = await rtdbService.getMap(primaryPath);
-      raw ??= await rtdbService.getMap('company_profile');
-      if (raw == null || !mounted) return;
+  List<String> _buildCompanyPaths() {
+    final paths = <String>[];
+    final normalizedShopId = (widget.shopId ?? matrixSessionAuth.shopId ?? '')
+        .trim();
+    final customPath = widget.companyPath.trim();
 
-      setState(() {
-        _rtdbName = (raw!['name'] ?? raw['companyName'] ?? raw['displayName'])
-            ?.toString()
-            .trim();
-        _rtdbTagline = (raw['tagline'] ?? raw['subtitle'] ?? raw['address'])
-            ?.toString()
-            .trim();
-        _rtdbLogoUrl =
-            (raw['logoPhotoUrl'] ??
-                    raw['logoUrl'] ??
-                    raw['logo_url'] ??
-                    raw['photoUrl'] ??
-                    raw['photo_url'])
-                ?.toString()
-                .trim();
-        _rtdbBannerUrl =
-            (raw['bannerUrl'] ??
-                    raw['banner_url'] ??
-                    raw['coverUrl'] ??
-                    raw['cover_url'])
-                ?.toString()
-                .trim();
-      });
-    } catch (e, st) {
-      unawaited(
-        UnifiedService.instance
-            .recordLog(
-              app: MatrixAppSource.matrixSphere,
-              level: TelemetryLogLevel.warning,
-              message: 'Gagal memuat company profile di drawer: $e',
-              error: e,
-              stackTrace: st,
-            )
-            .catchError((_) {}),
-      );
+    if (customPath.isNotEmpty && customPath != 'company_profile') {
+      paths.add(customPath);
     }
+
+    if (normalizedShopId.isNotEmpty && !widget.isMatrixWorker) {
+      paths.add('seller/$normalizedShopId/company_profile');
+      paths.add('matrix/company_profile');
+    } else if (widget.isMatrixWorker) {
+      paths.add('matrix/company_profile');
+      if (normalizedShopId.isNotEmpty) {
+        paths.add('seller/$normalizedShopId/company_profile');
+      }
+    } else {
+      paths.add('matrix/company_profile');
+    }
+
+    paths.add('company_profile');
+    return paths.toSet().toList();
+  }
+
+  Future<void> _loadCompanyProfile() async {
+    Map<dynamic, dynamic>? raw;
+    Object? lastError;
+    StackTrace? lastStack;
+
+    for (final path in _buildCompanyPaths()) {
+      try {
+        final candidate = await rtdbService.getMap(path);
+        if (candidate != null && candidate.isNotEmpty) {
+          raw = candidate;
+          break;
+        }
+      } catch (e, st) {
+        lastError = e;
+        lastStack = st;
+      }
+    }
+
+    if (raw == null) {
+      if (lastError != null) {
+        unawaited(
+          UnifiedService.instance
+              .recordLog(
+                app: MatrixAppSource.matrixSphere,
+                level: TelemetryLogLevel.warning,
+                message: 'Gagal memuat company profile multi-path: $lastError',
+                error: lastError,
+                stackTrace: lastStack,
+              )
+              .catchError((_) {}),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _rtdbName = (raw!['name'] ?? raw['companyName'] ?? raw['displayName'])
+          ?.toString()
+          .trim();
+      _rtdbTagline = (raw['tagline'] ?? raw['subtitle'] ?? raw['address'])
+          ?.toString()
+          .trim();
+      _rtdbLogoUrl =
+          (raw['logoPhotoUrl'] ??
+                  raw['logoUrl'] ??
+                  raw['logo_url'] ??
+                  raw['photoUrl'] ??
+                  raw['photo_url'])
+              ?.toString()
+              .trim();
+      _rtdbBannerUrl =
+          (raw['bannerUrl'] ??
+                  raw['banner_url'] ??
+                  raw['coverUrl'] ??
+                  raw['cover_url'])
+              ?.toString()
+              .trim();
+    });
   }
 
   String? _firstNonEmpty(List<String?> items) {
@@ -387,11 +431,12 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
       selected: isSelected,
       leading: Icon(icon),
       title: Text(label),
-      onTap: onTap ??
-        () {
-          Navigator.of(context).pop();
-          widget.onSelectSection(section);
-      },
+      onTap:
+          onTap ??
+          () {
+            Navigator.of(context).pop();
+            widget.onSelectSection(section);
+          },
     );
   }
 }
