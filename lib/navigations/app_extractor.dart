@@ -14,6 +14,6 @@ export 'package:matrix_sphere/presentations/features/company/company_edit_screen
 export 'package:matrix_sphere/presentations/features/management/management_screen.dart';
 export 'package:matrix_sphere/presentations/features/management/widgets/management_roles.dart';
 export 'package:matrix_sphere/presentations/features/work_list/work_list_screen.dart';
-export 'package:matrix_sphere/presentations/features/messages/messages_screen.dart';
+export 'package:matrix_sphere/presentations/features/chats/chat_screen.dart';
 export 'package:matrix_sphere/presentations/features/notifications/notification_screen.dart';
 export 'package:matrix_sphere/presentations/features/history/attendance/_screenhistory_attendance.dart';

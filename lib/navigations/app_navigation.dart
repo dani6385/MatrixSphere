@@ -216,16 +216,16 @@ class AppNavigation {
   // ===========================================================================
 
   /// Membuka halaman pengaturan (pengganti versi MaterialPageRoute lama).
-  // chat / messages ===========================================================
-  static void openMessages(BuildContext context) {
-    context.push(AppRoutes.messages);
+  // chat / chating ============================================================
+  static void openchating(BuildContext context) {
+    context.push(AppRoutes.chats);
   }
 
-  static Future<T?> pushToMessages<T extends Object?>(
+  static Future<T?> pushTochating<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
-    return context.push<T>(AppRoutes.messages);
+    return context.push<T>(AppRoutes.chats);
   }
 
   // Settings ==================================================================

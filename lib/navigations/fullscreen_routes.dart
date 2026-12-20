@@ -37,10 +37,10 @@ List<RouteBase> fullScreenRoutes({
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
     // =========================================================================
     GoRoute(
-      path: AppRoutes.messages,
+      path: AppRoutes.chats,
       name: 'Messages',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const MessangerScreen(),
+      builder: (context, state) => const ChatScreen(),
     ),
     GoRoute(
       path: AppRoutes.notifications,

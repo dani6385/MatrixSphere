@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
 
-import 'messages_body.dart';
+import 'chat_body.dart';
 
 class MessagesInboxBody extends StatefulWidget {
   final String? currentUserId;
@@ -71,7 +71,7 @@ class _MessagesInboxBodyState extends State<MessagesInboxBody> {
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: AppBar(title: Text(peerName)),
-          body: MessangerBody(
+          body: ChatBody(
             chatId: chatId,
             peerId: peerId,
             peerName: peerName,

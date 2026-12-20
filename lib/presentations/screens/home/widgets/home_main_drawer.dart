@@ -10,7 +10,7 @@ enum HomeNavSection {
   analytics,
   transactions,
   attendance,
-  messages,
+  chating,
   notifications,
   profile,
   companyProfile,
@@ -367,9 +367,9 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                   const Divider(height: 20),
                   _buildTile(
                     context: context,
-                    section: HomeNavSection.messages,
+                    section: HomeNavSection.chating,
                     icon: Icons.chat_bubble_outline_rounded,
-                    label: 'Messages',
+                    label: 'chating',
                   ),
                   _buildTile(
                     context: context,

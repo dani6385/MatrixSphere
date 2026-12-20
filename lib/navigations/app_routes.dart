@@ -96,7 +96,7 @@ class AppRoutes {
   static const String helpCenter = '/help-center';
   static const String integrations = '/integrations';
   static const String marketing = '/marketing';
-  static const String messages = '/messages';
+  static const String chats = '/chating';
   static const String monitor = '/monitor';
   static const String notifications = '/notifications';
   static const String orders = '/orders';

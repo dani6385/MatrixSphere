@@ -173,8 +173,8 @@ class _HomeScreenState extends State<HomeScreen> {
       case HomeNavSection.attendance:
         _openPage(AppNavigation.pushToAttendance(context) as Widget);
         break;
-      case HomeNavSection.messages:
-        _openPage(AppNavigation.pushToMessages(context) as Widget);
+      case HomeNavSection.chating:
+        _openPage(AppNavigation.pushTochating(context) as Widget);
         break;
       case HomeNavSection.notifications:
         _openPage(AppNavigation.pushToNotification(context) as Widget);
@@ -230,13 +230,13 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: () => _openPage(AppNavigation.pushToSystem(context) as Widget),
     ),
     HomeModuleCardItem(
-      id: 'messages',
-      title: 'Messages',
+      id: 'chating',
+      title: 'chating',
       subtitle: 'Komunikasi internal & koordinasi tim',
       category: 'Ekosistem',
       icon: Icons.chat_bubble_outline,
       color: Colors.teal,
-      onTap: () => _openPage(AppNavigation.pushToMessages(context) as Widget),
+      onTap: () => _openPage(AppNavigation.pushTochating(context) as Widget),
     ),
     HomeModuleCardItem(
       id: 'notifications',
