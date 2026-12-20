@@ -85,22 +85,42 @@ jobs:
         shell: bash
         run: |
           PROJECT="${{ matrix.project }}"
-          
-          if [ "$PROJECT" = "admin_mikrotik" ]; then
-            echo "dir=apps/admin_mikrotik" >> $GITHUB_OUTPUT
-            echo "site_id=admin-mikrotik" >> $GITHUB_OUTPUT
-          elif [ "$PROJECT" = "client_connect" ]; then
-            echo "dir=apps/client_connect" >> $GITHUB_OUTPUT
-            echo "site_id=cc-client-connect" >> $GITHUB_OUTPUT
-          elif [ "$PROJECT" = "shop_sphere" ]; then
-            echo "dir=apps/shop_sphere" >> $GITHUB_OUTPUT
-            echo "site_id=ss-shop-sph" >> $GITHUB_OUTPUT
-          elif [ "$PROJECT" = "seller_sphere" ]; then
-            echo "dir=apps/seller_sph" >> $GITHUB_OUTPUT
-            echo "site_id=ss-seller-sph" >> $GITHUB_OUTPUT
-          elif [ "$PROJECT" = "matrix_sphere" ]; then
-            echo "dir=." >> $GITHUB_OUTPUT
-            echo "site_id=ms-matrix-sphere" >> $GITHUB_OUTPUT
+
+          case "$PROJECT" in
+            admin_mikrotik)
+              DIR="apps/admin_mikrotik"
+              SITE_ID="admin-mikrotik"
+              ;;
+            client_connect)
+              DIR="apps/client_connect"
+              SITE_ID="cc-client-connect"
+              ;;
+            shop_sphere)
+              DIR="apps/shop_sphere"
+              SITE_ID="ss-shop-sph"
+              ;;
+            seller_sphere)
+              DIR="apps/seller_sphere"
+              SITE_ID="ss-seller-sph"
+              ;;
+            matrix_sphere)
+              DIR="."
+              SITE_ID="ms-matrix-sphere"
+              ;;
+            *)
+              echo "Unknown project: $PROJECT" >&2
+              exit 1
+              ;;
+          esac
+
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          echo "site_id=$SITE_ID" >> "$GITHUB_OUTPUT"
+
+          if [ -f "$DIR/pubspec.yaml" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Skipping $PROJECT: $DIR/pubspec.yaml not found in repository."
           fi
 
       # --- ENVIRONMENT SETUP ---

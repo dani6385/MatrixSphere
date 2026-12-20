@@ -10,6 +10,7 @@ environment:
   flutter: ">=1.17.0"
 
 dependencies:
+  camera: any
   crypto: any
   device_info_plus: any
   firebase_analytics: any

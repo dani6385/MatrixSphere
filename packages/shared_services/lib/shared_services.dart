@@ -1,4 +1,5 @@
 
+export 'package:shared_services/core/qr_scanner.dart';
 export 'package:shared_services/access/division_access_model.dart';
 export 'package:shared_services/access/division_access_service.dart';
 export 'package:shared_services/auth/matrix_session_auth.dart';

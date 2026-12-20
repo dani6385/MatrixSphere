@@ -198,6 +198,7 @@ final GoRouter appRouter = GoRouter(
         );
       });
     }
+    
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(

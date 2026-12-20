@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -23,6 +25,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
   static const String _screenName = 'attendance_screen';
   final AttendanceSubmissionService _submissionService =
       AttendanceSubmissionService();
+  final CameraLifecycleGuard _cameraGuard = CameraLifecycleGuard();
 
   CameraController? _cameraController;
   bool _isCameraInitialized = false;
@@ -34,63 +37,99 @@ class AttendanceScreenState extends State<AttendanceScreen>
   MatrixAppSource get _appSource => MatrixAppSource.matrixSphere;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-
-    _initCamera();
-    refreshLocation();
-  }
-
-  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _cameraController?.dispose();
+    _cameraGuard.markDisposing();
+
+    final controller = _cameraController;
+    _cameraController = null;
+    _isCameraInitialized = false;
+
+    unawaited(_cameraGuard.enqueueDispose(controller).catchError((_) {}));
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final controller = _cameraController;
-    if (controller == null || !controller.value.isInitialized) return;
+    if (_cameraGuard.isDisposed) return;
 
-    if (state == AppLifecycleState.inactive) {
-      controller.dispose();
-      if (mounted) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _cameraGuard.nextGeneration();
+      final controller = _cameraController;
+      _cameraController = null;
+
+      if (mounted && _isCameraInitialized) {
+        setState(() => _isCameraInitialized = false);
+      }
+
+      unawaited(_cameraGuard.enqueueDispose(controller).catchError((_) {}));
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(_initCamera());
+    }
+  }
+
+  Future<void> _initCamera() async {
+    final gen = _cameraGuard.nextGeneration();
+    CameraController? controller;
+
+    try {
+      final cameras = await availableCameras();
+      if (!_cameraGuard.isCurrentGeneration(gen) ||
+          !mounted ||
+          cameras.isEmpty) {
+        return;
+      }
+
+      final frontCamera = cameras.firstWhere(
+        (cam) => cam.lensDirection == CameraLensDirection.front,
+        orElse: () => cameras.first,
+      );
+
+      controller = CameraController(
+        frontCamera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
+      await controller.initialize();
+
+      if (!_cameraGuard.isCurrentGeneration(gen) || !mounted) {
+        await _cameraGuard.disposeSafely(controller);
+        return;
+      }
+
+      final previous = _cameraController;
+      _cameraController = controller;
+      setState(() => _isCameraInitialized = true);
+
+      if (previous != null && previous != controller) {
+        unawaited(_cameraGuard.enqueueDispose(previous).catchError((_) {}));
+      }
+    } catch (e, st) {
+      await _cameraGuard.disposeSafely(controller);
+      if (_cameraGuard.isCurrentGeneration(gen) && mounted) {
         setState(() {
           _cameraController = null;
           _isCameraInitialized = false;
         });
       }
-    } else if (state == AppLifecycleState.resumed) {
-      _initCamera();
+      unawaited(
+        UnifiedService.instance
+            .recordLog(
+              app: _appSource,
+              level: TelemetryLogLevel.warning,
+              message: 'Gagal inisialisasi kamera di AttendanceScreen: $e',
+              error: e,
+              stackTrace: st,
+            )
+            .catchError((_) {}),
+      );
     }
   }
 
-  Future<void> _initCamera() async {
-    final cameras = await availableCameras();
-
-    final frontCamera = cameras.firstWhere(
-      (cam) => cam.lensDirection == CameraLensDirection.front,
-      orElse: () => cameras.first,
-    );
-
-    final controller = CameraController(
-      frontCamera,
-      ResolutionPreset.medium,
-      enableAudio: false,
-    );
-    await controller.initialize();
-
-    if (!mounted) {
-      await controller.dispose();
-      return;
-    }
-
-    setState(() {
-      _cameraController = controller;
-      _isCameraInitialized = true;
-    });
+  Future<void> _handleReleaseCamera(CameraController? controller) async {
+    await _cameraGuard.enqueueDispose(controller);
   }
 
   Future<CameraController?> _handleRequestCamera() async {
@@ -110,13 +149,6 @@ class AttendanceScreenState extends State<AttendanceScreen>
 
     await controller.initialize();
     return controller;
-  }
-
-  Future<void> _handleReleaseCamera(CameraController? controller) async {
-    if (controller == null) return;
-    try {
-      await controller.dispose();
-    } catch (_) {}
   }
 
   Future<void> refreshLocation() async {
