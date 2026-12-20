@@ -38,6 +38,7 @@ class _MessangerBodyState extends State<MessangerBody> {
 
   bool _isSending = false;
   String? _lastReportedErrorKey;
+  bool _isStreamReady = false;
 
   @override
   void initState() {
@@ -55,12 +56,19 @@ class _MessangerBodyState extends State<MessangerBody> {
               : 'Pengguna'));
 
     _messagesPath = 'chats/${widget.chatId}/messages';
-    _messagesStream = rtdbService.watchList<Map<String, dynamic>>(
-      _messagesPath,
-      fromMap: (json, key) => <String, dynamic>{...json, 'id': key},
-    );
+    unawaited(_initChatStream());
+  }
 
-    unawaited(_ensureParticipantsNode());
+  Future<void> _initChatStream() async {
+    await _ensureParticipantsNode();
+    if (!mounted) return;
+    setState(() {
+      _messagesStream = rtdbService.watchList<Map<String, dynamic>>(
+        _messagesPath,
+        fromMap: (json, key) => <String, dynamic>{...json, 'id': key},
+      );
+      _isStreamReady = true;
+    });
   }
 
   @override
@@ -256,141 +264,147 @@ class _MessangerBodyState extends State<MessangerBody> {
 
           // Daftar pesan real-time dua arah
           Expanded(
-            child: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: _messagesStream,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+            child: !_isStreamReady
+                ? const Center(child: CircularProgressIndicator())
+                : StreamBuilder<List<Map<String, dynamic>>>(
+                    stream: _messagesStream,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting &&
+                          !snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
 
-                if (snapshot.hasError) {
-                  _reportErrorOnce(snapshot.error!, snapshot.stackTrace);
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'Gagal memuat pesan: ${snapshot.error}',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  );
-                }
-
-                if (snapshot.hasData) {
-                  _lastReportedErrorKey = null;
-                }
-
-                final messages =
-                    <Map<String, dynamic>>[
-                      ...(snapshot.data ?? const <Map<String, dynamic>>[]),
-                    ]..sort(
-                      (a, b) => _parseTimestamp(
-                        a['createdAt'],
-                      ).compareTo(_parseTimestamp(b['createdAt'])),
-                    );
-
-                if (messages.isEmpty) {
-                  return Center(
-                    child: Text(
-                      'Belum ada pesan./nMulai obrolan dengan $peerTitle.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  );
-                }
-
-                _scrollToBottom();
-
-                return ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.all(16),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final msg = messages[index];
-                    final senderId = msg['senderId']?.toString() ?? '';
-                    final isMe = senderId == _myUid;
-                    final senderName =
-                        msg['senderName']?.toString().trim().isNotEmpty == true
-                        ? msg['senderName'].toString().trim()
-                        : (isMe ? _myName : peerTitle);
-                    final text = msg['text']?.toString() ?? '';
-                    final timeLabel = _formatTime(
-                      _parseTimestamp(msg['createdAt']),
-                    );
-
-                    return Align(
-                      alignment: isMe
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.76,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isMe
-                              ? colorScheme.primary
-                              : colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(14),
-                            topRight: const Radius.circular(14),
-                            bottomLeft: Radius.circular(isMe ? 14 : 4),
-                            bottomRight: Radius.circular(isMe ? 4 : 14),
+                      if (snapshot.hasError) {
+                        _reportErrorOnce(snapshot.error!, snapshot.stackTrace);
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              'Gagal memuat pesan: ${snapshot.error}',
+                              textAlign: TextAlign.center,
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: isMe
-                              ? CrossAxisAlignment.end
-                              : CrossAxisAlignment.start,
-                          children: [
-                            if (!isMe)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 2),
-                                child: Text(
-                                  senderName,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.primary,
-                                  ),
+                        );
+                      }
+
+                      if (snapshot.hasData) {
+                        _lastReportedErrorKey = null;
+                      }
+
+                      final messages =
+                          <Map<String, dynamic>>[
+                            ...(snapshot.data ??
+                                const <Map<String, dynamic>>[]),
+                          ]..sort(
+                            (a, b) => _parseTimestamp(
+                              a['createdAt'],
+                            ).compareTo(_parseTimestamp(b['createdAt'])),
+                          );
+
+                      if (messages.isEmpty) {
+                        return Center(
+                          child: Text(
+                            'Belum ada pesan./nMulai obrolan dengan $peerTitle.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        );
+                      }
+
+                      _scrollToBottom();
+
+                      return ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: messages.length,
+                        itemBuilder: (context, index) {
+                          final msg = messages[index];
+                          final senderId = msg['senderId']?.toString() ?? '';
+                          final isMe = senderId == _myUid;
+                          final senderName =
+                              msg['senderName']?.toString().trim().isNotEmpty ==
+                                  true
+                              ? msg['senderName'].toString().trim()
+                              : (isMe ? _myName : peerTitle);
+                          final text = msg['text']?.toString() ?? '';
+                          final timeLabel = _formatTime(
+                            _parseTimestamp(msg['createdAt']),
+                          );
+
+                          return Align(
+                            alignment: isMe
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    MediaQuery.of(context).size.width * 0.76,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isMe
+                                    ? colorScheme.primary
+                                    : colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(14),
+                                  topRight: const Radius.circular(14),
+                                  bottomLeft: Radius.circular(isMe ? 14 : 4),
+                                  bottomRight: Radius.circular(isMe ? 4 : 14),
                                 ),
                               ),
-                            Text(
-                              text,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: isMe
-                                    ? colorScheme.onPrimary
-                                    : colorScheme.onSurface,
+                              child: Column(
+                                crossAxisAlignment: isMe
+                                    ? CrossAxisAlignment.end
+                                    : CrossAxisAlignment.start,
+                                children: [
+                                  if (!isMe)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 2),
+                                      child: Text(
+                                        senderName,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color: colorScheme.primary,
+                                            ),
+                                      ),
+                                    ),
+                                  Text(
+                                    text,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: isMe
+                                          ? colorScheme.onPrimary
+                                          : colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  if (timeLabel.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      timeLabel,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontSize: 10,
+                                            color: isMe
+                                                ? colorScheme.onPrimary
+                                                      .withValues(alpha: 0.75)
+                                                : colorScheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                            if (timeLabel.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                timeLabel,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontSize: 10,
-                                  color: isMe
-                                      ? colorScheme.onPrimary.withValues(
-                                          alpha: 0.75,
-                                        )
-                                      : colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
           ),
 
           // Input kirim pesan
