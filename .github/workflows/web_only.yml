@@ -28,8 +28,8 @@ jobs:
           filters: |
             admin_mikrotik:
               - 'apps/admin_mikrotik/**'
-            client_connect:
-              - 'apps/client_connect/**'
+            client_connectivity:
+              - 'apps/client_connectivity/**'
             shop_sphere:
               - 'apps/shop_sphere/**'
             seller_sphere:
@@ -41,13 +41,13 @@ jobs:
         id: set-matrix
         shell: bash
         run: |
-          echo "admin=${{ steps.filter.outputs.admin_mikrotik }} client=${{ steps.filter.outputs.client_connect }}"
+          echo "admin=${{ steps.filter.outputs.admin_mikrotik }} client=${{ steps.filter.outputs.client_connectivity }}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            MATRIX='["seller_sphere","shop_sphere","admin_mikrotik","client_connect","matrix_sphere"]'
+            MATRIX='["seller_sphere","shop_sphere","admin_mikrotik","client_connectivity","matrix_sphere"]'
           else
             LIST=()
             [ "${{ steps.filter.outputs.admin_mikrotik }}" = "true" ] && LIST+=('"admin_mikrotik"')
-            [ "${{ steps.filter.outputs.client_connect }}" = "true" ] && LIST+=('"client_connect"')
+            [ "${{ steps.filter.outputs.client_connectivity }}" = "true" ] && LIST+=('"client_connectivity"')
             [ "${{ steps.filter.outputs.shop_sphere }}" = "true" ] && LIST+=('"shop_sphere"')
             [ "${{ steps.filter.outputs.seller_sphere }}" = "true" ] && LIST+=('"seller_sphere"')
             [ "${{ steps.filter.outputs.matrix_sphere }}" = "true" ] && LIST+=('"matrix_sphere"')
@@ -88,8 +88,8 @@ jobs:
               DIR="apps/admin_mikrotik"
               SITE_ID="admin-mikrotik"
               ;;
-            client_connect)
-              DIR="apps/client_connect"
+            client_connectivity)
+              DIR="apps/client_connectivity"
               SITE_ID="cc-client-connect"
               ;;
             shop_sphere)
