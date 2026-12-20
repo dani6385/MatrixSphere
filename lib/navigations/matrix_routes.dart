@@ -9,6 +9,13 @@ List<RouteBase> matrixROutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
+    // Halaman masuk utama skip login screen dan langsuk ke home,
+    GoRoute(
+      path: AppRoutes.login,
+      name: 'login',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const LoginScreen(),
+    ),
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
     // =========================================================================
