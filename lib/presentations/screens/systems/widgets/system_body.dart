@@ -63,6 +63,20 @@ class SystemBody extends StatefulWidget {
 class _SystemBodyState extends State<SystemBody> {
   int? _selectedModuleIndex;
 
+  @override
+  void didUpdateWidget(covariant SystemBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_selectedModuleIndex != null &&
+        _selectedModuleIndex! >= widget.userUsages.length) {
+      _selectedModuleIndex = null;
+    }
+  }
+
+  double _bottomNavPadding(BuildContext context) {
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    return bottomInset + 96.0;
+  }
+
   Color _statusColor(String status) {
     switch (status.toLowerCase()) {
       case 'selesai':
@@ -105,13 +119,15 @@ class _SystemBodyState extends State<SystemBody> {
           child: TabBarView(
             controller: widget.tabController,
             children: [
-              _buildApprovalTab(),
+              _buildApprovalTab(context),
               _buildCaseListTab(
+                context: context,
                 items: widget.violations,
                 emptyMessage: 'Tidak ada data pelanggaran toko.',
                 showResolveAction: true,
               ),
               _buildCaseListTab(
+                context: context,
                 items: widget.complaints,
                 emptyMessage: 'Tidak ada komplenan pelanggan.',
                 showResolveAction: true,
@@ -124,13 +140,13 @@ class _SystemBodyState extends State<SystemBody> {
     );
   }
 
-  Widget _buildApprovalTab() {
+  Widget _buildApprovalTab(BuildContext context) {
     if (widget.approvals.isEmpty) {
       return const Center(child: Text('Tidak ada antrean approval.'));
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(12, 12, 12, _bottomNavPadding(context)),
       itemCount: widget.approvals.length,
       itemBuilder: (context, index) {
         final item = widget.approvals[index];
@@ -205,6 +221,7 @@ class _SystemBodyState extends State<SystemBody> {
   }
 
   Widget _buildCaseListTab({
+    required BuildContext context,
     required List<SystemCaseItem> items,
     required String emptyMessage,
     required bool showResolveAction,
@@ -214,7 +231,7 @@ class _SystemBodyState extends State<SystemBody> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(12, 12, 12, _bottomNavPadding(context)),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
@@ -303,14 +320,15 @@ class _SystemBodyState extends State<SystemBody> {
   Widget _buildUserUsageTab(BuildContext context) {
     final usages = widget.userUsages;
     final totalUsers = usages.fold<int>(0, (sum, e) => sum + e.activeUsers);
-    final selectedUsage = (_selectedModuleIndex != null &&
+    final selectedUsage =
+        (_selectedModuleIndex != null &&
             _selectedModuleIndex! >= 0 &&
             _selectedModuleIndex! < usages.length)
         ? usages[_selectedModuleIndex!]
         : null;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, _bottomNavPadding(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -328,9 +346,8 @@ class _SystemBodyState extends State<SystemBody> {
                     children: [
                       Text(
                         'Grafik Penggunaan User',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       Text(
                         'Total: $totalUsers User',
@@ -385,9 +402,9 @@ class _SystemBodyState extends State<SystemBody> {
           const SizedBox(height: 16),
           Text(
             'Rincian per Aplikasi',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           ...List.generate(usages.length, (index) {
@@ -442,10 +459,7 @@ class _ModuleUsageChartPainter extends CustomPainter {
     const bottomLabelHeight = 28.0;
     const topPadding = 14.0;
     final plotHeight = max(1.0, size.height - bottomLabelHeight - topPadding);
-    final maxUsers = max(
-      1,
-      usages.map((e) => e.activeUsers).reduce(max),
-    );
+    final maxUsers = max(1, usages.map((e) => e.activeUsers).reduce(max));
 
     final gridPaint = Paint()
       ..color = gridColor.withValues(alpha: 0.35)
@@ -486,8 +500,9 @@ class _ModuleUsageChartPainter extends CustomPainter {
           text: shortLabel,
           style: TextStyle(
             fontSize: 11,
-            fontWeight:
-                selectedIndex == i ? FontWeight.bold : FontWeight.normal,
+            fontWeight: selectedIndex == i
+                ? FontWeight.bold
+                : FontWeight.normal,
             color: selectedIndex == i ? item.color : Colors.grey.shade700,
           ),
         ),
@@ -506,6 +521,7 @@ class _ModuleUsageChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ModuleUsageChartPainter oldDelegate) {
     return oldDelegate.usages != usages ||
-        oldDelegate.selectedIndex != selectedIndex;
+        oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.gridColor != gridColor;
   }
 }
