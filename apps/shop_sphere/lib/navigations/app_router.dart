@@ -7,13 +7,15 @@ import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/navigations/auth_routes.dart';
+
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
 import 'app_branches.dart';
-import 'auth_routes.dart';
+import 'auth_shop.dart';
 import 'shop_routes.dart';
 import 'shop_role_guard.dart';
 
@@ -184,6 +186,7 @@ final GoRouter appRouter = GoRouter(
     );
   },
   routes: [
+    ...authShop(rootNavigatorKey: rootNavigatorKey),
     ...authRoutes(rootNavigatorKey: rootNavigatorKey),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {

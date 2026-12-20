@@ -5,7 +5,7 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'app_extractor.dart';
 //import 'package:matrix_sphere/navigations/app_navigation.dart';
 
-List<RouteBase> authRoutes({
+List<RouteBase> authShop({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
