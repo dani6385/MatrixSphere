@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/helpers/crash_free_calculator.dart';
 
 class HomeQuickStatItem {
   final String label;
@@ -34,10 +35,69 @@ class HomeModuleCardItem {
   });
 }
 
+class _CrashFreeStatCard extends StatelessWidget {
+  final CrashFreeMetrics metrics;
+
+  const _CrashFreeStatCard({required this.metrics});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    final Color accentColor;
+    if (metrics.percentage >= 99.0) {
+      accentColor = Colors.green.shade600;
+    } else if (metrics.percentage >= 95.0) {
+      accentColor = Colors.amber.shade700;
+    } else {
+      accentColor = colorScheme.error;
+    }
+
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      color: colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+        child: Column(
+          children: [
+            Icon(Icons.health_and_safety_rounded, color: accentColor, size: 22),
+            const SizedBox(height: 6),
+            Text(
+              metrics.formatted,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Crash-Free',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class HomeBody extends StatelessWidget {
   final bool showMetricsSummary;
   final String selectedCategory;
   final List<HomeQuickStatItem> quickStats;
+  final CrashFreeMetrics? crashFreeMetrics;
   final List<HomeModuleCardItem> modules;
   final List<String> recentActivities;
   final Future<void> Function() onRefresh;
@@ -50,6 +110,7 @@ class HomeBody extends StatelessWidget {
     required this.modules,
     required this.recentActivities,
     required this.onRefresh,
+    this.crashFreeMetrics,
   });
 
   @override
@@ -65,54 +126,65 @@ class HomeBody extends StatelessWidget {
         children: [
           if (showMetricsSummary) ...[
             Row(
-              children: quickStats.map((stat) {
-                return Expanded(
-                  child: Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    color: colorScheme.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: colorScheme.outlineVariant.withValues(
-                          alpha: 0.5,
+              children: [
+                ...quickStats.map((stat) {
+                  return Expanded(
+                    child: Card(
+                      elevation: 0,
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      color: colorScheme.surfaceContainerLow,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 10,
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              stat.icon,
+                              color: colorScheme.primary,
+                              size: 22,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              stat.value,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              stat.label,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                        horizontal: 10,
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(stat.icon, color: colorScheme.primary, size: 22),
-                          const SizedBox(height: 6),
-                          Text(
-                            stat.value,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            stat.label,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
+                  );
+                }),
+                if (crashFreeMetrics != null)
+                  Expanded(
+                    child: _CrashFreeStatCard(metrics: crashFreeMetrics!),
                   ),
-                );
-              }).toList(),
+              ],
             ),
             const SizedBox(height: 20),
           ],
+
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
