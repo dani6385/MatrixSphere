@@ -1,12 +1,9 @@
 // D:/matrixsphere/lib/presentations/auth/login/login_screen.dart
-import 'dart:async';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
-import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/login_appbar.dart';
@@ -29,7 +26,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final MatrixRoleGuard _roleGuard = MatrixRoleGuard(logger: logger);
   late LoginPortalConfig _activePortal;
   late MatrixAppSource _activeAppSource;
   late final PortalAuthController _authController;
@@ -74,6 +70,26 @@ class _LoginScreenState extends State<LoginScreen> {
         portal: _activePortal,
         appSource: _activeAppSource,
       );
+    }
+  }
+
+  MatrixAppSource _resolveAppSourceForPortal(
+    LoginPortalConfig portal,
+    MatrixAppSource fallback,
+  ) {
+    switch (portal.key) {
+      case 'shop_sphere':
+        return MatrixAppSource.shopSphere;
+      case 'seller_sphere':
+        return MatrixAppSource.clientConnect;
+      /*case 'seller_sphere':
+        return MatrixAppSource.sellerSphere;
+      case 'seller_sphere':
+        return MatrixAppSource.adminMikrotik;*/
+      case 'matrix_sphere':
+        return MatrixAppSource.matrixSphere;
+      default:
+        return fallback;
     }
   }
 
@@ -152,8 +168,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (selectedPortal == null || !mounted) return;
 
+    final nextAppSource = _resolveAppSourceForPortal(
+      selectedPortal,
+      widget.appSource,
+    );
+
     setState(() {
       _activePortal = selectedPortal;
+      _activeAppSource = nextAppSource;
     });
     _authController.updatePortal(
       portal: _activePortal,
@@ -174,24 +196,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (user == null || !mounted) return;
 
-    // Jika portal aktif adalah Matrix Sphere, jalankan guard MatrixRoleGuard.
-    // Untuk portal lain (seperti Shop Sphere), evaluasi akses ditangani router/guard masing-masing.
-    if (_activePortal.key == MatrixLoginPortals.matrixSphere.key) {
-      final guardResult = await _roleGuard
-          .evaluateMatrixAccess(signOutOnReject: true)
-          .timeout(const Duration(seconds: 15));
-
-      if (!guardResult.isAllowed) {
-        if (!mounted) return;
-        final rejectText = (guardResult.rejectMessage ?? '').trim().isNotEmpty
-            ? guardResult.rejectMessage!.trim()
-            : 'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere.';
-        _authController.setExternalError(rejectText);
-        return;
-      }
-    }
-
-    if (!mounted) return;
     if (widget.onLoginSuccess != null) {
       widget.onLoginSuccess!();
     } else {

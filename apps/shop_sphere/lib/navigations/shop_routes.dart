@@ -1,6 +1,7 @@
 // matrixsphere/lib/navigations/fullscreen_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_extractor.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'app_extractor.dart';
 
@@ -13,49 +14,31 @@ List<RouteBase> shopFullScreen({
     // =========================================================================
     GoRoute(
       path: AppRoutes.searching,
-      name: 'userProfile',
+      name: 'Pencarian',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => SearchingScreen(initialQuery: '',),
-    ),/*
+    ),
     GoRoute(
-      path: AppRoutes.editUserProfile,
+      path: AppRoutes.userProfile,
       name: 'userProfile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const EditProfileScreen(),
+      builder: (context, state) => const UserProfileScreen(),
     ),
-    GoRoute(
-      path: AppRoutes.companyProfile,
-      name: 'companyProfile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const CompanyProfile(),
-    ),
-    GoRoute(
-      path: AppRoutes.editCompanyProfile,
-      name: 'Edit Company Profile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const CompanyProfile(),
-    ),
-    GoRoute(
-      path: AppRoutes.attendanceHistory,
-      name: 'Attendance History',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const AttendanceHistoryScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.editProfile,
+    /*GoRoute(
+      path: AppRoutes.editUserProfile,
       name: 'editProfile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const EditProfileScreen(),
-    ),
+      builder: (context, state) => const EditUserProfileScreen(),
+    ),*/
 
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
     // =========================================================================
     GoRoute(
-      path: AppRoutes.messages,
+      path: AppRoutes.chats,
       name: 'Messages',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ChatsScreen(),
+      builder: (context, state) => const ChatScreen(),
     ),
     GoRoute(
       path: AppRoutes.notifications,
@@ -63,7 +46,7 @@ List<RouteBase> shopFullScreen({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const NotificationScreen(),
     ),
-    GoRoute(
+    /*GoRoute(
       path: AppRoutes.settings,
       name: 'Setting',
       parentNavigatorKey: rootNavigatorKey,

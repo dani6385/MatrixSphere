@@ -14,7 +14,6 @@ import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 
 import 'app_branches.dart';
-import 'auth_seller.dart';
 import 'seller_role_guard.dart';
 import 'seller_routes.dart';
 
@@ -236,7 +235,6 @@ final GoRouter appRouter = GoRouter(
   },
   routes: [
     ...authRoutes(rootNavigatorKey: rootNavigatorKey),
-    ...authSeller(rootNavigatorKey: rootNavigatorKey),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);

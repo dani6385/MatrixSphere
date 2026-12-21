@@ -10,9 +10,9 @@ import 'package:shared_services/firebase/device_info_helper.dart';
 
 enum MatrixAppSource {
   shopSphere('shop_sphere', 'Shop Sphere'),
+  clientConnect('client_connect', 'Client Connect'),
   sellerSphere('seller_sphere', 'Seller Sphere'),
   adminMikrotik('admin_mikrotik', 'Admin Mikrotik'),
-  clientConnect('client_connect', 'Client Connect'),
   matrixSphere('matrix_sphere', 'Matrix Sphere');
 
   final String key;
