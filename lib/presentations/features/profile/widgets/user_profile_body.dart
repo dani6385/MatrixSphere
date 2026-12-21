@@ -120,52 +120,34 @@ class UserProfileBody extends StatelessWidget {
                           ),
                         ),
                       ),
+                      // Hanya bagian yang berubah pada Positioned kanan-bawah avatar:
                       if (canEditPersonal)
                         Positioned(
-                          right: 14,
-                          bottom: 14,
+                          right: 2,
+                          bottom: 2,
                           child: Material(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            borderRadius: BorderRadius.circular(999),
+                            color: colorScheme.primary,
+                            shape: const CircleBorder(),
+                            elevation: 3,
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(999),
-                              onTap: isUploadingBanner ? null : onPickBanner,
+                              customBorder: const CircleBorder(),
+                              onTap: isUploadingPhoto ? null : onPickPhoto,
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 7,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (isUploadingBanner)
-                                      const SizedBox(
-                                        width: 14,
-                                        height: 14,
+                                padding: const EdgeInsets.all(8),
+                                child: isUploadingPhoto
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
                                           color: Colors.white,
                                         ),
                                       )
-                                    else
-                                      const Icon(
-                                        Icons.panorama_outlined,
+                                    : const Icon(
+                                        Icons.camera_alt_rounded,
                                         size: 16,
                                         color: Colors.white,
                                       ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      isUploadingBanner
-                                          ? 'Mengunggah...'
-                                          : 'Ganti Banner',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
                             ),
                           ),

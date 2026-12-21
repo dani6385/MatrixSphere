@@ -30,18 +30,34 @@ class ProfileForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final canEditName = enabled && canEditPersonal;
+    final canEditRole = enabled && canEditOrganization;
+    final canEditDivision = enabled && canEditOrganization;
+    final canEditEmail = enabled && canEditPersonal;
+    final canEditPhone = enabled && canEditPersonal;
+    final canEditBio = enabled && canEditPersonal;
 
     InputDecoration fieldDecoration({
       required String label,
       required IconData icon,
+      required bool editable,
       String? hint,
     }) {
       return InputDecoration(
         labelText: label,
         hintText: hint,
         prefixIcon: Icon(icon, size: 20),
+        suffixIcon: editable
+            ? null
+            : Icon(
+                Icons.lock_outline_rounded,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
         filled: true,
-        fillColor: colorScheme.surfaceContainerLow,
+        fillColor: editable
+            ? colorScheme.surfaceContainerLow
+            : colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(
@@ -76,15 +92,19 @@ class ProfileForm extends StatelessWidget {
           const SizedBox(height: 12),
           TextFormField(
             controller: displayNameController,
-            enabled: enabled && canEditPersonal,
+            enabled: canEditName,
             textInputAction: TextInputAction.next,
             decoration: fieldDecoration(
               label: 'Nama Lengkap',
               icon: Icons.person_outline_rounded,
+              editable: canEditName,
             ),
-            validator: (val) => (val == null || val.trim().isEmpty)
-                ? 'Nama lengkap wajib diisi'
-                : null,
+            validator: (val) {
+              if (!canEditName) return null;
+              return (val == null || val.trim().isEmpty)
+                  ? 'Nama lengkap wajib diisi'
+                  : null;
+            },
           ),
           const SizedBox(height: 12),
           Row(
@@ -92,11 +112,12 @@ class ProfileForm extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   controller: roleController,
-                  enabled: enabled && canEditOrganization,
+                  enabled: canEditRole,
                   textInputAction: TextInputAction.next,
                   decoration: fieldDecoration(
                     label: 'Role',
                     icon: Icons.badge_outlined,
+                    editable: canEditRole,
                   ),
                 ),
               ),
@@ -104,11 +125,12 @@ class ProfileForm extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   controller: divisionController,
-                  enabled: enabled && canEditOrganization,
+                  enabled: canEditDivision,
                   textInputAction: TextInputAction.next,
                   decoration: fieldDecoration(
                     label: 'Divisi',
                     icon: Icons.groups_outlined,
+                    editable: canEditDivision,
                   ),
                 ),
               ),
@@ -117,14 +139,16 @@ class ProfileForm extends StatelessWidget {
           const SizedBox(height: 12),
           TextFormField(
             controller: emailController,
-            enabled: enabled && canEditPersonal,
+            enabled: canEditEmail,
             textInputAction: TextInputAction.next,
             keyboardType: TextInputType.emailAddress,
             decoration: fieldDecoration(
               label: 'Email',
               icon: Icons.mail_outline_rounded,
+              editable: canEditEmail,
             ),
             validator: (val) {
+              if (!canEditEmail) return null;
               final trimmed = val?.trim() ?? '';
               if (trimmed.isEmpty) return null;
               final regex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
@@ -136,22 +160,24 @@ class ProfileForm extends StatelessWidget {
           const SizedBox(height: 12),
           TextFormField(
             controller: phoneController,
-            enabled: enabled && canEditPersonal,
+            enabled: canEditPhone,
             textInputAction: TextInputAction.next,
             keyboardType: TextInputType.phone,
             decoration: fieldDecoration(
               label: 'No. Telepon / WhatsApp',
               icon: Icons.phone_outlined,
+              editable: canEditPhone,
             ),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: bioController,
-            enabled: enabled && canEditPersonal,
+            enabled: canEditBio,
             maxLines: 3,
             decoration: fieldDecoration(
               label: 'Bio / Catatan',
               icon: Icons.notes_rounded,
+              editable: canEditBio,
               hint: 'Deskripsi singkat tugas atau status kerja',
             ),
           ),

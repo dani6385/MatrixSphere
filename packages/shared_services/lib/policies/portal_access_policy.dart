@@ -1,5 +1,7 @@
 // packages/shared_services/lib/policies/portal_access_policy.dart
-import '../shared_services.dart';
+
+
+import 'package:shared_services/firebase/app_telemetry_service.dart';
 
 class PortalAccessPolicy {
   final MatrixAppSource appSource;

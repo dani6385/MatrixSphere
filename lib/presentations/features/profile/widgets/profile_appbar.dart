@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:shared_services/shared_services.dart';
 
 class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool isEditing;
   final bool isBusy;
+  final PortalAccessPolicy? policy;
   final bool canEditPersonal;
   final bool canEditOrganization;
   final VoidCallback onToggleEdit;
@@ -16,10 +18,11 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.title = 'Profil Pengguna',
     required this.isEditing,
     this.isBusy = false,
+    this.policy,
     this.canEditPersonal = false,
     this.canEditOrganization = false,
-    this.onOpenCompanyProfile,
     required this.onToggleEdit,
+    this.onOpenCompanyProfile,
     this.onRefresh,
     this.onExportTelemetry,
   });
@@ -30,8 +33,16 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final showEditButton = canEditPersonal || canEditOrganization;
-    final editLabel = canEditPersonal ? 'Edit' : 'Edit Divisi';
+    final effectivePersonal = policy?.canEditPersonalProfile ?? canEditPersonal;
+    final effectiveOrganization =
+        policy?.canEditOrganizationMembers ?? canEditOrganization;
+    final effectiveCompany =
+        policy?.canEditCompanyProfile ?? effectiveOrganization;
+    final effectiveExport = policy?.canExportTelemetry ?? true;
+
+    final showEditButton = effectivePersonal || effectiveOrganization;
+    final editLabel = effectivePersonal ? 'Edit' : 'Edit Divisi';
+    final showExport = effectiveExport && onExportTelemetry != null;
 
     return AppBar(
       elevation: 0,
@@ -45,7 +56,7 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ),
       actions: [
-        if (canEditOrganization && onOpenCompanyProfile != null)
+        if (effectiveCompany && onOpenCompanyProfile != null)
           IconButton(
             tooltip: 'Profil Perusahaan',
             onPressed: isBusy ? null : onOpenCompanyProfile,
@@ -67,7 +78,7 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           ),
-        if (onRefresh != null || onExportTelemetry != null)
+        if (onRefresh != null || showExport)
           PopupMenuButton<String>(
             enabled: !isBusy,
             onSelected: (value) {
@@ -84,7 +95,7 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              if (onExportTelemetry != null)
+              if (showExport)
                 const PopupMenuItem(
                   value: 'telemetry',
                   child: ListTile(

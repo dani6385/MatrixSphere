@@ -6,6 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_services/firebase/app_telemetry_service.dart'
+    as telemetry;
 
 import 'widgets/profile_appbar.dart';
 import 'widgets/user_profile_body.dart';
@@ -14,6 +16,7 @@ class UserProfileScreen extends StatefulWidget {
   final String usersPath;
   final MatrixAppSource appSource;
   final bool isOwner;
+  final PortalAccessPolicy? accessPolicy;
   final VoidCallback? onOpenCompanyProfile;
 
   const UserProfileScreen({
@@ -21,6 +24,7 @@ class UserProfileScreen extends StatefulWidget {
     this.usersPath = 'users',
     this.appSource = MatrixAppSource.matrixSphere,
     this.isOwner = false,
+    this.accessPolicy,
     this.onOpenCompanyProfile,
   });
 
@@ -48,6 +52,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   bool _isUploadingBanner = false;
   bool _isEditing = false;
   String? _errorMessage;
+
+  PortalAccessPolicy get _policy =>
+      widget.accessPolicy ??
+      PortalAccessPolicy(
+        appSource: telemetry.MatrixAppSource.values.byName(
+          widget.appSource.name,
+        ),
+        isOwner: widget.isOwner,
+      );
+
+  bool get _canEditPersonal => _policy.canEditPersonalProfile;
+  bool get _canEditOrganization => _policy.canEditOrganizationMembers;
+  bool get _canEditAny => _canEditPersonal || _canEditOrganization;
 
   @override
   void initState() {
@@ -109,6 +126,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         extra: <String, dynamic>{
           'screen': 'user_profile_screen',
           'users_path': widget.usersPath,
+          'can_edit_personal': _canEditPersonal,
+          'can_edit_organization': _canEditOrganization,
         },
       ),
     );
@@ -156,6 +175,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         bannerUrl: (bannerUrl != null && bannerUrl.isNotEmpty)
             ? bannerUrl
             : null,
+        canEditPersonal: _canEditPersonal,
+        canEditOrganization: _canEditOrganization,
       );
 
       if (!mounted) return;
@@ -189,7 +210,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _pickAndUploadMedia({required bool isBanner}) async {
-    if (!widget.isOwner) return;
+    if (!_canEditPersonal) {
+      _showSnackBar(
+        'Perubahan foto/banner profil hanya diizinkan di Shop Sphere.',
+        isError: true,
+      );
+      return;
+    }
+
     final uid = _resolveUid();
     if (uid == null) {
       _showSnackBar('Sesi pengguna tidak ditemukan.', isError: true);
@@ -269,6 +297,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           bio: _profile.bio,
           photoUrl: isBanner ? _profile.photoUrl : cleanUrl,
           bannerUrl: isBanner ? cleanUrl : _profile.bannerUrl,
+          canEditPersonal: _canEditPersonal,
+          canEditOrganization: _canEditOrganization,
         );
       });
 
@@ -315,7 +345,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _saveProfile() async {
+    if (!_canEditAny) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
     final uid = _resolveUid();
     if (uid == null) {
       _showSnackBar('Sesi pengguna tidak ditemukan.', isError: true);
@@ -326,42 +358,65 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
     try {
       final updated = UserProfileData(
-        displayName: _displayNameController.text.trim(),
-        email: _emailController.text.trim(),
-        role: _roleController.text.trim().isEmpty
-            ? 'Member'
-            : _roleController.text.trim(),
-        division: _divisionController.text.trim().isEmpty
-            ? '-'
-            : _divisionController.text.trim(),
-        phone: _phoneController.text.trim(),
-        bio: _bioController.text.trim(),
+        displayName: _canEditPersonal
+            ? _displayNameController.text.trim()
+            : _profile.displayName,
+        email: _canEditPersonal ? _emailController.text.trim() : _profile.email,
+        role: _canEditOrganization
+            ? (_roleController.text.trim().isEmpty
+                  ? 'Member'
+                  : _roleController.text.trim())
+            : _profile.role,
+        division: _canEditOrganization
+            ? (_divisionController.text.trim().isEmpty
+                  ? '-'
+                  : _divisionController.text.trim())
+            : _profile.division,
+        phone: _canEditPersonal ? _phoneController.text.trim() : _profile.phone,
+        bio: _canEditPersonal ? _bioController.text.trim() : _profile.bio,
         photoUrl: _profile.photoUrl,
         bannerUrl: _profile.bannerUrl,
+        canEditPersonal: _canEditPersonal,
+        canEditOrganization: _canEditOrganization,
       );
 
-      await rtdbService
-          .updateData('${widget.usersPath}/$uid', <String, Object?>{
-            'displayName': updated.displayName,
-            'email': updated.email,
-            'role': updated.role,
-            'division': updated.division,
-            'phoneNumber': updated.phone,
-            'bio': updated.bio,
-            if (updated.photoUrl != null) 'photoUrl': updated.photoUrl,
-            if (updated.bannerUrl != null) 'bannerUrl': updated.bannerUrl,
-            'updatedAt': DateTime.now().toIso8601String(),
-          });
+      final payload = <String, Object?>{
+        'updatedAt': DateTime.now().toIso8601String(),
+      };
+      final changes = <String, dynamic>{};
 
-      try {
-        await FirebaseAuth.instance.currentUser?.updateDisplayName(
-          updated.displayName,
-        );
-      } catch (_) {}
+      if (_canEditPersonal) {
+        payload['displayName'] = updated.displayName;
+        payload['email'] = updated.email;
+        payload['phoneNumber'] = updated.phone;
+        payload['bio'] = updated.bio;
+        changes['displayName'] = updated.displayName;
+        changes['email'] = updated.email;
+        changes['phoneNumber'] = updated.phone;
+        changes['bio'] = updated.bio;
+      }
+
+      if (_canEditOrganization) {
+        payload['role'] = updated.role;
+        payload['division'] = updated.division;
+        changes['role'] = updated.role;
+        changes['division'] = updated.division;
+      }
+
+      await rtdbService.updateData('${widget.usersPath}/$uid', payload);
+
+      if (_canEditPersonal && updated.displayName.isNotEmpty) {
+        try {
+          await FirebaseAuth.instance.currentUser?.updateDisplayName(
+            updated.displayName,
+          );
+        } catch (_) {}
+      }
 
       if (!mounted) return;
       setState(() {
         _profile = updated;
+        _syncControllers(updated);
         _isEditing = false;
         _isSaving = false;
       });
@@ -371,7 +426,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           appKey: widget.appSource.key,
           appLabel: widget.appSource.label,
           eventName: 'user_profile_saved',
-          params: <String, Object?>{'uid': uid},
+          params: <String, Object?>{
+            'uid': uid,
+            'edited_personal': _canEditPersonal,
+            'edited_organization': _canEditOrganization,
+          },
         ),
       );
 
@@ -380,16 +439,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           app: widget.appSource,
           entity: 'user_profile',
           targetId: uid,
-          summary: 'Simpan profil pengguna',
-          changes: <String, dynamic>{
-            'displayName': updated.displayName,
-            'role': updated.role,
-            'division': updated.division,
-          },
+          summary: _canEditPersonal
+              ? 'Simpan profil pengguna'
+              : 'Simpan data organisasi pengguna',
+          changes: changes,
         ),
       );
 
-      _showSnackBar('Profil pengguna berhasil disimpan.');
+      _showSnackBar(
+        _canEditPersonal
+            ? 'Profil pengguna berhasil disimpan.'
+            : 'Data divisi/role berhasil disimpan.',
+      );
     } catch (e, st) {
       _recordError(e, st, 'Gagal menyimpan profil pengguna');
       if (!mounted) return;
@@ -432,22 +493,27 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final isBusy = _isSaving || _isUploadingPhoto || _isUploadingBanner;
-    final canEditPersonal = widget.isOwner;
-    final canEditOrganization = widget.isOwner;
 
     return Scaffold(
       appBar: ProfileAppBar(
-        isEditing: _isEditing,
+        isEditing: _isEditing && _canEditAny,
         isBusy: isBusy,
-        canEditPersonal: canEditPersonal,
+        canEditPersonal: _canEditPersonal && !_isLoading,
+        canEditOrganization: _canEditOrganization && !_isLoading,
+        onOpenCompanyProfile: _policy.canEditCompanyProfile
+            ? widget.onOpenCompanyProfile
+            : null,
         onToggleEdit: () {
+          if (!_canEditAny) return;
           setState(() {
             if (_isEditing) _syncControllers(_profile);
             _isEditing = !_isEditing;
           });
         },
         onRefresh: () => unawaited(_loadProfile()),
-        onExportTelemetry: () => unawaited(_exportTelemetry()),
+        onExportTelemetry: _policy.canExportTelemetry
+            ? () => unawaited(_exportTelemetry())
+            : null,
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -471,11 +537,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             )
           : UserProfileBody(
               profile: _profile,
-              isEditing: _isEditing,
+              isEditing: _isEditing && _canEditAny,
               isUploadingPhoto: _isUploadingPhoto,
               isUploadingBanner: _isUploadingBanner,
-              canEditPersonal: canEditPersonal,
-              canEditOrganization: canEditOrganization,
+              canEditPersonal: _canEditPersonal,
+              canEditOrganization: _canEditOrganization,
               formKey: _formKey,
               displayNameController: _displayNameController,
               roleController: _roleController,
@@ -489,7 +555,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   unawaited(_pickAndUploadMedia(isBanner: true)),
               onRefresh: _loadProfile,
             ),
-      bottomNavigationBar: _isEditing
+      bottomNavigationBar: (_isEditing && _canEditAny)
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
