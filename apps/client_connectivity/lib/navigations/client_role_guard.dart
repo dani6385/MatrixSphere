@@ -1,4 +1,4 @@
-// matrixsphere/apps/shop_sphere/lib/navigations/shop_role_guard.dart
+// D:/matrixsphere/apps/client_connectivity/lib/navigations/client_role_guard.dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -15,17 +15,16 @@ class ClientAccessResult {
     this.rejectMessage,
   });
 
-  /// Di Client Sphere versi longgar, user yang sudah login Firebase
-  /// dan tidak dinonaktifkan diizinkan masuk meskipun profil/akun
-  /// `Client_sphere` belum lengkap.
-  bool get isAllowed => isAuthenticated;
+  /// Akses hanya diizinkan jika user sudah login Firebase
+  /// dan UID-nya terdaftar di Shop Sphere.
+  bool get isAllowed => isAuthenticated && hasShopAccount;
 
   const ClientAccessResult.guest()
-    : isAuthenticated = false,
-      hasShopAccount = false,
-      role = null,
-      rejectMessage =
-          'Silakan login menggunakan akun Firebase terlebih dahulu.';
+      : isAuthenticated = false,
+        hasShopAccount = false,
+        role = null,
+        rejectMessage =
+            'Silakan login menggunakan akun Firebase terlebih dahulu.';
 }
 
 class ClientRoleGuard {
@@ -33,10 +32,10 @@ class ClientRoleGuard {
   final FirebaseAuth _auth;
 
   ClientRoleGuard({RtdbService? rtdbService, FirebaseAuth? auth})
-    : _rtdbService = rtdbService ?? RtdbService(),
-      _auth = auth ?? FirebaseAuth.instance;
+      : _rtdbService = rtdbService ?? RtdbService(),
+        _auth = auth ?? FirebaseAuth.instance;
 
-  /// Mengembalikan `true` jika pengguna sudah login Firebase dan akunnya tidak dinonaktifkan.
+  /// Mengembalikan `true` hanya jika user login Firebase dan UID terdaftar di Shop Sphere.
   Future<bool> verifyClientAccess({
     String? messageOnReject,
     void Function(String message)? onRejected,
@@ -50,10 +49,7 @@ class ClientRoleGuard {
     return result.isAllowed;
   }
 
-  /// Mengevaluasi akses masuk `Client_sphere` secara longgar:
-  /// - Semua user yang login Firebase boleh masuk (selama `isActive != false`).
-  /// - `hasClientAccount` hanya menjadi penanda kelengkapan akun/profil toko,
-  ///   bukan penghalang masuk.
+  /// Mengevaluasi akses masuk secara ketat berdasarkan pendaftaran UID di `shop_sphere/$uid`.
   Future<ClientAccessResult> evaluateClientAccess({
     String? messageOnReject,
     void Function(String message)? onRejected,
@@ -61,8 +57,7 @@ class ClientRoleGuard {
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
-      final msg =
-          messageOnReject ??
+      final msg = messageOnReject ??
           'Silakan login menggunakan autentikasi Firebase untuk masuk ke Client Sphere.';
       onRejected?.call(msg);
       return ClientAccessResult(
@@ -102,24 +97,32 @@ class ClientRoleGuard {
       );
     }
 
-    final rolesMap = userProfile?['roles'] is Map
-        ? Map<String, dynamic>.from(userProfile!['roles'] as Map)
-        : <String, dynamic>{};
+    final bool isRegisteredInShopSphere =
+        shopAccountNode != null && shopAccountNode.isNotEmpty;
 
-    final hasShopAccount =
-        rolesMap['isShopMember'] == true ||
-        rolesMap['isSeller'] == true ||
-        userProfile?['hasShopAccount'] == true ||
-        userProfile?['isShopMember'] == true ||
-        shopAccountNode != null;
+    if (!isRegisteredInShopSphere) {
+      final msg = messageOnReject ??
+          'Akun Anda belum terdaftar di Shop Sphere. Hubungi admin untuk mendaftarkan UID.';
+      if (signOutOnReject) {
+        await _auth.signOut();
+      }
+      onRejected?.call(msg);
+      return ClientAccessResult(
+        isAuthenticated: !signOutOnReject,
+        hasShopAccount: false,
+        rejectMessage: msg,
+      );
+    }
 
-    final roleText = (userProfile?['role']?.toString().trim() ?? '').isNotEmpty
-        ? userProfile!['role'].toString().trim()
-        : 'Pembeli';
+    final roleFromShop = shopAccountNode['role']?.toString().trim() ?? '';
+    final roleFromUser = userProfile?['role']?.toString().trim() ?? '';
+    final roleText = roleFromShop.isNotEmpty
+        ? roleFromShop
+        : (roleFromUser.isNotEmpty ? roleFromUser : 'ShopMember');
 
     return ClientAccessResult(
       isAuthenticated: true,
-      hasShopAccount: hasShopAccount,
+      hasShopAccount: true,
       role: roleText,
     );
   }

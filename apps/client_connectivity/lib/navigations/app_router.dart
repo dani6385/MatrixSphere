@@ -1,4 +1,6 @@
-// matrixsphere/apps/shop_sphere/lib/navigations/app_router.dart
+// D:/matrixsphere/apps/client_connectivity/lib/navigations/app_router.dart
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -12,11 +14,26 @@ import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
-
 import 'client_role_guard.dart';
+import 'client_routes.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+final Set<String> _loggedMissingRoutes = <String>{};
+
+PortalAccessPolicy buildClientAccessPolicy({
+  bool isAllowed = false,
+  String? clientId,
+}) {
+  final cleanId = clientId?.trim();
+  return PortalAccessPolicy(
+    appSource: MatrixAppSource.clientConnect,
+    isOwner: false,
+    isShopOwner: false,
+    isSellerWorker: false,
+    shopId: (cleanId != null && cleanId.isNotEmpty) ? cleanId : null,
+  );
+}
 
 class _ClientAccessNotifier extends ChangeNotifier {
   final ClientRoleGuard _guard;
@@ -46,35 +63,57 @@ class _ClientAccessNotifier extends ChangeNotifier {
     if (hadState) notifyListeners();
   }
 
-  Future<void> verify(String uid) async {
-    if (_isChecking && _checkedUid == uid) return;
+  Future<void> verify(String uid, {bool forceRefresh = false}) async {
+    final targetUid = uid.trim();
+    if (targetUid.isEmpty) return;
+    if (!forceRefresh && _isChecking && _checkedUid == targetUid) return;
+    if (!forceRefresh &&
+        !_isChecking &&
+        _checkedUid == targetUid &&
+        _isAllowed != null) {
+      return;
+    }
+
     _isChecking = true;
-    _checkedUid = uid;
+    _checkedUid = targetUid;
+    _isAllowed = null;
     _rejectMessage = null;
+    notifyListeners();
 
     try {
-      final allowed = await _guard.verifyClientAccess(
+      final result = await _guard.evaluateClientAccess(
         onRejected: (msg) {
           _rejectMessage = msg;
-          logger.w('Akses toko ditolak untuk $uid: $msg');
+          logger.w('Akses Client Connectivity ditolak untuk $targetUid: $msg');
         },
       );
-      _isAllowed = allowed;
+      if (_checkedUid != targetUid) return;
+      _isAllowed = result.isAllowed;
     } catch (e, stack) {
+      if (_checkedUid != targetUid) return;
       logger.e(
-        'Gagal memverifikasi akses toko: $e',
+        'Gagal memverifikasi akses Client Connectivity: $e',
         error: e,
         stackTrace: stack,
       );
       _isAllowed = false;
     } finally {
-      _isChecking = false;
+      if (_checkedUid == targetUid) {
+        _isChecking = false;
+      }
       notifyListeners();
     }
   }
 }
 
 final _ClientAccessNotifier _clientAccessNotifier = _ClientAccessNotifier();
+
+PortalAccessPolicy get currentClientAccessPolicy {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  final allowed =
+      uid != null ? (_clientAccessNotifier.allowanceFor(uid) ?? false) : false;
+  return buildClientAccessPolicy(isAllowed: allowed, clientId: uid);
+}
 
 String? consumeClientRejectMessage() {
   final msg = _clientAccessNotifier._rejectMessage;
@@ -100,26 +139,23 @@ final GoRouter appRouter = GoRouter(
         location == AppRoutes.userRegistration;
 
     logger.i(
-      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
+      '--- CLIENT REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
     );
 
     if (currentUser == null) {
       _clientAccessNotifier.reset();
-      if (matrixSessionAuth.isAuthenticated) {
-        matrixSessionAuth.signOutSession();
-      }
-      return null;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
     final String uid = currentUser.uid;
     final bool? allowed = _clientAccessNotifier.allowanceFor(uid);
-    logger.i('ShopAccess for $uid -> allowed: $allowed');
+    logger.i('ClientAccess for $uid -> allowed: $allowed');
 
     if (allowed == null) {
       if (!_clientAccessNotifier.isCheckingFor(uid)) {
-        _clientAccessNotifier.verify(uid);
+        unawaited(_clientAccessNotifier.verify(uid));
       }
-      return null;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
     if (!allowed) {
@@ -136,6 +172,24 @@ final GoRouter appRouter = GoRouter(
     return null;
   },
   errorBuilder: (BuildContext context, GoRouterState state) {
+    final failedPath = state.uri.toString();
+    final extraMap = state.extra is Map ? state.extra as Map : null;
+    final targetUid = extraMap?['targetUid']?.toString();
+    final dedupKey = '$failedPath|${targetUid ?? ''}';
+
+    if (_loggedMissingRoutes.add(dedupKey)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(
+          UnifiedService.instance
+              .logRouteNotFound(
+                failedPath: failedPath,
+                targetUid: targetUid,
+                recordNonFatalCrash: false,
+              )
+              .catchError((_) {}),
+        );
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(
@@ -174,6 +228,6 @@ final GoRouter appRouter = GoRouter(
       branches: appBranches,
     ),
     ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
-    //...clientRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...clientRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );
