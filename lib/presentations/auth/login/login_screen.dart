@@ -1,9 +1,9 @@
-// D:\matrixsphere\lib\presentations\auth\login\login_screen.dart
+// D:/matrixsphere/lib/presentations/auth/login/login_screen.dart
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
 import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
@@ -14,8 +14,15 @@ import 'widgets/login_body.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback? onLoginSuccess;
+  final LoginPortalConfig portal;
+  final MatrixAppSource appSource;
 
-  const LoginScreen({super.key, this.onLoginSuccess});
+  const LoginScreen({
+    super.key,
+    this.onLoginSuccess,
+    this.portal = MatrixLoginPortals.matrixSphere,
+    this.appSource = MatrixAppSource.matrixSphere,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -23,275 +30,172 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final MatrixRoleGuard _roleGuard = MatrixRoleGuard(logger: logger);
-
-  bool _isLoading = false;
-  String? _errorMessage;
+  late LoginPortalConfig _activePortal;
+  late MatrixAppSource _activeAppSource;
+  late final PortalAuthController _authController;
 
   @override
   void initState() {
     super.initState();
+    _activePortal = widget.portal;
+    _activeAppSource = widget.appSource;
+    _authController = PortalAuthController(
+      portal: _activePortal,
+      appSource: _activeAppSource,
+    );
+
     matrixRejectMessageNotifier.addListener(_onRouterRejectMessage);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _onRouterRejectMessage(),
-    );
-    UnifiedService.instance.setCurrentRoute('/login');
-    unawaited(
-      UnifiedService.instance
-          .logScreenView(
-            appKey: MatrixAppSource.matrixSphere.key,
-            appLabel: MatrixAppSource.matrixSphere.label,
-            screenName: 'login_screen',
-            screenClass: 'LoginScreen',
-          )
-          .then(
-            (_) => UnifiedService.instance.recordLog(
-              app: MatrixAppSource.matrixSphere,
-              level: TelemetryLogLevel.info,
-              message: 'Membuka LoginScreen',
-            ),
-          )
-          .catchError((_) {}),
     );
   }
 
   void _onRouterRejectMessage() {
     final msg = consumeMatrixRejectMessage();
     if (msg == null || msg.trim().isEmpty || !mounted) return;
-    setState(() {
-      _isLoading = false;
-      _errorMessage = msg.trim();
-    });
+    _authController.setExternalError(msg.trim());
   }
 
   @override
   void dispose() {
     matrixRejectMessageNotifier.removeListener(_onRouterRejectMessage);
+    _authController.dispose();
     super.dispose();
   }
 
-  String _mapAuthErrorMessage(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'invalid-email':
-        return 'Format email tidak valid.';
-      case 'user-not-found':
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'Email/username atau password tidak sesuai.';
-      case 'user-disabled':
-        return 'Akun ini telah dinonaktifkan.';
-      case 'too-many-requests':
-        return 'Terlalu banyak percobaan login. Coba lagi beberapa saat.';
-      case 'network-request-failed':
-        return 'Koneksi jaringan bermasalah. Periksa internet Anda.';
-      default:
-        return e.message ?? 'Gagal masuk dengan Firebase Auth.';
+  @override
+  void didUpdateWidget(covariant LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.portal.key != widget.portal.key ||
+        oldWidget.appSource.key != widget.appSource.key) {
+      _activePortal = widget.portal;
+      _activeAppSource = widget.appSource;
+      _authController.updatePortal(
+        portal: _activePortal,
+        appSource: _activeAppSource,
+      );
     }
   }
 
-  void _clearError() {
-    if (_errorMessage != null && mounted) {
-      setState(() => _errorMessage = null);
-    }
+  Future<void> _openPortalPickerSheet() async {
+    if (_authController.isLoading || !mounted) return;
+
+    final selectedPortal = await showModalBottomSheet<LoginPortalConfig>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final colorScheme = theme.colorScheme;
+        final currentPortal = _activePortal;
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Pilih Portal Login',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Sesuaikan alur autentikasi dan route tujuan',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final portal in MatrixLoginPortals.all) ...[
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    tileColor: portal.key == currentPortal.key
+                        ? portal.accentColor.withValues(alpha: 0.12)
+                        : null,
+                    leading: CircleAvatar(
+                      backgroundColor: portal.accentColor.withValues(
+                        alpha: 0.16,
+                      ),
+                      foregroundColor: portal.accentColor,
+                      child: Icon(portal.icon),
+                    ),
+                    title: Text(
+                      portal.label,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      portal.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: portal.key == currentPortal.key
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: portal.accentColor,
+                          )
+                        : null,
+                    onTap: () => Navigator.of(sheetContext).pop(portal),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selectedPortal == null || !mounted) return;
+
+    setState(() {
+      _activePortal = selectedPortal;
+    });
+    _authController.updatePortal(
+      portal: _activePortal,
+      appSource: _activeAppSource,
+    );
+
+    final uri = Uri(
+      path: '/login',
+      queryParameters: <String, String>{'portal': selectedPortal.key},
+    );
+    context.replace(uri.toString());
   }
 
   Future<void> _handleLogin(String identifier, String password) async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    final User? user = await _authController.signInWithEmail(
+      email: identifier,
+      password: password,
+    );
+    if (user == null || !mounted) return;
 
-    final email = identifier.trim();
-
-    if (Firebase.apps.isEmpty) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Firebase belum terinisialisasi.';
-      });
-      unawaited(
-        UnifiedService.instance
-            .recordLog(
-              app: MatrixAppSource.matrixSphere,
-              level: TelemetryLogLevel.error,
-              message: 'Login dibatalkan: Firebase belum terinisialisasi.',
-            )
-            .catchError((_) {}),
-      );
-      return;
-    }
-
-    if (!email.contains('@')) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Gunakan alamat email yang terdaftar di Firebase Auth.';
-      });
-      return;
-    }
-
-    try {
-      final credential = await FirebaseAuth.instance
-          .signInWithEmailAndPassword(email: email, password: password)
-          .timeout(const Duration(seconds: 15));
-
-      final user = credential.user;
-      if (user == null) {
-        throw StateError('FirebaseAuth mengembalikan user null.');
-      }
-
+    // Jika portal aktif adalah Matrix Sphere, jalankan guard MatrixRoleGuard.
+    // Untuk portal lain (seperti Shop Sphere), evaluasi akses ditangani router/guard masing-masing.
+    if (_activePortal.key == MatrixLoginPortals.matrixSphere.key) {
       final guardResult = await _roleGuard
           .evaluateMatrixAccess(signOutOnReject: true)
           .timeout(const Duration(seconds: 15));
 
       if (!guardResult.isAllowed) {
+        if (!mounted) return;
         final rejectText = (guardResult.rejectMessage ?? '').trim().isNotEmpty
             ? guardResult.rejectMessage!.trim()
             : 'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere.';
-
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          _errorMessage = rejectText;
-        });
-
-        unawaited(
-          UnifiedService.instance
-              .logEvent(
-                appKey: MatrixAppSource.matrixSphere.key,
-                appLabel: MatrixAppSource.matrixSphere.label,
-                eventName: 'login_rejected_not_member',
-                params: <String, Object?>{
-                  'uid': user.uid,
-                  'is_seller_worker': guardResult.isSellerWorker,
-                },
-              )
-              .then(
-                (_) => UnifiedService.instance.recordLog(
-                  app: MatrixAppSource.matrixSphere,
-                  level: TelemetryLogLevel.warning,
-                  message: 'Login ditolak (bukan anggota): ${user.uid}',
-                ),
-              )
-              .catchError((_) {}),
-        );
+        _authController.setExternalError(rejectText);
         return;
       }
+    }
 
-      final displayLabel = (user.displayName?.trim().isNotEmpty ?? false)
-          ? user.displayName!.trim()
-          : (user.email ?? user.uid);
-
-      unawaited(
-        UnifiedService.instance
-            .bindUser(user.uid, app: MatrixAppSource.matrixSphere)
-            .then(
-              (_) => UnifiedService.instance.setUserContext(
-                appKey: MatrixAppSource.matrixSphere.key,
-                appLabel: MatrixAppSource.matrixSphere.label,
-                uid: user.uid,
-              ),
-            )
-            .then(
-              (_) => UnifiedService.instance.logEvent(
-                appKey: MatrixAppSource.matrixSphere.key,
-                appLabel: MatrixAppSource.matrixSphere.label,
-                eventName: 'login_success',
-                params: <String, Object?>{
-                  'auth_mode': 'firebase_email_password',
-                  'uid': user.uid,
-                  'role': guardResult.role ?? 'matrix_staff',
-                },
-              ),
-            )
-            .then(
-              (_) => UnifiedService.instance.recordLog(
-                app: MatrixAppSource.matrixSphere,
-                level: TelemetryLogLevel.info,
-                message: 'Login berhasil: $displayLabel (${user.uid})',
-              ),
-            )
-            .catchError((_) {}),
-      );
-
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-
-      if (widget.onLoginSuccess != null) {
-        widget.onLoginSuccess!();
-      } else {
-        AppNavigation.goToHome(context);
-      }
-    } on FirebaseAuthException catch (e, stackTrace) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = _mapAuthErrorMessage(e);
-      });
-
-      unawaited(
-        UnifiedService.instance
-            .logEvent(
-              appKey: MatrixAppSource.matrixSphere.key,
-              appLabel: MatrixAppSource.matrixSphere.label,
-              eventName: 'login_failed',
-              params: <String, Object?>{
-                'auth_mode': 'firebase_email_password',
-                'code': e.code,
-              },
-            )
-            .then(
-              (_) => UnifiedService.instance.recordLog(
-                app: MatrixAppSource.matrixSphere,
-                level: TelemetryLogLevel.warning,
-                message: 'Login Firebase gagal (${e.code}) untuk: $email',
-                error: e,
-                stackTrace: stackTrace,
-              ),
-            )
-            .catchError((_) {}),
-      );
-    } on TimeoutException catch (e, stackTrace) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Waktu permintaan login habis. Coba lagi.';
-      });
-
-      unawaited(
-        UnifiedService.instance
-            .logEvent(
-              appKey: MatrixAppSource.matrixSphere.key,
-              appLabel: MatrixAppSource.matrixSphere.label,
-              eventName: 'login_timeout',
-              params: <String, Object?>{'auth_mode': 'firebase_email_password'},
-            )
-            .then(
-              (_) => UnifiedService.instance.recordLog(
-                app: MatrixAppSource.matrixSphere,
-                level: TelemetryLogLevel.error,
-                message: 'Timeout login Firebase untuk: $email',
-                error: e,
-                stackTrace: stackTrace,
-              ),
-            )
-            .catchError((_) {}),
-      );
-    } catch (e, stackTrace) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Terjadi kesalahan saat memproses login.';
-      });
-
-      unawaited(
-        UnifiedService.instance
-            .recordCrash(
-              app: MatrixAppSource.matrixSphere,
-              error: e,
-              stackTrace: stackTrace,
-              reason: 'Error tak terduga saat login Firebase untuk: $email',
-              fatal: false,
-            )
-            .catchError((_) {}),
-      );
+    if (!mounted) return;
+    if (widget.onLoginSuccess != null) {
+      widget.onLoginSuccess!();
+    } else {
+      AppNavigation.goToHome(context);
     }
   }
 
@@ -302,16 +206,28 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: LoginAppBar(
-        title: 'Login MatrixSphere',
+        title: 'Login ${_activePortal.label}',
         onBack: Navigator.canPop(context) ? () => Navigator.pop(context) : null,
       ),
-      body: SafeArea(
-        child: LoginBody(
-          isLoading: _isLoading,
-          errorMessage: _errorMessage,
-          onDismissError: _clearError,
-          onSubmit: _handleLogin,
-        ),
+      body: ListenableBuilder(
+        listenable: _authController,
+        builder: (context, _) {
+          return LoginBody(
+            portal: _activePortal,
+            isLoading: _authController.isLoading,
+            errorMessage: _authController.errorMessage,
+            onDismissError: _authController.clearError,
+            onSubmit: _handleLogin,
+            onSwitchPortal: _openPortalPickerSheet,
+            onOpenRoute: (route) {
+              final uri = Uri(
+                path: route,
+                queryParameters: {'portal': _activePortal.key},
+              );
+              context.push(uri.toString());
+            },
+          );
+        },
       ),
     );
   }

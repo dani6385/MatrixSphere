@@ -43,7 +43,7 @@ class AppNavigation {
     BuildContext context, {
     String? targetUid,
   }) {
-    return context.push<T>(AppRoutes.loginId, extra: targetUid);
+    return context.push<T>(AppRoutes.login, extra: targetUid);
   }
 
   static void goToLoginOption(BuildContext context) {

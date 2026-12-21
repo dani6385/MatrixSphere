@@ -9,19 +9,6 @@ List<RouteBase> authShop({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
-    GoRoute(
-      path: AppRoutes.loginOption,
-      name: 'login',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const LoginOptionScreen(),
-    ),
-    // Halaman masuk utama
-    GoRoute(
-      path: AppRoutes.loginId,
-      name: 'login',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => ShopUserLoginScreen(),
-    ),
     // Halaman pendaftaran pengguna baru
     GoRoute(
       path: AppRoutes.userRegistration,

@@ -142,14 +142,14 @@ String? consumeSellerRejectMessage() {
 
 bool _isPublicRoute(String location) {
   return location == AppRoutes.home ||
-      location == AppRoutes.loginSeller ||
+      location == AppRoutes.login ||
       location == AppRoutes.loginOption ||
       location == AppRoutes.shopRegistration ||
       location.startsWith('/auth/');
 }
 
 bool _isAuthOnlyRoute(String location) {
-  return location == AppRoutes.loginSeller ||
+  return location == AppRoutes.login ||
       location == AppRoutes.loginOption ||
       location == AppRoutes.shopRegistration;
 }

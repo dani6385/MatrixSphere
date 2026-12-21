@@ -1,4 +1,5 @@
-
+export 'package:shared_services/config/login_portal_config.dart';
+export 'package:shared_services/controler/portal_auth_controller.dart';
 export 'package:shared_services/core/qr_scanner.dart';
 export 'package:shared_services/access/division_access_model.dart';
 export 'package:shared_services/access/division_access_service.dart';
