@@ -1,8 +1,5 @@
 // packages/shared_services/lib/policies/portal_access_policy.dart
 
-
-
-
 import 'package:shared_services/services/unified_services.dart';
 
 class PortalAccessPolicy {
@@ -26,7 +23,8 @@ class PortalAccessPolicy {
       appSource == MatrixAppSource.matrixSphere ||
       appSource == MatrixAppSource.sellerSphere;
 
-  bool get hasShopOwnership => isShopOwner || (shopId != null && shopId!.trim().isNotEmpty);
+  bool get hasShopOwnership =>
+      isShopOwner || (shopId != null && shopId!.trim().isNotEmpty);
 
   /// Edit biodata pribadi, email, telepon, bio, foto, dan banner (khusus Shop Sphere).
   bool get canEditPersonalProfile => isShopPortal;
@@ -42,4 +40,26 @@ class PortalAccessPolicy {
   /// Hak ekspor telemetri layar/modul.
   bool get canExportTelemetry =>
       appSource == MatrixAppSource.matrixSphere || isOwner;
+}
+
+extension PortalAccessPolicyRouterX on PortalAccessPolicy {
+  static PortalAccessPolicy resolveFromState(
+    Object? extra, {
+    MatrixAppSource fallbackApp = MatrixAppSource.matrixSphere,
+    bool isOwner = false,
+    bool isShopOwner = false,
+    bool isSellerWorker = false,
+    String? shopId,
+  }) {
+    if (extra is PortalAccessPolicy) {
+      return extra;
+    }
+    return PortalAccessPolicy(
+      appSource: fallbackApp,
+      isOwner: isOwner,
+      isShopOwner: isShopOwner,
+      isSellerWorker: isSellerWorker,
+      shopId: shopId,
+    );
+  }
 }

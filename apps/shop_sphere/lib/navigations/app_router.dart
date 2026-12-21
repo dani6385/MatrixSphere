@@ -8,7 +8,6 @@ import 'package:logger/logger.dart';
 import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
-
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
@@ -21,6 +20,20 @@ import 'shop_role_guard.dart';
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
+
+PortalAccessPolicy buildShopAccessPolicy({
+  bool isAllowed = false,
+  String? shopId,
+}) {
+  final cleanShopId = shopId?.trim();
+  return PortalAccessPolicy(
+    appSource: MatrixAppSource.shopSphere,
+    isOwner: false,
+    isShopOwner: false,
+    isSellerWorker: false,
+    shopId: (cleanShopId != null && cleanShopId.isNotEmpty) ? cleanShopId : null,
+  );
+}
 
 class _ShopAccessNotifier extends ChangeNotifier {
   final ShopRoleGuard _guard;
@@ -50,21 +63,34 @@ class _ShopAccessNotifier extends ChangeNotifier {
     if (hadState) notifyListeners();
   }
 
-  Future<void> verify(String uid) async {
-    if (_isChecking && _checkedUid == uid) return;
+  Future<void> verify(String uid, {bool forceRefresh = false}) async {
+    final targetUid = uid.trim();
+    if (targetUid.isEmpty) return;
+    if (!forceRefresh && _isChecking && _checkedUid == targetUid) return;
+    if (!forceRefresh &&
+        !_isChecking &&
+        _checkedUid == targetUid &&
+        _isAllowed != null) {
+      return;
+    }
+
     _isChecking = true;
-    _checkedUid = uid;
+    _checkedUid = targetUid;
+    _isAllowed = null;
     _rejectMessage = null;
+    notifyListeners();
 
     try {
       final allowed = await _guard.verifyShopAccess(
         onRejected: (msg) {
           _rejectMessage = msg;
-          logger.w('Akses toko ditolak untuk $uid: $msg');
+          logger.w('Akses toko ditolak untuk $targetUid: $msg');
         },
       );
+      if (_checkedUid != targetUid) return;
       _isAllowed = allowed;
     } catch (e, stack) {
+      if (_checkedUid != targetUid) return;
       logger.e(
         'Gagal memverifikasi akses toko: $e',
         error: e,
@@ -72,13 +98,22 @@ class _ShopAccessNotifier extends ChangeNotifier {
       );
       _isAllowed = false;
     } finally {
-      _isChecking = false;
+      if (_checkedUid == targetUid) {
+        _isChecking = false;
+      }
       notifyListeners();
     }
   }
 }
 
 final _ShopAccessNotifier _shopAccessNotifier = _ShopAccessNotifier();
+
+PortalAccessPolicy get currentShopAccessPolicy {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  final allowed =
+      uid != null ? (_shopAccessNotifier.allowanceFor(uid) ?? false) : false;
+  return buildShopAccessPolicy(isAllowed: allowed);
+}
 
 String? consumeShopRejectMessage() {
   final msg = _shopAccessNotifier._rejectMessage;
@@ -193,6 +228,6 @@ final GoRouter appRouter = GoRouter(
       branches: appBranches,
     ),
     ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
-    ...shopFullScreen(rootNavigatorKey: rootNavigatorKey),
+    ...shopRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );
