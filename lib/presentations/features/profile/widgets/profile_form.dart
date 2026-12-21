@@ -9,6 +9,8 @@ class ProfileForm extends StatelessWidget {
   final TextEditingController phoneController;
   final TextEditingController bioController;
   final bool enabled;
+  final bool canEditPersonal;
+  final bool canEditOrganization;
 
   const ProfileForm({
     super.key,
@@ -20,6 +22,8 @@ class ProfileForm extends StatelessWidget {
     required this.phoneController,
     required this.bioController,
     this.enabled = true,
+    this.canEditPersonal = false,
+    this.canEditOrganization = false,
   });
 
   @override
@@ -72,7 +76,7 @@ class ProfileForm extends StatelessWidget {
           const SizedBox(height: 12),
           TextFormField(
             controller: displayNameController,
-            enabled: enabled,
+            enabled: enabled && canEditPersonal,
             textInputAction: TextInputAction.next,
             decoration: fieldDecoration(
               label: 'Nama Lengkap',
@@ -88,7 +92,7 @@ class ProfileForm extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   controller: roleController,
-                  enabled: enabled,
+                  enabled: enabled && canEditOrganization,
                   textInputAction: TextInputAction.next,
                   decoration: fieldDecoration(
                     label: 'Role',
@@ -100,7 +104,7 @@ class ProfileForm extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   controller: divisionController,
-                  enabled: enabled,
+                  enabled: enabled && canEditOrganization,
                   textInputAction: TextInputAction.next,
                   decoration: fieldDecoration(
                     label: 'Divisi',
@@ -113,7 +117,7 @@ class ProfileForm extends StatelessWidget {
           const SizedBox(height: 12),
           TextFormField(
             controller: emailController,
-            enabled: enabled,
+            enabled: enabled && canEditPersonal,
             textInputAction: TextInputAction.next,
             keyboardType: TextInputType.emailAddress,
             decoration: fieldDecoration(
@@ -124,13 +128,15 @@ class ProfileForm extends StatelessWidget {
               final trimmed = val?.trim() ?? '';
               if (trimmed.isEmpty) return null;
               final regex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-              return regex.hasMatch(trimmed) ? null : 'Format email tidak valid';
+              return regex.hasMatch(trimmed)
+                  ? null
+                  : 'Format email tidak valid';
             },
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: phoneController,
-            enabled: enabled,
+            enabled: enabled && canEditPersonal,
             textInputAction: TextInputAction.next,
             keyboardType: TextInputType.phone,
             decoration: fieldDecoration(
@@ -141,7 +147,7 @@ class ProfileForm extends StatelessWidget {
           const SizedBox(height: 12),
           TextFormField(
             controller: bioController,
-            enabled: enabled,
+            enabled: enabled && canEditPersonal,
             maxLines: 3,
             decoration: fieldDecoration(
               label: 'Bio / Catatan',

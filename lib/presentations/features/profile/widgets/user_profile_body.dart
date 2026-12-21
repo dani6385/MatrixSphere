@@ -10,6 +10,8 @@ class UserProfileData {
   final String bio;
   final String? photoUrl;
   final String? bannerUrl;
+  final bool canEditPersonal;
+  final bool canEditOrganization;
 
   const UserProfileData({
     this.displayName = '',
@@ -20,6 +22,8 @@ class UserProfileData {
     this.bio = '',
     this.photoUrl,
     this.bannerUrl,
+    this.canEditPersonal = false,
+    this.canEditOrganization = false,
   });
 }
 
@@ -28,7 +32,8 @@ class UserProfileBody extends StatelessWidget {
   final bool isEditing;
   final bool isUploadingPhoto;
   final bool isUploadingBanner;
-  final bool canEdit;
+  final bool canEditPersonal;
+  final bool canEditOrganization;
   final GlobalKey<FormState> formKey;
   final TextEditingController displayNameController;
   final TextEditingController roleController;
@@ -46,7 +51,8 @@ class UserProfileBody extends StatelessWidget {
     required this.isEditing,
     required this.isUploadingPhoto,
     required this.isUploadingBanner,
-    required this.canEdit,
+    this.canEditPersonal = false,
+    this.canEditOrganization = false,
     required this.formKey,
     required this.displayNameController,
     required this.roleController,
@@ -114,7 +120,7 @@ class UserProfileBody extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (canEdit)
+                      if (canEditPersonal)
                         Positioned(
                           right: 14,
                           bottom: 14,
@@ -200,7 +206,7 @@ class UserProfileBody extends StatelessWidget {
                               )
                             : _avatarFallback(colorScheme),
                       ),
-                      if (canEdit)
+                      if (canEditOrganization)
                         Positioned(
                           right: 2,
                           bottom: 2,
@@ -279,6 +285,8 @@ class UserProfileBody extends StatelessWidget {
                     phoneController: phoneController,
                     bioController: bioController,
                     enabled: !(isUploadingPhoto || isUploadingBanner),
+                    canEditPersonal: canEditPersonal,
+                    canEditOrganization: canEditOrganization,
                   )
                 else
                   _ReadOnlyProfileSection(profile: profile),
@@ -346,8 +354,16 @@ class _ReadOnlyProfileSection extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     final rows = [
-      (Icons.mail_outline_rounded, 'Email', profile.email.isEmpty ? '-' : profile.email),
-      (Icons.phone_outlined, 'Telepon', profile.phone.isEmpty ? '-' : profile.phone),
+      (
+        Icons.mail_outline_rounded,
+        'Email',
+        profile.email.isEmpty ? '-' : profile.email,
+      ),
+      (
+        Icons.phone_outlined,
+        'Telepon',
+        profile.phone.isEmpty ? '-' : profile.phone,
+      ),
       (Icons.notes_rounded, 'Bio', profile.bio.isEmpty ? '-' : profile.bio),
     ];
 

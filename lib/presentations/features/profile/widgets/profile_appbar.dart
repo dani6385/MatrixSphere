@@ -4,8 +4,10 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool isEditing;
   final bool isBusy;
-  final bool canEdit;
+  final bool canEditPersonal;
+  final bool canEditOrganization;
   final VoidCallback onToggleEdit;
+  final VoidCallback? onOpenCompanyProfile;
   final VoidCallback? onRefresh;
   final VoidCallback? onExportTelemetry;
 
@@ -14,7 +16,9 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.title = 'Profil Pengguna',
     required this.isEditing,
     this.isBusy = false,
-    this.canEdit = true,
+    this.canEditPersonal = false,
+    this.canEditOrganization = false,
+    this.onOpenCompanyProfile,
     required this.onToggleEdit,
     this.onRefresh,
     this.onExportTelemetry,
@@ -26,6 +30,8 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final showEditButton = canEditPersonal || canEditOrganization;
+    final editLabel = canEditPersonal ? 'Edit' : 'Edit Divisi';
 
     return AppBar(
       elevation: 0,
@@ -33,10 +39,19 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: colorScheme.surface.withValues(alpha: 0.92),
       title: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.2),
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+        ),
       ),
       actions: [
-        if (canEdit)
+        if (canEditOrganization && onOpenCompanyProfile != null)
+          IconButton(
+            tooltip: 'Profil Perusahaan',
+            onPressed: isBusy ? null : onOpenCompanyProfile,
+            icon: const Icon(Icons.apartment_rounded),
+          ),
+        if (showEditButton)
           Padding(
             padding: const EdgeInsets.only(right: 4),
             child: FilledButton.tonalIcon(
@@ -45,7 +60,7 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
                 isEditing ? Icons.close_rounded : Icons.edit_rounded,
                 size: 18,
               ),
-              label: Text(isEditing ? 'Batal' : 'Edit'),
+              label: Text(isEditing ? 'Batal' : editLabel),
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 12),

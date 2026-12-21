@@ -13,13 +13,15 @@ import 'widgets/user_profile_body.dart';
 class UserProfileScreen extends StatefulWidget {
   final String usersPath;
   final MatrixAppSource appSource;
-  final bool canEdit;
+  final bool isOwner;
+  final VoidCallback? onOpenCompanyProfile;
 
   const UserProfileScreen({
     super.key,
     this.usersPath = 'users',
     this.appSource = MatrixAppSource.matrixSphere,
-    this.canEdit = true,
+    this.isOwner = false,
+    this.onOpenCompanyProfile,
   });
 
   @override
@@ -138,20 +140,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           .trim();
 
       final loaded = UserProfileData(
-        displayName: (raw['displayName'] ??
-                raw['display_name'] ??
-                user?.displayName ??
-                '')
-            .toString()
-            .trim(),
+        displayName:
+            (raw['displayName'] ??
+                    raw['display_name'] ??
+                    user?.displayName ??
+                    '')
+                .toString()
+                .trim(),
         email: (raw['email'] ?? user?.email ?? '').toString().trim(),
         role: (raw['role'] ?? 'Member').toString().trim(),
         division: (raw['division'] ?? '-').toString().trim(),
         phone: (raw['phoneNumber'] ?? raw['phone'] ?? '').toString().trim(),
         bio: (raw['bio'] ?? '').toString().trim(),
         photoUrl: (photoUrl != null && photoUrl.isNotEmpty) ? photoUrl : null,
-        bannerUrl:
-            (bannerUrl != null && bannerUrl.isNotEmpty) ? bannerUrl : null,
+        bannerUrl: (bannerUrl != null && bannerUrl.isNotEmpty)
+            ? bannerUrl
+            : null,
       );
 
       if (!mounted) return;
@@ -185,7 +189,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _pickAndUploadMedia({required bool isBanner}) async {
-    if (!widget.canEdit) return;
+    if (!widget.isOwner) return;
     final uid = _resolveUid();
     if (uid == null) {
       _showSnackBar('Sesi pengguna tidak ditemukan.', isError: true);
@@ -240,10 +244,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       final cleanUrl = uploadedUrl.trim();
       final fieldKey = isBanner ? 'bannerUrl' : 'photoUrl';
 
-      await rtdbService.updateData('${widget.usersPath}/$uid', <String, Object?>{
-        fieldKey: cleanUrl,
-        'updatedAt': DateTime.now().toIso8601String(),
-      });
+      await rtdbService.updateData(
+        '${widget.usersPath}/$uid',
+        <String, Object?>{
+          fieldKey: cleanUrl,
+          'updatedAt': DateTime.now().toIso8601String(),
+        },
+      );
 
       if (!isBanner) {
         try {
@@ -333,17 +340,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         bannerUrl: _profile.bannerUrl,
       );
 
-      await rtdbService.updateData('${widget.usersPath}/$uid', <String, Object?>{
-        'displayName': updated.displayName,
-        'email': updated.email,
-        'role': updated.role,
-        'division': updated.division,
-        'phoneNumber': updated.phone,
-        'bio': updated.bio,
-        if (updated.photoUrl != null) 'photoUrl': updated.photoUrl,
-        if (updated.bannerUrl != null) 'bannerUrl': updated.bannerUrl,
-        'updatedAt': DateTime.now().toIso8601String(),
-      });
+      await rtdbService
+          .updateData('${widget.usersPath}/$uid', <String, Object?>{
+            'displayName': updated.displayName,
+            'email': updated.email,
+            'role': updated.role,
+            'division': updated.division,
+            'phoneNumber': updated.phone,
+            'bio': updated.bio,
+            if (updated.photoUrl != null) 'photoUrl': updated.photoUrl,
+            if (updated.bannerUrl != null) 'bannerUrl': updated.bannerUrl,
+            'updatedAt': DateTime.now().toIso8601String(),
+          });
 
       try {
         await FirebaseAuth.instance.currentUser?.updateDisplayName(
@@ -424,12 +432,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final isBusy = _isSaving || _isUploadingPhoto || _isUploadingBanner;
+    final canEditPersonal = widget.isOwner;
+    final canEditOrganization = widget.isOwner;
 
     return Scaffold(
       appBar: ProfileAppBar(
         isEditing: _isEditing,
         isBusy: isBusy,
-        canEdit: widget.canEdit && !_isLoading,
+        canEditPersonal: canEditPersonal,
         onToggleEdit: () {
           setState(() {
             if (_isEditing) _syncControllers(_profile);
@@ -442,40 +452,43 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_errorMessage!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: () => unawaited(_loadProfile()),
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Coba Lagi'),
-                        ),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_errorMessage!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () => unawaited(_loadProfile()),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Coba Lagi'),
                     ),
-                  ),
-                )
-              : UserProfileBody(
-                  profile: _profile,
-                  isEditing: _isEditing,
-                  isUploadingPhoto: _isUploadingPhoto,
-                  isUploadingBanner: _isUploadingBanner,
-                  canEdit: widget.canEdit,
-                  formKey: _formKey,
-                  displayNameController: _displayNameController,
-                  roleController: _roleController,
-                  divisionController: _divisionController,
-                  emailController: _emailController,
-                  phoneController: _phoneController,
-                  bioController: _bioController,
-                  onPickPhoto: () => unawaited(_pickAndUploadMedia(isBanner: false)),
-                  onPickBanner: () => unawaited(_pickAndUploadMedia(isBanner: true)),
-                  onRefresh: _loadProfile,
+                  ],
                 ),
+              ),
+            )
+          : UserProfileBody(
+              profile: _profile,
+              isEditing: _isEditing,
+              isUploadingPhoto: _isUploadingPhoto,
+              isUploadingBanner: _isUploadingBanner,
+              canEditPersonal: canEditPersonal,
+              canEditOrganization: canEditOrganization,
+              formKey: _formKey,
+              displayNameController: _displayNameController,
+              roleController: _roleController,
+              divisionController: _divisionController,
+              emailController: _emailController,
+              phoneController: _phoneController,
+              bioController: _bioController,
+              onPickPhoto: () =>
+                  unawaited(_pickAndUploadMedia(isBanner: false)),
+              onPickBanner: () =>
+                  unawaited(_pickAndUploadMedia(isBanner: true)),
+              onRefresh: _loadProfile,
+            ),
       bottomNavigationBar: _isEditing
           ? SafeArea(
               child: Padding(
