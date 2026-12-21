@@ -69,6 +69,11 @@ class HomeBody extends StatelessWidget {
     ),
   ];
 
+  double _bottomNavPadding(BuildContext context) {
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    return bottomInset + 96.0;
+  }
+
   String _formatDuration(Duration d) {
     final h = d.inHours.toString().padLeft(2, '0');
     final m = (d.inMinutes % 60).toString().padLeft(2, '0');
@@ -80,10 +85,13 @@ class HomeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final progress = (_usedQuotaGb / _totalQuotaGb).clamp(0.0, 1.0);
-    final remainingGb = (_totalQuotaGb - _usedQuotaGb).clamp(0.0, _totalQuotaGb);
+    final remainingGb = (_totalQuotaGb - _usedQuotaGb).clamp(
+      0.0,
+      _totalQuotaGb,
+    );
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(12, 12, 12, _bottomNavPadding(context)),
       children: [
         _SessionHeroCard(
           activePlan: _activePlan,
@@ -176,9 +184,9 @@ class _SessionHeroCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   'Waktu Pemakaian Wi-Fi',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const Spacer(),
                 Chip(
@@ -204,8 +212,14 @@ class _SessionHeroCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('IP: $ipAddress', style: Theme.of(context).textTheme.bodySmall),
-                Text('MAC: $macAddress', style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  'IP: $ipAddress',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  'MAC: $macAddress',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ],
             ),
           ],
@@ -250,9 +264,9 @@ class _QuotaCard extends StatelessWidget {
               children: [
                 Text(
                   'Batas Kuota MikroTik',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 Text(
                   'Sisa ${remainingGb.toStringAsFixed(1)} GB',
@@ -327,10 +341,7 @@ class _TrafficPill extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label, style: Theme.of(context).textTheme.labelSmall),
-              Text(
-                value,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
             ],
           ),
         ],
