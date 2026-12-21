@@ -18,7 +18,9 @@ void main() {
         await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform,
         );
-
+        MatrixPortalConfig.lock(
+          const PortalAccessPolicy(appSource: MatrixAppSource.clientConnect),
+        );
         // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
         await UnifiedService.instance.initializeForApp(
           MatrixAppSource.clientConnect,

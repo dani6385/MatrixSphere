@@ -63,3 +63,18 @@ extension PortalAccessPolicyRouterX on PortalAccessPolicy {
     );
   }
 }
+
+class MatrixPortalConfig {
+  MatrixPortalConfig._();
+
+  static PortalAccessPolicy? _lockedPolicy;
+
+  static void lock(PortalAccessPolicy policy) {
+    _lockedPolicy = policy;
+  }
+
+  static PortalAccessPolicy resolve({Object? extra}) {
+    if (_lockedPolicy != null) return _lockedPolicy!;
+    return PortalAccessPolicyRouterX.resolveFromState(extra);
+  }
+}
