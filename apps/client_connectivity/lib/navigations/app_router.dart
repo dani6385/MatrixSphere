@@ -110,8 +110,9 @@ final _ClientAccessNotifier _clientAccessNotifier = _ClientAccessNotifier();
 
 PortalAccessPolicy get currentClientAccessPolicy {
   final uid = FirebaseAuth.instance.currentUser?.uid;
-  final allowed =
-      uid != null ? (_clientAccessNotifier.allowanceFor(uid) ?? false) : false;
+  final allowed = uid != null
+      ? (_clientAccessNotifier.allowanceFor(uid) ?? false)
+      : false;
   return buildClientAccessPolicy(isAllowed: allowed, clientId: uid);
 }
 
@@ -135,8 +136,7 @@ final GoRouter appRouter = GoRouter(
     final String location = state.matchedLocation;
     final bool isAuthRoute =
         location == AppRoutes.login ||
-        location == AppRoutes.loginOption ||
-        location == AppRoutes.userRegistration;
+        location == AppRoutes.loginOption;
 
     logger.i(
       '--- CLIENT REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
@@ -156,13 +156,6 @@ final GoRouter appRouter = GoRouter(
         unawaited(_clientAccessNotifier.verify(uid));
       }
       return isAuthRoute ? null : AppRoutes.loginOption;
-    }
-
-    if (!allowed) {
-      if (location != AppRoutes.userRegistration) {
-        return AppRoutes.userRegistration;
-      }
-      return null;
     }
 
     if (isAuthRoute) {
