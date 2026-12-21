@@ -52,14 +52,51 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   PortalAccessPolicy get _policy =>
       widget.accessPolicy ??
-      PortalAccessPolicy(
-        appSource: widget.appSource,
-        isOwner: widget.isOwner,
-      );
+      PortalAccessPolicy(appSource: widget.appSource, isOwner: widget.isOwner);
 
   bool get _canEditPersonal => _policy.canEditPersonalProfile;
   bool get _canEditOrganization => _policy.canEditOrganizationMembers;
   bool get _canEditAny => _canEditPersonal || _canEditOrganization;
+  bool get _isBusy => _isLoading || _isSaving;
+
+  void _resetDraftControllers() {
+    _syncControllers(_profile);
+  }
+
+  void _toggleEdit() {
+    if (!_canEditAny || _isBusy) return;
+
+    final nextEditing = !_isEditing;
+    setState(() => _isEditing = nextEditing);
+
+    if (!nextEditing) {
+      _resetDraftControllers();
+    }
+
+    unawaited(
+      _unifiedService
+          .logEvent(
+            appKey: _policy.appSource.key,
+            appLabel: _policy.appSource.label,
+            eventName: nextEditing
+                ? 'profile_edit_started'
+                : 'profile_edit_cancelled',
+            params: <String, Object?>{'is_shop_portal': _policy.isShopPortal},
+          )
+          .catchError((_) {}),
+    );
+  }
+
+  void _openCompanyProfile() {
+    if (!_policy.canEditCompanyProfile) return;
+
+    if (widget.onOpenCompanyProfile != null) {
+      widget.onOpenCompanyProfile!();
+      return;
+    }
+
+    _showSnackBar('Profil perusahaan belum dikonfigurasi pada rute ini.');
+  }
 
   @override
   void initState() {
@@ -71,14 +108,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     _phoneController = TextEditingController();
     _bioController = TextEditingController();
 
+    final activeSource = _policy.appSource;
     _unifiedService.setCurrentRoute('/profile');
     unawaited(
-      _unifiedService.logScreenView(
-        appKey: widget.appSource.key,
-        appLabel: widget.appSource.label,
-        screenName: 'user_profile_screen',
-        screenClass: 'UserProfileScreen',
-      ),
+      _unifiedService
+          .logScreenView(
+            appKey: activeSource.key,
+            appLabel: activeSource.label,
+            screenName: 'user_profile_screen',
+            screenClass: 'UserProfileScreen',
+          )
+          .catchError((_) {}),
     );
     unawaited(_loadProfile());
   }
@@ -112,19 +152,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   void _recordError(Object error, StackTrace stackTrace, String reason) {
     unawaited(
-      _unifiedService.recordCrash(
-        app: widget.appSource,
-        error: error,
-        stackTrace: stackTrace,
-        reason: reason,
-        fatal: false,
-        extra: <String, dynamic>{
-          'screen': 'user_profile_screen',
-          'users_path': widget.usersPath,
-          'can_edit_personal': _canEditPersonal,
-          'can_edit_organization': _canEditOrganization,
-        },
-      ),
+      _unifiedService
+          .recordCrash(
+            app: _policy.appSource,
+            error: error,
+            stackTrace: stackTrace,
+            reason: reason,
+            fatal: false,
+            extra: <String, dynamic>{
+              'screen': 'user_profile_screen',
+              'users_path': widget.usersPath,
+              'app_source': _policy.appSource.key,
+              'can_edit_personal': _canEditPersonal,
+              'can_edit_organization': _canEditOrganization,
+            },
+          )
+          .catchError((_) {}),
     );
   }
 
@@ -297,23 +340,28 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         );
       });
 
+      final activeSource = _policy.appSource;
       unawaited(
-        _unifiedService.logEvent(
-          appKey: widget.appSource.key,
-          appLabel: widget.appSource.label,
-          eventName: isBanner ? 'user_banner_updated' : 'user_photo_updated',
-          params: <String, Object?>{'uid': uid},
-        ),
+        _unifiedService
+            .logEvent(
+              appKey: activeSource.key,
+              appLabel: activeSource.label,
+              eventName: isBanner ? 'user_banner_updated' : 'user_photo_updated',
+              params: <String, Object?>{'uid': uid},
+            )
+            .catchError((_) {}),
       );
 
       unawaited(
-        _unifiedService.logEdit(
-          app: widget.appSource,
-          entity: 'user_profile',
-          targetId: uid,
-          summary: isBanner ? 'Update banner profil' : 'Update foto profil',
-          changes: <String, dynamic>{fieldKey: cleanUrl},
-        ),
+        _unifiedService
+            .logEdit(
+              app: activeSource,
+              entity: 'user_profile',
+              targetId: uid,
+              summary: isBanner ? 'Update banner profil' : 'Update foto profil',
+              changes: <String, dynamic>{fieldKey: cleanUrl},
+            )
+            .catchError((_) {}),
       );
 
       _showSnackBar(
@@ -416,29 +464,34 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _isSaving = false;
       });
 
+      final activeSource = _policy.appSource;
       unawaited(
-        _unifiedService.logEvent(
-          appKey: widget.appSource.key,
-          appLabel: widget.appSource.label,
-          eventName: 'user_profile_saved',
-          params: <String, Object?>{
-            'uid': uid,
-            'edited_personal': _canEditPersonal,
-            'edited_organization': _canEditOrganization,
-          },
-        ),
+        _unifiedService
+            .logEvent(
+              appKey: activeSource.key,
+              appLabel: activeSource.label,
+              eventName: 'user_profile_saved',
+              params: <String, Object?>{
+                'uid': uid,
+                'edited_personal': _canEditPersonal,
+                'edited_organization': _canEditOrganization,
+              },
+            )
+            .catchError((_) {}),
       );
 
       unawaited(
-        _unifiedService.logEdit(
-          app: widget.appSource,
-          entity: 'user_profile',
-          targetId: uid,
-          summary: _canEditPersonal
-              ? 'Simpan profil pengguna'
-              : 'Simpan data organisasi pengguna',
-          changes: changes,
-        ),
+        _unifiedService
+            .logEdit(
+              app: activeSource,
+              entity: 'user_profile',
+              targetId: uid,
+              summary: _canEditPersonal
+                  ? 'Simpan profil pengguna'
+                  : 'Simpan data organisasi pengguna',
+              changes: changes,
+            )
+            .catchError((_) {}),
       );
 
       _showSnackBar(
@@ -457,8 +510,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Future<void> _exportTelemetry() async {
     try {
       final uid = _resolveUid();
+      final activeSource = _policy.appSource;
       final jsonContent = await _unifiedService.exportTelemetryJson(
-        app: widget.appSource,
+        app: activeSource,
         screen: 'user_profile_screen',
         uid: uid,
         limit: 30,
@@ -469,12 +523,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       );
 
       unawaited(
-        _unifiedService.logEvent(
-          appKey: widget.appSource.key,
-          appLabel: widget.appSource.label,
-          eventName: 'user_profile_telemetry_exported',
-          params: <String, Object?>{'uid': uid ?? ''},
-        ),
+        _unifiedService
+            .logEvent(
+              appKey: activeSource.key,
+              appLabel: activeSource.label,
+              eventName: 'user_profile_telemetry_exported',
+              params: <String, Object?>{'uid': uid ?? ''},
+            )
+            .catchError((_) {}),
       );
 
       _showSnackBar('Telemetri disimpan: $savedPath');
@@ -502,63 +558,56 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       appBar: ProfileAppBar(
         isEditing: _isEditing && _canEditAny,
         isBusy: isBusy,
-        canEditPersonal: _canEditPersonal && !_isLoading,
-        canEditOrganization: _canEditOrganization && !_isLoading,
+        policy: _policy,
+        canEditPersonal: _policy.canEditPersonalProfile,
+        canEditOrganization: _policy.canEditOrganizationMembers,
         onOpenCompanyProfile: _policy.canEditCompanyProfile
-            ? widget.onOpenCompanyProfile
+            ? _openCompanyProfile
             : null,
-        onToggleEdit: () {
-          if (!_canEditAny) return;
-          setState(() {
-            if (_isEditing) _syncControllers(_profile);
-            _isEditing = !_isEditing;
-          });
-        },
+        onToggleEdit: _toggleEdit,
         onRefresh: () => unawaited(_loadProfile()),
-        onExportTelemetry: _policy.canExportTelemetry
-            ? () => unawaited(_exportTelemetry())
-            : null,
+        onExportTelemetry: _policy.canExportTelemetry ? _exportTelemetry : null,
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_errorMessage!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: () => unawaited(_loadProfile()),
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Coba Lagi'),
-                        ),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_errorMessage!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () => unawaited(_loadProfile()),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Coba Lagi'),
                     ),
-                  ),
-                )
-              : UserProfileBody(
-                  profile: _profile,
-                  isEditing: _isEditing && _canEditAny,
-                  isUploadingPhoto: _isUploadingPhoto,
-                  isUploadingBanner: _isUploadingBanner,
-                  canEditPersonal: _canEditPersonal,
-                  canEditOrganization: _canEditOrganization,
-                  formKey: _formKey,
-                  displayNameController: _displayNameController,
-                  roleController: _roleController,
-                  divisionController: _divisionController,
-                  emailController: _emailController,
-                  phoneController: _phoneController,
-                  bioController: _bioController,
-                  onPickPhoto: () =>
-                      unawaited(_pickAndUploadMedia(isBanner: false)),
-                  onPickBanner: () =>
-                      unawaited(_pickAndUploadMedia(isBanner: true)),
-                  onRefresh: _loadProfile,
+                  ],
                 ),
+              ),
+            )
+          : UserProfileBody(
+              profile: _profile,
+              isEditing: _isEditing && _canEditAny,
+              isUploadingPhoto: _isUploadingPhoto,
+              isUploadingBanner: _isUploadingBanner,
+              canEditPersonal: _canEditPersonal,
+              canEditOrganization: _canEditOrganization,
+              formKey: _formKey,
+              displayNameController: _displayNameController,
+              roleController: _roleController,
+              divisionController: _divisionController,
+              emailController: _emailController,
+              phoneController: _phoneController,
+              bioController: _bioController,
+              onPickPhoto: () =>
+                  unawaited(_pickAndUploadMedia(isBanner: false)),
+              onPickBanner: () =>
+                  unawaited(_pickAndUploadMedia(isBanner: true)),
+              onRefresh: _loadProfile,
+            ),
       bottomNavigationBar: (_isEditing && _canEditAny)
           ? SafeArea(
               child: Padding(
