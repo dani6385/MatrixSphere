@@ -1,11 +1,10 @@
-// matrixsphere/lib/navigations/app_router.dart
+// apps/admin_mikrotik/lib/navigations/app_router.dart
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'package:matrix_sphere/navigations/app_branches.dart';
 import 'package:matrix_sphere/navigations/app_navigator.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
@@ -16,6 +15,8 @@ import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'admin_role_guard.dart';
+import 'admin_routes.dart';
+import 'app_branches.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -237,6 +238,6 @@ final GoRouter appRouter = GoRouter(
       branches: appBranches,
     ),
     ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
-    //...adminROutes(rootNavigatorKey: rootNavigatorKey),
+    ...adminRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );
