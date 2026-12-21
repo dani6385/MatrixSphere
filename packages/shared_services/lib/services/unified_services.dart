@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -803,6 +804,31 @@ class UnifiedService {
       }
     }
   }
+  // ---------------------------------------------------------------------------
+  // EXPORT TELEMETRI
+  // ---------------------------------------------------------------------------
+
+  Future<String> exportTelemetryJson({
+    MatrixAppSource? app,
+    String? screen,
+    String? uid,
+    int limit = 30,
+  }) async {
+    final targetApp = app ?? activeApp;
+    final resolvedUid = uid ?? _auth.currentUser?.uid;
+    final logs = await watchLogs(filterApp: targetApp, limit: limit).first;
+
+    final payload = <String, dynamic>{
+      if (screen != null && screen.isNotEmpty) 'screen': screen,
+      'appKey': targetApp.key,
+      'appLabel': targetApp.label,
+      'uid': resolvedUid,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'logs': logs.map((e) => e.toMap()).toList(),
+    };
+
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
 
   // ---------------------------------------------------------------------------
   // STREAMS & KELOLA DATA RTDB
@@ -998,7 +1024,8 @@ extension UnifiedServiceAuthExtension on UnifiedService {
     if (normalizedUid.isEmpty) return null;
     if (Firebase.apps.isEmpty) return null;
 
-    final snapshot = await _db.ref('users/$normalizedUid').get();
+    final snapshot =
+        await FirebaseDatabase.instance.ref('users/$normalizedUid').get();
     if (!snapshot.exists || snapshot.value == null) return null;
 
     final raw = snapshot.value;
@@ -1008,6 +1035,7 @@ extension UnifiedServiceAuthExtension on UnifiedService {
     return null;
   }
 }
+
 
 final telemetryService = UnifiedService.instance;
 

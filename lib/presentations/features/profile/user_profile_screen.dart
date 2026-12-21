@@ -1,13 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
-import 'package:shared_services/firebase/app_telemetry_service.dart'
-    as telemetry;
 
 import 'widgets/profile_appbar.dart';
 import 'widgets/user_profile_body.dart';
@@ -56,9 +53,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   PortalAccessPolicy get _policy =>
       widget.accessPolicy ??
       PortalAccessPolicy(
-        appSource: telemetry.MatrixAppSource.values.byName(
-          widget.appSource.name,
-        ),
+        appSource: widget.appSource,
         isOwner: widget.isOwner,
       );
 
@@ -461,22 +456,31 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   Future<void> _exportTelemetry() async {
     try {
-      final logs = await _unifiedService
-          .watchLogs(filterApp: widget.appSource, limit: 30)
-          .first;
-      final payload = <String, dynamic>{
-        'screen': 'user_profile_screen',
-        'appKey': widget.appSource.key,
-        'uid': _resolveUid(),
-        'logs': logs.map((e) => e.toMap()).toList(),
-      };
+      final uid = _resolveUid();
+      final jsonContent = await _unifiedService.exportTelemetryJson(
+        app: widget.appSource,
+        screen: 'user_profile_screen',
+        uid: uid,
+        limit: 30,
+      );
       final savedPath = await downloadTelemetryFile(
         fileName: 'user_profile_telemetry.json',
-        content: const JsonEncoder.withIndent('  ').convert(payload),
+        content: jsonContent,
       );
+
+      unawaited(
+        _unifiedService.logEvent(
+          appKey: widget.appSource.key,
+          appLabel: widget.appSource.label,
+          eventName: 'user_profile_telemetry_exported',
+          params: <String, Object?>{'uid': uid ?? ''},
+        ),
+      );
+
       _showSnackBar('Telemetri disimpan: $savedPath');
     } catch (e, st) {
       _recordError(e, st, 'Gagal ekspor telemetri profil pengguna');
+      _showSnackBar('Gagal mengekspor telemetri: $e', isError: true);
     }
   }
 
@@ -518,43 +522,43 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_errorMessage!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: () => unawaited(_loadProfile()),
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Coba Lagi'),
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_errorMessage!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: () => unawaited(_loadProfile()),
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Coba Lagi'),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                )
+              : UserProfileBody(
+                  profile: _profile,
+                  isEditing: _isEditing && _canEditAny,
+                  isUploadingPhoto: _isUploadingPhoto,
+                  isUploadingBanner: _isUploadingBanner,
+                  canEditPersonal: _canEditPersonal,
+                  canEditOrganization: _canEditOrganization,
+                  formKey: _formKey,
+                  displayNameController: _displayNameController,
+                  roleController: _roleController,
+                  divisionController: _divisionController,
+                  emailController: _emailController,
+                  phoneController: _phoneController,
+                  bioController: _bioController,
+                  onPickPhoto: () =>
+                      unawaited(_pickAndUploadMedia(isBanner: false)),
+                  onPickBanner: () =>
+                      unawaited(_pickAndUploadMedia(isBanner: true)),
+                  onRefresh: _loadProfile,
                 ),
-              ),
-            )
-          : UserProfileBody(
-              profile: _profile,
-              isEditing: _isEditing && _canEditAny,
-              isUploadingPhoto: _isUploadingPhoto,
-              isUploadingBanner: _isUploadingBanner,
-              canEditPersonal: _canEditPersonal,
-              canEditOrganization: _canEditOrganization,
-              formKey: _formKey,
-              displayNameController: _displayNameController,
-              roleController: _roleController,
-              divisionController: _divisionController,
-              emailController: _emailController,
-              phoneController: _phoneController,
-              bioController: _bioController,
-              onPickPhoto: () =>
-                  unawaited(_pickAndUploadMedia(isBanner: false)),
-              onPickBanner: () =>
-                  unawaited(_pickAndUploadMedia(isBanner: true)),
-              onRefresh: _loadProfile,
-            ),
       bottomNavigationBar: (_isEditing && _canEditAny)
           ? SafeArea(
               child: Padding(

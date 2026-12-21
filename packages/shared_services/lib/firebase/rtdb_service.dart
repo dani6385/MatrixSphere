@@ -4,8 +4,7 @@ import 'dart:async' show Future;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
-
-import 'app_telemetry_service.dart';
+import 'package:shared_services/services/unified_services.dart';
 
 /// Centralized service for reading and writing Firebase Realtime Database (RTDB)
 /// across Matrix Sphere, Seller Sphere, Shop Sphere, Admin Mikrotik, and Client Connect.
@@ -334,7 +333,7 @@ class RtdbService {
     required Object error,
     StackTrace? stackTrace,
   }) async {
-    await AppTelemetryService.instance.recordCrash(
+    await UnifiedService.instance.recordCrash(
       error: error,
       stackTrace: stackTrace,
       reason: source,
@@ -465,7 +464,7 @@ class RtdbService {
       debugPrint('[RTDB] Error in $method: $error\n$stack');
     }
     async.unawaited(
-      AppTelemetryService.instance.recordCrash(
+      UnifiedService.instance.recordCrash(
         error: error,
         stackTrace: stack,
         reason: 'RtdbService:$method',

@@ -27,6 +27,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
 
   String? _checkedUid;
   bool? _isAllowed;
+  RoleGuardDecisionResult? _lastResult;
   bool _isChecking = false;
   String? _rejectMessage;
   String? _welcomeMessage;
@@ -36,6 +37,8 @@ class _MatrixAccessNotifier extends ChangeNotifier {
       _guard = guard ?? MatrixRoleGuard(logger: logger ?? Logger());
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
+  RoleGuardDecisionResult? resultFor(String uid) =>
+      _checkedUid == uid ? _lastResult : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
   String? get welcomeMessage => _welcomeMessage;
@@ -44,25 +47,34 @@ class _MatrixAccessNotifier extends ChangeNotifier {
     final hadState =
         _checkedUid != null ||
         _isAllowed != null ||
+        _lastResult != null ||
         _isChecking ||
         _rejectMessage != null ||
         _welcomeMessage != null;
     _checkedUid = null;
     _isAllowed = null;
+    _lastResult = null;
     _isChecking = false;
     _rejectMessage = null;
     _welcomeMessage = null;
     if (hadState) notifyListeners();
   }
 
-  Future<void> verify(String uid) async {
+  Future<void> verify(String uid, {bool forceRefresh = false}) async {
     final targetUid = uid.trim();
     if (targetUid.isEmpty) return;
-    if (_isChecking && _checkedUid == targetUid) return;
+    if (!forceRefresh && _isChecking && _checkedUid == targetUid) return;
+    if (!forceRefresh &&
+        !_isChecking &&
+        _checkedUid == targetUid &&
+        _isAllowed != null) {
+      return;
+    }
 
     _isChecking = true;
     _checkedUid = targetUid;
     _isAllowed = null;
+    _lastResult = null;
     _rejectMessage = null;
     _welcomeMessage = null;
     matrixRejectMessageNotifier.value = null;
@@ -72,6 +84,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
       final result = await _guard.evaluateMatrixAccess(signOutOnReject: false);
       if (_checkedUid != targetUid) return;
 
+      _lastResult = result;
       _isAllowed = result.isAllowed;
 
       if (result.isAllowed) {
@@ -99,6 +112,7 @@ class _MatrixAccessNotifier extends ChangeNotifier {
       if (_checkedUid != targetUid) return;
       final msg = 'Gagal memverifikasi akses Matrix Sphere: $e';
       _logger.i(msg);
+      _lastResult = null;
       _isAllowed = false;
       _welcomeMessage = null;
       _rejectMessage = msg;
@@ -118,6 +132,19 @@ final ValueNotifier<String?> matrixRejectMessageNotifier =
 final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier(
   logger: logger,
 );
+
+RoleGuardDecisionResult? get currentMatrixAccessResult {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid == null) return null;
+  return _matrixAccessNotifier.resultFor(uid);
+}
+
+Future<void> refreshMatrixAccessStatus() async {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  if (uid != null && uid.trim().isNotEmpty) {
+    await _matrixAccessNotifier.verify(uid, forceRefresh: true);
+  }
+}
 
 String? consumeMatrixRejectMessage() {
   final msg =
@@ -198,7 +225,7 @@ final GoRouter appRouter = GoRouter(
         );
       });
     }
-    
+
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(
