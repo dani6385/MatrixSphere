@@ -1,4 +1,4 @@
-// matrixsphere/apps/admin_mikrotik/lib/main.dart
+// SellerSphere/apps/admin_mikrotik/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
@@ -6,40 +6,48 @@ import 'package:matrix_sphere/navigations/app_router.dart';
 void main() {
   runZonedGuarded(
     () async {
-      // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
       WidgetsFlutterBinding.ensureInitialized();
 
-      try {} catch (e, stack) {
-        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e/n$stack');
-      }
+      FlutterError.onError = (FlutterErrorDetails details) {
+        FlutterError.presentError(details);
+        debugPrint('FlutterError: ${details.exceptionAsString()}');
+      };
 
-      // 3. Menjalankan aplikasi utama
       runApp(const SellerSphere());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di SellerSphere: $error/n$stackTrace');
+      debugPrint('Uncaught error di SellerSphere: $error\n$stackTrace');
     },
   );
 }
 
-class SellerSphere extends StatefulWidget {
+class SellerSphere extends StatelessWidget {
   const SellerSphere({super.key});
-
-  @override
-  State<SellerSphere> createState() => _SellerSphere();
-}
-
-class _SellerSphere extends State<SellerSphere> {
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'SS Seller Sphere',
+      title: 'Matrix Sphere',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.light(),
-      darkTheme: ThemeData.dark(),
-      themeMode: ThemeMode.system,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: Colors.blue,
+        brightness: Brightness.light,
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: Colors.blue,
+        brightness: Brightness.dark,
+      ),
+      themeMode: ThemeMode.light, // paksa light dulu untuk tes
       routerConfig: appRouter,
+      builder: (context, child) {
+        // Pastikan selalu ada latar belakang solid jika child null saat transisi
+        return ColoredBox(
+          color: Theme.of(context).colorScheme.surface,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }
