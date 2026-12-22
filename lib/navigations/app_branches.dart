@@ -30,8 +30,8 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.analytics,
-        name: 'analytics',
+        path: AppRoutes.summary,
+        name: 'summary',
         builder: (context, state) => const SummaryScreen(),
       ),
     ],
@@ -41,8 +41,8 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.transactions,
-        name: 'transactions',
+        path: AppRoutes.monitor,
+        name: 'monitor',
         builder: (context, state) => const MonitorScreen(),
       ),
     ],

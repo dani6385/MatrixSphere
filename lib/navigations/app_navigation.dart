@@ -195,10 +195,6 @@ class AppNavigation {
     context.push(AppRoutes.editUserProfile);
   }
 
-  static void openEditShopProfile(BuildContext context) {
-    context.push(AppRoutes.editShopProfile);
-  }
-
   // ===========================================================================
   // 5. PENGATURAN & FITUR UMUM
   // ===========================================================================
