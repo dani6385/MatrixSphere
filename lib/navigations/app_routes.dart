@@ -67,11 +67,17 @@ class AppRoutes {
   static const String marketing = '/marketing';
   static const String simulation = '/simulation';
   // ===========================================================================
+  // 7. ADMIN MIKROTIK
+  // ===========================================================================
+  static const String members = '/members';
+  static const String voucher = '/voucher';
+  static const String controller = '/controller';
+  static const String account = '/account';
+  // ===========================================================================
   // 7. SHOP SPHERE
   // ===========================================================================
   static const String feedback = '/feedback';
   static const String searching = '/searching';
-  static const String account = '/account';
 
   static const String orders = '/orders';
   static const String wishlist = '/wishlist';
