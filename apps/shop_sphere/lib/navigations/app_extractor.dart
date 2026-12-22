@@ -1,0 +1,20 @@
+/*// auth
+export 'package:shop_sphere/presentations/auth/login/login_screen.dart';
+export 'package:shop_sphere/presentations/auth/options/login_option_screen.dart';
+// bottom navbar*/
+export 'package:shop_sphere/presentations/screens/home/home_screen.dart';
+export 'package:shop_sphere/presentations/screens/members/member_screen.dart';
+export 'package:shop_sphere/presentations/screens/vouchers/vouchers_screen.dart';
+export 'package:shop_sphere/presentations/screens/controlers/controller_screen.dart';
+export 'package:shop_sphere/presentations/screens/accounts/account_screen.dart';
+/*// features
+export 'package:shop_sphere/presentations/features/profile/user_profile_screen.dart';
+export 'package:shop_sphere/presentations/features/company/company_profile_screen.dart';
+export 'package:shop_sphere/presentations/features/company/company_edit_screen.dart';
+export 'package:shop_sphere/presentations/features/management/management_screen.dart';
+export 'package:shop_sphere/presentations/features/management/widgets/management_roles.dart';
+export 'package:shop_sphere/presentations/features/work_list/work_list_screen.dart';
+export 'package:shop_sphere/presentations/features/chats/chat_screen.dart';
+export 'package:shop_sphere/presentations/features/notifications/notification_screen.dart';
+export 'package:shop_sphere/presentations/features/history/attendance/_screenhistory_attendance.dart';
+export 'package:shop_sphere/presentations/features/settings/setting_screen.dart';*/

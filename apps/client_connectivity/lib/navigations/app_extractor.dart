@@ -1,0 +1,20 @@
+/*// auth
+export 'package:client_connectivity/presentations/auth/login/login_screen.dart';
+export 'package:client_connectivity/presentations/auth/options/login_option_screen.dart';
+// bottom navbar*/
+export 'package:client_connectivity/presentations/screens/home/home_screen.dart';
+export 'package:client_connectivity/presentations/screens/members/member_screen.dart';
+export 'package:client_connectivity/presentations/screens/vouchers/vouchers_screen.dart';
+export 'package:client_connectivity/presentations/screens/controlers/controller_screen.dart';
+export 'package:client_connectivity/presentations/screens/accounts/account_screen.dart';
+/*// features
+export 'package:client_connectivity/presentations/features/profile/user_profile_screen.dart';
+export 'package:client_connectivity/presentations/features/company/company_profile_screen.dart';
+export 'package:client_connectivity/presentations/features/company/company_edit_screen.dart';
+export 'package:client_connectivity/presentations/features/management/management_screen.dart';
+export 'package:client_connectivity/presentations/features/management/widgets/management_roles.dart';
+export 'package:client_connectivity/presentations/features/work_list/work_list_screen.dart';
+export 'package:client_connectivity/presentations/features/chats/chat_screen.dart';
+export 'package:client_connectivity/presentations/features/notifications/notification_screen.dart';
+export 'package:client_connectivity/presentations/features/history/attendance/_screenhistory_attendance.dart';
+export 'package:client_connectivity/presentations/features/settings/setting_screen.dart';*/
