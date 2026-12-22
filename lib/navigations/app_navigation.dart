@@ -164,39 +164,27 @@ class AppNavigation {
   static Future<T?> pushToCompanyProfile<T extends Object?>(
     BuildContext context, {
     String? targetUid,
-    String? incidentId,
   }) {
-    return context.push<T>(
-      AppRoutes.companyProfile,
-      extra: <String, dynamic>{
-        if (targetUid != null && targetUid.isNotEmpty) 'targetUid': targetUid,
-        if (incidentId != null && incidentId.isNotEmpty)
-          'incidentId': incidentId,
-        'mode': 'troubleshoot',
-      },
-    );
+    return context.push<T>(AppRoutes.companyProfile);
   }
 
   // Managemant ==================================================================
-
-  static void openUserManagement(BuildContext context) {
-    context.push(AppRoutes.userManagement);
-  }
-
-  static Future<T?> pushToUserManagement<T extends Object?>(
+  static Future<T?> pushToManagement<T extends Object?>(
     BuildContext context, {
     String? targetUid,
-    String? incidentId,
   }) {
-    return context.push<T>(
-      AppRoutes.userManagement,
-      extra: <String, dynamic>{
-        if (targetUid != null && targetUid.isNotEmpty) 'targetUid': targetUid,
-        if (incidentId != null && incidentId.isNotEmpty)
-          'incidentId': incidentId,
-        'mode': 'troubleshoot',
-      },
-    );
+    return context.push<T>(AppRoutes.management);
+  }
+
+  static void openManagementUser(BuildContext context) {
+    context.push(AppRoutes.managementUser);
+  }
+
+  static Future<T?> pushToManagementUser<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.managementUser);
   }
 
   static void openEditProfile(BuildContext context) {

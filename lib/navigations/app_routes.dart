@@ -114,10 +114,12 @@ class AppRoutes {
   static const String tasks = '/tasks';
   static const String team = '/team';
   static const String templates = '/templates';
-  static const String userManagement = '/user-management';
+  static const String management = '/mangement';
+  static const String managementUser = '/management-users';
   static const String users = '/users';
   static const String vendors = '/vendors';
   static const String webhooks = '/webhooks';
   static const String wishlist = '/wishlist';
   static const String workCalendar = '/work-calendar';
+  
 }
