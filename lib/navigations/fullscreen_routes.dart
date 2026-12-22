@@ -55,6 +55,19 @@ List<RouteBase> fullScreenRoutes({
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================
+    GoRoute(
+      path: AppRoutes.attendanceHistory, // '/attendance-history'
+      name: 'attendance-history',
+      builder: (context, state) => const AttendanceHistoryScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.attendanceCalendar, // '/attendance-calendar'
+      name: 'attendance-calendar',
+      builder: (context, state) {
+        final workerId = state.extra is String ? state.extra as String : null;
+        return AttendanceCalendarScreen(workerId: workerId);
+      },
+    ),
   ];
 }
 

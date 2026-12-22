@@ -1,7 +1,7 @@
 // SellerSphere/apps/admin_mikrotik/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/navigations/app_router.dart';
+import 'navigations/app_router.dart';
 
 void main() {
   runZonedGuarded(

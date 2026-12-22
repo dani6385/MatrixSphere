@@ -89,7 +89,7 @@ class AppNavigation {
 
   // Analytics =================================================================
 
-  static void goToAnalytics(BuildContext context) {
+  /*static void goToAnalytics(BuildContext context) {
     context.go(AppRoutes.analytics);
   }
 
@@ -98,7 +98,7 @@ class AppNavigation {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.analytics);
-  }
+  }*/
 
   // Monitor ===================================================================
 
@@ -127,6 +127,12 @@ class AppNavigation {
   }
 
   // ===========================================================================
+  // 3. HALAMAN UTAMA & CABANG SHELL (SELLER SPHERE)
+  // ===========================================================================
+  static Future<T?> pushToStreaming<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.streaming);
+  }
+  // ===========================================================================
   // 4. HALAMAN UTAMA & CABANG SHELL (SELLER SPHERE)
   // ===========================================================================
 
@@ -142,6 +148,10 @@ class AppNavigation {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.transaction);
+  }
+
+  static Future<T?> pushToSimulation<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.simulation);
   }
 
   // ===========================================================================

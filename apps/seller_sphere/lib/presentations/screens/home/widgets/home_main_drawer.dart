@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class HomeMainDrawer extends StatelessWidget {
   final String companyName;
@@ -130,6 +131,15 @@ class HomeMainDrawer extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
+                const Divider(),
+                _DrawerNavTile(
+                  icon: Icons.calculate_outlined, // atau Icons.bakery_dining_outlined
+                  label: 'Simulation',
+                  selected: currentRoute == '/simulation',
+                  onTap: () {
+                    AppNavigation.pushToSimulation(context); // atau context.go('/simulation');
+                  },
+                ),
                 _DrawerNavTile(
                   icon: Icons.dashboard_outlined,
                   label: 'Dashboard Router',

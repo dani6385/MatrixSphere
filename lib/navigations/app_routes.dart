@@ -60,7 +60,6 @@ class AppRoutes {
   static const String stream = '/stream';
   static const String streaming = '/streaming';
   static const String transaction = '/transaction';
-  static const String analytics = '/analytics';
   static const String financial = '/financial';
 
   static const String sellers = '/sellers';
@@ -104,7 +103,7 @@ class AppRoutes {
   // 10. OPERATIONAL Kepegawaian
   // ===========================================================================
   static const String attendanceHistory = '/attendance-history';
-  static const String calendar = '/calendar';
+  static const String attendanceCalendar = '/attendance-calendar';
   static const String management = '/mangement';
   static const String managementUser = '/management-users';
   static const String reports = '/reports';
