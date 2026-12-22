@@ -1,13 +1,8 @@
-// matrixsphere/apps/client_connectivity/lib/main.dart
+// matrixsphere/apps/admin_mikrotik/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:go_router/go_router.dart';
-
-import 'package:shared_services/shared_services.dart';
-
-import 'navigations/app_router.dart';
-import 'services/firebase_options.dart';
+import 'package:matrix_sphere/navigations/app_router.dart';
 
 void main() {
   runZonedGuarded(
@@ -15,58 +10,33 @@ void main() {
       // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
       WidgetsFlutterBinding.ensureInitialized();
 
-      try {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-        MatrixPortalConfig.lock(
-          const PortalAccessPolicy(appSource: MatrixAppSource.clientConnect),
-        );
-        MatrixLoginPortals.lockFromAppSource(MatrixAppSource.clientConnect);
-
-        // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
-        await UnifiedService.instance.initializeForApp(
-          MatrixAppSource.clientConnect,
-          enableCrashlyticsInDebug: false,
-        );
-        await UnifiedService.instance.setCustomKey('module', 'Client_Connect');
-        await matrixSessionAuth.syncWithFirebaseAuth();
-      } catch (e, stack) {
+      try {} catch (e, stack) {
         debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e/n$stack');
       }
 
       // 3. Menjalankan aplikasi utama
-      runApp(const ClientConnect());
+      runApp(const ClientConnectivity());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di ClientConnect: $error/n$stackTrace');
-      unawaited(
-        UnifiedService.instance.recordCrash(
-          app: MatrixAppSource.clientConnect,
-          error: error,
-          stackTrace: stackTrace,
-          reason: 'Uncaught Zone Error (Client Connect)',
-          fatal: true,
-        ),
-      );
+      debugPrint('Uncaught error di ClientConnectivity: $error/n$stackTrace');
     },
   );
 }
 
-class ClientConnect extends StatefulWidget {
-  const ClientConnect({super.key});
+class ClientConnectivity extends StatefulWidget {
+  const ClientConnectivity({super.key});
 
   @override
-  State<ClientConnect> createState() => _ClientConnect();
+  State<ClientConnectivity> createState() => _ClientConnectivity();
 }
 
-class _ClientConnect extends State<ClientConnect> {
+class _ClientConnectivity extends State<ClientConnectivity> {
   late final GoRouter _router = appRouter;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'CC Client Connect',
+      title: 'CC Client Connectivity',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),

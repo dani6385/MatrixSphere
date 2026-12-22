@@ -1,10 +1,8 @@
-// matrixsphere/lib/main.dart
+// matrixsphere/apps/admin_mikrotik/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:shared_services/shared_services.dart';
-import 'services/firebase_options.dart';
-import 'navigations/app_router.dart';
+import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_router.dart';
 
 void main() {
   runZonedGuarded(
@@ -12,22 +10,7 @@ void main() {
       // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
       WidgetsFlutterBinding.ensureInitialized();
 
-      try {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-        MatrixPortalConfig.lock(
-          const PortalAccessPolicy(appSource: MatrixAppSource.matrixSphere),
-        );
-
-        // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
-        await UnifiedService.instance.initializeForApp(
-          MatrixAppSource.matrixSphere,
-          enableCrashlyticsInDebug: false,
-        );
-        await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
-        await matrixSessionAuth.syncWithFirebaseAuth();
-      } catch (e, stack) {
+      try {} catch (e, stack) {
         debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e/n$stack');
       }
 
@@ -36,32 +19,29 @@ void main() {
     },
     (error, stackTrace) {
       debugPrint('Uncaught error di MatrixSphere: $error/n$stackTrace');
-      unawaited(
-        UnifiedService.instance.recordCrash(
-          app: MatrixAppSource.matrixSphere,
-          error: error,
-          stackTrace: stackTrace,
-          reason: 'Uncaught Zone Error (MatrixSphere)',
-          fatal: true,
-        ),
-      );
     },
   );
 }
 
-class MatrixSphere extends StatelessWidget {
+class MatrixSphere extends StatefulWidget {
   const MatrixSphere({super.key});
 
   @override
+  State<MatrixSphere> createState() => _MatrixSphere();
+}
+
+class _MatrixSphere extends State<MatrixSphere> {
+  late final GoRouter _router = appRouter;
+
+  @override
   Widget build(BuildContext context) {
-    // Menggunakan MaterialApp.router agar navigasi dikendalikan sepenuhnya oleh go_router
     return MaterialApp.router(
-      title: 'MatrixSphere',
+      title: 'Matrix Sphere',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
       themeMode: ThemeMode.system,
-      routerConfig: appRouter,
+      routerConfig: _router,
     );
   }
 }

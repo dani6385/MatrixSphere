@@ -1,13 +1,8 @@
 // matrixsphere/apps/admin_mikrotik/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:go_router/go_router.dart';
-
-import 'package:shared_services/shared_services.dart';
-
-import 'navigations/app_router.dart';
-import 'services/firebase_options.dart';
+import 'package:matrix_sphere/navigations/app_router.dart';
 
 void main() {
   runZonedGuarded(
@@ -15,23 +10,7 @@ void main() {
       // 1. Memastikan binding Flutter siap sebelum menjalankan kode asynchronous (Firebase)
       WidgetsFlutterBinding.ensureInitialized();
 
-      try {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-        MatrixPortalConfig.lock(
-          const PortalAccessPolicy(appSource: MatrixAppSource.adminMikrotik),
-        );
-        MatrixLoginPortals.lockFromAppSource(MatrixAppSource.adminMikrotik);
-
-        // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
-        await UnifiedService.instance.initializeForApp(
-          MatrixAppSource.adminMikrotik,
-          enableCrashlyticsInDebug: false,
-        );
-        await UnifiedService.instance.setCustomKey('module', 'Admin_mikrotik');
-        await matrixSessionAuth.syncWithFirebaseAuth();
-      } catch (e, stack) {
+      try {} catch (e, stack) {
         debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e/n$stack');
       }
 
@@ -40,15 +19,6 @@ void main() {
     },
     (error, stackTrace) {
       debugPrint('Uncaught error di AdminMikrotik: $error/n$stackTrace');
-      unawaited(
-        UnifiedService.instance.recordCrash(
-          app: MatrixAppSource.adminMikrotik,
-          error: error,
-          stackTrace: stackTrace,
-          reason: 'Uncaught Zone Error (AdminMikrotik)',
-          fatal: true,
-        ),
-      );
     },
   );
 }

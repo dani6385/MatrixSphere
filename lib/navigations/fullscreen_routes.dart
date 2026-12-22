@@ -1,9 +1,6 @@
 // matrixsphere/lib/navigations/fullscreen_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_services/shared_services.dart';
-import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'app_extractor.dart';
 
 List<RouteBase> fullScreenRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
@@ -12,23 +9,12 @@ List<RouteBase> fullScreenRoutes({
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
     // =========================================================================
-    GoRoute(
-  path: AppRoutes.userProfile,
-  name: 'userProfile',
-  parentNavigatorKey: rootNavigatorKey,
-  builder: (context, state) {
-    final policy = PortalAccessPolicyRouterX.resolveFromState(
-      state.extra,
-      fallbackApp: MatrixAppSource.matrixSphere,
-    );
-
-    return UserProfileScreen(
-      appSource: policy.appSource,
-      isOwner: policy.isOwner,
-      accessPolicy: policy,
-    );
-  },
-),
+    /*GoRoute(
+      path: AppRoutes.userProfile,
+      name: 'userProfile',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => CompanyProfileScreen(),
+    ),
 
     GoRoute(
       path: AppRoutes.companyProfile,
@@ -68,7 +54,7 @@ List<RouteBase> fullScreenRoutes({
       name: 'Pusat BAntusa',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const WorkListScreen(),
-    ),
+    ),*/
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================

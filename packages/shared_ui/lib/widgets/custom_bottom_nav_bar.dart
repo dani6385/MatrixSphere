@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
-import 'package:shared_ui/shared_ui.dart';
 
 /// Widget navigasi bawah kustom dengan lengkungan ke atas dan pemisahan
 /// warna ikon antara item yang terpilih dan tidak terpilih.
@@ -44,7 +43,7 @@ class CustomBottomNavBar extends StatelessWidget {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
     // Warna ikon terpilih (default ke kBrandPrimary agar selaras dengan tema)
-    final Color activeIconColor = selectedIconColor ?? kBrandPrimary;
+    final Color activeIconColor = selectedIconColor ?? colorScheme.primary;
 
     // Warna ikon tidak terpilih
     final Color inactiveIconColor =
@@ -65,15 +64,15 @@ class CustomBottomNavBar extends StatelessWidget {
       child: Container(
         height: 75.0,
         decoration: const BoxDecoration(
-          color: kTransparent,
+          color: Colors.transparent,
         ),
         child: CurvedNavigationBar(
           index: selectedIndex,
           height: 52,
           items: items,
           onTap: onTap,
-          color: kNeonCyan,
-          buttonBackgroundColor: kBrandWhite,
+          color: Color(0xFF007AFF),
+          buttonBackgroundColor: Color(0xFFFFFFFF),
           backgroundColor: Colors.transparent,
           animationCurve: Curves.easeInOut,
           animationDuration: const Duration(milliseconds: 350),

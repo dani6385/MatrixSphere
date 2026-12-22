@@ -48,8 +48,8 @@ dependencies:
 
   matrix_sphere:
     path: ../../
-  shared_services:
-    path: ../../packages/shared_services
+  #shared_services:
+    #path: ../../packages/shared_services
   shared_ui:
     path: ../../packages/shared_ui
   camera: any

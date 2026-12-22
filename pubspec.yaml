@@ -50,8 +50,8 @@ dependencies:
   logger: ^2.8.0
   path_provider: ^2.1.6
   share_plus: ^13.3.1
-  shared_services:
-    path: packages/shared_services
+  #shared_services:
+    #path: packages/shared_services
   shared_ui:
     path: packages/shared_ui
   web: ^1.1.1
@@ -116,7 +116,7 @@ workspace:
   #- apps/admin_mikrotik
   - apps/seller_sphere
   - apps/shop_sphere
-  - packages/shared_services
+  #- packages/shared_services
   - packages/shared_ui
 flutter_launcher_icons:
   android: true
