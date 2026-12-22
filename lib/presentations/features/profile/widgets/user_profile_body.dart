@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_services/shared_services.dart';
 import 'profile_form.dart';
 
 class UserProfileData {
@@ -29,6 +30,7 @@ class UserProfileData {
 
 class UserProfileBody extends StatelessWidget {
   final UserProfileData profile;
+  final MatrixAppSource appSource;
   final bool isEditing;
   final bool isUploadingPhoto;
   final bool isUploadingBanner;
@@ -48,6 +50,7 @@ class UserProfileBody extends StatelessWidget {
   const UserProfileBody({
     super.key,
     required this.profile,
+    this.appSource = MatrixAppSource.matrixSphere,
     required this.isEditing,
     required this.isUploadingPhoto,
     required this.isUploadingBanner,
@@ -64,6 +67,19 @@ class UserProfileBody extends StatelessWidget {
     required this.onPickBanner,
     required this.onRefresh,
   });
+
+  String _resolveDisplayName() {
+    final trimmed = profile.displayName.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+
+    return switch (appSource) {
+      MatrixAppSource.shopSphere => 'Pengguna Shop Sphere',
+      MatrixAppSource.sellerSphere => 'Pengguna Seller Sphere',
+      MatrixAppSource.clientConnect => 'Pengguna Client Connect',
+      MatrixAppSource.adminMikrotik => 'Admin MikroTik',
+      MatrixAppSource.matrixSphere => 'Pengguna Matrix Sphere',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -120,21 +136,20 @@ class UserProfileBody extends StatelessWidget {
                           ),
                         ),
                       ),
-                      // Hanya bagian yang berubah pada Positioned kanan-bawah avatar:
                       if (canEditPersonal)
                         Positioned(
-                          right: 2,
-                          bottom: 2,
+                          right: 12,
+                          bottom: 12,
                           child: Material(
                             color: colorScheme.primary,
                             shape: const CircleBorder(),
                             elevation: 3,
                             child: InkWell(
                               customBorder: const CircleBorder(),
-                              onTap: isUploadingPhoto ? null : onPickPhoto,
+                              onTap: isUploadingBanner ? null : onPickBanner,
                               child: Padding(
                                 padding: const EdgeInsets.all(8),
-                                child: isUploadingPhoto
+                                child: isUploadingBanner
                                     ? const SizedBox(
                                         width: 16,
                                         height: 16,
@@ -144,7 +159,7 @@ class UserProfileBody extends StatelessWidget {
                                         ),
                                       )
                                     : const Icon(
-                                        Icons.camera_alt_rounded,
+                                        Icons.wallpaper_rounded,
                                         size: 16,
                                         color: Colors.white,
                                       ),
@@ -188,7 +203,7 @@ class UserProfileBody extends StatelessWidget {
                               )
                             : _avatarFallback(colorScheme),
                       ),
-                      if (canEditOrganization)
+                      if (canEditPersonal)
                         Positioned(
                           right: 2,
                           bottom: 2,
@@ -232,9 +247,7 @@ class UserProfileBody extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  profile.displayName.isNotEmpty
-                      ? profile.displayName
-                      : 'Pengguna Matrix Sphere',
+                  _resolveDisplayName(),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.3,
