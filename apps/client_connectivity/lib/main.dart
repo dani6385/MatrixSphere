@@ -27,7 +27,7 @@ class ClientConnectivity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Matrix Sphere',
+      title: 'Client Connect',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

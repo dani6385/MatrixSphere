@@ -27,7 +27,7 @@ class AdminMikrotik extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Matrix Sphere',
+      title: 'Admin Mikrotik',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
