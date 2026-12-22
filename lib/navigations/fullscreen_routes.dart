@@ -25,12 +25,6 @@ List<RouteBase> fullScreenRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => CompanyProfileScreen(),
     ),
-    /*GoRoute(
-      path: AppRoutes.attendanceHistory,
-      name: 'Attendance History',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const HistoryAttendanceScreen(),
-    ),
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
     // =========================================================================
@@ -39,7 +33,7 @@ List<RouteBase> fullScreenRoutes({
       name: 'Messages',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const ChatScreen(),
-    ),
+    ),/*
     GoRoute(
       path: AppRoutes.notifications,
       name: 'Notifications',
