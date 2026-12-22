@@ -1,13 +1,13 @@
 /*// auth
 export 'package:matrix_sphere/presentations/auth/login/login_screen.dart';
 export 'package:matrix_sphere/presentations/auth/options/login_option_screen.dart';
-// bottom navbar
+// bottom navbar*/
 export 'package:matrix_sphere/presentations/screens/home/home_screen.dart';
 export 'package:matrix_sphere/presentations/screens/systems/system_screen.dart';
 export 'package:matrix_sphere/presentations/screens/summarys/summary_screen.dart';
 export 'package:matrix_sphere/presentations/screens/monitors/matrix_monitor_screen.dart';
 export 'package:matrix_sphere/presentations/screens/attendance/attendance_screen.dart';
-// features
+/*// features
 export 'package:matrix_sphere/presentations/features/profile/user_profile_screen.dart';
 export 'package:matrix_sphere/presentations/features/company/company_profile_screen.dart';
 export 'package:matrix_sphere/presentations/features/company/company_edit_screen.dart';
