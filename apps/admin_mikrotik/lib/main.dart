@@ -66,7 +66,7 @@ class _AdminMikrotik extends State<AdminMikrotik> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'SS Shop Sphere',
+      title: 'Admin Mikrotik',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),

@@ -66,7 +66,7 @@ class _ClientConnect extends State<ClientConnect> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'SS Shop Sphere',
+      title: 'CC Client Connect',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),

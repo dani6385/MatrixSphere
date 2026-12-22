@@ -21,21 +21,24 @@ final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
-PortalAccessPolicy buildShopAccessPolicy({
-  bool isAllowed = false,
+PortalAccessPolicy buildMatrixAccessPolicy({
+  bool isOwner = false,
+  bool isWorker = false,
   String? shopId,
 }) {
   final cleanShopId = shopId?.trim();
   return PortalAccessPolicy(
-    appSource: MatrixAppSource.shopSphere,
-    isOwner: false,
-    isShopOwner: isAllowed,
-    isSellerWorker: false,
-    shopId: (cleanShopId != null && cleanShopId.isNotEmpty) ? cleanShopId : null,
+    appSource: MatrixAppSource.matrixSphere,
+    isOwner: isOwner,
+    isShopOwner: false,
+    isSellerWorker: isWorker && !isOwner,
+    shopId: (cleanShopId != null && cleanShopId.isNotEmpty)
+        ? cleanShopId
+        : null,
   );
 }
 
-class _ShopAccessNotifier extends ChangeNotifier {
+class _MatrixAccessNotifier extends ChangeNotifier {
   final MatrixRoleGuard _guard;
 
   String? _checkedUid;
@@ -43,7 +46,7 @@ class _ShopAccessNotifier extends ChangeNotifier {
   bool _isChecking = false;
   String? _rejectMessage;
 
-  _ShopAccessNotifier({MatrixRoleGuard? guard})
+  _MatrixAccessNotifier({MatrixRoleGuard? guard})
     : _guard = guard ?? MatrixRoleGuard();
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
@@ -112,25 +115,27 @@ class _ShopAccessNotifier extends ChangeNotifier {
   }
 }
 
-final _ShopAccessNotifier _shopAccessNotifier = _ShopAccessNotifier();
+final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
 
-PortalAccessPolicy get currentShopAccessPolicy {
+PortalAccessPolicy get currentMatrixAccessPolicy {
   final uid = FirebaseAuth.instance.currentUser?.uid;
-  final allowed =
-      uid != null ? (_shopAccessNotifier.allowanceFor(uid) ?? false) : false;
-  return buildShopAccessPolicy(isAllowed: allowed);
+  final allowed = uid != null
+      ? (_matrixAccessNotifier.allowanceFor(uid) ?? false)
+      : false;
+  return buildMatrixAccessPolicy(isOwner: allowed);
 }
 
-String? consumeShopRejectMessage() => _shopAccessNotifier.consumeRejectMessage();
+String? consumeMatrixRejectMessage() =>
+    _matrixAccessNotifier.consumeRejectMessage();
 
-GoRouter createShopRouter() {
+GoRouter createMatrixRouter() {
   return GoRouter(
     initialLocation: AppRoutes.home,
     debugLogDiagnostics: true,
     navigatorKey: rootNavigatorKey,
     refreshListenable: Listenable.merge([
       RefreshStream(FirebaseAuth.instance.authStateChanges()),
-      _shopAccessNotifier,
+      _matrixAccessNotifier,
       matrixSessionAuth,
     ]),
     redirect: (BuildContext context, GoRouterState state) {
@@ -142,21 +147,21 @@ GoRouter createShopRouter() {
           location == AppRoutes.userRegistration;
 
       logger.i(
-        '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
+        '--- Matrix REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
       );
 
       if (currentUser == null) {
-        _shopAccessNotifier.reset();
+        _matrixAccessNotifier.reset();
         return isAuthRoute ? null : AppRoutes.loginOption;
       }
 
       final String uid = currentUser.uid;
-      final bool? allowed = _shopAccessNotifier.allowanceFor(uid);
-      logger.i('ShopAccess for $uid -> allowed: $allowed');
+      final bool? allowed = _matrixAccessNotifier.allowanceFor(uid);
+      logger.i('MatrixAccess for $uid -> allowed: $allowed');
 
       if (allowed == null) {
-        if (!_shopAccessNotifier.isCheckingFor(uid)) {
-          unawaited(_shopAccessNotifier.verify(uid));
+        if (!_matrixAccessNotifier.isCheckingFor(uid)) {
+          unawaited(_matrixAccessNotifier.verify(uid));
         }
         return isAuthRoute ? null : AppRoutes.loginOption;
       }
@@ -240,4 +245,4 @@ GoRouter createShopRouter() {
   );
 }
 
-final GoRouter appRouter = createShopRouter();
+final GoRouter appRouter = createMatrixRouter();

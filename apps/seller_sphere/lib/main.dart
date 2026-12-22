@@ -64,7 +64,7 @@ class _SellerSphere extends State<SellerSphere> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'SS Shop Sphere',
+      title: 'SS Seller Sphere',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
