@@ -1,5 +1,6 @@
 // D:/matrixsphere/packages/shared_services/lib/config/login_portal_config.dart
 import 'package:flutter/material.dart';
+import 'package:shared_services/services/unified_services.dart';
 
 class LoginCapabilities {
   final bool showLoginOptions;
@@ -58,74 +59,84 @@ class LoginPortalConfig {
 }
 
 abstract final class MatrixLoginPortals {
-  static const matrixSphere = LoginPortalConfig(
-    key: 'matrix_sphere',
-    label: 'Matrix Sphere',
-    subtitle: 'Dashboard utama & administrasi sistem',
-    initialRoute: '/home',
-    accentColor: Color(0xFF25D366),
-    icon: Icons.hub_rounded,
+  static const LoginPortalConfig shopSphere = LoginPortalConfig(
+    key: 'shopSphere',
+    label: 'ShopSphere',
+    initialRoute: '/login',
+    accentColor: Colors.deepPurple,
     capabilities: LoginCapabilities.minimalLogin(),
   );
 
-  static const clientConnect = LoginPortalConfig(
-    key: 'client_connect',
-    label: 'Client Connect',
-    subtitle: 'Portal komunikasi & layanan klien',
-    initialRoute: '/client/home',
-    accentColor: Color(0xFF14B8A6),
-    icon: Icons.support_agent_rounded,
+  static const LoginPortalConfig sellerSphere = LoginPortalConfig(
+    key: 'sellerSphere',
+    label: 'SellerSphere',
+    initialRoute: '/login',
+    accentColor: Colors.teal,
     capabilities: LoginCapabilities.minimalLogin(),
   );
 
-  static const adminMikrotik = LoginPortalConfig(
-    key: 'admin_mikrotik',
-    label: 'Admin Mikrotik',
-    subtitle: 'Monitoring router & jaringan',
-    initialRoute: '/mikrotik/dashboard',
-    accentColor: Color(0xFFEF4444),
-    icon: Icons.router_rounded,
+  static const LoginPortalConfig clientConnect = LoginPortalConfig(
+    key: 'clientConnect',
+    label: 'ClientConnect',
+    initialRoute: '/login',
+    accentColor: Colors.blue,
     capabilities: LoginCapabilities.minimalLogin(),
   );
 
-  static const shopSphere = LoginPortalConfig(
-    key: 'shop_sphere',
-    label: 'Shop Sphere',
-    subtitle: 'Belanja, registrasi akun & reset password',
-    initialRoute: '/shop/home',
-    accentColor: Color(0xFF3B82F6),
-    icon: Icons.shopping_bag_rounded,
-    capabilities: LoginCapabilities(
-      userRegisterRoute: '/auth/register/user',
-      forgotPasswordRoute: '/auth/forgot-password',
-    ),
+  static const LoginPortalConfig adminMikrotik = LoginPortalConfig(
+    key: 'adminMikrotik',
+    label: 'AdminMikrotik',
+    initialRoute: '/login',
+    accentColor: Colors.orange,
+    capabilities: LoginCapabilities.minimalLogin(),
   );
 
-  static const sellerSphere = LoginPortalConfig(
-    key: 'seller_sphere',
-    label: 'Seller Sphere',
-    subtitle: 'Kelola toko & pendaftaran toko baru',
-    initialRoute: '/seller/home',
-    accentColor: Color(0xFFFF9800),
-    icon: Icons.storefront_rounded,
-    capabilities: LoginCapabilities(
-      shopRegisterRoute: '/auth/register/shop',
-    ),
+  static const LoginPortalConfig matrixSphere = LoginPortalConfig(
+    key: 'matrixSphere',
+    label: 'MatrixSphere',
+    initialRoute: '/login',
+    accentColor: Colors.indigo,
+    capabilities: LoginCapabilities.minimalLogin(),
   );
 
-  static const List<LoginPortalConfig> all = <LoginPortalConfig>[
-    matrixSphere,
-    shopSphere,
-    sellerSphere,
-    clientConnect,
-    adminMikrotik,
-  ];
+  static LoginPortalConfig? _lockedPortal;
 
-  static LoginPortalConfig fromKey(String? rawKey) {
-    final normalized = (rawKey ?? '').trim().toLowerCase();
-    for (final portal in all) {
-      if (portal.key == normalized) return portal;
+  static LoginPortalConfig? get lockedPortal => _lockedPortal;
+  static bool get isLocked => _lockedPortal != null;
+
+  static void lock(LoginPortalConfig portal) {
+    _lockedPortal = portal;
+  }
+
+  static void lockFromAppSource(MatrixAppSource source) {
+    _lockedPortal = switch (source) {
+      MatrixAppSource.shopSphere => shopSphere,
+      MatrixAppSource.sellerSphere => sellerSphere,
+      MatrixAppSource.clientConnect => clientConnect,
+      MatrixAppSource.adminMikrotik => adminMikrotik,
+      MatrixAppSource.matrixSphere => matrixSphere,
+    };
+  }
+
+  static LoginPortalConfig? resolve({String? rawKey}) {
+    if (_lockedPortal != null) return _lockedPortal!;
+    return fromKey(rawKey);
+  }
+
+  static LoginPortalConfig? fromKey(String? rawKey) {
+    switch (rawKey?.trim().toLowerCase()) {
+      case 'shopsphere':
+        return shopSphere;
+      case 'sellersphere':
+        return sellerSphere;
+      case 'clientconnect':
+        return clientConnect;
+      case 'adminmikrotik':
+        return adminMikrotik;
+      case 'matrixsphere':
+        return matrixSphere;
+      default:
+        return null;
     }
-    return matrixSphere;
   }
 }

@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:shared_services/shared_services.dart';
 
@@ -21,6 +22,8 @@ void main() {
         MatrixPortalConfig.lock(
           const PortalAccessPolicy(appSource: MatrixAppSource.clientConnect),
         );
+        MatrixLoginPortals.lockFromAppSource(MatrixAppSource.clientConnect);
+
         // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
         await UnifiedService.instance.initializeForApp(
           MatrixAppSource.clientConnect,
@@ -50,19 +53,25 @@ void main() {
   );
 }
 
-class ClientConnect extends StatelessWidget {
+class ClientConnect extends StatefulWidget {
   const ClientConnect({super.key});
 
   @override
+  State<ClientConnect> createState() => _ClientConnect();
+}
+
+class _ClientConnect extends State<ClientConnect> {
+  late final GoRouter _router = appRouter;
+
+  @override
   Widget build(BuildContext context) {
-    // Menggunakan MaterialApp.router agar navigasi dikendalikan sepenuhnya oleh go_router
     return MaterialApp.router(
-      title: 'CC Client Connect',
+      title: 'SS Shop Sphere',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
       themeMode: ThemeMode.system,
-      routerConfig: appRouter,
+      routerConfig: _router,
     );
   }
 }

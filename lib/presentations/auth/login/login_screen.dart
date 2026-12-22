@@ -2,8 +2,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:matrix_sphere/navigations/app_router.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/login_appbar.dart';
@@ -13,12 +11,14 @@ class LoginScreen extends StatefulWidget {
   final VoidCallback? onLoginSuccess;
   final LoginPortalConfig portal;
   final MatrixAppSource appSource;
+  final bool lockPortal;
 
   const LoginScreen({
     super.key,
     this.onLoginSuccess,
     this.portal = MatrixLoginPortals.matrixSphere,
     this.appSource = MatrixAppSource.matrixSphere,
+    this.lockPortal = false,
   });
 
   @override
@@ -30,31 +30,31 @@ class _LoginScreenState extends State<LoginScreen> {
   late MatrixAppSource _activeAppSource;
   late final PortalAuthController _authController;
 
+  bool get _isPortalLocked => widget.lockPortal || MatrixLoginPortals.isLocked;
+
   @override
   void initState() {
     super.initState();
-    _activePortal = widget.portal;
-    _activeAppSource = widget.appSource;
+    _activePortal = _resolveInitialPortal(widget.portal);
+    _activeAppSource = _resolveAppSourceForPortal(
+      _activePortal,
+      widget.appSource,
+    );
     _authController = PortalAuthController(
       portal: _activePortal,
       appSource: _activeAppSource,
     );
-
-    matrixRejectMessageNotifier.addListener(_onRouterRejectMessage);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _onRouterRejectMessage(),
-    );
   }
 
-  void _onRouterRejectMessage() {
-    final msg = consumeMatrixRejectMessage();
-    if (msg == null || msg.trim().isEmpty || !mounted) return;
-    _authController.setExternalError(msg.trim());
+  LoginPortalConfig _resolveInitialPortal(LoginPortalConfig requested) {
+    if (MatrixLoginPortals.isLocked) {
+      return MatrixLoginPortals.lockedPortal!;
+    }
+    return requested;
   }
 
   @override
   void dispose() {
-    matrixRejectMessageNotifier.removeListener(_onRouterRejectMessage);
     _authController.dispose();
     super.dispose();
   }
@@ -62,10 +62,17 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void didUpdateWidget(covariant LoginScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.portal.key != widget.portal.key ||
-        oldWidget.appSource.key != widget.appSource.key) {
-      _activePortal = widget.portal;
-      _activeAppSource = widget.appSource;
+    final nextPortal = _resolveInitialPortal(widget.portal);
+    final nextAppSource = _resolveAppSourceForPortal(
+      nextPortal,
+      widget.appSource,
+    );
+
+    if (oldWidget.portal.key != nextPortal.key ||
+        oldWidget.appSource.key != nextAppSource.key ||
+        oldWidget.lockPortal != widget.lockPortal) {
+      _activePortal = nextPortal;
+      _activeAppSource = nextAppSource;
       _authController.updatePortal(
         portal: _activePortal,
         appSource: _activeAppSource,
@@ -81,11 +88,11 @@ class _LoginScreenState extends State<LoginScreen> {
       case 'shop_sphere':
         return MatrixAppSource.shopSphere;
       case 'seller_sphere':
-        return MatrixAppSource.clientConnect;
-      /*case 'seller_sphere':
         return MatrixAppSource.sellerSphere;
-      case 'seller_sphere':
-        return MatrixAppSource.adminMikrotik;*/
+      case 'client_connect':
+        return MatrixAppSource.clientConnect;
+      case 'admin_mikrotik':
+        return MatrixAppSource.adminMikrotik;
       case 'matrix_sphere':
         return MatrixAppSource.matrixSphere;
       default:
@@ -94,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _openPortalPickerSheet() async {
-    if (_authController.isLoading || !mounted) return;
+    if (_isPortalLocked || _authController.isLoading || !mounted) return;
 
     final selectedPortal = await showModalBottomSheet<LoginPortalConfig>(
       context: context,
@@ -125,7 +132,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                for (final portal in MatrixLoginPortals.all) ...[
+                for (final portal in [
+                  MatrixLoginPortals.matrixSphere,
+                  MatrixLoginPortals.shopSphere,
+                  MatrixLoginPortals.sellerSphere,
+                  MatrixLoginPortals.clientConnect,
+                  MatrixLoginPortals.adminMikrotik,
+                ]) ...[
                   ListTile(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -199,7 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (widget.onLoginSuccess != null) {
       widget.onLoginSuccess!();
     } else {
-      AppNavigation.goToHome(context);
+      context.go(_activePortal.initialRoute);
     }
   }
 
@@ -222,7 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
             errorMessage: _authController.errorMessage,
             onDismissError: _authController.clearError,
             onSubmit: _handleLogin,
-            onSwitchPortal: _openPortalPickerSheet,
+            onSwitchPortal: _isPortalLocked ? null : _openPortalPickerSheet,
             onOpenRoute: (route) {
               final uri = Uri(
                 path: route,

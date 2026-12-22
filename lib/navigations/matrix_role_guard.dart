@@ -93,10 +93,7 @@ class MatrixRoleGuard {
     final validAppKey =
         appKey == null || appKey.isEmpty || appKey == 'matrix_sphere';
 
-    if (matrixRecord == null ||
-        !isActive ||
-        recordUid != uid ||
-        !validAppKey) {
+    if (matrixRecord == null || !isActive || recordUid != uid || !validAppKey) {
       _logger.i('$_notMemberLogMessage (uid: $uid, empId: $matrixEmpId)');
       if (signOutOnReject) {
         await _auth.signOut();
@@ -123,5 +120,22 @@ class MatrixRoleGuard {
       isSellerWorker: hasSellerShops,
       isMatrixVerified: true,
     );
+  }
+
+  Future<bool> verifyMatrixAccess({
+    void Function(String message)? onRejected,
+  }) async {
+    try {
+      final result = await evaluateMatrixAccess(signOutOnReject: false);
+      if (!result.isAllowed) {
+        onRejected?.call(
+          result.rejectMessage ?? 'Akun tidak memiliki akses ke Matrix Sphere.',
+        );
+      }
+      return result.isAllowed;
+    } catch (e) {
+      onRejected?.call('Gagal memverifikasi akses Matrix Sphere: $e');
+      return false;
+    }
   }
 }

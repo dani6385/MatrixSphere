@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:shared_services/shared_services.dart';
 
@@ -21,6 +22,8 @@ void main() {
         MatrixPortalConfig.lock(
           const PortalAccessPolicy(appSource: MatrixAppSource.adminMikrotik),
         );
+        MatrixLoginPortals.lockFromAppSource(MatrixAppSource.adminMikrotik);
+
         // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
         await UnifiedService.instance.initializeForApp(
           MatrixAppSource.adminMikrotik,
@@ -50,19 +53,25 @@ void main() {
   );
 }
 
-class AdminMikrotik extends StatelessWidget {
+class AdminMikrotik extends StatefulWidget {
   const AdminMikrotik({super.key});
 
   @override
+  State<AdminMikrotik> createState() => _AdminMikrotik();
+}
+
+class _AdminMikrotik extends State<AdminMikrotik> {
+  late final GoRouter _router = appRouter;
+
+  @override
   Widget build(BuildContext context) {
-    // Menggunakan MaterialApp.router agar navigasi dikendalikan sepenuhnya oleh go_router
     return MaterialApp.router(
-      title: 'AM Admin Mikrotik',
+      title: 'SS Shop Sphere',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
       themeMode: ThemeMode.system,
-      routerConfig: appRouter,
+      routerConfig: _router,
     );
   }
 }
