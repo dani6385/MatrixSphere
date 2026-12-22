@@ -10,11 +10,10 @@ List<RouteBase> sellerRoutes({
 }) {
   return <RouteBase>[
     GoRoute(
-  path: AppRoutes.simulation, // '/simulation'
-  name: 'simulation',
-  builder: (context, state) => const SimulationScreen(),
-),
-
+      path: AppRoutes.simulation, // '/simulation'
+      name: 'simulation',
+      builder: (context, state) => const SimulationScreen(),
+    ),
   ];
 }
 
