@@ -29,50 +29,63 @@ class _AdminAccessNotifier extends ChangeNotifier {
   String? _checkedUid;
   bool? _isAllowed;
   bool _isChecking = false;
+  int _verifyGeneration = 0;
   String? _rejectMessage;
   String? _welcomeMessage;
+  AdminGuardDecisionResult? _lastResult;
 
   _AdminAccessNotifier({AdminRoleGuard? guard, Logger? logger})
-    : _logger = logger ?? Logger(),
-      _guard = guard ?? AdminRoleGuard(logger: logger ?? Logger());
+      : _logger = logger ?? Logger(),
+        _guard = guard ?? AdminRoleGuard(logger: logger ?? Logger());
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
   String? get welcomeMessage => _welcomeMessage;
+  AdminGuardDecisionResult? get lastResult => _lastResult;
 
   void reset() {
-    final hadState =
-        _checkedUid != null ||
+    _verifyGeneration++;
+    final hadState = _checkedUid != null ||
         _isAllowed != null ||
         _isChecking ||
         _rejectMessage != null ||
-        _welcomeMessage != null;
+        _welcomeMessage != null ||
+        _lastResult != null;
     _checkedUid = null;
     _isAllowed = null;
     _isChecking = false;
     _rejectMessage = null;
     _welcomeMessage = null;
+    _lastResult = null;
     if (hadState) notifyListeners();
   }
 
-  Future<void> verify(String uid) async {
+  Future<void> verify(
+    String uid, {
+    bool signOutOnReject = false,
+  }) async {
     final targetUid = uid.trim();
     if (targetUid.isEmpty) return;
     if (_isChecking && _checkedUid == targetUid) return;
 
+    final int generation = ++_verifyGeneration;
     _isChecking = true;
     _checkedUid = targetUid;
     _isAllowed = null;
     _rejectMessage = null;
     _welcomeMessage = null;
+    _lastResult = null;
     matrixRejectMessageNotifier.value = null;
     notifyListeners();
 
     try {
-      final result = await _guard.evaluateAdminAccess(signOutOnReject: false);
-      if (_checkedUid != targetUid) return;
+      final result = await _guard.evaluateAdminAccess(
+        signOutOnReject: false, // dikontrol eksplisit di bawah agar tidak race
+      );
+      if (generation != _verifyGeneration || _checkedUid != targetUid) return;
 
+      _lastResult = result;
       _isAllowed = result.isAllowed;
 
       if (result.isAllowed) {
@@ -92,12 +105,13 @@ class _AdminAccessNotifier extends ChangeNotifier {
         _rejectMessage = msg;
         matrixRejectMessageNotifier.value = msg;
 
-        if (FirebaseAuth.instance.currentUser?.uid == targetUid) {
+        if (signOutOnReject &&
+            FirebaseAuth.instance.currentUser?.uid == targetUid) {
           await FirebaseAuth.instance.signOut();
         }
       }
     } catch (e) {
-      if (_checkedUid != targetUid) return;
+      if (generation != _verifyGeneration || _checkedUid != targetUid) return;
       final msg = 'Gagal memverifikasi akses Admin Mikrotik: $e';
       _logger.i(msg);
       _isAllowed = false;
@@ -105,7 +119,7 @@ class _AdminAccessNotifier extends ChangeNotifier {
       _rejectMessage = msg;
       matrixRejectMessageNotifier.value = msg;
     } finally {
-      if (_checkedUid == targetUid) {
+      if (generation == _verifyGeneration && _checkedUid == targetUid) {
         _isChecking = false;
       }
       notifyListeners();
@@ -120,6 +134,9 @@ final _AdminAccessNotifier _adminAccessNotifier = _AdminAccessNotifier(
   logger: logger,
 );
 
+AdminGuardDecisionResult? get currentAdminGuardResult =>
+    _adminAccessNotifier.lastResult;
+
 String? consumeMatrixRejectMessage() {
   final msg =
       matrixRejectMessageNotifier.value ?? _adminAccessNotifier.rejectMessage;
@@ -129,7 +146,7 @@ String? consumeMatrixRejectMessage() {
 }
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.loginOption,
+  initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
@@ -143,37 +160,40 @@ final GoRouter appRouter = GoRouter(
 
     final bool isAuthRoute =
         location == AppRoutes.login || location == AppRoutes.loginOption;
+    final bool isHomeRoute = location == AppRoutes.home;
 
     logger.i(
       '--- Admin REDIRECT --- LoggedIn: ${currentUser != null} '
       '(${currentUser?.uid}) | Location: $location',
     );
 
-    // 1. Belum login -> arahkan ke loginOption (atau biarkan jika sudah di login/loginOption)
+    // 1. Belum login: biarkan di Home (guest preview) atau halaman auth
     if (currentUser == null) {
       _adminAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.loginOption;
+      return (isHomeRoute || isAuthRoute) ? null : AppRoutes.home;
     }
 
-    // 2. Sudah login FirebaseAuth -> cek akses AdminRoleGuard
+    // 2. Sudah login FirebaseAuth -> verifikasi akses via AdminRoleGuard
     final String uid = currentUser.uid;
     final bool? allowed = _adminAccessNotifier.allowanceFor(uid);
     logger.i('AdminAccess for $uid -> allowed: $allowed');
 
-    // Sedang / belum dicek
     if (allowed == null) {
       if (!_adminAccessNotifier.isCheckingFor(uid)) {
-        unawaited(_adminAccessNotifier.verify(uid));
+        // Biarkan tetap di Home/auth saat verifikasi berjalan
+        unawaited(
+          _adminAccessNotifier.verify(uid, signOutOnReject: false),
+        );
       }
-      return isAuthRoute ? null : AppRoutes.loginOption;
+      return (isHomeRoute || isAuthRoute) ? null : AppRoutes.home;
     }
 
-    // Ditolak oleh AdminRoleGuard
+    // 3. Ditolak guard: tetap di Home agar pesan penolakan bisa dibaca di EndDrawer
     if (!allowed) {
-      return isAuthRoute ? null : AppRoutes.loginOption;
+      return isAuthRoute ? AppRoutes.home : null;
     }
 
-    // 3. Diizinkan -> keluar dari halaman auth menuju Home
+    // 4. Diizinkan: keluar dari halaman auth menuju Home
     if (isAuthRoute) {
       return AppRoutes.home;
     }
@@ -199,7 +219,7 @@ final GoRouter appRouter = GoRouter(
         );
       });
     }
-    
+
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(
