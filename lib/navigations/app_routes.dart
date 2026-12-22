@@ -58,7 +58,7 @@ class AppRoutes {
   // 6. SELLER SPHERE
   // ===========================================================================
   static const String stream = '/stream';
-  static const String streaming = '/streaming';
+  static const String liveStreaming = '/live-streaming';
   static const String transaction = '/transaction';
   static const String financial = '/financial';
 
@@ -77,6 +77,7 @@ class AppRoutes {
   // 7. SHOP SPHERE
   // ===========================================================================
   static const String feedback = '/feedback';
+  static const String streaming = '/streaming';
   static const String searching = '/searching';
 
   static const String orders = '/orders';
