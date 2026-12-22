@@ -1,5 +1,4 @@
 // matrixsphere/lib/navigations/app_router.dart
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
@@ -7,7 +6,6 @@ import 'context_navigation.dart';
 import 'fullscreen_routes.dart';
 
 import 'matrix_routes.dart';
-import 'refresh_stream.dart';
 import 'app_branches.dart';
 import 'app_navigator.dart';
 import 'app_routes.dart';
@@ -17,75 +15,13 @@ import 'shell_route.dart';
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-class _MatrixAccessNotifier extends ChangeNotifier {
-  
-
-  String? _checkedUid;
-  bool? _isAllowed;
-  bool _isChecking = false;
-  String? _rejectMessage;
-  String? _welcomeMessage;
-
-  bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
-  bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
-  String? get rejectMessage => _rejectMessage;
-  String? get welcomeMessage => _welcomeMessage;
-
-  void reset() {
-    final hadState =
-        _checkedUid != null ||
-        _isAllowed != null ||
-        _isChecking ||
-        _rejectMessage != null;
-    _checkedUid = null;
-    _isAllowed = null;
-    _isChecking = false;
-    _rejectMessage = null;
-    if (hadState) notifyListeners();
-  }
-}
-
-final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
-
-String? consumeMatrixRejectMessage() {
-  final msg = _matrixAccessNotifier._rejectMessage;
-  _matrixAccessNotifier._rejectMessage = null;
-  return msg;
-}
+/// Dipakai jika ada pemanggil lama yang masih mengimpor fungsi ini.
+String? consumeMatrixRejectMessage() => null;
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.login,
+  initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
-  refreshListenable: Listenable.merge([
-    RefreshStream(FirebaseAuth.instance.authStateChanges()),
-    _matrixAccessNotifier,
-  ]),
-  redirect: (BuildContext context, GoRouterState state) {
-    final User? currentUser = FirebaseAuth.instance.currentUser;
-    final String location = state.matchedLocation;
-    final bool isAuthRoute =
-        location == AppRoutes.login || location == AppRoutes.loginOption;
-
-    logger.i(
-      '--- MATRIX REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
-    );
-
-    if (currentUser == null) {
-      _matrixAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.login;
-    }
-
-    final String uid = currentUser.uid;
-    final bool? allowed = _matrixAccessNotifier.allowanceFor(uid);
-    logger.i('MatrixAccess for $uid -> allowed: $allowed');
-
-    if (isAuthRoute) {
-      return AppRoutes.home;
-    }
-
-    return null;
-  },
   errorBuilder: (BuildContext context, GoRouterState state) {
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),

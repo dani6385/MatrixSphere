@@ -1,7 +1,6 @@
 // matrixsphere/apps/admin_mikrotik/lib/main.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
 
 void main() {
@@ -31,7 +30,6 @@ class MatrixSphere extends StatefulWidget {
 }
 
 class _MatrixSphere extends State<MatrixSphere> {
-  late final GoRouter _router = appRouter;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +39,7 @@ class _MatrixSphere extends State<MatrixSphere> {
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),
       themeMode: ThemeMode.system,
-      routerConfig: _router,
+      routerConfig: appRouter,
     );
   }
 }
