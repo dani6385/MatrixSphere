@@ -48,11 +48,9 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
 
   Future<void> _loadProfileFromRtdb() async {
     final user = FirebaseAuth.instance.currentUser;
-    final uid = (user?.uid ??
-            matrixSessionAuth.shopUid ??
-            rtdbService.currentUid ??
-            '')
-        .trim();
+    final uid =
+        (user?.uid ?? matrixSessionAuth.shopUid ?? rtdbService.currentUid ?? '')
+            .trim();
     if (uid.isEmpty) return;
 
     if (mounted) {
@@ -64,14 +62,17 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       if (raw == null || !mounted) return;
 
       setState(() {
-        _rtdbName =
-            (raw['displayName'] ?? raw['display_name'])?.toString().trim();
+        _rtdbName = (raw['displayName'] ?? raw['display_name'])
+            ?.toString()
+            .trim();
         _rtdbEmail = raw['email']?.toString().trim();
         _rtdbRole = raw['role']?.toString().trim();
-        _rtdbPhotoUrl =
-            (raw['photoUrl'] ?? raw['photo_url'])?.toString().trim();
-        _rtdbBannerUrl =
-            (raw['bannerUrl'] ?? raw['banner_url'])?.toString().trim();
+        _rtdbPhotoUrl = (raw['photoUrl'] ?? raw['photo_url'])
+            ?.toString()
+            .trim();
+        _rtdbBannerUrl = (raw['bannerUrl'] ?? raw['banner_url'])
+            ?.toString()
+            .trim();
       });
     } catch (_) {
       // Tetap gunakan fallback prop / FirebaseAuth / sesi.
@@ -122,14 +123,16 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       _rtdbPhotoUrl,
       authUser?.photoURL,
     ]);
-    final displayName = _firstNonEmpty([
+    final displayName =
+        _firstNonEmpty([
           widget.displayName,
           _rtdbName,
           authUser?.displayName,
         ]) ??
         'Pengguna Client Connect';
     final role = _firstNonEmpty([widget.role, _rtdbRole]) ?? 'Pelanggan';
-    final email = _firstNonEmpty([
+    final email =
+        _firstNonEmpty([
           widget.email,
           _rtdbEmail,
           authUser?.email,
