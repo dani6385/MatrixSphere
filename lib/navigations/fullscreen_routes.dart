@@ -33,13 +33,13 @@ List<RouteBase> fullScreenRoutes({
       name: 'Messages',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const ChatScreen(),
-    ),/*
+    ),
     GoRoute(
       path: AppRoutes.notifications,
       name: 'Notifications',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const NotificationScreen(),
-    ),
+    ),/*
     GoRoute(
       path: AppRoutes.settings,
       name: 'Setting',
