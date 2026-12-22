@@ -22,6 +22,20 @@ final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
+PortalAccessPolicy buildClientAccessPolicy({
+  bool isAllowed = false,
+  String? clientId,
+}) {
+  final cleanId = clientId?.trim();
+  return PortalAccessPolicy(
+    appSource: MatrixAppSource.adminMikrotik,
+    isOwner: false,
+    isShopOwner: false,
+    isSellerWorker: false,
+    shopId: (cleanId != null && cleanId.isNotEmpty) ? cleanId : null,
+  );
+}
+
 class _AdminAccessNotifier extends ChangeNotifier {
   final AdminRoleGuard _guard;
   final Logger _logger;
@@ -35,8 +49,8 @@ class _AdminAccessNotifier extends ChangeNotifier {
   AdminGuardDecisionResult? _lastResult;
 
   _AdminAccessNotifier({AdminRoleGuard? guard, Logger? logger})
-      : _logger = logger ?? Logger(),
-        _guard = guard ?? AdminRoleGuard(logger: logger ?? Logger());
+    : _logger = logger ?? Logger(),
+      _guard = guard ?? AdminRoleGuard(logger: logger ?? Logger());
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
@@ -46,7 +60,8 @@ class _AdminAccessNotifier extends ChangeNotifier {
 
   void reset() {
     _verifyGeneration++;
-    final hadState = _checkedUid != null ||
+    final hadState =
+        _checkedUid != null ||
         _isAllowed != null ||
         _isChecking ||
         _rejectMessage != null ||
@@ -61,10 +76,7 @@ class _AdminAccessNotifier extends ChangeNotifier {
     if (hadState) notifyListeners();
   }
 
-  Future<void> verify(
-    String uid, {
-    bool signOutOnReject = false,
-  }) async {
+  Future<void> verify(String uid, {bool signOutOnReject = false}) async {
     final targetUid = uid.trim();
     if (targetUid.isEmpty) return;
     if (_isChecking && _checkedUid == targetUid) return;
@@ -181,9 +193,7 @@ final GoRouter appRouter = GoRouter(
     if (allowed == null) {
       if (!_adminAccessNotifier.isCheckingFor(uid)) {
         // Biarkan tetap di Home/auth saat verifikasi berjalan
-        unawaited(
-          _adminAccessNotifier.verify(uid, signOutOnReject: false),
-        );
+        unawaited(_adminAccessNotifier.verify(uid, signOutOnReject: false));
       }
       return (isHomeRoute || isAuthRoute) ? null : AppRoutes.home;
     }

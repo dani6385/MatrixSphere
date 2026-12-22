@@ -28,9 +28,6 @@ PortalAccessPolicy buildClientAccessPolicy({
   final cleanId = clientId?.trim();
   return PortalAccessPolicy(
     appSource: MatrixAppSource.clientConnect,
-    isOwner: false,
-    isShopOwner: false,
-    isSellerWorker: false,
     shopId: (cleanId != null && cleanId.isNotEmpty) ? cleanId : null,
   );
 }
@@ -41,6 +38,7 @@ class _ClientAccessNotifier extends ChangeNotifier {
   String? _checkedUid;
   bool? _isAllowed;
   bool _isChecking = false;
+  int _verifyGeneration = 0;
   String? _rejectMessage;
 
   _ClientAccessNotifier({ClientRoleGuard? guard})
@@ -51,6 +49,7 @@ class _ClientAccessNotifier extends ChangeNotifier {
   String? get rejectMessage => _rejectMessage;
 
   void reset() {
+    _verifyGeneration++;
     final hadState =
         _checkedUid != null ||
         _isAllowed != null ||
@@ -63,7 +62,11 @@ class _ClientAccessNotifier extends ChangeNotifier {
     if (hadState) notifyListeners();
   }
 
-  Future<void> verify(String uid, {bool forceRefresh = false}) async {
+  Future<void> verify(
+    String uid, {
+    bool forceRefresh = false,
+    bool signOutOnReject = false,
+  }) async {
     final targetUid = uid.trim();
     if (targetUid.isEmpty) return;
     if (!forceRefresh && _isChecking && _checkedUid == targetUid) return;
@@ -74,6 +77,7 @@ class _ClientAccessNotifier extends ChangeNotifier {
       return;
     }
 
+    final int generation = ++_verifyGeneration;
     _isChecking = true;
     _checkedUid = targetUid;
     _isAllowed = null;
@@ -83,22 +87,32 @@ class _ClientAccessNotifier extends ChangeNotifier {
     try {
       final result = await _guard.evaluateClientAccess(
         onRejected: (msg) {
-          _rejectMessage = msg;
+          if (generation == _verifyGeneration && _checkedUid == targetUid) {
+            _rejectMessage = msg;
+          }
           logger.w('Akses Client Connectivity ditolak untuk $targetUid: $msg');
         },
       );
-      if (_checkedUid != targetUid) return;
+      if (generation != _verifyGeneration || _checkedUid != targetUid) return;
+
       _isAllowed = result.isAllowed;
+
+      if (!result.isAllowed &&
+          signOutOnReject &&
+          FirebaseAuth.instance.currentUser?.uid == targetUid) {
+        await FirebaseAuth.instance.signOut();
+      }
     } catch (e, stack) {
-      if (_checkedUid != targetUid) return;
+      if (generation != _verifyGeneration || _checkedUid != targetUid) return;
       logger.e(
         'Gagal memverifikasi akses Client Connectivity: $e',
         error: e,
         stackTrace: stack,
       );
+      _rejectMessage = 'Gagal memverifikasi akses Client Connectivity: $e';
       _isAllowed = false;
     } finally {
-      if (_checkedUid == targetUid) {
+      if (generation == _verifyGeneration && _checkedUid == targetUid) {
         _isChecking = false;
       }
       notifyListeners();
@@ -135,29 +149,38 @@ final GoRouter appRouter = GoRouter(
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
     final bool isAuthRoute =
-        location == AppRoutes.login ||
-        location == AppRoutes.loginOption;
+        location == AppRoutes.login || location == AppRoutes.loginOption;
+    final bool isHomeRoute = location == AppRoutes.home;
+    final bool isGuestAllowedRoute = isHomeRoute || isAuthRoute;
 
     logger.i(
       '--- CLIENT REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
     );
 
+    // 1. Belum login: izinkan masuk/bertahan di Home (guest preview) atau auth route
     if (currentUser == null) {
       _clientAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.loginOption;
+      return isGuestAllowedRoute ? null : AppRoutes.home;
     }
 
+    // 2. Sudah login FirebaseAuth -> cek akses ClientRoleGuard tanpa menendang dari Home
     final String uid = currentUser.uid;
     final bool? allowed = _clientAccessNotifier.allowanceFor(uid);
     logger.i('ClientAccess for $uid -> allowed: $allowed');
 
     if (allowed == null) {
       if (!_clientAccessNotifier.isCheckingFor(uid)) {
-        unawaited(_clientAccessNotifier.verify(uid));
+        unawaited(_clientAccessNotifier.verify(uid, signOutOnReject: false));
       }
-      return isAuthRoute ? null : AppRoutes.loginOption;
+      return isGuestAllowedRoute ? null : AppRoutes.home;
     }
 
+    // 3. Jika ditolak guard, tetap di Home agar pesan/status bisa ditampilkan
+    if (!allowed) {
+      return isAuthRoute ? AppRoutes.home : null;
+    }
+
+    // 4. Sudah login & diizinkan: keluar dari auth route ke Home
     if (isAuthRoute) {
       return AppRoutes.home;
     }
