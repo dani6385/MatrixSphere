@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import 'widgets/home_appbar.dart';
 import 'widgets/home_body.dart';
@@ -10,11 +11,21 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      appBar: HomeAppBar(title: 'Home'),
-      drawer: HomeMainDrawer(),
-      endDrawer: HomeEndDrawer(),
-      body: HomeBody(
+    return Scaffold(
+      appBar: const HomeAppBar(title: 'Home'),
+      drawer: const HomeMainDrawer(),
+      endDrawer: HomeEndDrawer(
+        userName: 'Dani Nurjaman',
+        memberTier: 'Gold Member',
+        walletBalance: 'Rp 250.000',
+        coins: 450,
+        pendingOrdersCount: 2,
+        onLogout: () {
+          // Hapus sesi / MatrixSessionAuth lalu arahkan ke login
+          context.go('/login');
+        },
+      ),
+      body: const HomeBody(
         metrics: MikrotikMetrics(
           cpuLoad: '14%',
           memoryUsage: '62 / 256 MB',
