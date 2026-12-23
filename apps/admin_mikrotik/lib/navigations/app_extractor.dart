@@ -7,14 +7,16 @@ export 'package:admin_mikrotik/presentations/screens/members/member_screen.dart'
 export 'package:admin_mikrotik/presentations/screens/vouchers/vouchers_screen.dart';
 export 'package:admin_mikrotik/presentations/screens/controlers/controller_screen.dart';
 export 'package:admin_mikrotik/presentations/screens/accounts/account_screen.dart';
-/*// features
-export 'package:admin_mikrotik/presentations/features/profile/user_profile_screen.dart';
-export 'package:admin_mikrotik/presentations/features/company/company_profile_screen.dart';
-export 'package:admin_mikrotik/presentations/features/company/company_edit_screen.dart';
-export 'package:admin_mikrotik/presentations/features/management/management_screen.dart';
-export 'package:admin_mikrotik/presentations/features/management/widgets/management_roles.dart';
-export 'package:admin_mikrotik/presentations/features/work_list/work_list_screen.dart';
-export 'package:admin_mikrotik/presentations/features/chats/chat_screen.dart';
-export 'package:admin_mikrotik/presentations/features/notifications/notification_screen.dart';
-export 'package:admin_mikrotik/presentations/features/history/attendance/_screenhistory_attendance.dart';
-export 'package:admin_mikrotik/presentations/features/settings/setting_screen.dart';*/
+// features
+export 'package:admin_mikrotik/presentations/features/dhcp_leases/dhcp_leases_screen.dart';
+export 'package:admin_mikrotik/presentations/features/firewall/firewall_screen.dart';
+export 'package:admin_mikrotik/presentations/features/hotspot/hotspot_screen.dart';
+export 'package:admin_mikrotik/presentations/features/nat/nat_screen.dart';
+export 'package:admin_mikrotik/presentations/features/ppoe/pppoe_screen.dart';
+export 'package:admin_mikrotik/presentations/features/secrets/secrets_screen.dart';
+export 'package:admin_mikrotik/presentations/features/bridges/bridge_screen.dart';
+export 'package:admin_mikrotik/presentations/features/interfaces/interface_screen.dart';
+/*export 'package:admin_mikrotik/presentations/features/history/attendance/_screenhistory_attendance.dart'
+    hide HomeScreen;
+export 'package:admin_mikrotik/presentations/features/settings/setting_screen.dart'
+    hide HomeScreen;*/

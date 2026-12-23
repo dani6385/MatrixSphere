@@ -155,6 +155,63 @@ class AppNavigation {
   }
 
   // ===========================================================================
+  // 4. HALAMAN UTAMA & CABANG SHELL (ADMIN MIKROTIK)
+  // ===========================================================================
+  static Future<T?> pushToPPPoE<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.pppoe);
+  }
+
+  static Future<T?> pushToSecrets<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.secrets);
+  }
+
+  static Future<T?> pushToHotspot<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.hotspot);
+  }
+  
+  static Future<T?> pushToDhcpLeases<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.dhcpLeases);
+  }
+  
+  static Future<T?> pushToInterfaces<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.interfaces);
+  }
+  
+  static Future<T?> pushToBridges<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.bridges);
+  }
+  static Future<T?> pushToFirewall<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.firewall);
+  }
+
+  static Future<T?> pushToNat<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.nat);
+  }
+  // ===========================================================================
   // 4. PROFIL & EDIT PROFIL (FULLSCREEN OVER ROOT NAVIGATOR)
   // ===========================================================================
 

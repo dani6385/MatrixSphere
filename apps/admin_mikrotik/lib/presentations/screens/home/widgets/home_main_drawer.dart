@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class HomeMainDrawer extends StatelessWidget {
   final String companyName;
@@ -77,7 +78,8 @@ class HomeMainDrawer extends StatelessWidget {
                                 ),
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: companyLogoUrl != null &&
+                              child:
+                                  companyLogoUrl != null &&
                                       companyLogoUrl!.isNotEmpty
                                   ? Image.network(
                                       companyLogoUrl!,
@@ -108,7 +110,9 @@ class HomeMainDrawer extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.85),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
                                       fontSize: 12,
                                     ),
                                   ),
@@ -141,8 +145,19 @@ class HomeMainDrawer extends StatelessWidget {
                 ),
                 _DrawerNavTile(
                   icon: Icons.people_alt_outlined,
-                  label: 'PPPoE & Secrets',
-                  onTap: () => Navigator.pop(context),
+                  label: 'PPPoE',
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppNavigation.pushToPPPoE(context);
+                  },
+                ),
+                _DrawerNavTile(
+                  icon: Icons.people_alt_outlined,
+                  label: 'PPPoE',
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppNavigation.pushToSecrets(context);
+                  },
                 ),
                 _DrawerNavTile(
                   icon: Icons.wifi_tethering,
@@ -156,8 +171,19 @@ class HomeMainDrawer extends StatelessWidget {
                 ),
                 _DrawerNavTile(
                   icon: Icons.security_outlined,
-                  label: 'Firewall & NAT',
-                  onTap: () => Navigator.pop(context),
+                  label: 'Firewall',
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppNavigation.pushToFirewall(context);
+                  },
+                ),
+                _DrawerNavTile(
+                  icon: Icons.security_outlined,
+                  label: 'NAT',
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppNavigation.pushToNat(context);
+                  },
                 ),
                 const Divider(),
                 _DrawerNavTile(

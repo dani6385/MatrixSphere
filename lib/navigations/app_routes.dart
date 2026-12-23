@@ -73,6 +73,17 @@ class AppRoutes {
   static const String voucher = '/voucher';
   static const String controller = '/controller';
   static const String account = '/account';
+
+  static const String configMikrotik = '/config-mikrotik';
+  
+  static const String pppoe = '/mikrotik/pppoe';
+  static const String secrets = '/mikrotik/secrets';
+  static const String hotspot = '/mikrotik/hotspot';
+  static const String dhcpLeases = '/mikrotik/dhcp-leases';
+  static const String interfaces = '/mikrotik/interfaces';
+  static const String bridges = '/mikrotik/bridges';
+  static const String firewall = '/mikrotik/firewall';
+  static const String nat = '/mikrotik/nat';
   // ===========================================================================
   // 7. SHOP SPHERE
   // ===========================================================================
@@ -125,4 +136,5 @@ class AppRoutes {
   static const String vendors = '/vendors';
   static const String webhooks = '/webhooks';
   static const String workCalendar = '/work-calendar';
+
 }
