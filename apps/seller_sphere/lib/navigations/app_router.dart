@@ -8,9 +8,9 @@ import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
-import 'package:seller_sphere/navigations/seller_routes.dart';
 
 import 'app_branches.dart';
+import 'seller_routes.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();

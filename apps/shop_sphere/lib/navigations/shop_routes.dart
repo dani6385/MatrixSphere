@@ -1,11 +1,11 @@
-// D:/matrixsphere/apps/seller_sphere/lib/navigations/seller_routes.dart
+// D:/matrixsphere/apps/shop_sphere/lib/navigations/shop_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 
 import 'app_extractor.dart';
 
-List<RouteBase> sellerRoutes({
+List<RouteBase> shopRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
@@ -22,5 +22,5 @@ List<RouteBase> sellerRoutes({
 List<RouteBase> buildFullscreenRoutes(
   GlobalKey<NavigatorState> rootNavigatorKey,
 ) {
-  return sellerRoutes(rootNavigatorKey: rootNavigatorKey);
+  return shopRoutes(rootNavigatorKey: rootNavigatorKey);
 }
