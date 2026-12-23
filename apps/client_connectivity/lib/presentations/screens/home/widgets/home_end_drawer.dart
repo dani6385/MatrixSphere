@@ -1,36 +1,20 @@
+import 'package:client_connectivity/presentations/screens/home/data/home_data.dart';
 import 'package:flutter/material.dart';
 
-class UserDrawerProfile {
-  const UserDrawerProfile({
-    required this.fullName,
-    required this.email,
-    this.roleLabel = 'User',
-    this.bannerUrl,
-    this.avatarUrl,
-    this.bannerAsset,
-    this.avatarAsset,
-  });
-
-  final String fullName;
-  final String email;
-  final String roleLabel;
-  final String? bannerUrl;
-  final String? avatarUrl;
-  final String? bannerAsset;
-  final String? avatarAsset;
-}
 
 class HomeEndDrawer extends StatelessWidget {
   const HomeEndDrawer({
     super.key,
     required this.user,
     this.onProfileTap,
+    this.onPackageTap,
     this.onSettingsTap,
     this.onLogoutTap,
   });
 
-  final UserDrawerProfile user;
+  final ClientUserProfile user;
   final VoidCallback? onProfileTap;
+  final VoidCallback? onPackageTap;
   final VoidCallback? onSettingsTap;
   final VoidCallback? onLogoutTap;
 
@@ -41,7 +25,118 @@ class HomeEndDrawer extends StatelessWidget {
     return Drawer(
       child: Column(
         children: [
-          _UserBannerHeader(user: user),
+          SizedBox(
+            height: 192,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _UserMedia(
+                  networkUrl: user.bannerUrl,
+                  assetPath: user.bannerAsset,
+                  fallback: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          theme.colorScheme.tertiary,
+                          theme.colorScheme.secondaryContainer,
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.black.withValues(alpha: 0.15),
+                        Colors.black.withValues(alpha: 0.74),
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                              child: ClipOval(
+                                child: _UserMedia(
+                                  networkUrl: user.avatarUrl,
+                                  assetPath: user.avatarAsset,
+                                  fallback: Container(
+                                    color: theme.colorScheme.primaryContainer,
+                                    child: const Icon(Icons.person_rounded, size: 28),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    user.fullName,
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    '@${user.username}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: Colors.white.withValues(alpha: 0.88),
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      user.packageName,
+                                      style: theme.textTheme.labelSmall?.copyWith(
+                                        color: Colors.white,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -55,8 +150,16 @@ class HomeEndDrawer extends StatelessWidget {
                   },
                 ),
                 ListTile(
+                  leading: const Icon(Icons.card_membership_outlined),
+                  title: const Text('Paket & Masa Aktif'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    onPackageTap?.call();
+                  },
+                ),
+                ListTile(
                   leading: const Icon(Icons.settings_outlined),
-                  title: const Text('Pengaturan Akun'),
+                  title: const Text('Pengaturan Koneksi'),
                   onTap: () {
                     Navigator.pop(context);
                     onSettingsTap?.call();
@@ -66,7 +169,7 @@ class HomeEndDrawer extends StatelessWidget {
                 ListTile(
                   leading: Icon(Icons.logout_rounded, color: theme.colorScheme.error),
                   title: Text(
-                    'Keluar',
+                    'Putuskan & Keluar',
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
                   onTap: () {
@@ -83,131 +186,8 @@ class HomeEndDrawer extends StatelessWidget {
   }
 }
 
-class _UserBannerHeader extends StatelessWidget {
-  const _UserBannerHeader({required this.user});
-
-  final UserDrawerProfile user;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return SizedBox(
-      height: 196,
-      width: double.infinity,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _UserMediaImage(
-            networkUrl: user.bannerUrl,
-            assetPath: user.bannerAsset,
-            fallback: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    theme.colorScheme.tertiary,
-                    theme.colorScheme.secondaryContainer,
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.black.withValues(alpha: 0.18),
-                  Colors.black.withValues(alpha: 0.74),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                        child: ClipOval(
-                          child: _UserMediaImage(
-                            networkUrl: user.avatarUrl,
-                            assetPath: user.avatarAsset,
-                            fallback: Container(
-                              color: theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.person_rounded, size: 28),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.fullName,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              user.email,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.88),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                user.roleLabel,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UserMediaImage extends StatelessWidget {
-  const _UserMediaImage({
+class _UserMedia extends StatelessWidget {
+  const _UserMedia({
     this.networkUrl,
     this.assetPath,
     required this.fallback,

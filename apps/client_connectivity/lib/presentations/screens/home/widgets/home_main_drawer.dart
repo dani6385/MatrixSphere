@@ -1,88 +1,188 @@
+import 'package:client_connectivity/presentations/screens/home/data/home_data.dart';
 import 'package:flutter/material.dart';
 
-class SellerDrawerProfile {
-  const SellerDrawerProfile({
-    required this.storeName,
-    required this.sellerName,
-    this.bannerUrl,
-    this.avatarUrl,
-    this.bannerAsset,
-    this.avatarAsset,
-    this.isVerified = false,
-  });
-
-  final String storeName;
-  final String sellerName;
-  final String? bannerUrl;
-  final String? avatarUrl;
-  final String? bannerAsset;
-  final String? avatarAsset;
-  final bool isVerified;
-}
 
 class HomeMainDrawer extends StatelessWidget {
   const HomeMainDrawer({
     super.key,
-    required this.seller,
-    this.selectedRoute = '/client-connect',
+    required this.router,
+    this.selectedRoute = '/client-connectivity',
     this.onNavigate,
-    this.onSwitchToUserPanel,
   });
 
-  final SellerDrawerProfile seller;
+  final RouterDrawerProfile router;
   final String selectedRoute;
   final ValueChanged<String>? onNavigate;
-  final VoidCallback? onSwitchToUserPanel;
 
   @override
   Widget build(BuildContext context) {
-    Theme.of(context);
+    final theme = Theme.of(context);
 
     return Drawer(
       child: Column(
         children: [
-          _SellerBannerHeader(seller: seller),
+          SizedBox(
+            height: 192,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _DrawerMedia(
+                  networkUrl: router.bannerUrl,
+                  assetPath: router.bannerAsset,
+                  fallback: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          theme.colorScheme.primary,
+                          theme.colorScheme.primaryContainer,
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.black.withValues(alpha: 0.15),
+                        Colors.black.withValues(alpha: 0.72),
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                              child: ClipOval(
+                                child: _DrawerMedia(
+                                  networkUrl: router.logoUrl,
+                                  assetPath: router.logoAsset,
+                                  fallback: Container(
+                                    color: theme.colorScheme.secondaryContainer,
+                                    child: const Icon(Icons.router_rounded, size: 28),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    router.hotspotName,
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    router.routerModel,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: Colors.white.withValues(alpha: 0.88),
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: router.isOnline
+                                              ? Colors.lightGreenAccent
+                                              : Colors.redAccent,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        router.isOnline ? 'Router Online' : 'Router Offline',
+                                        style: theme.textTheme.labelSmall?.copyWith(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                _DrawerNavItem(
-                  icon: Icons.hub_outlined,
-                  label: 'Client Connect Home',
-                  route: '/client-connect',
+                _NavTile(
+                  icon: Icons.wifi_rounded,
+                  label: 'Beranda Koneksi',
+                  route: '/client-connectivity',
                   selectedRoute: selectedRoute,
                   onTap: onNavigate,
                 ),
-                _DrawerNavItem(
-                  icon: Icons.storefront_outlined,
-                  label: 'Kelola Toko Seller',
-                  route: '/seller/store',
+                _NavTile(
+                  icon: Icons.confirmation_number_outlined,
+                  label: 'Login Voucher',
+                  route: '/client-connectivity/voucher',
                   selectedRoute: selectedRoute,
                   onTap: onNavigate,
                 ),
-                _DrawerNavItem(
-                  icon: Icons.people_outline_rounded,
-                  label: 'Daftar Klien',
-                  route: '/client-connect/clients',
+                _NavTile(
+                  icon: Icons.qr_code_scanner_rounded,
+                  label: 'Scan QR Hotspot',
+                  route: '/client-connectivity/scan',
                   selectedRoute: selectedRoute,
                   onTap: onNavigate,
                 ),
-                _DrawerNavItem(
-                  icon: Icons.analytics_outlined,
-                  label: 'Laporan Koneksi',
-                  route: '/client-connect/reports',
+                _NavTile(
+                  icon: Icons.speed_rounded,
+                  label: 'Uji Kecepatan',
+                  route: '/client-connectivity/speedtest',
+                  selectedRoute: selectedRoute,
+                  onTap: onNavigate,
+                ),
+                _NavTile(
+                  icon: Icons.history_rounded,
+                  label: 'Riwayat Sesi',
+                  route: '/client-connectivity/history',
                   selectedRoute: selectedRoute,
                   onTap: onNavigate,
                 ),
                 const Divider(height: 24),
-                ListTile(
-                  leading: const Icon(Icons.person_outline_rounded),
-                  title: const Text('Buka Panel User'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onSwitchToUserPanel?.call();
-                  },
+                _NavTile(
+                  icon: Icons.support_agent_rounded,
+                  label: 'Bantuan Jaringan',
+                  route: '/client-connectivity/support',
+                  selectedRoute: selectedRoute,
+                  onTap: onNavigate,
                 ),
               ],
             ),
@@ -93,128 +193,8 @@ class HomeMainDrawer extends StatelessWidget {
   }
 }
 
-class _SellerBannerHeader extends StatelessWidget {
-  const _SellerBannerHeader({required this.seller});
-
-  final SellerDrawerProfile seller;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return SizedBox(
-      height: 196,
-      width: double.infinity,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _MediaImage(
-            networkUrl: seller.bannerUrl,
-            assetPath: seller.bannerAsset,
-            fallback: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    theme.colorScheme.primary,
-                    theme.colorScheme.primaryContainer,
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.black.withValues(alpha: 0.18),
-                  Colors.black.withValues(alpha: 0.72),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                        child: ClipOval(
-                          child: _MediaImage(
-                            networkUrl: seller.avatarUrl,
-                            assetPath: seller.avatarAsset,
-                            fallback: Container(
-                              color: theme.colorScheme.secondaryContainer,
-                              child: const Icon(Icons.store_rounded, size: 28),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    seller.storeName,
-                                    style: theme.textTheme.titleMedium?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (seller.isVerified) ...[
-                                  const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    color: Colors.lightBlueAccent,
-                                    size: 18,
-                                  ),
-                                ],
-                              ],
-                            ),
-                            Text(
-                              seller.sellerName,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.88),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DrawerNavItem extends StatelessWidget {
-  const _DrawerNavItem({
+class _NavTile extends StatelessWidget {
+  const _NavTile({
     required this.icon,
     required this.label,
     required this.route,
@@ -230,11 +210,10 @@ class _DrawerNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isSelected = route == selectedRoute;
     return ListTile(
       leading: Icon(icon),
       title: Text(label),
-      selected: isSelected,
+      selected: route == selectedRoute,
       onTap: () {
         Navigator.pop(context);
         onTap?.call(route);
@@ -243,8 +222,8 @@ class _DrawerNavItem extends StatelessWidget {
   }
 }
 
-class _MediaImage extends StatelessWidget {
-  const _MediaImage({
+class _DrawerMedia extends StatelessWidget {
+  const _DrawerMedia({
     this.networkUrl,
     this.assetPath,
     required this.fallback,

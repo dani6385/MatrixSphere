@@ -1,19 +1,21 @@
+import 'package:client_connectivity/presentations/screens/home/data/home_data.dart';
 import 'package:flutter/material.dart';
+
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const HomeAppBar({
     super.key,
     required this.title,
+    required this.connectionState,
     this.subtitle,
-    this.unreadNotifications = 0,
-    this.onNotificationTap,
+    this.onRefreshTap,
     this.onEndDrawerTap,
   });
 
   final String title;
   final String? subtitle;
-  final int unreadNotifications;
-  final VoidCallback? onNotificationTap;
+  final MikrotikConnectionState connectionState;
+  final VoidCallback? onRefreshTap;
   final VoidCallback? onEndDrawerTap;
 
   @override
@@ -22,13 +24,14 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isConnected = connectionState == MikrotikConnectionState.connected;
 
     return AppBar(
       elevation: 0,
       scrolledUnderElevation: 2,
       leading: Builder(
         builder: (context) => IconButton(
-          tooltip: 'Menu Seller',
+          tooltip: 'Menu MikroTik',
           icon: const Icon(Icons.menu_rounded),
           onPressed: () => Scaffold.of(context).openDrawer(),
         ),
@@ -37,12 +40,27 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-            overflow: TextOverflow.ellipsis,
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isConnected ? Colors.green : Colors.orange,
+                ),
+              ),
+            ],
           ),
           if (subtitle != null && subtitle!.isNotEmpty)
             Text(
@@ -56,19 +74,13 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         IconButton(
-          tooltip: 'Notifikasi',
-          onPressed: onNotificationTap,
-          icon: Badge(
-            isLabelVisible: unreadNotifications > 0,
-            label: Text(
-              unreadNotifications > 99 ? '99+' : '$unreadNotifications',
-            ),
-            child: const Icon(Icons.notifications_outlined),
-          ),
+          tooltip: 'Segarkan Koneksi',
+          icon: const Icon(Icons.refresh_rounded),
+          onPressed: onRefreshTap,
         ),
         Builder(
           builder: (context) => IconButton(
-            tooltip: 'Profil User',
+            tooltip: 'Profil Pengguna',
             icon: const Icon(Icons.account_circle_outlined),
             onPressed: onEndDrawerTap ?? () => Scaffold.of(context).openEndDrawer(),
           ),
