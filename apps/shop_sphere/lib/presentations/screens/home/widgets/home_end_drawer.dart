@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class HomeEndDrawer extends StatelessWidget {
+  final String userName;
+  final String memberTier;
+  final String? avatarUrl;
+  final String walletBalance;
+  final int coins;
+  final int pendingOrdersCount;
+  final String appVersion;
+  final VoidCallback? onLogout;
+
   const HomeEndDrawer({
     super.key,
     required this.userName,
@@ -13,20 +23,6 @@ class HomeEndDrawer extends StatelessWidget {
     this.appVersion = 'v1.0.0',
     this.onLogout,
   });
-
-  final String userName;
-  final String memberTier;
-  final String? avatarUrl;
-  final String walletBalance;
-  final int coins;
-  final int pendingOrdersCount;
-  final String appVersion;
-  final VoidCallback? onLogout;
-
-  void _navigateTo(BuildContext context, String route) {
-    Navigator.of(context).pop(); // Tutup drawer terlebih dahulu
-    context.push(route);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,8 +38,8 @@ class HomeEndDrawer extends StatelessWidget {
             avatarUrl: avatarUrl,
             walletBalance: walletBalance,
             coins: coins,
-            onEditProfile: () => _navigateTo(context, '/profile/edit'),
-            onWalletTap: () => _navigateTo(context, '/wallet'),
+            onEditProfile: () => AppNavigation.pushToEditUserProfile(context),
+            onWalletTap: () => AppNavigation.pushToWallet(context),
           ),
 
           // 2. Daftar Menu Utama (Scrollable)
@@ -55,28 +51,28 @@ class HomeEndDrawer extends StatelessWidget {
                 _DrawerMenuTile(
                   icon: Icons.grid_view_rounded,
                   title: 'Semua Kategori',
-                  onTap: () => _navigateTo(context, '/categories'),
+                  onTap: () => AppNavigation.pushToCategory(context),
                 ),
                 _DrawerMenuTile(
                   icon: Icons.local_fire_department_rounded,
                   title: 'Flash Sale & Promo',
                   iconColor: Colors.orange,
-                  onTap: () => _navigateTo(context, '/promos'),
+                  onTap: () => AppNavigation.pushToPromos(context),
                 ),
                 _DrawerMenuTile(
                   icon: Icons.storefront_rounded,
                   title: 'Toko yang Diikuti',
-                  onTap: () => _navigateTo(context, '/following-stores'),
+                  onTap: () => AppNavigation.pushToFollowStore(context),
                 ),
                 _DrawerMenuTile(
                   icon: Icons.favorite_border_rounded,
                   title: 'Wishlist / Favorit',
-                  onTap: () => _navigateTo(context, '/wishlist'),
+                  onTap: () => AppNavigation.pushToWishlist(context),
                 ),
                 _DrawerMenuTile(
                   icon: Icons.history_rounded,
                   title: 'Terakhir Dilihat',
-                  onTap: () => _navigateTo(context, '/recently-viewed'),
+                  onTap: () => AppNavigation.pushToRecentlyViewed(context),
                 ),
 
                 const Divider(height: 16, indent: 16, endIndent: 16),
@@ -86,17 +82,17 @@ class HomeEndDrawer extends StatelessWidget {
                   icon: Icons.receipt_long_rounded,
                   title: 'Pesanan Saya',
                   badgeCount: pendingOrdersCount,
-                  onTap: () => _navigateTo(context, '/orders'),
+                  onTap: () => AppNavigation.pushToOrders(context),
                 ),
                 _DrawerMenuTile(
                   icon: Icons.location_on_outlined,
                   title: 'Daftar Alamat',
-                  onTap: () => _navigateTo(context, '/addresses'),
+                  onTap: () => AppNavigation.pushToAddresses(context),
                 ),
                 _DrawerMenuTile(
                   icon: Icons.rate_review_outlined,
                   title: 'Riwayat Ulasan',
-                  onTap: () => _navigateTo(context, '/reviews'),
+                  onTap: () => AppNavigation.pushToReviews(context),
                 ),
 
                 const Divider(height: 16, indent: 16, endIndent: 16),
@@ -105,12 +101,12 @@ class HomeEndDrawer extends StatelessWidget {
                 _DrawerMenuTile(
                   icon: Icons.support_agent_rounded,
                   title: 'Pusat Resolusi / Komplain',
-                  onTap: () => _navigateTo(context, '/resolution-center'),
+                  onTap: () => AppNavigation.pushToResolutionCenter(context),
                 ),
                 _DrawerMenuTile(
                   icon: Icons.help_outline_rounded,
                   title: 'Pusat Bantuan (FAQ)',
-                  onTap: () => _navigateTo(context, '/help'),
+                  onTap: () => AppNavigation.pushToHelp(context),
                 ),
 
                 const Divider(height: 16, indent: 16, endIndent: 16),
@@ -118,12 +114,12 @@ class HomeEndDrawer extends StatelessWidget {
                 _DrawerMenuTile(
                   icon: Icons.settings_outlined,
                   title: 'Pengaturan Aplikasi',
-                  onTap: () => _navigateTo(context, '/settings'),
+                  onTap: () => AppNavigation.pushToSettings(context),
                 ),
                 _DrawerMenuTile(
                   icon: Icons.info_outline_rounded,
                   title: 'Tentang Shop Sphere',
-                  onTap: () => _navigateTo(context, '/about'),
+                  onTap: () => AppNavigation.pushToAbout(context),
                 ),
               ],
             ),
@@ -223,10 +219,9 @@ class _DrawerUserHeader extends StatelessWidget {
               CircleAvatar(
                 radius: 26,
                 backgroundColor: colorScheme.primary,
-                backgroundImage:
-                    avatarUrl != null && avatarUrl!.isNotEmpty
-                        ? NetworkImage(avatarUrl!)
-                        : null,
+                backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty
+                    ? NetworkImage(avatarUrl!)
+                    : null,
                 child: (avatarUrl == null || avatarUrl!.isEmpty)
                     ? Text(
                         userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
@@ -351,10 +346,10 @@ class _DrawerSectionLabel extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.8,
-              color: Theme.of(context).hintColor,
-            ),
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.8,
+          color: Theme.of(context).hintColor,
+        ),
       ),
     );
   }
@@ -384,14 +379,9 @@ class _DrawerMenuTile extends StatelessWidget {
       dense: true,
       visualDensity: const VisualDensity(vertical: -1),
       leading: Icon(icon, size: 22, color: iconColor),
-      title: Text(
-        title,
-        style: Theme.of(context).textTheme.bodyMedium,
-      ),
+      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
       trailing: badgeCount > 0
-          ? Badge(
-              label: Text(badgeCount > 99 ? '99+' : '$badgeCount'),
-            )
+          ? Badge(label: Text(badgeCount > 99 ? '99+' : '$badgeCount'))
           : null,
       onTap: onTap,
     );
@@ -425,10 +415,7 @@ class _DrawerFooter extends StatelessWidget {
             leading: Icon(Icons.logout_rounded, size: 22, color: errorColor),
             title: Text(
               'Keluar',
-              style: TextStyle(
-                color: errorColor,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: errorColor, fontWeight: FontWeight.w600),
             ),
             onTap: onLogoutTap,
           ),
@@ -437,8 +424,8 @@ class _DrawerFooter extends StatelessWidget {
             child: Text(
               'Shop Sphere $appVersion',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).hintColor,
-                  ),
+                color: Theme.of(context).hintColor,
+              ),
             ),
           ),
         ],

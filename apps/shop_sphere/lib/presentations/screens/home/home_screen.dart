@@ -13,7 +13,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const HomeAppBar(title: 'Home'),
-      drawer: const HomeMainDrawer(),
+      drawer: const HomeMainDrawer(currentUid: '',),
       endDrawer: HomeEndDrawer(
         userName: 'Dani Nurjaman',
         memberTier: 'Gold Member',

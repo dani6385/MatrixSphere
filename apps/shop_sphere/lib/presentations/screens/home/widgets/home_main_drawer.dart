@@ -1,226 +1,294 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
+
+class SellerCompanyInfo {
+  final String companyName;
+  final String roleLabel;
+  final String? storeCode;
+  final String? logoUrl;
+
+  const SellerCompanyInfo({
+    required this.companyName,
+    required this.roleLabel,
+    this.storeCode,
+    this.logoUrl,
+  });
+}
 
 class HomeMainDrawer extends StatelessWidget {
-  final String companyName;
-  final String companyTagline;
-  final String? companyBannerUrl;
-  final String? companyLogoUrl;
-  final String currentRoute;
+  final String? currentUid;
+  final SellerCompanyInfo? sellerCompany;
+  final String appVersion;
+  final VoidCallback? onOpenSellerSphere;
 
   const HomeMainDrawer({
     super.key,
-    this.companyName = 'Rumahonline & MatrixSphere',
-    this.companyTagline = 'NOC • Mikrotik & Omada Operations',
-    this.companyBannerUrl,
-    this.companyLogoUrl,
-    this.currentRoute = '/admin-mikrotik',
+    required this.currentUid,
+    this.sellerCompany,
+    this.appVersion = 'v1.0.0',
+    this.onOpenSellerSphere,
   });
+
+  bool get _isSellerStaff =>
+      currentUid != null && currentUid!.isNotEmpty && sellerCompany != null;
+
+  void _closeAndRun(BuildContext context, VoidCallback action) {
+    Navigator.of(context).pop();
+    action();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Drawer(
       child: Column(
         children: [
-          // Header: Banner Company + Foto/Logo Company
-          SizedBox(
-            height: 195,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Banner Company
-                companyBannerUrl != null && companyBannerUrl!.isNotEmpty
-                    ? Image.network(
-                        companyBannerUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _defaultBanner(colorScheme),
-                      )
-                    : _defaultBanner(colorScheme),
-
-                // Overlay gelap agar teks terbaca
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.20),
-                        Colors.black.withValues(alpha: 0.78),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Foto/Logo Company + Identitas
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 54,
-                              height: 54,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  width: 2,
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: companyLogoUrl != null &&
-                                      companyLogoUrl!.isNotEmpty
-                                  ? Image.network(
-                                      companyLogoUrl!,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const Icon(Icons.router, size: 28),
-                                    )
-                                  : const Icon(Icons.router, size: 28),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    companyName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    companyTagline,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.85),
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          _CompanyDrawerHeader(
+            isSellerStaff: _isSellerStaff,
+            sellerCompany: sellerCompany,
+            onProfileTap: () => _closeAndRun(
+              context,
+              () => _isSellerStaff
+                  ? AppNavigation.pushToCompanySeller(context)
+                  : AppNavigation.pushToCompanyProfile(context),
             ),
           ),
-
-          // Menu Navigasi Mikrotik
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
-                _DrawerNavTile(
-                  icon: Icons.dashboard_outlined,
-                  label: 'Dashboard Router',
-                  selected: currentRoute == '/admin-mikrotik',
+                _SectionTitle(
+                  title: _isSellerStaff ? 'Perusahaan Seller' : 'Matrix Sphere',
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.apartment_rounded),
+                  title: Text(
+                    _isSellerStaff
+                        ? 'Profil Company Seller'
+                        : 'Profil Matrix Sphere',
+                  ),
+                  subtitle: Text(
+                    _isSellerStaff
+                        ? sellerCompany!.companyName
+                        : 'Ekosistem & identitas resmi',
+                  ),
+                  onTap: () => _closeAndRun(
+                    context,
+                    () => _isSellerStaff
+                        ? context.push('/seller-company')
+                        : context.push('/company/matrix-sphere'),
+                  ),
+                ),
+                if (_isSellerStaff)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.store_mall_directory_outlined),
+                    title: const Text('Akses Portal Seller Sphere'),
+                    trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                    onTap: () => _closeAndRun(context, () {
+                      if (onOpenSellerSphere != null) {
+                        onOpenSellerSphere!();
+                      } else {
+                        context.push('/seller-portal');
+                      }
+                    }),
+                  )
+                else ...[
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.hub_outlined),
+                    title: const Text('Ekosistem Aplikasi'),
+                    onTap: () => _closeAndRun(
+                      context,
+                      () => context.push('/company/ecosystem'),
+                    ),
+                  ),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.add_business_outlined),
+                    title: const Text('Gabung Jadi Seller'),
+                    onTap: () => _closeAndRun(
+                      context,
+                      () => context.push('/seller/register'),
+                    ),
+                  ),
+                ],
+                const Divider(height: 20, indent: 16, endIndent: 16),
+                const _SectionTitle(title: 'Legal & Kanal Resmi'),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.verified_user_outlined),
+                  title: const Text('Keamanan & Kebijakan'),
+                  onTap: () => _closeAndRun(
+                    context,
+                    () => AppNavigation.pushToAbout(context),
+                  ),
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.campaign_outlined),
+                  title: const Text('Kanal Resmi & Pengumuman'),
+                  onTap: () => _closeAndRun(
+                    context,
+                    () => context.push('/company/channels'),
+                  ),
+                ),
+                const Divider(height: 20, indent: 16, endIndent: 16),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.menu_open_rounded),
+                  title: const Text('Menu Akun & Pesanan'),
+                  subtitle: const Text('Buka panel kanan (End Drawer)'),
                   onTap: () {
-                    Navigator.pop(context);
-                    context.go('/admin-mikrotik');
-                  },
-                ),
-                _DrawerNavTile(
-                  icon: Icons.people_alt_outlined,
-                  label: 'PPPoE & Secrets',
-                  onTap: () => Navigator.pop(context),
-                ),
-                _DrawerNavTile(
-                  icon: Icons.wifi_tethering,
-                  label: 'Hotspot & DHCP Leases',
-                  onTap: () => Navigator.pop(context),
-                ),
-                _DrawerNavTile(
-                  icon: Icons.alt_route,
-                  label: 'Interfaces & Bridges',
-                  onTap: () => Navigator.pop(context),
-                ),
-                _DrawerNavTile(
-                  icon: Icons.security_outlined,
-                  label: 'Firewall & NAT',
-                  onTap: () => Navigator.pop(context),
-                ),
-                const Divider(),
-                _DrawerNavTile(
-                  icon: Icons.hub_outlined,
-                  label: 'Matrix Home',
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/matrix-home');
+                    Navigator.of(context).pop();
+                    Scaffold.of(context).openEndDrawer();
                   },
                 ),
               ],
             ),
           ),
-
-          // Footer
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(
-              'Admin Mikrotik • MatrixSphere',
-              style: TextStyle(
-                fontSize: 11,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
+          _MainDrawerFooter(
+            appVersion: appVersion,
+            modeLabel: _isSellerStaff ? 'Seller Staff Context' : 'Buyer App',
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _defaultBanner(ColorScheme scheme) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primary, scheme.primaryContainer],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+class _CompanyDrawerHeader extends StatelessWidget {
+  const _CompanyDrawerHeader({
+    required this.isSellerStaff,
+    required this.sellerCompany,
+    required this.onProfileTap,
+  });
+
+  final bool isSellerStaff;
+  final SellerCompanyInfo? sellerCompany;
+  final VoidCallback onProfileTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = isSellerStaff ? sellerCompany!.companyName : 'Matrix Sphere';
+    final badge = isSellerStaff
+        ? (sellerCompany!.storeCode != null
+              ? '${sellerCompany!.roleLabel} • ${sellerCompany!.storeCode}'
+              : sellerCompany!.roleLabel)
+        : 'Official Company Profile';
+
+    return InkWell(
+      onTap: onProfileTap,
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(
+          16,
+          MediaQuery.of(context).padding.top + 18,
+          16,
+          18,
+        ),
+        color: isSellerStaff
+            ? colors.secondaryContainer.withValues(alpha: 0.7)
+            : colors.primaryContainer.withValues(alpha: 0.65),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: colors.primary,
+              child: Icon(
+                isSellerStaff
+                    ? Icons.storefront_rounded
+                    : Icons.blur_circular_rounded,
+                color: colors.onPrimary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    badge,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
+          ],
         ),
       ),
     );
   }
 }
 
-class _DrawerNavTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title});
 
-  const _DrawerNavTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.selected = false,
-  });
+  final String title;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
-      selected: selected,
-      onTap: onTap,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+      child: Text(
+        title.toUpperCase(),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.8,
+          color: Theme.of(context).hintColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _MainDrawerFooter extends StatelessWidget {
+  const _MainDrawerFooter({required this.appVersion, required this.modeLabel});
+
+  final String appVersion;
+  final String modeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              modeLabel,
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            Text(
+              appVersion,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).hintColor,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

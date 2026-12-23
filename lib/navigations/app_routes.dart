@@ -36,13 +36,15 @@ class AppRoutes {
   // 4. PROFILE & EDIT PROFILE (USER, COMPANY, SHOP)
   // ===========================================================================
   static const String profile = '/profile';
-  static const String userProfile = '/user-profile';
-  static const String companyProfile = '/company-profile';
+  static const String userProfile = '/profile/user';
+  static const String companyProfile = '/company/profile';
+  static const String companySeller = '/company/seller';
 
   // Rute untuk halaman Edit Profil (umum maupun spesifik per entitas)
   static const String editProfile = '/edit-profile';
-  static const String editUserProfile = '/edit-user-profile';
-  static const String editCompanyProfile = '/edit-company-profile';
+  static const String editUserProfile = '/profile/edit';
+  static const String editCompanyProfile = '/company/profile/edit';
+  static const String editCompanySeller = '/company/seller/edit';
 
   // Alias kompatibilitas jika kode lama masih memanggil nama huruf kecil ini
 
@@ -75,7 +77,7 @@ class AppRoutes {
   static const String account = '/account';
 
   static const String configMikrotik = '/config-mikrotik';
-  
+
   static const String pppoe = '/mikrotik/pppoe';
   static const String secrets = '/mikrotik/secrets';
   static const String hotspot = '/mikrotik/hotspot';
@@ -94,6 +96,14 @@ class AppRoutes {
   static const String orders = '/orders';
   static const String wishlist = '/wishlist';
   static const String subscription = '/subscription';
+  static const String wallet = '/wallet';
+  static const String promos = '/promos';
+  static const String followStore = '/follow-store';
+  static const String recentlyViewed = '/recently-viewed';
+  static const String addresses = '/addresses';
+  static const String reviews = '/reviews';
+  static const String resolutionCenter = '/resolution-center';
+  static const String help = '/help';
   // ===========================================================================
   // 8. CLIENT CONNECTIVITY & ADMIN MIKROTIK
   // ===========================================================================
@@ -126,7 +136,6 @@ class AppRoutes {
   static const String managementUser = '/management-users';
   static const String reports = '/reports';
   static const String returns = '/returns';
-  static const String reviews = '/reviews';
   static const String scanFace = '/scan-face';
   static const String support = '/support';
   static const String tasks = '/tasks';
@@ -136,5 +145,4 @@ class AppRoutes {
   static const String vendors = '/vendors';
   static const String webhooks = '/webhooks';
   static const String workCalendar = '/work-calendar';
-
 }

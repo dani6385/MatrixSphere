@@ -132,9 +132,6 @@ class AppNavigation {
   static Future<T?> pushToStreaming<T>(BuildContext context) {
     return context.push<T>(AppRoutes.streaming);
   }
-  // ===========================================================================
-  // 4. HALAMAN UTAMA & CABANG SHELL (SELLER SPHERE)
-  // ===========================================================================
 
   static Future<T?> pushToProduct<T extends Object?>(
     BuildContext context, {
@@ -152,6 +149,93 @@ class AppNavigation {
 
   static Future<T?> pushToSimulation<T>(BuildContext context) {
     return context.push<T>(AppRoutes.simulation);
+  }
+
+  // ===========================================================================
+  // 4. HALAMAN UTAMA & CABANG SHELL (SHOP SPHERE)
+  // ===========================================================================
+  static Future<T?> pushToCategory<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.transaction);
+  }
+
+  static Future<T?> pushToWallet<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.wallet);
+  }
+
+  static Future<T?> pushToPromos<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.promos);
+  }
+
+  static Future<T?> pushToFollowStore<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.followStore);
+  }
+
+  static Future<T?> pushToWishlist<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.wishlist);
+  }
+
+  static Future<T?> pushToRecentlyViewed<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.recentlyViewed);
+  }
+
+  static Future<T?> pushToOrders<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.orders);
+  }
+
+  static Future<T?> pushToAddresses<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.addresses);
+  }
+
+  static Future<T?> pushToReviews<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.reviews);
+  }
+
+  static Future<T?> pushToResolutionCenter<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.resolutionCenter);
+  }
+
+  static Future<T?> pushToHelp<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.help);
+  }
+
+  static Future<T?> pushToAbout<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.about);
   }
 
   // ===========================================================================
@@ -177,27 +261,28 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.hotspot);
   }
-  
+
   static Future<T?> pushToDhcpLeases<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.dhcpLeases);
   }
-  
+
   static Future<T?> pushToInterfaces<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.interfaces);
   }
-  
+
   static Future<T?> pushToBridges<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.bridges);
   }
+
   static Future<T?> pushToFirewall<T extends Object?>(
     BuildContext context, {
     String? targetUid,
@@ -226,6 +311,13 @@ class AppNavigation {
     return context.push<T>(AppRoutes.userProfile);
   }
 
+  static Future<T?> pushToEditUserProfile<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.editUserProfile);
+  }
+
   // Company ===================================================================
 
   static Future<T?> pushToCompanyProfile<T extends Object?>(
@@ -233,6 +325,12 @@ class AppNavigation {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.companyProfile);
+  }
+  static Future<T?> pushToCompanySeller<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.companySeller);
   }
 
   // Managemant ==================================================================
