@@ -8,9 +8,9 @@ export 'package:shop_sphere/presentations/screens/members/member_screen.dart';
 export 'package:shop_sphere/presentations/screens/vouchers/vouchers_screen.dart';
 export 'package:shop_sphere/presentations/screens/controlers/controller_screen.dart';
 export 'package:shop_sphere/presentations/screens/accounts/account_screen.dart';
-/*// features
-export 'package:shop_sphere/presentations/features/profile/user_profile_screen.dart';
-export 'package:shop_sphere/presentations/features/company/company_profile_screen.dart';
+// features
+export 'package:shop_sphere/presentations/features/searching/searching_screen.dart';
+/*export 'package:shop_sphere/presentations/features/company/company_profile_screen.dart';
 export 'package:shop_sphere/presentations/features/company/company_edit_screen.dart';
 export 'package:shop_sphere/presentations/features/management/management_screen.dart';
 export 'package:shop_sphere/presentations/features/management/widgets/management_roles.dart';

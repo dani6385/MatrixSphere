@@ -1,40 +1,59 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
+import 'data/home_data.dart';
 import 'widgets/home_appbar.dart';
 import 'widgets/home_body.dart';
 import 'widgets/home_end_drawer.dart';
 import 'widgets/home_main_drawer.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  final ShopHomeData data;
+  final String? currentUid;
+  final SellerCompanyInfo? sellerCompany;
+  final Future<void> Function()? onRefresh;
+  final VoidCallback? onLogout;
+
+  const HomeScreen({
+    super.key,
+    this.data = const ShopHomeData(),
+    this.currentUid,
+    this.sellerCompany,
+    this.onRefresh,
+    this.onLogout,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const HomeAppBar(title: 'Home'),
-      drawer: const HomeMainDrawer(currentUid: '',),
-      endDrawer: HomeEndDrawer(
-        userName: 'Dani Nurjaman',
-        memberTier: 'Gold Member',
-        walletBalance: 'Rp 250.000',
-        coins: 450,
-        pendingOrdersCount: 2,
-        onLogout: () {
-          // Hapus sesi / MatrixSessionAuth lalu arahkan ke login
-          context.go('/login');
-        },
+      appBar: HomeAppBar(
+        addressLabel: data.activeAddressLabel,
+        cartCount: data.cartCount,
+        unreadNotifications: data.unreadNotifications,
+        onAddressTap: () => AppNavigation.pushToAddresses(context),
+        onCartTap: () => context.push('/cart'),
+        onNotificationTap: () => context.push('/notifications'),
+        onSearchTap: () => context.push('/search'),
       ),
-      body: const HomeBody(
-        metrics: MikrotikMetrics(
-          cpuLoad: '14%',
-          memoryUsage: '62 / 256 MB',
-          uptime: '18d 04h',
-          activePppoe: 42,
-          activeHotspot: 19,
-          rxRate: '85 Mbps',
-          txRate: '41 Mbps',
-        ),
+      drawer: HomeMainDrawer(
+        currentUid: currentUid,
+        sellerCompany: sellerCompany,
+      ),
+      endDrawer: HomeEndDrawer(
+        userName: data.userName,
+        memberTier: data.memberTier,
+        walletBalance: data.walletBalance,
+        coins: data.coins,
+        pendingOrdersCount: data.pendingOrdersCount,
+      ),
+      body: HomeBody(
+        data: data,
+        onPullRefresh: onRefresh,
+        onWalletTap: () => AppNavigation.pushToWallet(context),
+        onOrdersTap: () => AppNavigation.pushToOrders(context),
+        onSeeAllCategories: () => AppNavigation.pushToCategory(context),
+        onSeeAllFlashSale: () => AppNavigation.pushToPromos(context),
       ),
     );
   }

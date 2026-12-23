@@ -1,83 +1,155 @@
 import 'package:flutter/material.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
-  final String title;
-  final String routerHost;
-  final bool isConnected;
-  final VoidCallback? onRefresh;
-  final VoidCallback? onOpenEndDrawer;
-
   const HomeAppBar({
     super.key,
-    this.title = 'Admin Mikrotik',
-    this.routerHost = '192.168.88.1',
-    this.isConnected = true,
-    this.onRefresh,
+    required this.addressLabel,
+    required this.cartCount,
+    required this.unreadNotifications,
+    this.onSearchTap,
+    this.onAddressTap,
+    this.onCartTap,
+    this.onNotificationTap,
     this.onOpenEndDrawer,
   });
 
+  final String addressLabel;
+  final int cartCount;
+  final int unreadNotifications;
+  final VoidCallback? onSearchTap;
+  final VoidCallback? onAddressTap;
+  final VoidCallback? onCartTap;
+  final VoidCallback? onNotificationTap;
+  final VoidCallback? onOpenEndDrawer;
+
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 4);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 54);
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     return AppBar(
-      elevation: 1,
-      backgroundColor: colorScheme.surface,
-      surfaceTintColor: colorScheme.surfaceTint,
-      leading: Builder(
-        builder: (ctx) => IconButton(
-          icon: const Icon(Icons.menu),
-          tooltip: 'Menu Utama',
-          onPressed: () => Scaffold.of(ctx).openDrawer(),
-        ),
+      automaticallyImplyLeading: false,
+      titleSpacing: 0,
+      leading: IconButton(
+        tooltip: 'Profil & Ekosistem',
+        icon: const Icon(Icons.menu_rounded),
+        onPressed: () => Scaffold.of(context).openDrawer(),
       ),
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          Row(
+      title: InkWell(
+        onTap: onAddressTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: isConnected ? Colors.green : Colors.redAccent,
-                  shape: BoxShape.circle,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.location_on_rounded,
+                    size: 14,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Dikirim ke',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+                ],
               ),
-              const SizedBox(width: 6),
               Text(
-                '$routerHost • ${isConnected ? 'Connected' : 'Disconnected'}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: colorScheme.onSurfaceVariant,
+                addressLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-        ],
+        ),
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.refresh),
-          tooltip: 'Sync Router',
-          onPressed: onRefresh,
-        ),
-        Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.account_circle_outlined),
-            tooltip: 'Profil & Sesi',
-            onPressed: onOpenEndDrawer ?? () => Scaffold.of(ctx).openEndDrawer(),
+          tooltip: 'Notifikasi',
+          onPressed: onNotificationTap,
+          icon: Badge(
+            isLabelVisible: unreadNotifications > 0,
+            label: Text(
+              unreadNotifications > 99 ? '99+' : '$unreadNotifications',
+            ),
+            child: const Icon(Icons.notifications_none_rounded),
           ),
         ),
+        IconButton(
+          tooltip: 'Keranjang',
+          onPressed: onCartTap,
+          icon: Badge(
+            isLabelVisible: cartCount > 0,
+            label: Text(cartCount > 99 ? '99+' : '$cartCount'),
+            child: const Icon(Icons.shopping_cart_outlined),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Menu Akun & Pesanan',
+          onPressed:
+              onOpenEndDrawer ?? () => Scaffold.of(context).openEndDrawer(),
+          icon: const Icon(Icons.tune_rounded),
+        ),
+        const SizedBox(width: 4),
       ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(54),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Material(
+            color: colors.surfaceContainerHighest.withValues(alpha: 0.7),
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onSearchTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Cari produk, brand, atau toko di Shop Sphere...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.qr_code_scanner_rounded,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
