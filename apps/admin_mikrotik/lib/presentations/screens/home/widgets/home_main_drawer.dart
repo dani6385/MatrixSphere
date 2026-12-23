@@ -144,7 +144,7 @@ class HomeMainDrawer extends StatelessWidget {
                   },
                 ),
                 _DrawerNavTile(
-                  icon: Icons.people_alt_outlined,
+                  icon: Icons.cable_outlined,
                   label: 'PPPoE',
                   onTap: () {
                     Navigator.pop(context);
@@ -152,8 +152,8 @@ class HomeMainDrawer extends StatelessWidget {
                   },
                 ),
                 _DrawerNavTile(
-                  icon: Icons.people_alt_outlined,
-                  label: 'PPPoE',
+                  icon: Icons.vpn_key_outlined,
+                  label: 'Secrets',
                   onTap: () {
                     Navigator.pop(context);
                     AppNavigation.pushToSecrets(context);
@@ -161,13 +161,35 @@ class HomeMainDrawer extends StatelessWidget {
                 ),
                 _DrawerNavTile(
                   icon: Icons.wifi_tethering,
-                  label: 'Hotspot & DHCP Leases',
-                  onTap: () => Navigator.pop(context),
+                  label: 'Hotspot',
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppNavigation.pushToHotspot(context);
+                  },
                 ),
                 _DrawerNavTile(
-                  icon: Icons.alt_route,
-                  label: 'Interfaces & Bridges',
-                  onTap: () => Navigator.pop(context),
+                  icon: Icons.lan_outlined,
+                  label: 'DHCP Leases',
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppNavigation.pushToDhcpLeases(context);
+                  },
+                ),
+                _DrawerNavTile(
+                  icon: Icons.settings_ethernet,
+                  label: 'Interfaces',
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppNavigation.pushToInterfaces(context);
+                  },
+                ),
+                _DrawerNavTile(
+                  icon: Icons.hub_outlined,
+                  label: 'Bridges',
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppNavigation.pushToBridges(context);
+                  },
                 ),
                 _DrawerNavTile(
                   icon: Icons.security_outlined,
@@ -178,7 +200,7 @@ class HomeMainDrawer extends StatelessWidget {
                   },
                 ),
                 _DrawerNavTile(
-                  icon: Icons.security_outlined,
+                  icon: Icons.swap_horiz,
                   label: 'NAT',
                   onTap: () {
                     Navigator.pop(context);
@@ -187,7 +209,7 @@ class HomeMainDrawer extends StatelessWidget {
                 ),
                 const Divider(),
                 _DrawerNavTile(
-                  icon: Icons.hub_outlined,
+                  icon: Icons.account_tree_outlined,
                   label: 'Matrix Home',
                   onTap: () {
                     Navigator.pop(context);
