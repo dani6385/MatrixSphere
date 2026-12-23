@@ -20,12 +20,14 @@ class HomeScreen extends StatelessWidget {
         connectionState: info.state,
         onRefreshTap: () {},
       ),
+      drawerEnableOpenDragGesture: false,
       drawer: HomeMainDrawer(
         router: HomeDummyData.routerProfile,
         onNavigate: (route) {
           // contoh: context.go(route);
         },
       ),
+      endDrawerEnableOpenDragGesture: false,
       endDrawer: HomeEndDrawer(
         user: HomeDummyData.userProfile,
         onLogoutTap: () {

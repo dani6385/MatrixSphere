@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/sync_controller.dart';
 
 import 'widgets/live_streaming_appbar.dart';
 import 'widgets/live_streaming_body.dart';
@@ -20,6 +21,7 @@ class LiveStreamingScreen extends StatefulWidget {
 class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
+  final SyncController _sync = SyncController();
 
   Timer? _liveTimer;
   int _elapsedSeconds = 0;
@@ -27,7 +29,6 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
   LiveBroadcastState _broadcastState = LiveBroadcastState.idle;
   bool _micEnabled = true;
   bool _cameraEnabled = true;
-  bool _isSyncing = false;
   bool _isSearching = false;
   String _searchQuery = '';
 
@@ -38,8 +39,7 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
     tagline: 'Seller Live Studio & Commerce Operations',
     bannerUrl:
         'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200',
-    logoUrl:
-        'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400',
+    logoUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400',
   );
 
   late SellerDrawerProfile _seller;
@@ -107,6 +107,7 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
 
   @override
   void dispose() {
+    _sync.dispose();
     _liveTimer?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -183,16 +184,10 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
   }
 
   Future<void> _refreshStatus() async {
-    if (_isSyncing) return;
-    setState(() => _isSyncing = true);
-    try {
-      // Ganti dengan pengecekan status RTMP/MediaMTX atau Firebase RTDB
+    return _sync.run(() async {
+      // Ganti dengan cek RTMP/MediaMTX, RTDB, atau fetch data modul
       await Future<void>.delayed(const Duration(milliseconds: 500));
-    } finally {
-      if (mounted) {
-        setState(() => _isSyncing = false);
-      }
-    }
+    });
   }
 
   void _sendSellerChat(String text) {
@@ -229,7 +224,6 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
       key: _scaffoldKey,
       appBar: LiveStreamingAppBar(
         isLive: isLive,
-        isSyncing: _isSyncing,
         isSearching: _isSearching,
         viewerCount: _activeChannel.viewerCount,
         elapsedLabel: _elapsedLabel,

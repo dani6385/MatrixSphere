@@ -242,7 +242,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onOpenChats: () => AppNavigation.pushTochating(context),
         onOpenNotifications: () => AppNavigation.pushToNotification(context),
       ),
-
+      drawerEnableOpenDragGesture: false,
       drawer: HomeMainDrawer(
         activeRoute: _activeRoute,
         bannerImageUrl: 'https://.../seller-banner.jpg',
@@ -255,6 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
+      endDrawerEnableOpenDragGesture: false,
       endDrawer: HomeEndDrawer(
         notifications: _notifications,
         userName: 'Nama User',

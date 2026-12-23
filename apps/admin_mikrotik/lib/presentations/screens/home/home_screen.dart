@@ -12,7 +12,9 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       appBar: HomeAppBar(title: 'Home'),
+      drawerEnableOpenDragGesture: false,
       drawer: HomeMainDrawer(),
+      endDrawerEnableOpenDragGesture: false,
       endDrawer: HomeEndDrawer(),
       body: HomeBody(
         metrics: MikrotikMetrics(

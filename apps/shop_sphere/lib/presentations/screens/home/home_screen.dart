@@ -36,10 +36,12 @@ class HomeScreen extends StatelessWidget {
         onNotificationTap: () => context.push('/notifications'),
         onSearchTap: () => context.push('/search'),
       ),
+      drawerEnableOpenDragGesture: false,
       drawer: HomeMainDrawer(
         currentUid: currentUid,
         sellerCompany: sellerCompany,
       ),
+      endDrawerEnableOpenDragGesture: false,
       endDrawer: HomeEndDrawer(
         userName: data.userName,
         memberTier: data.memberTier,

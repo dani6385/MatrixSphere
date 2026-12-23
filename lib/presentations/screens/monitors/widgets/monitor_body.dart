@@ -36,7 +36,7 @@ class _MonitorBodyState extends State<MonitorBody> {
   MonitorMode _mode = MonitorMode.crashes;
   String _selectedPlatform = 'all';
   String _selectedDeviceModel = 'all';
-  bool _showFilterChips = true;
+  bool _showFilterChips = false;
 
   List<MonitorTelemetryItem> get _activeTelemetry {
     final source = _mode == MonitorMode.logs ? widget.logs : widget.crashes;
