@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/screens/summarys/data/summary_data.dart';
 
 class SummaryMainDrawer extends StatelessWidget {
   final String summaryTitle;
   final String summaryPeriod;
   final String bannerUrl;
   final String summaryPhotoUrl;
+  final SummaryPeriod activePeriod;
+  final ValueChanged<SummaryPeriod>? onSelectPeriod;
+  final VoidCallback? onExportReport;
 
   const SummaryMainDrawer({
     super.key,
@@ -14,10 +18,15 @@ class SummaryMainDrawer extends StatelessWidget {
         'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200',
     this.summaryPhotoUrl =
         'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=400',
+    this.activePeriod = SummaryPeriod.month,
+    this.onSelectPeriod,
+    this.onExportReport,
   });
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
@@ -27,28 +36,20 @@ class SummaryMainDrawer extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Banner Summary
                 Image.network(
                   bannerUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  errorBuilder: (_, _, _) => Container(color: scheme.primary),
                 ),
-                // Overlay gelap agar teks terbaca
                 Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black26,
-                        Colors.black87,
-                      ],
+                      colors: [Colors.black26, Colors.black87],
                     ),
                   ),
                 ),
-                // Foto & Info Summary
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
                   child: Column(
@@ -64,10 +65,8 @@ class SummaryMainDrawer extends StatelessWidget {
                             width: 60,
                             height: 60,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const Icon(
-                              Icons.analytics,
-                              size: 32,
-                            ),
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.analytics, size: 32),
                           ),
                         ),
                       ),
@@ -94,25 +93,40 @@ class SummaryMainDrawer extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.insights_outlined),
-            title: const Text('Ringkasan Utama'),
-            onTap: () => Navigator.pop(context),
+            leading: const Icon(Icons.emoji_events_outlined),
+            title: const Text('Seller Berprestasi'),
+            selected: activePeriod == SummaryPeriod.month,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectPeriod?.call(SummaryPeriod.month);
+            },
           ),
           ListTile(
-            leading: const Icon(Icons.bar_chart_outlined),
-            title: const Text('Grafik Performa'),
-            onTap: () => Navigator.pop(context),
+            leading: const Icon(Icons.today_outlined),
+            title: const Text('Performa Hari Ini'),
+            selected: activePeriod == SummaryPeriod.today,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectPeriod?.call(SummaryPeriod.today);
+            },
           ),
           ListTile(
-            leading: const Icon(Icons.table_chart_outlined),
-            title: const Text('Rekapitulasi Data'),
-            onTap: () => Navigator.pop(context),
+            leading: const Icon(Icons.compare_arrows_outlined),
+            title: const Text('Rekomendasi Lintas Aplikasi'),
+            selected: activePeriod == SummaryPeriod.compare,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectPeriod?.call(SummaryPeriod.compare);
+            },
           ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.picture_as_pdf_outlined),
             title: const Text('Ekspor Laporan'),
-            onTap: () => Navigator.pop(context),
+            onTap: () {
+              Navigator.pop(context);
+              onExportReport?.call();
+            },
           ),
         ],
       ),

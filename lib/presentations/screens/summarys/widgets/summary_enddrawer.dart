@@ -1,23 +1,33 @@
+
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/screens/summarys/data/summary_data.dart';
 
 class SummaryEndDrawer extends StatelessWidget {
   final String menuTitle;
   final String menuSubtitle;
   final String bannerUrl;
   final String menuPhotoUrl;
+  final SummaryTier? selectedTier;
+  final ValueChanged<SummaryTier?>? onSelectTier;
+  final VoidCallback? onResetFilter;
 
   const SummaryEndDrawer({
     super.key,
     this.menuTitle = 'Menu Ringkasan',
-    this.menuSubtitle = 'Filter rentang waktu & kategori',
+    this.menuSubtitle = 'Filter tier seller & promo',
     this.bannerUrl =
         'https://images.unsplash.com/photo-1504868584819-f8e8b4b6d7e3?w=1200',
     this.menuPhotoUrl =
         'https://images.unsplash.com/photo-1543286386-713z548e4065?w=400',
+    this.selectedTier,
+    this.onSelectTier,
+    this.onResetFilter,
   });
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
@@ -27,28 +37,20 @@ class SummaryEndDrawer extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Banner Menu
                 Image.network(
                   bannerUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    color: Theme.of(context).colorScheme.secondary,
-                  ),
+                  errorBuilder: (_, _, _) => Container(color: scheme.secondary),
                 ),
-                // Overlay gelap agar teks kontras
                 Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black26,
-                        Colors.black87,
-                      ],
+                      colors: [Colors.black26, Colors.black87],
                     ),
                   ),
                 ),
-                // Foto & Identitas Menu
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
                   child: Column(
@@ -64,10 +66,8 @@ class SummaryEndDrawer extends StatelessWidget {
                             width: 60,
                             height: 60,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const Icon(
-                              Icons.menu_book,
-                              size: 32,
-                            ),
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.menu_book, size: 32),
                           ),
                         ),
                       ),
@@ -94,19 +94,31 @@ class SummaryEndDrawer extends StatelessWidget {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.today_outlined),
-            title: const Text('Hari Ini'),
-            onTap: () => Navigator.pop(context),
+            leading: const Icon(Icons.workspace_premium_outlined),
+            title: const Text('Platinum Seller'),
+            selected: selectedTier == SummaryTier.platinum,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectTier?.call(SummaryTier.platinum);
+            },
           ),
           ListTile(
-            leading: const Icon(Icons.date_range_outlined),
-            title: const Text('Bulan Ini'),
-            onTap: () => Navigator.pop(context),
+            leading: const Icon(Icons.star_outline),
+            title: const Text('Gold Seller'),
+            selected: selectedTier == SummaryTier.gold,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectTier?.call(SummaryTier.gold);
+            },
           ),
           ListTile(
-            leading: const Icon(Icons.compare_arrows_outlined),
-            title: const Text('Bandingkan Periode'),
-            onTap: () => Navigator.pop(context),
+            leading: const Icon(Icons.trending_up),
+            title: const Text('Rising (Promo Aktif)'),
+            selected: selectedTier == SummaryTier.rising,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectTier?.call(SummaryTier.rising);
+            },
           ),
           const Divider(),
           ListTile(
@@ -115,7 +127,10 @@ class SummaryEndDrawer extends StatelessWidget {
               'Reset Filter',
               style: TextStyle(color: Colors.blue),
             ),
-            onTap: () => Navigator.pop(context),
+            onTap: () {
+              Navigator.pop(context);
+              onResetFilter?.call();
+            },
           ),
         ],
       ),

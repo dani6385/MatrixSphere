@@ -14,7 +14,7 @@ class SummaryScreen extends StatelessWidget {
       appBar: const SummaryAppBar(title: 'Summary'),
       drawer: const SummaryMainDrawer(),
       endDrawer: const SummaryEndDrawer(),
-      body: SummaryBody(),
+      body: SummaryBody(sellers: [], recommendations: []),
     );
   }
 }
