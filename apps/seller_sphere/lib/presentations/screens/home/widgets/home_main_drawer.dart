@@ -1,21 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:seller_sphere/presentations/screens/home/data/home_data.dart';
 
 class HomeMainDrawer extends StatelessWidget {
-  final String companyName;
-  final String companyTagline;
-  final String? companyBannerUrl;
-  final String? companyLogoUrl;
-  final String currentRoute;
+  final String activeRoute;
+  final ValueChanged<String> onSelectRoute;
+  final VoidCallback? onLogout;
 
   const HomeMainDrawer({
     super.key,
-    this.companyName = 'Rumahonline & MatrixSphere',
-    this.companyTagline = 'NOC • Mikrotik & Omada Operations',
-    this.companyBannerUrl,
-    this.companyLogoUrl,
-    this.currentRoute = '/admin-mikrotik',
+    required this.activeRoute,
+    required this.onSelectRoute,
+    this.onLogout,
   });
 
   @override
@@ -25,212 +20,96 @@ class HomeMainDrawer extends StatelessWidget {
     return Drawer(
       child: Column(
         children: [
-          // Header: Banner Company + Foto/Logo Company
-          SizedBox(
-            height: 195,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Banner Company
-                companyBannerUrl != null && companyBannerUrl!.isNotEmpty
-                    ? Image.network(
-                        companyBannerUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _defaultBanner(colorScheme),
-                      )
-                    : _defaultBanner(colorScheme),
-
-                // Overlay gelap agar teks terbaca
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.20),
-                        Colors.black.withValues(alpha: 0.78),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Foto/Logo Company + Identitas
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 54,
-                              height: 54,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  width: 2,
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: companyLogoUrl != null &&
-                                      companyLogoUrl!.isNotEmpty
-                                  ? Image.network(
-                                      companyLogoUrl!,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const Icon(Icons.router, size: 28),
-                                    )
-                                  : const Icon(Icons.router, size: 28),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    companyName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    companyTagline,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.85),
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          UserAccountsDrawerHeader(
+            decoration: BoxDecoration(color: colorScheme.primaryContainer),
+            currentAccountPicture: CircleAvatar(
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+              child: const Icon(Icons.storefront_rounded, size: 28),
             ),
-          ),
-
-          // Menu Navigasi Mikrotik
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                const Divider(),
-                _DrawerNavTile(
-                  icon: Icons.calculate_outlined, // atau Icons.bakery_dining_outlined
-                  label: 'Simulation',
-                  selected: currentRoute == '/simulation',
-                  onTap: () {
-                    AppNavigation.pushToSimulation(context); // atau context.go('/simulation');
-                  },
-                ),
-                _DrawerNavTile(
-                  icon: Icons.dashboard_outlined,
-                  label: 'Dashboard Router',
-                  selected: currentRoute == '/admin-mikrotik',
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/admin-mikrotik');
-                  },
-                ),
-                _DrawerNavTile(
-                  icon: Icons.people_alt_outlined,
-                  label: 'PPPoE & Secrets',
-                  onTap: () => Navigator.pop(context),
-                ),
-                _DrawerNavTile(
-                  icon: Icons.wifi_tethering,
-                  label: 'Hotspot & DHCP Leases',
-                  onTap: () => Navigator.pop(context),
-                ),
-                _DrawerNavTile(
-                  icon: Icons.alt_route,
-                  label: 'Interfaces & Bridges',
-                  onTap: () => Navigator.pop(context),
-                ),
-                _DrawerNavTile(
-                  icon: Icons.security_outlined,
-                  label: 'Firewall & NAT',
-                  onTap: () => Navigator.pop(context),
-                ),
-                const Divider(),
-                _DrawerNavTile(
-                  icon: Icons.hub_outlined,
-                  label: 'Matrix Home',
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/matrix-home');
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          // Footer
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(
-              'Admin Mikrotik • MatrixSphere',
+            accountName: Text(
+              HomeData.storeName,
               style: TextStyle(
-                fontSize: 11,
-                color: colorScheme.onSurfaceVariant,
+                color: colorScheme.onPrimaryContainer,
+                fontWeight: FontWeight.w700,
               ),
             ),
+            accountEmail: Text(
+              '${HomeData.storeHandle} • ${HomeData.storeTier}',
+              style: TextStyle(color: colorScheme.onPrimaryContainer),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                _navTile(context, 'home', 'Beranda Toko', Icons.home_outlined),
+                _navTile(
+                  context,
+                  'products',
+                  'Katalog & Stok Produk',
+                  Icons.inventory_2_outlined,
+                ),
+                _navTile(
+                  context,
+                  'orders',
+                  'Pesanan Masuk',
+                  Icons.receipt_long_outlined,
+                ),
+                _navTile(
+                  context,
+                  'finance',
+                  'Keuangan & Pencairan',
+                  Icons.account_balance_wallet_outlined,
+                ),
+                _navTile(
+                  context,
+                  'promotions',
+                  'Voucher & Flash Sale',
+                  Icons.local_offer_outlined,
+                ),
+                const Divider(),
+                _navTile(
+                  context,
+                  'settings',
+                  'Pengaturan Toko',
+                  Icons.settings_outlined,
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.logout_rounded, color: Colors.red),
+            title: const Text(
+              'Keluar Akun',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+            ),
+            onTap: () {
+              Navigator.pop(context);
+              onLogout?.call();
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _defaultBanner(ColorScheme scheme) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primary, scheme.primaryContainer],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-    );
-  }
-}
-
-class _DrawerNavTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _DrawerNavTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _navTile(
+    BuildContext context,
+    String routeKey,
+    String title,
+    IconData icon,
+  ) {
+    final selected = activeRoute == routeKey;
     return ListTile(
-      leading: Icon(icon),
-      title: Text(label),
       selected: selected,
-      onTap: onTap,
+      leading: Icon(icon),
+      title: Text(title),
+      onTap: () {
+        Navigator.pop(context);
+        onSelectRoute(routeKey);
+      },
     );
   }
 }
