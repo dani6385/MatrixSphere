@@ -12,7 +12,7 @@ List<RouteBase> sellerRoutes({
     GoRoute(
       path: AppRoutes.streaming, // '/streaming'
       name: 'streaming',
-      builder: (context, state) => const StreamingScreen(),
+      builder: (context, state) => const FollowingScreen(),
     ),
   ];
 }

@@ -22,7 +22,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.streaming,
         name: 'Streaming',
-        builder: (context, state) => const StreamingScreen(),
+        builder: (context, state) => const FollowingScreen(),
       ),
     ],
   ),
