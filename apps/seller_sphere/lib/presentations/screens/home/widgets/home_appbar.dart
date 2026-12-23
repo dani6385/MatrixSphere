@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:seller_sphere/presentations/screens/home/data/home_data.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final int unreadChats;
   final int unreadNotifications;
-  final VoidCallback? onAddProduct;
-  final VoidCallback? onToggleSearch;
-  final bool isSearching;
+  final VoidCallback? onOpenChats;
+  final VoidCallback? onOpenNotifications;
 
   const HomeAppBar({
     super.key,
+    this.unreadChats = 0,
     required this.unreadNotifications,
-    this.onAddProduct,
-    this.onToggleSearch,
-    this.isSearching = false,
+    this.onOpenChats,
+    this.onOpenNotifications,
   });
 
   @override
@@ -54,23 +54,27 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         IconButton(
-          tooltip: isSearching ? 'Tutup Pencarian' : 'Cari Produk',
-          icon: Icon(isSearching ? Icons.close_rounded : Icons.search_rounded),
-          onPressed: onToggleSearch,
+          tooltip: 'Chats',
+          icon: Badge(
+            isLabelVisible: unreadChats > 0,
+            label: Text('$unreadChats'),
+            child: const Icon(Icons.chat_bubble_outline_rounded),
+          ),
+          onPressed: onOpenChats,
         ),
         IconButton(
-          tooltip: 'Tambah Produk',
-          icon: const Icon(Icons.add_box_outlined),
-          onPressed: onAddProduct,
+          tooltip: 'Notifikasi',
+          icon: Badge(
+            isLabelVisible: unreadNotifications > 0,
+            label: Text('$unreadNotifications'),
+            child: const Icon(Icons.notifications_none_rounded),
+          ),
+          onPressed: onOpenNotifications,
         ),
         Builder(
           builder: (context) => IconButton(
-            tooltip: 'Notifikasi & Filter',
-            icon: Badge(
-              isLabelVisible: unreadNotifications > 0,
-              label: Text('$unreadNotifications'),
-              child: const Icon(Icons.notifications_none_rounded),
-            ),
+            tooltip: 'Menu Profil & Aksi',
+            icon: const Icon(Icons.menu_open_rounded),
             onPressed: () => Scaffold.of(context).openEndDrawer(),
           ),
         ),

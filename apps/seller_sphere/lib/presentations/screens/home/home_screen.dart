@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 import 'data/home_data.dart';
 import 'widgets/home_appbar.dart';
@@ -22,7 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedCategory = 'Semua';
   String _stockFilter = 'all'; // 'all' | 'low' | 'out'
   String _searchQuery = '';
-  bool _showSearchBar = false;
+  final bool _showSearchBar = false;
 
   @override
   void initState() {
@@ -31,8 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _notifications = List<SellerNotificationItem>.from(HomeData.notifications);
   }
 
-  int get _unreadCount =>
-      _notifications.where((item) => item.isUnread).length;
+  int get _unreadCount => _notifications.where((item) => item.isUnread).length;
 
   List<SellerProduct> get _visibleProducts {
     return _products.where((product) {
@@ -46,15 +46,6 @@ class _HomeScreenState extends State<HomeScreen> {
           return true;
       }
     }).toList();
-  }
-
-  void _toggleSearch() {
-    setState(() {
-      _showSearchBar = !_showSearchBar;
-      if (!_showSearchBar) {
-        _searchQuery = '';
-      }
-    });
   }
 
   void _markAllNotificationsRead() {
@@ -102,7 +93,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final availableCategories = HomeData.categories
         .where((c) => c != 'Semua')
         .toList();
-    String selectedCat = existing?.category ??
+    String selectedCat =
+        existing?.category ??
         (availableCategories.isNotEmpty ? availableCategories.first : 'Umum');
 
     final saved = await showModalBottomSheet<bool>(
@@ -125,8 +117,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     existing == null ? 'Tambah Produk' : 'Edit Produk',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -202,7 +194,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       if (existing == null) {
-        final nextId = 'PRD-${(_products.length + 1).toString().padLeft(3, '0')}';
+        final nextId =
+            'PRD-${(_products.length + 1).toString().padLeft(3, '0')}';
         _products.insert(
           0,
           SellerProduct(
@@ -235,22 +228,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _handleSelectRoute(String route) {
     if (route == 'home') return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Navigasi ke modul: $route')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Navigasi ke modul: $route')));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: HomeAppBar(
+        unreadChats: 2,
         unreadNotifications: _unreadCount,
-        isSearching: _showSearchBar,
-        onToggleSearch: _toggleSearch,
-        onAddProduct: () => _openProductForm(),
+        onOpenChats: () => AppNavigation.pushTochating(context),
+        onOpenNotifications: () => AppNavigation.pushToNotification(context),
       ),
+
       drawer: HomeMainDrawer(
         activeRoute: _activeRoute,
+        bannerImageUrl: 'https://.../seller-banner.jpg',
+        logoImageUrl: 'https://.../seller-logo.png',
+        onOpenCompanyProfile: () => AppNavigation.pushToCompanySeller(context),
         onSelectRoute: _handleSelectRoute,
         onLogout: () {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -260,6 +257,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       endDrawer: HomeEndDrawer(
         notifications: _notifications,
+        userName: 'Nama User',
+        userEmail: 'user@sellersphere.id',
+        userBannerUrl: 'https://.../user-banner.jpg',
+        userPhotoUrl: 'https://.../user-photo.jpg',
+        onOpenUserProfile: () => AppNavigation.pushToUserProfile(context),
         onMarkAllRead: _markAllNotificationsRead,
         onQuickFilterStock: (mode) {
           setState(() => _stockFilter = mode);
