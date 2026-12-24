@@ -1,118 +1,201 @@
-// matrixsphere/lib/navigations/app_router.dart
-import 'package:firebase_auth/firebase_auth.dart';
+// D:/matrixsphere/lib/navigations/app_router.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
+import 'package:matrix_sphere/navigations/app_navigator.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/navigations/auth_routes.dart';
+import 'package:matrix_sphere/navigations/context_navigation.dart';
+import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
+import 'package:matrix_sphere/navigations/matrix_routes.dart';
+import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
-import 'context_navigation.dart';
-import 'fullscreen_routes.dart';
-
-import 'matrix_routes.dart';
 import 'app_branches.dart';
-import 'app_navigator.dart';
-import 'app_routes.dart';
-import 'auth_routes.dart';
-import 'shell_route.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+final Set<String> _loggedMissingRoutes = <String>{};
 
-/// Flag sesi lokal/hardcoded untuk pengujian (set true setelah login sukses).
-final ValueNotifier<bool> localLoginSessionNotifier = ValueNotifier<bool>(false);
+class _MatrixAccessNotifier extends ChangeNotifier {
+  String? _checkedUid;
+  bool? _isAllowed;
+  bool _isChecking = false;
+  String? _rejectMessage;
 
-/// Dipakai jika ada pemanggil lama yang masih mengimpor fungsi ini.
-String? consumeMatrixRejectMessage() => null;
+  bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
+  bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
+  String? get rejectMessage => _rejectMessage;
 
-bool _isAuthenticated() {
-  final hasFirebaseUser = FirebaseAuth.instance.currentUser != null;
-  return hasFirebaseUser || localLoginSessionNotifier.value;
+  String? consumeRejectMessage() {
+    final msg = _rejectMessage;
+    _rejectMessage = null;
+    return msg;
+  }
+
+  void reset() {
+    final hadState =
+        _checkedUid != null ||
+        _isAllowed != null ||
+        _isChecking ||
+        _rejectMessage != null;
+    _checkedUid = null;
+    _isAllowed = null;
+    _isChecking = false;
+    _rejectMessage = null;
+    if (hadState) notifyListeners();
+  }
+
+  Future<void> verify(String uid, {bool forceRefresh = false}) async {
+    final targetUid = uid.trim();
+    if (targetUid.isEmpty) return;
+    if (!forceRefresh && _isChecking && _checkedUid == targetUid) return;
+    if (!forceRefresh &&
+        !_isChecking &&
+        _checkedUid == targetUid &&
+        _isAllowed != null) {
+      return;
+    }
+
+    _isChecking = true;
+    _checkedUid = targetUid;
+    _isAllowed = null;
+    _rejectMessage = null;
+    notifyListeners();
+
+    try {
+      // Guard dinonaktifkan sementara; izinkan akses selama sesi aktif.
+      if (_checkedUid != targetUid) return;
+      _isAllowed = true;
+    } catch (e, stack) {
+      if (_checkedUid != targetUid) return;
+      logger.e(
+        'Gagal memverifikasi akses toko: $e',
+        error: e,
+        stackTrace: stack,
+      );
+      _isAllowed = false;
+    } finally {
+      if (_checkedUid == targetUid) {
+        _isChecking = false;
+      }
+      notifyListeners();
+    }
+  }
 }
 
-final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.login,
-  debugLogDiagnostics: true,
-  navigatorKey: rootNavigatorKey,
-  refreshListenable: localLoginSessionNotifier,
-  observers: [_TelemetryRouteObserver()],
-  redirect: (BuildContext context, GoRouterState state) {
-    final path = state.matchedLocation;
-    final isAuthRoute =
-        path == AppRoutes.login || path == '/login' || path.startsWith('/auth');
-    final loggedIn = _isAuthenticated();
+final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
 
-    if (!loggedIn && !isAuthRoute) {
-      return AppRoutes.login;
-    }
+String? consumeMatrixRejectMessage() =>
+    _matrixAccessNotifier.consumeRejectMessage();
 
-    if (loggedIn && path == AppRoutes.login) {
-      return AppRoutes.home;
-    }
+GoRouter createMatrixRouter() {
+  return GoRouter(
+    initialLocation: AppRoutes.home,
+    debugLogDiagnostics: true,
+    navigatorKey: rootNavigatorKey,
+    refreshListenable: Listenable.merge([
+      _matrixAccessNotifier,
+    ]),
+    redirect: (BuildContext context, GoRouterState state) {
+      final String location = state.matchedLocation;
+      final bool isAuthRoute =
+          location == AppRoutes.login ||
+          //location == AppRoutes.loginOption ||
+          location == AppRoutes.userRegistration;
 
-    return null;
-  },
-  errorBuilder: (BuildContext context, GoRouterState state) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                'Oops! Terjadi kesalahan navigasi.',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Path yang error: ${state.uri.toString()}',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () => context.goToHome(),
-                child: const Text('Kembali ke Home'),
-              ),
-            ],
+      logger.i('--- Matrix REDIRECT --- Location: $location');
+
+      /*if (!matrixSessionAuth.isLoggedIn) {
+        _matrixAccessNotifier.reset();
+        return isAuthRoute ? null : AppRoutes.loginOption;
+      }*/
+
+      const String uid = 'local-session';
+      final bool? allowed = _matrixAccessNotifier.allowanceFor(uid);
+      logger.i('MatrixAccess for $uid -> allowed: $allowed');
+
+      if (allowed == null) {
+        if (!_matrixAccessNotifier.isCheckingFor(uid)) {
+          unawaited(_matrixAccessNotifier.verify(uid));
+        }
+        return isAuthRoute ? null : AppRoutes.login;
+      }
+
+      if (!allowed) {
+        if (location != AppRoutes.userRegistration) {
+          return AppRoutes.userRegistration;
+        }
+        return null;
+      }
+
+      if (isAuthRoute) {
+        return AppRoutes.home;
+      }
+
+      return null;
+    },
+    errorBuilder: (BuildContext context, GoRouterState state) {
+      final failedPath = state.uri.toString();
+      final extraMap = state.extra is Map ? state.extra as Map : null;
+      final targetUid = extraMap?['targetUid']?.toString();
+      final dedupKey = '$failedPath|${targetUid ?? ''}';
+
+      if (_loggedMissingRoutes.add(dedupKey)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(
+            UnifiedService.instance
+                .logRouteNotFound(
+                  failedPath: failedPath,
+                  targetUid: targetUid,
+                  recordNonFatalCrash: false,
+                )
+                .catchError((_) {}),
+          );
+        });
+      }
+      return Scaffold(
+        appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'Oops! Terjadi kesalahan navigasi.',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Path yang error: ${state.uri.toString()}',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => context.goToHome(),
+                  child: const Text('Kembali ke Home'),
+                ),
+              ],
+            ),
           ),
         ),
+      );
+    },
+    routes: [
+      ...authRoutes(rootNavigatorKey: rootNavigatorKey),
+      shellRoute(
+        shellBuilder: (context, state, navigationShell) {
+          return AppNavigator(navigationShell: navigationShell);
+        },
+        branches: appBranches,
       ),
-    );
-  },
-  routes: [
-    ...authRoutes(rootNavigatorKey: rootNavigatorKey),
-    shellRoute(
-      shellBuilder: (context, state, navigationShell) {
-        return AppNavigator(navigationShell: navigationShell);
-      },
-      branches: appBranches,
-    ),
-    ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
-    ...matrixRoutes(rootNavigatorKey: rootNavigatorKey),
-  ],
-);
-
-class _TelemetryRouteObserver extends NavigatorObserver {
-  void _syncRoute(Route<dynamic>? route) {
-    final name = route?.settings.name;
-    if (name != null && name.isNotEmpty) {
-      UnifiedService.instance.setCurrentRoute(name);
-    }
-  }
-
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _syncRoute(route);
-  }
-
-  @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    _syncRoute(newRoute);
-  }
-
-  @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _syncRoute(previousRoute);
-  }
+      ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
+      ...matrixRoutes(rootNavigatorKey: rootNavigatorKey),
+    ],
+  );
 }
+
+final GoRouter appRouter = createMatrixRouter();
