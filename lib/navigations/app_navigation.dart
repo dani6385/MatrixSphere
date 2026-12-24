@@ -32,22 +32,19 @@ class AppNavigation {
   // 2. AUTENTIKASI (AUTH)
   // ===========================================================================
 
+  static Future<T?> pushLoginOptions<T extends Object?>(BuildContext context) {
+    return GoRouter.of(context).push<T>(AppRoutes.loginOption);
+  }
+
+  static void goToLoginOptions(BuildContext context) {
+    GoRouter.of(context).go(AppRoutes.loginOption);
+  }
+
   static Future<T?> pushToLogin<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
-    return context.push<T>(AppRoutes.login, extra: targetUid);
-  }
-
-  static Future<T?> pushToLoginId<T extends Object?>(
-    BuildContext context, {
-    String? targetUid,
-  }) {
-    return context.push<T>(AppRoutes.login, extra: targetUid);
-  }
-
-  static void goToLoginOption(BuildContext context) {
-    context.go(AppRoutes.loginOption);
+    return GoRouter.of(context).push<T>(AppRoutes.login, extra: targetUid);
   }
 
   static void openForgotPassword(BuildContext context) {
@@ -121,12 +118,14 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.attendance);
   }
-static Future<T?> pushToAttendanceHistory<T extends Object?>(
+
+  static Future<T?> pushToAttendanceHistory<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.attendance);
   }
+
   static void openAttendanceHistory(BuildContext context) {
     context.push(AppRoutes.attendanceHistory);
   }
@@ -159,6 +158,7 @@ static Future<T?> pushToAttendanceHistory<T extends Object?>(
   static Future<T?> pushToStockProduct<T>(BuildContext context) {
     return context.push<T>(AppRoutes.stockProduct);
   }
+
   static Future<T?> pushToSimulation<T>(BuildContext context) {
     return context.push<T>(AppRoutes.simulation);
   }
