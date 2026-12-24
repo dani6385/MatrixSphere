@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:core';
 
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -29,7 +30,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   bool _showFilterChips = false;
   bool _isCheckingAccess = true;
   bool _hasMonitorAccess = false;
-  final bool _canDeleteTelemetry = false;
+  bool _canDeleteTelemetry = false;
   String? _accessDeniedMessage;
 
   @override
@@ -52,19 +53,23 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       signOutOnReject: false,
     );
 
-    /*final uid = (rtdbService.currentUid ?? '').trim();
-    final divisionProfile = result.isAllowed && uid.isNotEmpty
-        ? await _divisionAccessService.resolveForUid(uid)
-        : DivisionAccessProfile(uid: uid);*/
+    final canView =
+        result.isAllowed && await hasDivisionAccess(DivisionAccess.monitorView);
+    final canDelete =
+        result.isAllowed &&
+        await hasDivisionAccess(DivisionAccess.itTelemetryDelete);
 
     if (!mounted) return;
     setState(() {
       _isCheckingAccess = false;
-      _hasMonitorAccess = result.isAllowed;
-      /*_canDeleteTelemetry =
-          result.isAllowed && divisionProfile.canDeleteTelemetry;*/
-      _accessDeniedMessage = result.rejectMessage;
-      if (result.isAllowed) {
+      _hasMonitorAccess = canView;
+      _canDeleteTelemetry = canDelete;
+      _accessDeniedMessage = result.isAllowed
+          ? (canView
+                ? null
+                : 'Akses ditolak: akun Anda belum memiliki Divisi 5 (Monitoring).')
+          : result.rejectMessage;
+      if (canView) {
         _updateStream();
       }
     });
@@ -112,18 +117,17 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         for (final key in appKeys) key: <AnalyticsEventRecord>[],
       };
       final subs = appKeys.map((key) {
-        return _unifiedService.watchAnalyticsEventsByApp(key, limit: 100).listen(
-          (items) {
-            latestByApp[key] = items;
-            final merged = <AnalyticsEventRecord>[
-              for (final list in latestByApp.values) ...list,
-            ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-            if (!controller.isClosed) {
-              controller.add(merged.take(100).toList());
-            }
-          },
-          onError: controller.addError,
-        );
+        return _unifiedService
+            .watchAnalyticsEventsByApp(key, limit: 100)
+            .listen((items) {
+              latestByApp[key] = items;
+              final merged = <AnalyticsEventRecord>[
+                for (final list in latestByApp.values) ...list,
+              ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+              if (!controller.isClosed) {
+                controller.add(merged.take(100).toList());
+              }
+            }, onError: controller.addError);
       }).toList();
 
       controller.onCancel = () async {
@@ -248,10 +252,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     if (confirmed != true) return;
 
     try {
-      await _unifiedService.clearRecords(
-        filterApp: filter,
-        isLog: isLog,
-      );
+      await _unifiedService.clearRecords(filterApp: filter, isLog: isLog);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
