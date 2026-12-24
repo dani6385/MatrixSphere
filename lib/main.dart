@@ -1,23 +1,17 @@
 // matrixsphere/apps/admin_mikrotik/lib/main.dart
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
+import 'package:shared_services/shared_services.dart';
+
+// Jika proyek Anda sudah punya firebase_options.dart untuk admin_mikrotik:
+// import 'firebase_options.dart';
 
 void main() {
-  runZonedGuarded(
-    () async {
-      WidgetsFlutterBinding.ensureInitialized();
-
-      FlutterError.onError = (FlutterErrorDetails details) {
-        FlutterError.presentError(details);
-        debugPrint('FlutterError: ${details.exceptionAsString()}');
-      };
-
-      runApp(const MatrixSphere());
-    },
-    (error, stackTrace) {
-      debugPrint('Uncaught error di MatrixSphere: $error\n$stackTrace');
-    },
+  bootstrapUnifiedApp(
+    app: MatrixAppSource.matrixSphere,
+    // firebaseOptions: DefaultFirebaseOptions.currentPlatform,
+    enableCrashlyticsInDebug: false,
+    appBuilder: () => const MatrixSphere(),
   );
 }
 

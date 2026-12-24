@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
+import 'package:shared_services/shared_services.dart';
 import 'context_navigation.dart';
 import 'fullscreen_routes.dart';
 
@@ -22,6 +23,7 @@ final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
+  observers: [_TelemetryRouteObserver()],
   errorBuilder: (BuildContext context, GoRouterState state) {
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
@@ -64,3 +66,27 @@ final GoRouter appRouter = GoRouter(
     ...matrixRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );
+
+class _TelemetryRouteObserver extends NavigatorObserver {
+  void _syncRoute(Route<dynamic>? route) {
+    final name = route?.settings.name;
+    if (name != null && name.isNotEmpty) {
+      UnifiedService.instance.setCurrentRoute(name);
+    }
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _syncRoute(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    _syncRoute(newRoute);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _syncRoute(previousRoute);
+  }
+}
