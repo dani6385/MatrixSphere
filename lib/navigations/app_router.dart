@@ -29,7 +29,7 @@ bool _isAuthenticated() {
 }
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.loginOptions,
+  initialLocation: AppRoutes.login,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: localLoginSessionNotifier,
@@ -37,14 +37,14 @@ final GoRouter appRouter = GoRouter(
   redirect: (BuildContext context, GoRouterState state) {
     final path = state.matchedLocation;
     final isAuthRoute =
-        path == AppRoutes.loginOptions || path == '/login' || path.startsWith('/auth');
+        path == AppRoutes.login || path == '/login' || path.startsWith('/auth');
     final loggedIn = _isAuthenticated();
 
     if (!loggedIn && !isAuthRoute) {
-      return AppRoutes.loginOptions;
+      return AppRoutes.login;
     }
 
-    if (loggedIn && path == AppRoutes.loginOptions) {
+    if (loggedIn && path == AppRoutes.login) {
       return AppRoutes.home;
     }
 
