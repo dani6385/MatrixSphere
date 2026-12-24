@@ -1,4 +1,5 @@
 // matrixsphere/lib/navigations/app_router.dart
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
@@ -16,14 +17,39 @@ import 'shell_route.dart';
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Flag sesi lokal/hardcoded untuk pengujian (set true setelah login sukses).
+final ValueNotifier<bool> localLoginSessionNotifier = ValueNotifier<bool>(false);
+
 /// Dipakai jika ada pemanggil lama yang masih mengimpor fungsi ini.
 String? consumeMatrixRejectMessage() => null;
+
+bool _isAuthenticated() {
+  final hasFirebaseUser = FirebaseAuth.instance.currentUser != null;
+  return hasFirebaseUser || localLoginSessionNotifier.value;
+}
 
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.loginOptions,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
+  refreshListenable: localLoginSessionNotifier,
   observers: [_TelemetryRouteObserver()],
+  redirect: (BuildContext context, GoRouterState state) {
+    final path = state.matchedLocation;
+    final isAuthRoute =
+        path == AppRoutes.loginOptions || path == '/login' || path.startsWith('/auth');
+    final loggedIn = _isAuthenticated();
+
+    if (!loggedIn && !isAuthRoute) {
+      return AppRoutes.loginOptions;
+    }
+
+    if (loggedIn && path == AppRoutes.loginOptions) {
+      return AppRoutes.home;
+    }
+
+    return null;
+  },
   errorBuilder: (BuildContext context, GoRouterState state) {
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
