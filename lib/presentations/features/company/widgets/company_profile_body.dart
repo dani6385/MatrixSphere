@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'company_profile_data.dart';
+import 'package:matrix_sphere/presentations/features/company/data/company_profile_data.dart';
 
 class CompanyProfileBody extends StatelessWidget {
   final CompanyProfileData data;

@@ -17,7 +17,7 @@ export 'package:matrix_sphere/presentations/features/chats/chat_screen.dart';
 export 'package:matrix_sphere/presentations/features/notifications/notification_screen.dart';
 /*export 'package:matrix_sphere/presentations/features/work_list/work_list_screen.dart';*/
 // menu attendance
-export 'package:matrix_sphere/presentations/features/attendance_calendar/attendance_calendar_screen.dart';
-export 'package:matrix_sphere/presentations/features/attendance_history/attendance_history_screen.dart';
+export 'package:matrix_sphere/presentations/features/attendance/calendar/attendance_calendar_screen.dart';
+export 'package:matrix_sphere/presentations/features/attendance/history/attendance_history_screen.dart';
 
 export 'package:matrix_sphere/presentations/features/settings/setting_screen.dart';

@@ -332,13 +332,6 @@ static Future<T?> pushToAttendanceHistory<T extends Object?>(
     return context.push<T>(AppRoutes.companyProfile);
   }
 
-  static Future<T?> pushToCompanySeller<T extends Object?>(
-    BuildContext context, {
-    String? targetUid,
-  }) {
-    return context.push<T>(AppRoutes.companySeller);
-  }
-
   // Managemant ==================================================================
   static Future<T?> pushToManagement<T extends Object?>(
     BuildContext context, {

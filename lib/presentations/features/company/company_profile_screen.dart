@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'widgets/company_profile_appbar.dart';
 import 'widgets/company_profile_body.dart';
-import 'widgets/company_profile_data.dart';
+import 'data/company_profile_data.dart';
 
 class CompanyProfileScreen extends StatelessWidget {
   final CompanyProfileData data;

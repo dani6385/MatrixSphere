@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
         activeRoute: _activeRoute,
         bannerImageUrl: 'https://.../seller-banner.jpg',
         logoImageUrl: 'https://.../seller-logo.png',
-        onOpenCompanyProfile: () => AppNavigation.pushToCompanySeller(context),
+        onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
         onSelectRoute: _handleSelectRoute,
         onLogout: () {
           ScaffoldMessenger.of(context).showSnackBar(

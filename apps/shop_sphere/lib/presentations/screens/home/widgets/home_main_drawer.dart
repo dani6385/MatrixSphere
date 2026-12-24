@@ -21,6 +21,7 @@ class HomeMainDrawer extends StatelessWidget {
   final SellerCompanyInfo? sellerCompany;
   final String appVersion;
   final VoidCallback? onOpenSellerSphere;
+  final VoidCallback? onOpenCompanyProfile;
 
   const HomeMainDrawer({
     super.key,
@@ -28,6 +29,7 @@ class HomeMainDrawer extends StatelessWidget {
     this.sellerCompany,
     this.appVersion = 'v1.0.0',
     this.onOpenSellerSphere,
+    this.onOpenCompanyProfile,
   });
 
   bool get _isSellerStaff =>
@@ -38,6 +40,16 @@ class HomeMainDrawer extends StatelessWidget {
     action();
   }
 
+  void _openCompanyProfile(BuildContext context) {
+    _closeAndRun(context, () {
+      if (onOpenCompanyProfile != null) {
+        onOpenCompanyProfile!();
+      } else {
+        AppNavigation.pushToCompanyProfile(context);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Drawer(
@@ -46,12 +58,7 @@ class HomeMainDrawer extends StatelessWidget {
           _CompanyDrawerHeader(
             isSellerStaff: _isSellerStaff,
             sellerCompany: sellerCompany,
-            onProfileTap: () => _closeAndRun(
-              context,
-              () => _isSellerStaff
-                  ? AppNavigation.pushToCompanySeller(context)
-                  : AppNavigation.pushToCompanyProfile(context),
-            ),
+            onProfileTap: () => _openCompanyProfile(context),
           ),
           Expanded(
             child: ListView(
@@ -73,12 +80,7 @@ class HomeMainDrawer extends StatelessWidget {
                         ? sellerCompany!.companyName
                         : 'Ekosistem & identitas resmi',
                   ),
-                  onTap: () => _closeAndRun(
-                    context,
-                    () => _isSellerStaff
-                        ? context.push('/seller-company')
-                        : context.push('/company/matrix-sphere'),
-                  ),
+                  onTap: () => _openCompanyProfile(context),
                 ),
                 if (_isSellerStaff)
                   ListTile(

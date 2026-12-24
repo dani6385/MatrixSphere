@@ -38,13 +38,11 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String userProfile = '/profile/user';
   static const String companyProfile = '/company/profile';
-  static const String companySeller = '/company/seller';
 
   // Rute untuk halaman Edit Profil (umum maupun spesifik per entitas)
   static const String editProfile = '/edit-profile';
   static const String editUserProfile = '/profile/edit';
   static const String editCompanyProfile = '/company/profile/edit';
-  static const String editCompanySeller = '/company/seller/edit';
 
   // Alias kompatibilitas jika kode lama masih memanggil nama huruf kecil ini
 
