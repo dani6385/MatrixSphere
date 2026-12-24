@@ -1,29 +1,108 @@
 // D:/matrixsphere/lib/navigations/app_router.dart
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
 import 'package:shared_services/shared_services.dart';
 
+import 'app_branches.dart';
 import 'app_navigator.dart';
 import 'app_routes.dart';
 import 'auth_routes.dart';
 import 'context_navigation.dart';
 import 'fullscreen_routes.dart';
+import 'matrix_role_guard.dart';
 import 'matrix_routes.dart';
 import 'shell_route.dart';
-import 'app_branches.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
+class _RoleGuardNotifier extends ChangeNotifier {
+  String? _uid;
+  bool? _allowed;
+  bool _checking = false;
+
+  bool? allowanceFor(String uid) => _uid == uid ? _allowed : null;
+  bool isCheckingFor(String uid) => _checking && _uid == uid;
+
+  void reset() {
+    if (_uid == null && _allowed == null && !_checking) return;
+    _uid = null;
+    _allowed = null;
+    _checking = false;
+    notifyListeners();
+  }
+
+  Future<void> verify(String uid) async {
+    final target = uid.trim();
+    if (target.isEmpty) return;
+    if (_checking && _uid == target) return;
+    if (!_checking && _uid == target && _allowed != null) return;
+
+    _uid = target;
+    _allowed = null;
+    _checking = true;
+    notifyListeners();
+
+    try {
+      final ok = await matrixRoleGuard(uid: target);
+      if (_uid != target) return;
+      _allowed = ok;
+    } catch (e, stack) {
+      if (_uid != target) return;
+      logger.e('Gagal cek matrixRoleGuard: $e', error: e, stackTrace: stack);
+      _allowed = false;
+    } finally {
+      if (_uid == target) _checking = false;
+      notifyListeners();
+    }
+  }
+}
+
+final _RoleGuardNotifier _roleGuardNotifier = _RoleGuardNotifier();
+
 GoRouter createMatrixRouter() {
   return GoRouter(
-    initialLocation: AppRoutes.login,
+    initialLocation: AppRoutes.home,
     debugLogDiagnostics: true,
     navigatorKey: rootNavigatorKey,
+    refreshListenable: _roleGuardNotifier,
+    redirect: (BuildContext context, GoRouterState state) {
+      final String location = state.matchedLocation;
+      final bool isAuthRoute =
+          location == AppRoutes.login ||
+          location == AppRoutes.loginOptions;
+
+      final User? user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        _roleGuardNotifier.reset();
+        return isAuthRoute ? null : AppRoutes.login;
+      }
+
+      final String uid = user.uid;
+      final bool? allowed = _roleGuardNotifier.allowanceFor(uid);
+      if (allowed == null) {
+        if (!_roleGuardNotifier.isCheckingFor(uid)) {
+          unawaited(_roleGuardNotifier.verify(uid));
+        }
+        return null;
+      }
+
+      if (!allowed) {
+        return location == AppRoutes.userRegistration
+            ? null
+            : AppRoutes.userRegistration;
+      }
+
+      if (isAuthRoute) {
+        return AppRoutes.home;
+      }
+      return null;
+    },
     errorBuilder: (BuildContext context, GoRouterState state) {
       final failedPath = state.uri.toString();
       final extraMap = state.extra is Map ? state.extra as Map : null;
