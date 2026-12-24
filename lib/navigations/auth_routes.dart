@@ -9,7 +9,7 @@ List<RouteBase> authRoutes({
 }) {
   return <RouteBase>[
     // Halaman pilihan metode masuk (opsional)
-    GoRoute(
+    /*GoRoute(
       path: AppRoutes.loginOptions,
       name: 'loginOptions',
       parentNavigatorKey: rootNavigatorKey,
@@ -20,14 +20,14 @@ List<RouteBase> authRoutes({
           context.go(AppRoutes.home);
         },
       ),
-    ),
-    /*/ Halaman masuk utama skip login screen dan langsuk ke home,
+    ),*/
+    // Halaman masuk utama skip login screen dan langsuk ke home,
     GoRoute(
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const MatrixUserLoginScreen(),
-    ),
+      builder: (context, state) => const LoginScreen(),
+    ),/*
     GoRoute(
       path: AppRoutes.forgotPassword,
       name: 'forgotPassword',
