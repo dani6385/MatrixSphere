@@ -108,7 +108,7 @@ class AppRoutes {
   // 8. CLIENT CONNECTIVITY & ADMIN MIKROTIK
   // ===========================================================================
   // Tambahkan rute khusus Client Connectivity & Admin Mikrotik di sini bila diperlukan
-
+  static const String topup = '/top-up';
   // ===========================================================================
   // 9. OPERATIONAL, TOOLS & GENERAL FEATURES
   // ===========================================================================
