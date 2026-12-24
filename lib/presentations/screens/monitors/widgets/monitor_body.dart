@@ -1,6 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:matrix_sphere/presentations/screens/monitors/data/monitor_data.dart';
+import 'package:shared_services/shared_services.dart';
+
+MonitorSeverity _mapSeverity(String level) {
+  switch (level.toLowerCase()) {
+    case 'fatal':
+      return MonitorSeverity.fatal;
+    case 'error':
+      return MonitorSeverity.error;
+    case 'warning':
+      return MonitorSeverity.warning;
+    default:
+      return MonitorSeverity.info;
+  }
+}
+
+MonitorTelemetryItem telemetryRecordToMonitorItem(TelemetryRecord r) {
+  final rawDevice = r.extra['device'];
+  final device = rawDevice is Map ? rawDevice : const <dynamic, dynamic>{};
+
+  return MonitorTelemetryItem(
+    id: r.id,
+    appKey: r.appKey,
+    appLabel: r.appLabel,
+    severity: _mapSeverity(r.level),
+    message: r.message,
+    error: r.error,
+    stackTrace: r.stackTrace,
+    uid: r.uid,
+    route: r.route,
+    platform: (device['platform'] ?? 'unknown').toString(),
+    deviceModel: (device['device_model'] ?? 'unknown').toString(),
+    osVersion: (device['os_version'] ?? '-').toString(),
+    timestamp: r.timestamp > 0
+        ? DateTime.fromMillisecondsSinceEpoch(r.timestamp)
+        : DateTime.now(),
+  );
+}
 
 class MonitorBody extends StatefulWidget {
   final List<MonitorTelemetryItem> crashes;

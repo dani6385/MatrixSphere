@@ -20,8 +20,8 @@ class MonitorTelemetryItem {
   final MonitorSeverity severity;
   final String message;
   final String? error;
-  final String? route;
   final String? uid;
+  final String? route;
   final String platform;
   final String deviceModel;
   final String osVersion;
@@ -84,6 +84,7 @@ class MonitorAnalyticsItem {
   final String appLabel;
   final String eventName;
   final String uid;
+  final String? route;
   final String platform;
   final String deviceModel;
   final DateTime timestamp;
@@ -95,6 +96,7 @@ class MonitorAnalyticsItem {
     required this.appLabel,
     required this.eventName,
     required this.uid,
+    this.route,
     required this.platform,
     required this.deviceModel,
     required this.timestamp,
@@ -146,20 +148,14 @@ abstract final class MonitorSeed {
     MonitorAppOption(key: 'matrix_sphere', label: 'Matrix Sphere'),
   ];
 
-  static const List<String> platformFilters = [
-    'all',
-    'android',
-    'ios',
-    'web',
-  ];
+  static const List<String> platformFilters = ['all', 'android', 'ios', 'web'];
 
   static const companyDrawer = MonitorCompanyDrawerData(
     name: 'Matrix Sphere',
     tagline: 'Cross-App Telemetry & NOC Monitor',
     bannerUrl:
         'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200',
-    photoUrl:
-        'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400',
+    photoUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400',
   );
 
   static const userDrawer = MonitorUserDrawerData(
