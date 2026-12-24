@@ -1,185 +1,306 @@
-// lib/presentations/screens/auth/login_option/widgets/login_option_body.dart
+// matrixsphere/lib/presentations/auth/options/widgets/login_option_body.dart
 import 'package:flutter/material.dart';
 
-import '../data/login_option_data.dart';
+enum LoginOptionType { emailPassword, otp, biometric, sso }
 
-class LoginOptionBody extends StatefulWidget {
-  final TextEditingController emailController;
-  final TextEditingController passwordController;
+class LoginOptionBody extends StatelessWidget {
+  final String appName;
+  final String? activeSessionHint;
   final bool isLoading;
-  final String? errorMessage;
-  final ValueChanged<LoginOptionCredential> onSelectPreset;
-  final VoidCallback onSubmit;
+  final bool showBiometric;
+  final bool showSso;
+  final bool isBiometricAvailable;
+  final ValueChanged<LoginOptionType>? onSelectOption;
+  final VoidCallback? onForgotPassword;
+  final LoginOptionType? selectedOption;
 
   const LoginOptionBody({
     super.key,
-    required this.emailController,
-    required this.passwordController,
-    required this.isLoading,
-    this.errorMessage,
-    required this.onSelectPreset,
-    required this.onSubmit,
+    this.appName = 'MatrixSphere',
+    this.activeSessionHint,
+    this.isLoading = false,
+    this.showBiometric = true,
+    this.showSso = false,
+    this.isBiometricAvailable = true,
+    this.onSelectOption,
+    this.onForgotPassword,
+    this.selectedOption,
   });
 
   @override
-  State<LoginOptionBody> createState() => _LoginOptionBodyState();
-}
-
-class _LoginOptionBodyState extends State<LoginOptionBody> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  bool _obscurePassword = true;
-  String? _selectedPresetId;
-
-  void _handleSubmit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    widget.onSubmit();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final theme = Theme.of(context);
 
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + bottomInset),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Header Banner
           Card(
+            elevation: 0,
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Opsi Login Hardcoded',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Pilih preset di bawah untuk mengisi email & password lokal.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                  ),
-                  const SizedBox(height: 12),
-                  for (final preset in LoginOptionData.presets) ...[
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 2,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: _selectedPresetId == preset.id
-                              ? scheme.primary
-                              : scheme.outlineVariant,
-                        ),
-                      ),
-                      leading: Icon(preset.icon, color: scheme.primary),
-                      title: Text(preset.label),
-                      subtitle: Text(
-                        '${preset.email} • ${preset.roleLabel}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: widget.isLoading
-                          ? null
-                          : () {
-                              setState(() => _selectedPresetId = preset.id);
-                              widget.onSelectPreset(preset);
-                            },
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: widget.emailController,
-            enabled: !widget.isLoading,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              prefixIcon: Icon(Icons.email_outlined),
-              border: OutlineInputBorder(),
-            ),
-            validator: (value) {
-              final v = value?.trim() ?? '';
-              if (v.isEmpty) return 'Email wajib diisi.';
-              if (!v.contains('@')) return 'Format email tidak valid.';
-              return null;
-            },
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: widget.passwordController,
-            enabled: !widget.isLoading,
-            obscureText: _obscurePassword,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => _handleSubmit(),
-            decoration: InputDecoration(
-              labelText: 'Password',
-              prefixIcon: const Icon(Icons.lock_outline),
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
-              ),
-            ),
-            validator: (value) {
-              if (value == null || value.isEmpty) return 'Password wajib diisi.';
-              return null;
-            },
-          ),
-          if (widget.errorMessage != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.errorContainer,
-                borderRadius: BorderRadius.circular(10),
-              ),
+              padding: const EdgeInsets.all(18),
               child: Row(
                 children: [
-                  Icon(Icons.error_outline, color: scheme.onErrorContainer),
-                  const SizedBox(width: 8),
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: theme.colorScheme.primary,
+                    child: Icon(
+                      Icons.security_outlined,
+                      size: 28,
+                      color: theme.colorScheme.onPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
                   Expanded(
-                    child: Text(
-                      widget.errorMessage!,
-                      style: TextStyle(color: scheme.onErrorContainer),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pilih Metode Masuk',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Akses dashboard $appName menggunakan metode autentikasi yang tersedia.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
           const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: widget.isLoading ? null : _handleSubmit,
-            icon: widget.isLoading
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.login),
-            label: Text(widget.isLoading ? 'Memverifikasi...' : 'Masuk'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
+
+          if (isLoading) ...[
+            const LinearProgressIndicator(),
+            const SizedBox(height: 16),
+          ],
+
+          Text(
+            'Metode Autentikasi',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[700],
             ),
           ),
+          const SizedBox(height: 10),
+
+          // Opsi Email & Password
+          _buildOptionCard(
+            context,
+            optionType: LoginOptionType.emailPassword,
+            icon: Icons.password_outlined,
+            title: 'Email & Kata Sandi',
+            subtitle: 'Masuk menggunakan kredensial akun admin yang terdaftar.',
+            badge: 'Utama',
+            enabled: !isLoading,
+            onTap: () => onSelectOption?.call(LoginOptionType.emailPassword),
+          ),
+          const SizedBox(height: 10),
+
+          // Opsi OTP
+          _buildOptionCard(
+            context,
+            optionType: LoginOptionType.otp,
+            icon: Icons.phonelink_lock_outlined,
+            title: 'Kode OTP (Email / SMS)',
+            subtitle:
+                'Verifikasi cepat 6 digit tanpa perlu mengingat kata sandi.',
+            enabled: !isLoading,
+            onTap: () => onSelectOption?.call(LoginOptionType.otp),
+          ),
+
+          // Opsi Biometrik
+          if (showBiometric) ...[
+            const SizedBox(height: 10),
+            _buildOptionCard(
+              context,
+              optionType: LoginOptionType.biometric,
+              icon: Icons.fingerprint,
+              title: 'Kunci Biometrik',
+              subtitle: isBiometricAvailable
+                  ? 'Buka kunci sesi aktif dengan sidik jari atau wajah.'
+                  : 'Perangkat belum mengaktifkan atau tidak mendukung biometrik.',
+              enabled: !isLoading && isBiometricAvailable,
+              onTap: () => onSelectOption?.call(LoginOptionType.biometric),
+            ),
+          ],
+
+          // Opsi SSO (Opsional)
+          if (showSso) ...[
+            const SizedBox(height: 10),
+            _buildOptionCard(
+              context,
+              optionType: LoginOptionType.sso,
+              icon: Icons.badge_outlined,
+              title: 'SSO / Akun Terintegrasi',
+              subtitle: 'Masuk melalui penyedia identitas organisasi.',
+              enabled: !isLoading,
+              onTap: () => onSelectOption?.call(LoginOptionType.sso),
+            ),
+          ],
+
+          const SizedBox(height: 20),
+
+          // Tautan Lupa Kata Sandi
+          if (onForgotPassword != null)
+            Center(
+              child: TextButton.icon(
+                onPressed: isLoading ? null : onForgotPassword,
+                icon: const Icon(Icons.lock_reset, size: 18),
+                label: const Text('Lupa kata sandi? Reset di sini'),
+              ),
+            ),
+
+          if (activeSessionHint != null && activeSessionHint!.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.verified_user_outlined,
+                  size: 16,
+                  color: Colors.green,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    activeSessionHint!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Colors.grey[600],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildOptionCard(
+    BuildContext context, {
+    required LoginOptionType optionType,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    String? badge,
+    bool enabled = true,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final bool isSelectedLoading = isLoading && selectedOption == optionType;
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: theme.dividerColor.withValues(alpha: enabled ? 0.6 : 0.25),
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: enabled
+                      ? theme.colorScheme.primary.withValues(alpha: 0.1)
+                      : theme.disabledColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icon,
+                  color: enabled
+                      ? theme.colorScheme.primary
+                      : theme.disabledColor,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: enabled ? null : theme.disabledColor,
+                            ),
+                          ),
+                        ),
+                        if (badge != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              badge,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: enabled ? Colors.grey[700] : theme.disabledColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isSelectedLoading)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Icon(
+                  Icons.chevron_right,
+                  color: enabled ? Colors.grey : theme.disabledColor,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

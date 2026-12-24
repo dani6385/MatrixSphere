@@ -1,14 +1,16 @@
-// lib/presentations/screens/auth/login_option/widgets/login_option_appbar.dart
+// matrixsphere/lib/presentations/auth/options/widgets/login_option_appbar.dart
 import 'package:flutter/material.dart';
 
 class LoginOptionAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final String title;
   final VoidCallback? onBack;
-  final VoidCallback? onQuickFill;
+  final VoidCallback? onHelp;
 
   const LoginOptionAppBar({
     super.key,
+    this.title = 'Opsi Login',
     this.onBack,
-    this.onQuickFill,
+    this.onHelp,
   });
 
   @override
@@ -16,20 +18,28 @@ class LoginOptionAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return AppBar(
-      title: const Text('Login Option'),
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
       centerTitle: false,
+      elevation: 0,
+      backgroundColor: theme.colorScheme.surface,
+      foregroundColor: theme.colorScheme.onSurface,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         tooltip: 'Kembali',
         onPressed: onBack ?? () => Navigator.of(context).maybePop(),
       ),
       actions: [
-        if (onQuickFill != null)
-          TextButton.icon(
-            onPressed: onQuickFill,
-            icon: const Icon(Icons.bolt_outlined, size: 18),
-            label: const Text('Isi Cepat'),
+        if (onHelp != null)
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            tooltip: 'Bantuan Masuk',
+            onPressed: onHelp,
           ),
       ],
     );
