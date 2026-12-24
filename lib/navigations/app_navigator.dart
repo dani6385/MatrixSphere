@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 //import 'package:shared_ui/shared_ui.dart';
-import 'global_scafold.dart';
 import 'bottom_navbar.dart';
 
 /// Widget cangkang (shell) navigasi utama aplikasi Matrix Sphere.
@@ -23,7 +22,7 @@ class _AppNavigatorState extends State<AppNavigator> {
   /// - `initialLocation`: jika pengguna menekan tab yang sedang aktif,
   ///   halaman akan dikembalikan ke rute awal tab tersebut.
   void _onItemTapped(int index) {
-    AppGlobalScaffold.closeDrawer();
+    //AppGlobalScaffold.closeDrawer();
     widget.navigationShell.goBranch(
       index,
       initialLocation: index == widget.navigationShell.currentIndex,
@@ -36,7 +35,7 @@ class _AppNavigatorState extends State<AppNavigator> {
     final int currentIndex = widget.navigationShell.currentIndex;
 
     return Scaffold(
-      key: AppGlobalScaffold.scaffoldKey,
+      //key: AppGlobalScaffold.scaffoldKey,
       // Memungkinkan konten body memanjang hingga ke belakang bottomNavigationBar
       // (berguna jika BottomNavBar berbentuk melayang / transparan)
       extendBody: true,

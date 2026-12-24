@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/sync_controller.dart';
+import 'package:shared_core/shared_core.dart';
 
 import 'widgets/live_streaming_appbar.dart';
 import 'widgets/live_streaming_body.dart';

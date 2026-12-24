@@ -50,6 +50,8 @@ dependencies:
   logger: ^2.8.0
   path_provider: ^2.1.6
   share_plus: ^13.3.1
+  shared_core:
+    path: packages/shared_core
   #shared_services:
     #path: packages/shared_services
   shared_ui:

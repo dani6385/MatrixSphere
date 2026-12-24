@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/sync_controller.dart';
+import 'package:shared_core/shared_core.dart';
 
 import 'widgets/financial_appbar.dart';
 import 'widgets/financial_body.dart';

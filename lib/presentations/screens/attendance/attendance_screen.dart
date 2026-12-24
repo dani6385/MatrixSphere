@@ -1,28 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/sync_controller.dart';
+import 'package:shared_core/shared_core.dart';
 
 import 'data/attendance_data.dart';
 import 'widgets/attendance_body.dart';
 import 'widgets/attendance_end_drawer.dart';
 import 'widgets/attendance_main_drawer.dart';
-
-mixin AttendanceSyncMixin<T extends StatefulWidget> on State<T> {
-  bool isSyncing = false;
-
-  Future<void> runSync(Future<void> Function() action) async {
-    if (isSyncing) return;
-    setState(() => isSyncing = true);
-    try {
-      await action();
-    } finally {
-      if (mounted) {
-        setState(() => isSyncing = false);
-      }
-    }
-  }
-}
 
 class AttendanceScreen extends StatefulWidget {
   final Widget? bottomNavigationBar;
@@ -33,8 +17,7 @@ class AttendanceScreen extends StatefulWidget {
   State<AttendanceScreen> createState() => _AttendanceScreenState();
 }
 
-class _AttendanceScreenState extends State<AttendanceScreen>
-    with AttendanceSyncMixin<AttendanceScreen> {
+class _AttendanceScreenState extends State<AttendanceScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final SyncController _sync = SyncController();
 
@@ -62,7 +45,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   }
 
   Future<void> _syncAttendanceLogs() {
-    return runSync(() async {
+    return _sync.run(() async {
       // Ganti dengan fetch/sync RTDB absensi pekerja Seller & Matrix
       await Future<void>.delayed(const Duration(milliseconds: 500));
     });
@@ -146,7 +129,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               IconButton(
                 icon: const Icon(Icons.sync),
                 tooltip: 'Sinkronkan absensi',
-                onPressed: isSyncing ? null : _syncAttendanceLogs,
+                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
               ),
               IconButton(
                 icon: const Icon(Icons.tune),
@@ -154,7 +137,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
               ),
             ],
-            bottom: isSyncing
+            bottom: _sync.isSyncing
                 ? const PreferredSize(
                     preferredSize: Size.fromHeight(2),
                     child: LinearProgressIndicator(minHeight: 2),
