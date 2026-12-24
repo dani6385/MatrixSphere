@@ -21,23 +21,6 @@ final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
-/*PortalAccessPolicy buildMatrixAccessPolicy({
-  bool isOwner = false,
-  bool isWorker = false,
-  String? shopId,
-}) {
-  final cleanShopId = shopId?.trim();
-  return PortalAccessPolicy(
-    appSource: MatrixAppSource.matrixSphere,
-    isOwner: isOwner,
-    isShopOwner: false,
-    isSellerWorker: isWorker && !isOwner,
-    shopId: (cleanShopId != null && cleanShopId.isNotEmpty)
-        ? cleanShopId
-        : null,
-  );
-}*/
-
 class _MatrixAccessNotifier extends ChangeNotifier {
   final MatrixRoleGuard _guard;
 
@@ -117,14 +100,6 @@ class _MatrixAccessNotifier extends ChangeNotifier {
 
 final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
 
-/*PortalAccessPolicy get currentMatrixAccessPolicy {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  final allowed = uid != null
-      ? (_matrixAccessNotifier.allowanceFor(uid) ?? false)
-      : false;
-  return buildMatrixAccessPolicy(isOwner: allowed);
-}*/
-
 String? consumeMatrixRejectMessage() =>
     _matrixAccessNotifier.consumeRejectMessage();
 
@@ -142,7 +117,7 @@ GoRouter createMatrixRouter() {
       final String location = state.matchedLocation;
       final bool isAuthRoute =
           location == AppRoutes.login ||
-          //location == AppRoutes.loginOption ||
+          location == AppRoutes.loginOptions ||
           location == AppRoutes.userRegistration;
 
       logger.i(
@@ -151,10 +126,10 @@ GoRouter createMatrixRouter() {
 
       if (currentUser == null) {
         _matrixAccessNotifier.reset();
-        //return isAuthRoute ? null : AppRoutes.loginOption;
+        return isAuthRoute ? null : AppRoutes.loginOptions;
       }
 
-      final String uid = currentUser!.uid;
+      final String uid = currentUser.uid;
       final bool? allowed = _matrixAccessNotifier.allowanceFor(uid);
       logger.i('MatrixAccess for $uid -> allowed: $allowed');
 
@@ -162,10 +137,10 @@ GoRouter createMatrixRouter() {
         if (!_matrixAccessNotifier.isCheckingFor(uid)) {
           unawaited(_matrixAccessNotifier.verify(uid));
         }
-        //return isAuthRoute ? null : AppRoutes.loginOption;
+        return isAuthRoute ? null : AppRoutes.loginOptions;
       }
 
-      if (!allowed!) {
+      if (!allowed) {
         if (location != AppRoutes.userRegistration) {
           return AppRoutes.userRegistration;
         }
@@ -227,11 +202,7 @@ GoRouter createMatrixRouter() {
       );
     },
     routes: [
-      ...authRoutes(
-        rootNavigatorKey: rootNavigatorKey,
-        /*defaultPortal: MatrixLoginPortals.matrixSphere,
-        lockPortalSelection: true,*/
-      ),
+      ...authRoutes(rootNavigatorKey: rootNavigatorKey),
       shellRoute(
         shellBuilder: (context, state, navigationShell) {
           return AppNavigator(navigationShell: navigationShell);
