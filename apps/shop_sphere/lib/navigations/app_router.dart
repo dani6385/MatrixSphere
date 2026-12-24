@@ -27,11 +27,7 @@ final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   refreshListenable: ShopRoleGuard.instance,
   redirect: (context, state) {
-    final path = state.uri.path;
-    if (path == '/' && AppRoutes.home != '/') {
-      return AppRoutes.home;
-    }
-    return ShopRoleGuard.instance.redirect(context, state);
+    return AppRoutes.home;
   },
 
   observers: <NavigatorObserver>[
