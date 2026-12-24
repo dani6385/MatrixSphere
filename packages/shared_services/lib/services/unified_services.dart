@@ -485,7 +485,9 @@ class UnifiedService {
   }
 
   /// Helper khusus mencatat log error.
-  Future<void> logError({
+  Future<void> logError(
+    MatrixAppSource appSource,
+    String s, {
     MatrixAppSource? app,
     required String message,
     required Object error,
@@ -1035,7 +1037,6 @@ extension UnifiedServiceAuthExtension on UnifiedService {
     return null;
   }
 }
-
 
 final telemetryService = UnifiedService.instance;
 

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:shared_services/shared_services.dart';
 
 import 'data/login_option_data.dart';
 import 'widgets/login_option_appbar.dart';
@@ -6,15 +9,25 @@ import 'widgets/login_option_body.dart';
 
 class LoginOptionScreen extends StatefulWidget {
   final VoidCallback? onSuccess;
-  const LoginOptionScreen({super.key, this.onSuccess});
+  final MatrixAppSource appSource;
+
+  const LoginOptionScreen({
+    super.key,
+    this.onSuccess,
+    this.appSource = MatrixAppSource.matrixSphere,
+  });
 
   @override
   State<LoginOptionScreen> createState() => _LoginOptionScreenState();
 }
 
 class _LoginOptionScreenState extends State<LoginOptionScreen> {
-  final _emailCtrl = TextEditingController(text: LoginOptionData.hardcodedEmail);
-  final _passCtrl = TextEditingController(text: LoginOptionData.hardcodedPassword);
+  final _emailCtrl = TextEditingController(
+    text: LoginOptionData.hardcodedEmail,
+  );
+  final _passCtrl = TextEditingController(
+    text: LoginOptionData.hardcodedPassword,
+  );
   bool _isLoading = false;
   String? _error;
 
@@ -30,11 +43,13 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
       _isLoading = true;
       _error = null;
     });
+
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted) return;
 
+    final email = _emailCtrl.text.trim();
     final valid = LoginOptionData.verifyCredentials(
-      email: _emailCtrl.text,
+      email: email,
       password: _passCtrl.text,
     );
 
@@ -43,9 +58,25 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
       _error = valid ? null : 'Email atau password hardcoded tidak sesuai.';
     });
 
-    if (valid) {
-      widget.onSuccess?.call();
+    if (!valid) {
+      unawaited(
+        unifiedServices().logError(
+          widget.appSource,
+          'Login hardcoded gagal',
+          extra: <String, dynamic>{
+            'email': email,
+            'screen': 'LoginOptionScreen',
+          },
+          message: '',
+          error: 'error',
+        ),
+      );
+      return;
     }
+
+    unawaited(unifiedServices().bindUser(email, app: widget.appSource));
+
+    widget.onSuccess?.call();
   }
 
   @override
