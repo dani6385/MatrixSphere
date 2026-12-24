@@ -3,13 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
 import 'package:shared_services/shared_services.dart';
 
-// Jika proyek Anda sudah punya firebase_options.dart untuk admin_mikrotik:
-// import 'firebase_options.dart';
+import 'services/firebase_options.dart';
 
 void main() {
   bootstrapUnifiedApp(
     app: MatrixAppSource.matrixSphere,
-    // firebaseOptions: DefaultFirebaseOptions.currentPlatform,
+    firebaseOptions: DefaultFirebaseOptions.currentPlatform,
     enableCrashlyticsInDebug: false,
     appBuilder: () => const MatrixSphere(),
   );
