@@ -10,10 +10,16 @@ List<RouteBase> authRoutes({
   return <RouteBase>[
     // Halaman pilihan metode masuk (opsional)
     GoRoute(
-      path: AppRoutes.loginOption,
-      name: 'loginOption',
+      path: AppRoutes.loginOptions,
+      name: 'loginOptions',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const LoginOptionScreen(),
+      builder: (context, state) => LoginOptionScreen(
+        onSuccess: () {
+          // Sambungkan ke notifier sesi lokal di app_router.dart jika dipakai:
+          // localLoginSessionNotifier.value = true;
+          context.go(AppRoutes.home);
+        },
+      ),
     ),
     /*/ Halaman masuk utama skip login screen dan langsuk ke home,
     GoRoute(

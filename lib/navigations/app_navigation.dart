@@ -33,11 +33,11 @@ class AppNavigation {
   // ===========================================================================
 
   static Future<T?> pushLoginOptions<T extends Object?>(BuildContext context) {
-    return GoRouter.of(context).push<T>(AppRoutes.loginOption);
+    return GoRouter.of(context).push<T>(AppRoutes.loginOptions);
   }
 
   static void goToLoginOptions(BuildContext context) {
-    GoRouter.of(context).go(AppRoutes.loginOption);
+    GoRouter.of(context).go(AppRoutes.loginOptions);
   }
 
   static Future<T?> pushToLogin<T extends Object?>(

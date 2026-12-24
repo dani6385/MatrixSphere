@@ -8,7 +8,7 @@ class AppRoutes {
   // 1. AUTHENTICATION & ONBOARDING
   // ===========================================================================
   static const String login = '/login';
-  static const String loginOption = '/login-option';
+  static const String loginOptions = '/login-options';
   static const String userRegistration = '/user-registration';
   static const String forgotPassword = '/forgot-password';
   static const String shopRegistration = '/shop-registration';
