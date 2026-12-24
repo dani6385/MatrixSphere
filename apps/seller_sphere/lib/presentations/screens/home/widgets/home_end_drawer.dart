@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:seller_sphere/presentations/screens/home/data/home_data.dart';
 
 class HomeEndDrawer extends StatelessWidget {
@@ -25,7 +26,7 @@ class HomeEndDrawer extends StatelessWidget {
 
   void _handleOpenUserProfile(BuildContext context) {
     Navigator.pop(context);
-    onOpenUserProfile?.call();
+    AppNavigation.pushToUserProfile(context);
   }
 
   @override
@@ -48,9 +49,8 @@ class HomeEndDrawer extends StatelessWidget {
                     children: [
                       Text(
                         'Notifikasi & Aksi Cepat',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       TextButton(
                         onPressed: onMarkAllRead,
@@ -74,7 +74,10 @@ class HomeEndDrawer extends StatelessWidget {
                         },
                       ),
                       ActionChip(
-                        avatar: const Icon(Icons.warning_amber_rounded, size: 16),
+                        avatar: const Icon(
+                          Icons.warning_amber_rounded,
+                          size: 16,
+                        ),
                         label: const Text('Stok Menipis'),
                         onPressed: () {
                           Navigator.pop(context);
@@ -102,7 +105,9 @@ class HomeEndDrawer extends StatelessWidget {
                       final item = notifications[index];
                       return ListTile(
                         tileColor: item.isUnread
-                            ? colorScheme.primaryContainer.withValues(alpha: 0.25)
+                            ? colorScheme.primaryContainer.withValues(
+                                alpha: 0.25,
+                              )
                             : null,
                         leading: Icon(
                           item.isUnread
@@ -182,10 +187,7 @@ class HomeEndDrawer extends StatelessWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: colorScheme.surface,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 2,
-                              ),
+                              border: Border.all(color: Colors.white, width: 2),
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: hasPhoto
@@ -277,10 +279,7 @@ class HomeEndDrawer extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            colorScheme.secondary,
-            colorScheme.primaryContainer,
-          ],
+          colors: [colorScheme.secondary, colorScheme.primaryContainer],
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:seller_sphere/presentations/screens/home/data/home_data.dart';
 
 class HomeMainDrawer extends StatelessWidget {
@@ -24,7 +25,7 @@ class HomeMainDrawer extends StatelessWidget {
     if (onOpenCompanyProfile != null) {
       onOpenCompanyProfile!.call();
     } else {
-      onSelectRoute('company-profile');
+      AppNavigation.pushToCompanyProfile(context);
     }
   }
 
@@ -50,7 +51,13 @@ class HomeMainDrawer extends StatelessWidget {
                 _navTile(
                   context,
                   'products',
-                  'Katalog & Stok Produk',
+                  'Katalog',
+                  Icons.inventory_2_outlined,
+                ),
+                _navTile(
+                  context,
+                  'products',
+                  'Stok Produk',
                   Icons.inventory_2_outlined,
                 ),
                 _navTile(
@@ -266,7 +273,8 @@ class HomeMainDrawer extends StatelessWidget {
       title: Text(title),
       onTap: () {
         Navigator.pop(context);
-        onSelectRoute(routeKey);
+        AppNavigation.pushToCatalog(context);
+        AppNavigation.pushToStockProduct(context);
       },
     );
   }

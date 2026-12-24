@@ -152,6 +152,13 @@ static Future<T?> pushToAttendanceHistory<T extends Object?>(
     return context.push<T>(AppRoutes.transaction);
   }
 
+  static Future<T?> pushToCatalog<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.catalog);
+  }
+
+  static Future<T?> pushToStockProduct<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.stockProduct);
+  }
   static Future<T?> pushToSimulation<T>(BuildContext context) {
     return context.push<T>(AppRoutes.simulation);
   }

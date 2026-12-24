@@ -64,6 +64,8 @@ class AppRoutes {
 
   static const String sellers = '/sellers';
   static const String product = '/product';
+  static const String stockProduct = '/stock-product';
+  static const String catalog = '/catalog';
   static const String marketing = '/marketing';
   static const String simulation = '/simulation';
   // ===========================================================================
