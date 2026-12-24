@@ -67,7 +67,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       _accessDeniedMessage = result.isAllowed
           ? (canView
                 ? null
-                : 'Akses ditolak: akun Anda belum memiliki Divisi 5 (Monitoring).')
+                : 'Akses ditolak: akun Anda belum memiliki Divisi 5 (Perbaikan).')
           : result.rejectMessage;
       if (canView) {
         _updateStream();

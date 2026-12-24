@@ -26,7 +26,14 @@ final GoRouter appRouter = GoRouter(
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: ShopRoleGuard.instance,
-  redirect: ShopRoleGuard.instance.redirect,
+  redirect: (context, state) {
+    final path = state.uri.path;
+    if (path == '/' && AppRoutes.home != '/') {
+      return AppRoutes.home;
+    }
+    return ShopRoleGuard.instance.redirect(context, state);
+  },
+
   observers: <NavigatorObserver>[
     TelemetryObserver(app: MatrixAppSource.shopSphere),
   ],
