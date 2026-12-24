@@ -84,6 +84,12 @@ class AppNavigation {
     return context.push<T>(AppRoutes.system);
   }
 
+  static Future<T?> pushToAnalytics<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.analytics);
+  }
   // Analytics =================================================================
 
   /*static void goToAnalytics(BuildContext context) {

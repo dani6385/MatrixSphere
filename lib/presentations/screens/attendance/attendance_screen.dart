@@ -157,10 +157,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
         return Scaffold(
           key: _scaffoldKey,
-          appBar: AttendanceAppBar(
-            onRefreshLocation: _refreshLocation,
-            onOpenEndDrawer: () => _scaffoldKey.currentState?.openEndDrawer(),
-          ),
+          appBar: AttendanceAppBar(onRefreshLocation: _refreshLocation),
           drawer: AttendanceMainDrawer(
             activeRoute: AttendanceDrawerRoute.attendanceHome,
             onSelectRoute: _handleDrawerRoute,

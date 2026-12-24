@@ -1,6 +1,7 @@
 // D:/matrixsphere/lib/navigations/app_router.dart
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
@@ -10,19 +11,43 @@ import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/matrix_routes.dart';
+import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
 import 'app_branches.dart';
+import 'matrix_role_guard.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
+/*PortalAccessPolicy buildMatrixAccessPolicy({
+  bool isOwner = false,
+  bool isWorker = false,
+  String? shopId,
+}) {
+  final cleanShopId = shopId?.trim();
+  return PortalAccessPolicy(
+    appSource: MatrixAppSource.matrixSphere,
+    isOwner: isOwner,
+    isShopOwner: false,
+    isSellerWorker: isWorker && !isOwner,
+    shopId: (cleanShopId != null && cleanShopId.isNotEmpty)
+        ? cleanShopId
+        : null,
+  );
+}*/
+
 class _MatrixAccessNotifier extends ChangeNotifier {
+  final MatrixRoleGuard _guard;
+
   String? _checkedUid;
   bool? _isAllowed;
   bool _isChecking = false;
   String? _rejectMessage;
+
+  _MatrixAccessNotifier({MatrixRoleGuard? guard})
+    : _guard = guard ?? MatrixRoleGuard();
 
   bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
@@ -65,9 +90,14 @@ class _MatrixAccessNotifier extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Guard dinonaktifkan sementara; izinkan akses selama sesi aktif.
+      final allowed = await _guard.verifyMatrixAccess(
+        onRejected: (msg) {
+          _rejectMessage = msg;
+          logger.w('Akses toko ditolak untuk $targetUid: $msg');
+        },
+      );
       if (_checkedUid != targetUid) return;
-      _isAllowed = true;
+      _isAllowed = allowed;
     } catch (e, stack) {
       if (_checkedUid != targetUid) return;
       logger.e(
@@ -87,6 +117,14 @@ class _MatrixAccessNotifier extends ChangeNotifier {
 
 final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
 
+/*PortalAccessPolicy get currentMatrixAccessPolicy {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+  final allowed = uid != null
+      ? (_matrixAccessNotifier.allowanceFor(uid) ?? false)
+      : false;
+  return buildMatrixAccessPolicy(isOwner: allowed);
+}*/
+
 String? consumeMatrixRejectMessage() =>
     _matrixAccessNotifier.consumeRejectMessage();
 
@@ -96,23 +134,27 @@ GoRouter createMatrixRouter() {
     debugLogDiagnostics: true,
     navigatorKey: rootNavigatorKey,
     refreshListenable: Listenable.merge([
+      RefreshStream(FirebaseAuth.instance.authStateChanges()),
       _matrixAccessNotifier,
     ]),
     redirect: (BuildContext context, GoRouterState state) {
+      final User? currentUser = FirebaseAuth.instance.currentUser;
       final String location = state.matchedLocation;
       final bool isAuthRoute =
           location == AppRoutes.login ||
           //location == AppRoutes.loginOption ||
           location == AppRoutes.userRegistration;
 
-      logger.i('--- Matrix REDIRECT --- Location: $location');
+      logger.i(
+        '--- Matrix REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
+      );
 
-      /*if (!matrixSessionAuth.isLoggedIn) {
+      if (currentUser == null) {
         _matrixAccessNotifier.reset();
-        return isAuthRoute ? null : AppRoutes.loginOption;
-      }*/
+        //return isAuthRoute ? null : AppRoutes.loginOption;
+      }
 
-      const String uid = 'local-session';
+      final String uid = currentUser!.uid;
       final bool? allowed = _matrixAccessNotifier.allowanceFor(uid);
       logger.i('MatrixAccess for $uid -> allowed: $allowed');
 
@@ -120,10 +162,10 @@ GoRouter createMatrixRouter() {
         if (!_matrixAccessNotifier.isCheckingFor(uid)) {
           unawaited(_matrixAccessNotifier.verify(uid));
         }
-        return isAuthRoute ? null : AppRoutes.login;
+        //return isAuthRoute ? null : AppRoutes.loginOption;
       }
 
-      if (!allowed) {
+      if (!allowed!) {
         if (location != AppRoutes.userRegistration) {
           return AppRoutes.userRegistration;
         }
@@ -185,7 +227,11 @@ GoRouter createMatrixRouter() {
       );
     },
     routes: [
-      ...authRoutes(rootNavigatorKey: rootNavigatorKey),
+      ...authRoutes(
+        rootNavigatorKey: rootNavigatorKey,
+        /*defaultPortal: MatrixLoginPortals.matrixSphere,
+        lockPortalSelection: true,*/
+      ),
       shellRoute(
         shellBuilder: (context, state, navigationShell) {
           return AppNavigator(navigationShell: navigationShell);
@@ -193,7 +239,7 @@ GoRouter createMatrixRouter() {
         branches: appBranches,
       ),
       ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
-      ...matrixRoutes(rootNavigatorKey: rootNavigatorKey),
+      ...matrixROutes(rootNavigatorKey: rootNavigatorKey),
     ],
   );
 }

@@ -1,30 +1,57 @@
 import 'package:flutter/material.dart';
-import 'notification_data.dart';
+
+import 'notification_appbar.dart';
+
+enum NotificationCategory { system, telemetry, approval, chat }
+
+class HardcodedNotificationItem {
+  final String id;
+  final String title;
+  final String subtitle;
+  final String module;
+  final String timeLabel;
+  final NotificationCategory category;
+  final bool isUnread;
+
+  const HardcodedNotificationItem({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.module,
+    required this.timeLabel,
+    required this.category,
+    this.isUnread = false,
+  });
+
+  HardcodedNotificationItem copyWith({bool? isUnread}) {
+    return HardcodedNotificationItem(
+      id: id,
+      title: title,
+      subtitle: subtitle,
+      module: module,
+      timeLabel: timeLabel,
+      category: category,
+      isUnread: isUnread ?? this.isUnread,
+    );
+  }
+}
 
 class NotificationBody extends StatefulWidget {
-  final List<NotificationItem> items;
-  final Set<String> selectedIds;
-  final bool isSelectionMode;
-  final String? errorBanner;
-  final Future<void> Function()? onRefresh;
-  final ValueChanged<NotificationItem>? onItemTap;
-  final ValueChanged<NotificationItem>? onToggleRead;
-  final ValueChanged<NotificationItem>? onTogglePin;
-  final ValueChanged<NotificationItem>? onDismissDelete;
-  final ValueChanged<String>? onToggleSelect;
+  final NotificationFilterType filter;
+  final String searchQuery;
+  final ValueChanged<int>? onUnreadCountChanged;
+  final ValueChanged<HardcodedNotificationItem>? onItemTap;
+  final int markAllReadTick;
+  final int clearAllTick;
 
   const NotificationBody({
     super.key,
-    required this.items,
-    required this.selectedIds,
-    required this.isSelectionMode,
-    this.errorBanner,
-    this.onRefresh,
+    this.filter = NotificationFilterType.all,
+    this.searchQuery = '',
+    this.onUnreadCountChanged,
     this.onItemTap,
-    this.onToggleRead,
-    this.onTogglePin,
-    this.onDismissDelete,
-    this.onToggleSelect,
+    this.markAllReadTick = 0,
+    this.clearAllTick = 0,
   });
 
   @override
@@ -32,482 +59,289 @@ class NotificationBody extends StatefulWidget {
 }
 
 class _NotificationBodyState extends State<NotificationBody> {
-  final TextEditingController _searchController = TextEditingController();
-  NotificationCategory? _selectedCategory;
-  bool _onlyUnread = false;
-  bool _onlyCritical = false;
-  String _query = '';
+  List<HardcodedNotificationItem> _items = [
+    const HardcodedNotificationItem(
+      id: 'notif-1',
+      title: 'Approval Toko Baru: Berkah Jaya Mart',
+      subtitle: 'Menunggu verifikasi dokumen seller pada modul System.',
+      module: 'System',
+      timeLabel: '00:18',
+      category: NotificationCategory.approval,
+      isUnread: true,
+    ),
+    const HardcodedNotificationItem(
+      id: 'notif-2',
+      title: 'Crash Fatal Terdeteksi di Matrix Sphere',
+      subtitle: '3 laporan gesture/zone error tercatat di Monitor (Edge Win32).',
+      module: 'Monitor',
+      timeLabel: '23:45',
+      category: NotificationCategory.telemetry,
+      isUnread: true,
+    ),
+    const HardcodedNotificationItem(
+      id: 'notif-3',
+      title: 'Sinkronisasi RTDB /user_chats Aktif',
+      subtitle: 'Aturan permission_denied sudah diperbarui untuk ruang chat.',
+      module: 'Messages',
+      timeLabel: '21:10',
+      category: NotificationCategory.chat,
+      isUnread: true,
+    ),
+    const HardcodedNotificationItem(
+      id: 'notif-4',
+      title: 'Laporan Pendapatan Harian Siap',
+      subtitle: 'Ringkasan transaksi jam, hari, bulan & tahun telah diperbarui.',
+      module: 'Summary',
+      timeLabel: '18:30',
+      category: NotificationCategory.system,
+      isUnread: false,
+    ),
+    const HardcodedNotificationItem(
+      id: 'notif-5',
+      title: 'Akses Router Node-04 Diminta',
+      subtitle: 'Admin Mikrotik mengajukan izin konfigurasi hotspot wilayah timur.',
+      module: 'System',
+      timeLabel: 'Kemarin',
+      category: NotificationCategory.approval,
+      isUnread: false,
+    ),
+  ];
 
   @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
+  void didUpdateWidget(covariant NotificationBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.markAllReadTick != oldWidget.markAllReadTick) {
+      setState(() {
+        _items = _items.map((e) => e.copyWith(isUnread: false)).toList();
+      });
+      _emitUnreadCount();
+    }
+
+    if (widget.clearAllTick != oldWidget.clearAllTick) {
+      setState(() => _items = []);
+      _emitUnreadCount();
+    }
   }
 
-  List<NotificationItem> get _filteredItems {
-    final q = _query.trim().toLowerCase();
-    final filtered = widget.items.where((item) {
-      if (_onlyUnread && item.isRead) return false;
-      if (_onlyCritical && item.severity != NotificationSeverity.critical) {
-        return false;
-      }
-      if (_selectedCategory != null && item.category != _selectedCategory) {
-        return false;
-      }
-      if (q.isEmpty) return true;
-      return item.title.toLowerCase().contains(q) ||
-          item.body.toLowerCase().contains(q) ||
-          (item.actorName?.toLowerCase().contains(q) ?? false) ||
-          (item.sourcePath?.toLowerCase().contains(q) ?? false);
-    }).toList();
-
-    filtered.sort((a, b) {
-      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
-      return b.timestamp.compareTo(a.timestamp);
+  void _emitUnreadCount() {
+    final unread = _items.where((e) => e.isUnread).length;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.onUnreadCountChanged?.call(unread);
     });
-    return filtered;
   }
 
-  String _bucketLabel(DateTime ts, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final itemDay = DateTime(ts.year, ts.month, ts.day);
-    final diffDays = today.difference(itemDay).inDays;
-    if (diffDays <= 0) return 'Hari ini';
-    if (diffDays == 1) return 'Kemarin';
-    return 'Lebih lama';
-  }
-
-  String _formatRelativeTime(DateTime ts, DateTime now) {
-    final diff = now.difference(ts);
-    if (diff.inMinutes < 1) return 'Baru saja';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m lalu';
-    if (diff.inHours < 24) return '${diff.inHours}j lalu';
-    return '${ts.day.toString().padLeft(2, '0')}/${ts.month.toString().padLeft(2, '0')}';
-  }
-
-  (IconData icon, Color color, String label) _categoryMeta(
-    NotificationCategory category,
-    ColorScheme scheme,
-  ) {
+  IconData _iconFor(NotificationCategory category) {
     switch (category) {
-      case NotificationCategory.system:
-        return (Icons.dns_outlined, scheme.primary, 'Sistem');
-      case NotificationCategory.approval:
-        return (Icons.verified_user_outlined, Colors.teal, 'Approval');
       case NotificationCategory.telemetry:
-        return (Icons.sensors, Colors.indigo, 'Telemetri');
-      case NotificationCategory.attendance:
-        return (Icons.badge_outlined, Colors.amber.shade800, 'Absensi');
-      case NotificationCategory.security:
-        return (Icons.shield_outlined, scheme.error, 'Keamanan');
+        return Icons.health_and_safety_rounded;
+      case NotificationCategory.approval:
+        return Icons.verified_user_rounded;
+      case NotificationCategory.chat:
+        return Icons.chat_bubble_rounded;
+      case NotificationCategory.system:
+        return Icons.notifications_active_rounded;
     }
   }
 
-  Color _severityColor(NotificationSeverity severity, ColorScheme scheme) {
-    switch (severity) {
-      case NotificationSeverity.info:
-        return scheme.primary;
-      case NotificationSeverity.warning:
-        return Colors.orange;
-      case NotificationSeverity.critical:
-        return scheme.error;
+  Color _colorFor(NotificationCategory category) {
+    switch (category) {
+      case NotificationCategory.telemetry:
+        return const Color(0xFFFF6B6B);
+      case NotificationCategory.approval:
+        return const Color(0xFFFFB020);
+      case NotificationCategory.chat:
+        return const Color(0xFF25D366);
+      case NotificationCategory.system:
+        return const Color(0xFF53BDEB);
     }
+  }
+
+  Future<void> _handleRefresh() async {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (!mounted) return;
+    _emitUnreadCount();
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final now = DateTime.now();
-    final filtered = _filteredItems;
+    final query = widget.searchQuery.trim().toLowerCase();
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    // Bangun daftar flat dengan section header
-    final List<Object> rows = [];
-    String? lastBucket;
-    for (final item in filtered) {
-      final bucket = item.isPinned ? 'Disematkan' : _bucketLabel(item.timestamp, now);
-      if (bucket != lastBucket) {
-        rows.add(bucket);
-        lastBucket = bucket;
-      }
-      rows.add(item);
-    }
+    final filtered = _items.where((item) {
+      final matchesFilter = switch (widget.filter) {
+        NotificationFilterType.all => true,
+        NotificationFilterType.unread => item.isUnread,
+        NotificationFilterType.system =>
+          item.category == NotificationCategory.system ||
+              item.category == NotificationCategory.approval,
+        NotificationFilterType.telemetry =>
+          item.category == NotificationCategory.telemetry,
+      };
+      if (!matchesFilter) return false;
 
-    return Column(
-      children: [
-        if (widget.errorBanner != null && widget.errorBanner!.isNotEmpty)
-          MaterialBanner(
-            backgroundColor: scheme.errorContainer,
-            content: Text(
-              widget.errorBanner!,
-              style: TextStyle(color: scheme.onErrorContainer),
-            ),
-            leading: Icon(Icons.error_outline, color: scheme.error),
-            actions: [
-              TextButton(
-                onPressed: widget.onRefresh == null ? null : () => widget.onRefresh!(),
-                child: const Text('Coba lagi'),
-              ),
-            ],
-          ),
+      if (query.isEmpty) return true;
+      return item.title.toLowerCase().contains(query) ||
+          item.subtitle.toLowerCase().contains(query) ||
+          item.module.toLowerCase().contains(query);
+    }).toList();
 
-        // Search bar
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-          child: TextField(
-            controller: _searchController,
-            onChanged: (v) => setState(() => _query = v),
-            decoration: InputDecoration(
-              hintText: 'Cari notifikasi, aktor, atau path RTDB...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                      },
+    return Container(
+      color: const Color(0xFF0B141A),
+      child: RefreshIndicator(
+        color: const Color(0xFF25D366),
+        backgroundColor: const Color(0xFF202C33),
+        onRefresh: _handleRefresh,
+        child: filtered.isEmpty
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const [
+                  SizedBox(height: 160),
+                  Center(
+                    child: Text(
+                      'Tidak ada notifikasi yang cocok.',
+                      style: TextStyle(color: Color(0xFF8696A0)),
                     ),
-              isDense: true,
-              filled: true,
-              fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-        ),
-
-        // Filter row
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Row(
-            children: [
-              FilterChip(
-                label: const Text('Belum dibaca'),
-                selected: _onlyUnread,
-                onSelected: (v) => setState(() => _onlyUnread = v),
-              ),
-              const SizedBox(width: 8),
-              FilterChip(
-                avatar: Icon(Icons.warning_amber_rounded, size: 16, color: scheme.error),
-                label: const Text('Kritis'),
-                selected: _onlyCritical,
-                onSelected: (v) => setState(() => _onlyCritical = v),
-              ),
-              const SizedBox(width: 8),
-              for (final cat in NotificationCategory.values) ...[
-                ChoiceChip(
-                  label: Text(_categoryMeta(cat, scheme).$3),
-                  selected: _selectedCategory == cat,
-                  onSelected: (_) => setState(
-                    () => _selectedCategory = _selectedCategory == cat ? null : cat,
                   ),
+                ],
+              )
+            : ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(0, 6, 0, bottomInset + 96),
+                itemCount: filtered.length,
+                separatorBuilder: (_, _) => const Divider(
+                  height: 1,
+                  indent: 74,
+                  endIndent: 16,
+                  color: Color(0xFF1C272E),
                 ),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ),
+                itemBuilder: (context, index) {
+                  final item = filtered[index];
+                  final accent = _colorFor(item.category);
 
-        // List
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: widget.onRefresh ?? () async {},
-            child: rows.isEmpty
-                ? ListView(
-                    children: [
-                      const SizedBox(height: 96),
-                      Icon(
-                        Icons.notifications_off_outlined,
-                        size: 56,
-                        color: scheme.onSurfaceVariant,
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _items = _items
+                            .map(
+                              (e) => e.id == item.id
+                                  ? e.copyWith(isUnread: false)
+                                  : e,
+                            )
+                            .toList();
+                      });
+                      _emitUnreadCount();
+                      widget.onItemTap?.call(item);
+                    },
+                    child: Container(
+                      color: item.isUnread
+                          ? const Color(0xFF111D24)
+                          : Colors.transparent,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
                       ),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Text(
-                          'Tidak ada notifikasi yang sesuai.',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Center(
-                        child: Text(
-                          'Tarik ke bawah untuk menyinkronkan ulang.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    itemCount: rows.length,
-                    itemBuilder: (context, index) {
-                      final entry = rows[index];
-                      if (entry is String) {
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-                          child: Text(
-                            entry.toUpperCase(),
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.8,
-                                ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CircleAvatar(
+                            radius: 24,
+                            backgroundColor: accent.withValues(alpha: 0.16),
+                            child: Icon(
+                              _iconFor(item.category),
+                              color: accent,
+                              size: 22,
+                            ),
                           ),
-                        );
-                      }
-
-                      final item = entry as NotificationItem;
-                      final isSelected = widget.selectedIds.contains(item.id);
-                      final (catIcon, catColor, catLabel) =
-                          _categoryMeta(item.category, scheme);
-                      final sevColor = _severityColor(item.severity, scheme);
-
-                      final card = Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        color: isSelected
-                            ? scheme.secondaryContainer.withValues(alpha: 0.65)
-                            : (item.isRead
-                                ? scheme.surface
-                                : scheme.primaryContainer.withValues(alpha: 0.22)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: item.severity == NotificationSeverity.critical
-                                ? scheme.error.withValues(alpha: 0.55)
-                                : scheme.outlineVariant.withValues(alpha: 0.5),
-                          ),
-                        ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () {
-                            if (widget.isSelectionMode) {
-                              widget.onToggleSelect?.call(item.id);
-                            } else {
-                              widget.onItemTap?.call(item);
-                            }
-                          },
-                          onLongPress: () => widget.onToggleSelect?.call(item.id),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (widget.isSelectionMode) ...[
-                                  Checkbox(
-                                    value: isSelected,
-                                    onChanged: (_) =>
-                                        widget.onToggleSelect?.call(item.id),
-                                  ),
-                                  const SizedBox(width: 4),
-                                ] else ...[
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: catColor.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Icon(catIcon, color: catColor),
-                                  ),
-                                  const SizedBox(width: 12),
-                                ],
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          if (!item.isRead)
-                                            Container(
-                                              width: 8,
-                                              height: 8,
-                                              margin: const EdgeInsets.only(right: 6),
-                                              decoration: BoxDecoration(
-                                                color: sevColor,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                          Expanded(
-                                            child: Text(
-                                              item.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontWeight: item.isRead
-                                                    ? FontWeight.w500
-                                                    : FontWeight.w700,
-                                                fontSize: 15,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            _formatRelativeTime(item.timestamp, now),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelSmall
-                                                ?.copyWith(
-                                                  color: scheme.onSurfaceVariant,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        item.body,
-                                        maxLines: 3,
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item.title,
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                            ),
+                                        style: TextStyle(
+                                          color: const Color(0xFFE9EDEF),
+                                          fontSize: 15,
+                                          fontWeight: item.isUnread
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        children: [
-                                          _MiniTag(label: catLabel, color: catColor),
-                                          if (item.severity != NotificationSeverity.info)
-                                            _MiniTag(
-                                              label: item.severity.name.toUpperCase(),
-                                              color: sevColor,
-                                            ),
-                                          if (item.isPinned)
-                                            const Icon(Icons.push_pin, size: 14),
-                                          if (item.sourcePath != null)
-                                            Text(
-                                              item.sourcePath!,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .labelSmall
-                                                  ?.copyWith(
-                                                    color: scheme.onSurfaceVariant,
-                                                  ),
-                                            ),
-                                        ],
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      item.timeLabel,
+                                      style: TextStyle(
+                                        color: item.isUnread
+                                            ? const Color(0xFF25D366)
+                                            : const Color(0xFF8696A0),
+                                        fontSize: 12,
+                                        fontWeight: item.isUnread
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
                                       ),
-                                    ],
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  item.subtitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF8696A0),
+                                    fontSize: 13.5,
                                   ),
                                 ),
-                                if (!widget.isSelectionMode && widget.onTogglePin != null)
-                                  IconButton(
-                                    visualDensity: VisualDensity.compact,
-                                    icon: Icon(
-                                      item.isPinned
-                                          ? Icons.push_pin
-                                          : Icons.push_pin_outlined,
-                                      size: 18,
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF202C33),
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        item.module,
+                                        style: const TextStyle(
+                                          color: Color(0xFFE9EDEF),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
                                     ),
-                                    tooltip: item.isPinned ? 'Lepas semat' : 'Sematkan',
-                                    onPressed: () => widget.onTogglePin!(item),
-                                  ),
+                                    const Spacer(),
+                                    if (item.isUnread)
+                                      Container(
+                                        width: 9,
+                                        height: 9,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFF25D366),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
-                        ),
-                      );
-
-                      if (widget.isSelectionMode || widget.onDismissDelete == null) {
-                        return card;
-                      }
-
-                      return Dismissible(
-                        key: ValueKey(item.id),
-                        background: Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          alignment: Alignment.centerLeft,
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.mark_email_read, color: scheme.onPrimaryContainer),
-                              const SizedBox(width: 8),
-                              Text(
-                                item.isRead ? 'Tandai belum dibaca' : 'Tandai dibaca',
-                                style: TextStyle(
-                                  color: scheme.onPrimaryContainer,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        secondaryBackground: Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          alignment: Alignment.centerRight,
-                          decoration: BoxDecoration(
-                            color: scheme.errorContainer,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(
-                                'Hapus',
-                                style: TextStyle(
-                                  color: scheme.onErrorContainer,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(Icons.delete_outline, color: scheme.onErrorContainer),
-                            ],
-                          ),
-                        ),
-                        confirmDismiss: (direction) async {
-                          if (direction == DismissDirection.startToEnd) {
-                            widget.onToggleRead?.call(item);
-                            return false;
-                          }
-                          return true;
-                        },
-                        onDismissed: (_) => widget.onDismissDelete!(item),
-                        child: card,
-                      );
-                    },
-                  ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MiniTag extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _MiniTag({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-        ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }

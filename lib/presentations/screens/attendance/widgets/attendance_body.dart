@@ -1,6 +1,7 @@
+import 'dart:core';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import '../data/attendance_data.dart';
 
 enum AttendanceActionType { checkIn, checkOut }
 
@@ -17,18 +18,19 @@ class AttendanceBody extends StatefulWidget {
   final Future<void> Function(
     AttendanceActionType actionType,
     XFile? capturedPhoto,
-  )? onSubmitAction;
-  final Future<dynamic>? Function(String code)? onLookupEmployee;
+  )?
+  onSubmitAction;
+  final Future<Map<String, dynamic>?> Function(String code)? onLookupEmployee;
   final Future<void> Function(Map<dynamic, dynamic>? record)?
-      onAttendanceSubmitted;
+  onAttendanceSubmitted;
 
   const AttendanceBody({
     super.key,
-    this.isLoadingLocation = false,
-    this.isInRange = true,
-    this.distanceToOffice = AttendanceHardcodeData.defaultDistanceToOffice,
-    this.isProcessing = false,
-    this.checkInTimeText = AttendanceHardcodeData.defaultCheckInTime,
+    required this.isLoadingLocation,
+    required this.isInRange,
+    required this.distanceToOffice,
+    required this.isProcessing,
+    this.checkInTimeText,
     this.checkOutTimeText,
     this.onRefreshLocation,
     this.onRequestCamera,
@@ -44,35 +46,41 @@ class AttendanceBody extends StatefulWidget {
 
 class _AttendanceBodyState extends State<AttendanceBody> {
   bool _isOpeningCamera = false;
-  late String? _localCheckIn = widget.checkInTimeText;
-  late String? _localCheckOut = widget.checkOutTimeText;
 
-  bool get _hasCheckedIn => _localCheckIn != null && _localCheckIn!.isNotEmpty;
+  bool get _hasCheckedIn =>
+      widget.checkInTimeText != null && widget.checkInTimeText!.isNotEmpty;
   bool get _hasCheckedOut =>
-      _localCheckOut != null && _localCheckOut!.isNotEmpty;
+      widget.checkOutTimeText != null && widget.checkOutTimeText!.isNotEmpty;
 
   Future<void> _openCameraPopup(
     BuildContext context,
     AttendanceActionType actionType,
   ) async {
-    if (_isOpeningCamera) return;
+    if (_isOpeningCamera || widget.onRequestCamera == null) return;
 
     setState(() => _isOpeningCamera = true);
     CameraController? controller;
 
     try {
-      controller = widget.onRequestCamera != null
-          ? await widget.onRequestCamera!.call()
-          : null;
+      controller = await widget.onRequestCamera!.call();
       if (!context.mounted) return;
 
-      final hasLiveCamera =
-          controller != null && controller.value.isInitialized;
+      if (controller == null || !controller.value.isInitialized) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Kamera gagal diinisialisasi.')),
+          );
+        return;
+      }
+
+      setState(() => _isOpeningCamera = false);
 
       final title = actionType == AttendanceActionType.checkIn
           ? 'Popup Kamera • Check-In'
           : 'Popup Kamera • Check-Out';
 
+      final activeController = controller;
       final XFile? photo = await showDialog<XFile>(
         context: context,
         barrierDismissible: false,
@@ -91,26 +99,12 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: hasLiveCamera
-                            ? AspectRatio(
-                                aspectRatio: controller!.value.aspectRatio > 0
-                                    ? 1 / controller.value.aspectRatio
-                                    : 3 / 4,
-                                child: CameraPreview(controller),
-                              )
-                            : Container(
-                                height: 220,
-                                color: Colors.black12,
-                                alignment: Alignment.center,
-                                child: const Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.face_retouching_natural, size: 56),
-                                    SizedBox(height: 8),
-                                    Text('Mode Hardcode • Simulasi Kamera'),
-                                  ],
-                                ),
-                              ),
+                        child: AspectRatio(
+                          aspectRatio: activeController.value.aspectRatio > 0
+                              ? 1 / activeController.value.aspectRatio
+                              : 3 / 4,
+                          child: CameraPreview(activeController),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       Text(
@@ -135,9 +129,8 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                         : () async {
                             setDialogState(() => isCapturing = true);
                             try {
-                              final captured = hasLiveCamera
-                                  ? await controller!.takePicture()
-                                  : XFile('hardcode_selfie.jpg');
+                              final captured = await activeController
+                                  .takePicture();
                               if (dialogContext.mounted) {
                                 Navigator.of(dialogContext).pop(captured);
                               }
@@ -170,27 +163,8 @@ class _AttendanceBodyState extends State<AttendanceBody> {
         },
       );
 
-      if (photo != null) {
-        if (widget.onSubmitAction != null) {
-          await widget.onSubmitAction!(actionType, photo);
-        }
-        final now = TimeOfDay.now();
-        final formatted =
-            '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-        if (mounted) {
-          setState(() {
-            if (actionType == AttendanceActionType.checkIn) {
-              _localCheckIn = formatted;
-            } else {
-              _localCheckOut = formatted;
-            }
-          });
-        }
-        await widget.onAttendanceSubmitted?.call({
-          'employeeId': AttendanceHardcodeData.defaultEmployeeId,
-          'action': actionType.name,
-          'time': formatted,
-        });
+      if (photo != null && widget.onSubmitAction != null) {
+        await widget.onSubmitAction!(actionType, photo);
       }
     } finally {
       if (widget.onReleaseCamera != null) {
@@ -294,7 +268,7 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Check-In: ${_localCheckIn ?? "Belum"}  •  Check-Out: ${_localCheckOut ?? "Belum"}',
+                                    'Check-In: ${widget.checkInTimeText ?? "Belum"}  •  Check-Out: ${widget.checkOutTimeText ?? "Belum"}',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -326,7 +300,7 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                                 _isOpeningCamera
                                     ? 'Kamera...'
                                     : (_hasCheckedIn
-                                          ? 'In $_localCheckIn'
+                                          ? 'In ${widget.checkInTimeText}'
                                           : 'Check-In'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -352,7 +326,7 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                                 _isOpeningCamera
                                     ? 'Kamera...'
                                     : (_hasCheckedOut
-                                          ? 'Out $_localCheckOut'
+                                          ? 'Out ${widget.checkOutTimeText}'
                                           : 'Check-Out'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

@@ -26,12 +26,12 @@ class UserProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: UserProfileAppBar(
+      appBar: ProfileAppBar(
         onEditPressed: () {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Fitur edit profil belum terhubung')),
           );
-        },
+        }, isEditing: true, onToggleEdit: () {  },
       ),
       body: ProfileBody(
         data: data,

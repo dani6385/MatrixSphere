@@ -1,38 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:shared_services/shared_services.dart';
-
-import '../data/login_data.dart';
 
 class LoginBody extends StatefulWidget {
-  final MatrixAppSource appSource;
+  final dynamic portal;
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback? onDismissError;
   final Future<void> Function(String identifier, String password) onSubmit;
   final ValueChanged<String>? onSelectLoginMethod;
   final ValueChanged<String>? onOpenRoute;
-  final String? forgotPasswordRoute;
-  final String? userRegisterRoute;
-  final String? shopRegisterRoute;
-  final bool? showLoginMethods;
-  final bool? enableForgotPassword;
-  final bool? enableLogin;
+  final VoidCallback? onSwitchPortal;
 
   const LoginBody({
     super.key,
-    this.appSource = MatrixAppSource.matrixSphere,
+    required this.portal,
     required this.isLoading,
     required this.errorMessage,
     this.onDismissError,
     required this.onSubmit,
     this.onSelectLoginMethod,
     this.onOpenRoute,
-    this.forgotPasswordRoute,
-    this.userRegisterRoute,
-    this.shopRegisterRoute,
-    this.showLoginMethods,
-    this.enableForgotPassword,
-    this.enableLogin,
+    this.onSwitchPortal,
   });
 
   @override
@@ -66,20 +53,11 @@ class _LoginBodyState extends State<LoginBody> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final accent = colorScheme.primary;
-    final config = LoginData.configFor(widget.appSource);
+    final portal = widget.portal;
+    final caps = portal.capabilities;
+    final accent = portal.accentColor;
     final hasError =
         widget.errorMessage != null && widget.errorMessage!.trim().isNotEmpty;
-
-    final showLoginMethods = widget.showLoginMethods ?? config.showLoginMethods;
-    final enableForgotPassword =
-        widget.enableForgotPassword ?? config.enableForgotPassword;
-    final enableLogin = widget.enableLogin ?? config.enableLogin;
-    final forgotRoute = widget.forgotPasswordRoute ?? config.forgotPasswordRoute;
-    final userRegisterRoute =
-        widget.userRegisterRoute ?? config.userRegisterRoute;
-    final shopRegisterRoute =
-        widget.shopRegisterRoute ?? config.shopRegisterRoute;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -92,6 +70,7 @@ class _LoginBodyState extends State<LoginBody> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 12),
+                // Ikon gembok + user dengan aksen portal
                 Center(
                   child: SizedBox(
                     width: 84,
@@ -135,13 +114,30 @@ class _LoginBodyState extends State<LoginBody> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  config.subtitle,
+                  'Masuk untuk mengakses dashboard ${portal.label}',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
+
+                // Login Options (pilihan ganti portal)
+                if (caps.showLoginOptions && widget.onSwitchPortal != null) ...[
+                  const SizedBox(height: 12),
+                  Center(
+                    child: ActionChip(
+                      avatar: Icon(Icons.swap_horiz_rounded, color: accent),
+                      label: Text('Portal: ${portal.label}'),
+                      onPressed: widget.isLoading
+                          ? null
+                          : widget.onSwitchPortal,
+                    ),
+                  ),
+                ],
+
                 const SizedBox(height: 18),
+
+                // Kartu referensi akun sesuai portal
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -159,14 +155,13 @@ class _LoginBodyState extends State<LoginBody> {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final line in config.accountNotes) Text(line),
-                      ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                if (showLoginMethods) ...[
+
+                // Login Methods (metode masuk)
+                if (caps.showLoginMethods) ...[
                   SegmentedButton<String>(
                     segments: const [
                       ButtonSegment(
@@ -191,6 +186,8 @@ class _LoginBodyState extends State<LoginBody> {
                   ),
                   const SizedBox(height: 16),
                 ],
+
+                // Banner error tepat di atas TextField email
                 if (hasError) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -238,6 +235,8 @@ class _LoginBodyState extends State<LoginBody> {
                   ),
                   const SizedBox(height: 14),
                 ],
+
+                // Field Email / Username
                 TextFormField(
                   controller: _emailController,
                   enabled: !widget.isLoading,
@@ -247,7 +246,7 @@ class _LoginBodyState extends State<LoginBody> {
                   decoration: InputDecoration(
                     labelText: _selectedMethod == 'email'
                         ? 'Email / Username'
-                        : 'ID / Username',
+                        : 'ID / Username Portal',
                     prefixIcon: const Icon(Icons.person_outline_rounded),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -263,6 +262,8 @@ class _LoginBodyState extends State<LoginBody> {
                   },
                 ),
                 const SizedBox(height: 14),
+
+                // Field Password
                 TextFormField(
                   controller: _passwordController,
                   enabled: !widget.isLoading,
@@ -296,38 +297,44 @@ class _LoginBodyState extends State<LoginBody> {
                     return null;
                   },
                 ),
-                if (enableForgotPassword) ...[
+
+                // Lupa Password (hanya aktif jika forgotPasswordRoute tersedia)
+                if (caps.enableForgotPassword) ...[
                   const SizedBox(height: 4),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: widget.isLoading
                           ? null
-                          : () => widget.onOpenRoute?.call(forgotRoute),
+                          : () => widget.onOpenRoute?.call(
+                              caps.forgotPasswordRoute!,
+                            ),
                       child: const Text('Lupa Password?'),
                     ),
                   ),
                 ] else
                   const SizedBox(height: 22),
-                if (enableLogin)
+
+                // Tombol Masuk
+                if (caps.enableLogin)
                   SizedBox(
                     height: 50,
                     child: FilledButton(
                       onPressed: widget.isLoading ? null : _submit,
                       style: FilledButton.styleFrom(
                         backgroundColor: accent,
-                        foregroundColor: colorScheme.onPrimary,
+                        foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                       child: widget.isLoading
-                          ? SizedBox(
+                          ? const SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.4,
-                                color: colorScheme.onPrimary,
+                                color: Colors.white,
                               ),
                             )
                           : const Text(
@@ -339,21 +346,27 @@ class _LoginBodyState extends State<LoginBody> {
                             ),
                     ),
                   ),
-                if (userRegisterRoute != null) ...[
+
+                // Route terpisah: Registrasi User (Shop Sphere)
+                if (caps.enableUserRegistration) ...[
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: widget.isLoading
                         ? null
-                        : () => widget.onOpenRoute?.call(userRegisterRoute),
+                        : () =>
+                              widget.onOpenRoute?.call(caps.userRegisterRoute!),
                     child: const Text('Belum punya akun? Daftar Akun'),
                   ),
                 ],
-                if (shopRegisterRoute != null) ...[
+
+                // Route terpisah: Registrasi Toko (Seller Sphere)
+                if (caps.enableShopRegistration) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: widget.isLoading
                         ? null
-                        : () => widget.onOpenRoute?.call(shopRegisterRoute),
+                        : () =>
+                              widget.onOpenRoute?.call(caps.shopRegisterRoute!),
                     icon: const Icon(Icons.storefront_rounded),
                     label: const Text('Daftar Toko Baru'),
                     style: OutlinedButton.styleFrom(

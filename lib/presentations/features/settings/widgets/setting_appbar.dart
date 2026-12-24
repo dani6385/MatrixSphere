@@ -2,93 +2,95 @@ import 'package:flutter/material.dart';
 
 class SettingAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
-  final bool hasUnsavedChanges;
-  final bool isSaving;
-  final VoidCallback? onSavePressed;
-  final VoidCallback? onResetPressed;
+  final String? subtitle;
+  final bool isBusy;
+  final bool canExportTelemetry;
+  final VoidCallback? onRefresh;
+  final VoidCallback? onExportTelemetry;
+  final VoidCallback? onResetDefaults;
 
   const SettingAppBar({
     super.key,
     this.title = 'Pengaturan',
-    this.hasUnsavedChanges = false,
-    this.isSaving = false,
-    this.onSavePressed,
-    this.onResetPressed,
+    this.subtitle,
+    this.isBusy = false,
+    this.canExportTelemetry = true,
+    this.onRefresh,
+    this.onExportTelemetry,
+    this.onResetDefaults,
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 2);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return AppBar(
       elevation: 0,
       scrolledUnderElevation: 2,
-      title: Row(
+      backgroundColor: colorScheme.surface.withValues(alpha: 0.94),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(
-            child: Text(
-              title,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
             ),
           ),
-          if (hasUnsavedChanges) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: scheme.tertiaryContainer,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                'Belum disimpan',
-                style: TextStyle(
-                  color: scheme.onTertiaryContainer,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
+          if (subtitle != null && subtitle!.trim().isNotEmpty)
+            Text(
+              subtitle!.trim(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
-          ],
         ],
       ),
       actions: [
-        if (onSavePressed != null)
-          TextButton(
-            onPressed: (hasUnsavedChanges && !isSaving) ? onSavePressed : null,
-            child: const Text('Simpan'),
+        if (onRefresh != null)
+          IconButton(
+            tooltip: 'Muat ulang',
+            onPressed: isBusy ? null : onRefresh,
+            icon: const Icon(Icons.refresh_rounded),
           ),
-        if (onResetPressed != null)
+        if ((canExportTelemetry && onExportTelemetry != null) ||
+            onResetDefaults != null)
           PopupMenuButton<String>(
-            tooltip: 'Opsi Pengaturan',
+            enabled: !isBusy,
             onSelected: (value) {
-              if (value == 'reset') onResetPressed!();
+              if (value == 'telemetry') onExportTelemetry?.call();
+              if (value == 'reset') onResetDefaults?.call();
             },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'reset',
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.restore, color: scheme.error),
-                  title: Text(
-                    'Kembalikan ke default',
-                    style: TextStyle(color: scheme.error),
+            itemBuilder: (_) => [
+              if (canExportTelemetry && onExportTelemetry != null)
+                const PopupMenuItem(
+                  value: 'telemetry',
+                  child: ListTile(
+                    leading: Icon(Icons.download_rounded),
+                    title: Text('Unduh Telemetri'),
+                    contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              ),
+              if (onResetDefaults != null)
+                const PopupMenuItem(
+                  value: 'reset',
+                  child: ListTile(
+                    leading: Icon(Icons.restore_rounded),
+                    title: Text('Kembalikan Default'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
             ],
           ),
       ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(2),
-        child: isSaving
-            ? const LinearProgressIndicator(minHeight: 2)
-            : const SizedBox(height: 2),
-      ),
     );
   }
 }

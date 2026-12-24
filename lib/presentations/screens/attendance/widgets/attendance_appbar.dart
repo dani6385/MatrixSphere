@@ -1,36 +1,24 @@
 import 'package:flutter/material.dart';
-import '../data/attendance_data.dart';
 
 class AttendanceAppBar extends StatelessWidget implements PreferredSizeWidget {
-  final VoidCallback? onRefreshLocation;
-  final VoidCallback? onOpenEndDrawer;
+  final VoidCallback onRefreshLocation;
 
   const AttendanceAppBar({
     super.key,
-    this.onRefreshLocation,
-    this.onOpenEndDrawer,
+    required this.onRefreshLocation,
   });
 
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: const Text(AttendanceHardcodeData.appTitle),
+      title: const Text("Absensi Wajah & Lokasi"),
       backgroundColor: Colors.blueAccent,
-      foregroundColor: Colors.white,
-      actions: [
+      /*actions: [
         IconButton(
           icon: const Icon(Icons.refresh),
-          tooltip: 'Refresh Lokasi',
-          onPressed: onRefreshLocation ?? () {},
-        ),
-        Builder(
-          builder: (ctx) => IconButton(
-            icon: const Icon(Icons.tune),
-            tooltip: 'Panel Absensi',
-            onPressed: onOpenEndDrawer ?? () => Scaffold.of(ctx).openEndDrawer(),
-          ),
-        ),
-      ],
+          onPressed: onRefreshLocation,
+        )
+      ],*/
     );
   }
 

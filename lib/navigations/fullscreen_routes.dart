@@ -1,9 +1,8 @@
 // matrixsphere/lib/navigations/fullscreen_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_extractor.dart';
-
-import 'app_routes.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'app_extractor.dart';
 
 List<RouteBase> fullScreenRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
@@ -18,12 +17,17 @@ List<RouteBase> fullScreenRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => UserProfileScreen(),
     ),
-
     GoRoute(
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => CompanyProfileScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.attendanceHistory,
+      name: 'Attendance History',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const AttendanceHistoryScreen(),
     ),
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
@@ -47,27 +51,14 @@ List<RouteBase> fullScreenRoutes({
       builder: (context, state) => const SettingScreen(),
     ),
     GoRoute(
-      path: AppRoutes.management,
+      path: AppRoutes.managementUser,
       name: 'Pusat BAntusa',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ManagementScreen(),
+      builder: (context, state) => const WorkListScreen(),
     ),
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================
-    GoRoute(
-      path: AppRoutes.attendanceHistory, // '/attendance-history'
-      name: 'attendance-history',
-      builder: (context, state) => const AttendanceHistoryScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.attendanceCalendar, // '/attendance-calendar'
-      name: 'attendance-calendar',
-      builder: (context, state) {
-        final workerId = state.extra is String ? state.extra as String : null;
-        return AttendanceCalendarScreen(workerId: workerId);
-      },
-    ),
   ];
 }
 
