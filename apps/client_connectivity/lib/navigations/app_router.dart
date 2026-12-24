@@ -16,13 +16,46 @@ import 'client_routes.dart';
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Dipakai jika ada pemanggil lama yang masih mengimpor fungsi ini.
+/// Ganti dengan pengecekan sesi asli (Firebase Auth / MatrixSessionAuth / unifiedService)
+bool isMatrixAuthenticated() => false;
+
+/// Route yang boleh diakses guest (Home + auth routes)
+const Set<String> _guestAllowedPrefixes = <String>{
+  AppRoutes.home,
+  AppRoutes.login,
+};
+
 String? consumeMatrixRejectMessage() => null;
 
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
+  redirect: (BuildContext context, GoRouterState state) {
+    final path = state.uri.path;
+    final loggedIn = isMatrixAuthenticated();
+
+    final isGuestAllowed = _guestAllowedPrefixes.any(
+      (prefix) => path == prefix || path.startsWith('$prefix/'),
+    );
+
+    // Biarkan guest tetap di Home atau masuk ke halaman login
+    if (!loggedIn && !isGuestAllowed) {
+      final encodedFrom = Uri.encodeComponent(state.uri.toString());
+      return '/login?from=$encodedFrom';
+    }
+
+    // Jika sudah login dan masih di /login, arahkan ke tujuan asal atau Home
+    if (loggedIn && path == AppRoutes.login) {
+      final from = state.uri.queryParameters['from'];
+      if (from != null && from.isNotEmpty) {
+        return Uri.decodeComponent(from);
+      }
+      return AppRoutes.home;
+    }
+
+    return null;
+  },
   errorBuilder: (BuildContext context, GoRouterState state) {
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
