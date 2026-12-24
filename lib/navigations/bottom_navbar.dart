@@ -11,12 +11,14 @@ class BottomNavBar extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
   final int currentIndex;
   final Function(int) onTap;
+  final bool frosted;
 
   const BottomNavBar({
     super.key,
     required this.navigationShell,
     required this.currentIndex,
     required this.onTap,
+    this.frosted = true,
   });
 
   Color? get selectedIconColor => null;

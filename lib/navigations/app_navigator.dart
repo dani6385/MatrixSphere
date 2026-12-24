@@ -33,6 +33,8 @@ class _AppNavigatorState extends State<AppNavigator> {
   Widget build(BuildContext context) {
     // Mengambil indeks cabang (tab) yang sedang aktif saat ini
     final int currentIndex = widget.navigationShell.currentIndex;
+    final double bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final double navClearance = bottomInset + 88;
 
     return Scaffold(
       //key: AppGlobalScaffold.scaffoldKey,
@@ -42,7 +44,10 @@ class _AppNavigatorState extends State<AppNavigator> {
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
       // Menampilkan halaman aktif sesuai cabang yang dipilih
-      body: widget.navigationShell,
+      body: Padding(
+        padding: EdgeInsets.only(bottom: navClearance),
+        child: widget.navigationShell,
+      ),
 
       // =======================================================================
       // OPSIONAL: Drawer samping (aktifkan jika SharedProjectDrawer sudah siap)
@@ -69,6 +74,7 @@ class _AppNavigatorState extends State<AppNavigator> {
         navigationShell: widget.navigationShell,
         currentIndex: currentIndex,
         onTap: _onItemTapped,
+        frosted: true,
       ),
     );
   }
