@@ -1,10 +1,16 @@
+
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/screens/attendance/data/attendance_data.dart';
 
 class AttendanceEndDrawer extends StatelessWidget {
   final String menuTitle;
   final String menuSubtitle;
   final String bannerUrl;
   final String menuPhotoUrl;
+  final AttendanceStatus? selectedStatus;
+  final ValueChanged<AttendanceStatus?>? onSelectStatus;
+  final VoidCallback? onExportRekap;
+  final VoidCallback? onSyncLogs;
 
   const AttendanceEndDrawer({
     super.key,
@@ -14,10 +20,16 @@ class AttendanceEndDrawer extends StatelessWidget {
         'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200',
     this.menuPhotoUrl =
         'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=400',
+    this.selectedStatus,
+    this.onSelectStatus,
+    this.onExportRekap,
+    this.onSyncLogs,
   });
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Drawer(
       child: ListView(
         padding: EdgeInsets.zero,
@@ -27,28 +39,20 @@ class AttendanceEndDrawer extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Banner Menu
                 Image.network(
                   bannerUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    color: Theme.of(context).colorScheme.secondary,
-                  ),
+                  errorBuilder: (_, _, _) => Container(color: scheme.secondary),
                 ),
-                // Overlay gelap agar teks kontras
                 Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black26,
-                        Colors.black87,
-                      ],
+                      colors: [Colors.black26, Colors.black87],
                     ),
                   ),
                 ),
-                // Foto & Identitas Menu
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
                   child: Column(
@@ -96,17 +100,46 @@ class AttendanceEndDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.check_circle_outline),
             title: const Text('Hadir Tepat Waktu'),
-            onTap: () => Navigator.pop(context),
+            selected: selectedStatus == AttendanceStatus.present,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectStatus?.call(AttendanceStatus.present);
+            },
           ),
           ListTile(
             leading: const Icon(Icons.schedule_outlined),
             title: const Text('Terlambat'),
-            onTap: () => Navigator.pop(context),
+            selected: selectedStatus == AttendanceStatus.late,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectStatus?.call(AttendanceStatus.late);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.beach_access_outlined),
+            title: const Text('Izin & Cuti'),
+            selected: selectedStatus == AttendanceStatus.leave,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectStatus?.call(AttendanceStatus.leave);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_off_outlined),
+            title: const Text('Belum Absen / Alfa'),
+            selected: selectedStatus == AttendanceStatus.absent,
+            onTap: () {
+              Navigator.pop(context);
+              onSelectStatus?.call(AttendanceStatus.absent);
+            },
           ),
           ListTile(
             leading: const Icon(Icons.download_outlined),
             title: const Text('Unduh Rekap Absensi'),
-            onTap: () => Navigator.pop(context),
+            onTap: () {
+              Navigator.pop(context);
+              onExportRekap?.call();
+            },
           ),
           const Divider(),
           ListTile(
@@ -115,7 +148,10 @@ class AttendanceEndDrawer extends StatelessWidget {
               'Sinkronkan Log',
               style: TextStyle(color: Colors.teal),
             ),
-            onTap: () => Navigator.pop(context),
+            onTap: () {
+              Navigator.pop(context);
+              onSyncLogs?.call();
+            },
           ),
         ],
       ),
