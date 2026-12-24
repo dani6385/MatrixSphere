@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/sync_controller.dart';
 
 import 'widgets/financial_appbar.dart';
 import 'widgets/financial_body.dart';
@@ -17,6 +18,14 @@ class FinancialScreen extends StatefulWidget {
 class _FinancialScreenState extends State<FinancialScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
+  late final SyncController _syncController;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncController = SyncController();
+    _syncController.addListener(_onSyncChanged);
+  }
 
   FinancialGranularity _granularity = FinancialGranularity.monthly;
   bool _isSearching = false;
@@ -28,8 +37,7 @@ class _FinancialScreenState extends State<FinancialScreen> {
     subtitle: 'Cashflow, Payroll & Operasional',
     bannerUrl:
         'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200',
-    photoUrl:
-        'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400',
+    photoUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400',
   );
 
   static const _user = FinancialUserDrawer(
@@ -115,14 +123,22 @@ class _FinancialScreenState extends State<FinancialScreen> {
 
   @override
   void dispose() {
+    _syncController.removeListener(_onSyncChanged);
+    _syncController
+        .dispose(); // hanya jika screen ini yang membuat instance-nya
     _searchController.dispose();
     super.dispose();
   }
 
+  void _onSyncChanged() {
+    if (!mounted) return;
+    setState(() => _isSyncing = _syncController.isSyncing);
+  }
+
   List<FinancialPeriodPoint> get _activePoints =>
       _granularity == FinancialGranularity.monthly
-          ? _monthlyPoints
-          : _yearlyPoints;
+      ? _monthlyPoints
+      : _yearlyPoints;
 
   void _toggleSearch() {
     setState(() {
@@ -138,9 +154,9 @@ class _FinancialScreenState extends State<FinancialScreen> {
     if (_isSyncing) return;
     setState(() => _isSyncing = true);
     try {
-      // Ganti dengan stream/fetch RTDB ke matrix_cashflow & matrix_payroll
-      // (pastikan role user memenuhi rules: isAdmin, isCeo, isTreasurer, isFinanceManager)
-      await Future<void>.delayed(const Duration(milliseconds: 550));
+      /*await unifiedService.syncFinancial(
+        nodes: const ['matrix_cashflow', 'matrix_payroll'],
+      );*/
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

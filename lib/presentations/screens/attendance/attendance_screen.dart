@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/sync_controller.dart';
 
 import 'data/attendance_data.dart';
 import 'widgets/attendance_body.dart';
@@ -26,10 +27,7 @@ mixin AttendanceSyncMixin<T extends StatefulWidget> on State<T> {
 class AttendanceScreen extends StatefulWidget {
   final Widget? bottomNavigationBar;
 
-  const AttendanceScreen({
-    super.key,
-    this.bottomNavigationBar,
-  });
+  const AttendanceScreen({super.key, this.bottomNavigationBar});
 
   @override
   State<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -38,6 +36,7 @@ class AttendanceScreen extends StatefulWidget {
 class _AttendanceScreenState extends State<AttendanceScreen>
     with AttendanceSyncMixin<AttendanceScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final SyncController _sync = SyncController();
 
   late List<AttendanceRecord> _records;
   WorkerGroup _selectedGroup = WorkerGroup.all;
@@ -47,6 +46,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   void initState() {
     super.initState();
     _records = AttendanceSeed.todayRecords();
+  }
+
+  @override
+  void dispose() {
+    _sync.dispose(); // <- 2. Wajib di-dispose
+    super.dispose();
   }
 
   String _formatNowWib() {
@@ -63,10 +68,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     });
   }
 
-  void _toggleAttendance(
-    AttendanceRecord target, {
-    required bool isCheckOut,
-  }) {
+  void _toggleAttendance(AttendanceRecord target, {required bool isCheckOut}) {
     final timeNow = _formatNowWib();
     setState(() {
       _records = _records.map((r) {
@@ -101,7 +103,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final idx = _records.indexWhere((r) => r.checkInTime == null);
     if (idx == -1) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Semua pekerja sudah melakukan check-in.')),
+        const SnackBar(
+          content: Text('Semua pekerja sudah melakukan check-in.'),
+        ),
       );
       return;
     }
@@ -109,10 +113,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   }
 
   Future<void> _exportRekap() async {
-    final lines = _records.map((r) {
-      final grup = r.group == WorkerGroup.seller ? 'Seller' : 'Matrix';
-      return '${r.workerName} ($grup) | ${r.status.name} | In: ${r.checkInTime ?? '-'} | Out: ${r.checkOutTime ?? '-'}';
-    }).join('\n');
+    final lines = _records
+        .map((r) {
+          final grup = r.group == WorkerGroup.seller ? 'Seller' : 'Matrix';
+          return '${r.workerName} ($grup) | ${r.status.name} | In: ${r.checkInTime ?? '-'} | Out: ${r.checkOutTime ?? '-'}';
+        })
+        .join('\n');
 
     await Clipboard.setData(ClipboardData(text: lines));
     if (!mounted) return;
@@ -123,63 +129,70 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: _scaffoldKey,
-      extendBody: widget.bottomNavigationBar != null,
-      appBar: AppBar(
-        title: const Text('Attendance'),
-        leading: IconButton(
-          icon: const Icon(Icons.menu),
-          tooltip: 'Menu Attendance',
-          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.sync),
-            tooltip: 'Sinkronkan absensi',
-            onPressed: isSyncing ? null : _syncAttendanceLogs,
+    return ListenableBuilder(
+      listenable: _sync,
+      builder: (context, _) {
+        return Scaffold(
+          key: _scaffoldKey,
+          extendBody: widget.bottomNavigationBar != null,
+          appBar: AppBar(
+            title: const Text('Attendance'),
+            leading: IconButton(
+              icon: const Icon(Icons.menu),
+              tooltip: 'Menu Attendance',
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.sync),
+                tooltip: 'Sinkronkan absensi',
+                onPressed: isSyncing ? null : _syncAttendanceLogs,
+              ),
+              IconButton(
+                icon: const Icon(Icons.tune),
+                tooltip: 'Filter & Rekap',
+                onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+              ),
+            ],
+            bottom: isSyncing
+                ? const PreferredSize(
+                    preferredSize: Size.fromHeight(2),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  )
+                : null,
           ),
-          IconButton(
-            icon: const Icon(Icons.tune),
-            tooltip: 'Filter & Rekap',
-            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+          drawer: AttendanceMainDrawer(
+            selectedGroup: _selectedGroup,
+            onSelectGroup: (group) => setState(() => _selectedGroup = group),
+            onQuickCheckIn: _quickCheckInFirstPending,
+            onOpenHistory: () => context.push('/attendance-history'),
+            onOpenLeave: () => context.push('/attendance-leave'),
+            onOpenLocation: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Geofence aktif: Store & NOC')),
+              );
+            },
           ),
-        ],
-        bottom: isSyncing
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            : null,
-      ),
-      drawer: AttendanceMainDrawer(
-        selectedGroup: _selectedGroup,
-        onSelectGroup: (group) => setState(() => _selectedGroup = group),
-        onQuickCheckIn: _quickCheckInFirstPending,
-        onOpenHistory: () => context.push('/attendance-history'),
-        onOpenLeave: () => context.push('/attendance-leave'),
-        onOpenLocation: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Geofence aktif: Store & NOC')),
-          );
-        },
-      ),
-      endDrawer: AttendanceEndDrawer(
-        selectedStatus: _selectedStatus,
-        onSelectStatus: (status) => setState(() => _selectedStatus = status),
-        onExportRekap: _exportRekap,
-        onSyncLogs: _syncAttendanceLogs,
-      ),
-      body: AttendanceBody(
-        records: _records,
-        selectedGroup: _selectedGroup,
-        selectedStatus: _selectedStatus,
-        onGroupChanged: (group) => setState(() => _selectedGroup = group),
-        onStatusChanged: (status) => setState(() => _selectedStatus = status),
-        onToggleAttendance: _toggleAttendance,
-        onRefresh: _syncAttendanceLogs,
-      ),
-      bottomNavigationBar: widget.bottomNavigationBar,
+          endDrawer: AttendanceEndDrawer(
+            selectedStatus: _selectedStatus,
+            onSelectStatus: (status) =>
+                setState(() => _selectedStatus = status),
+            onExportRekap: _exportRekap,
+            onSyncLogs: _syncAttendanceLogs,
+          ),
+          body: AttendanceBody(
+            records: _records,
+            selectedGroup: _selectedGroup,
+            selectedStatus: _selectedStatus,
+            onGroupChanged: (group) => setState(() => _selectedGroup = group),
+            onStatusChanged: (status) =>
+                setState(() => _selectedStatus = status),
+            onToggleAttendance: _toggleAttendance,
+            onRefresh: _syncAttendanceLogs,
+          ),
+          bottomNavigationBar: widget.bottomNavigationBar,
+        );
+      },
     );
   }
 }
