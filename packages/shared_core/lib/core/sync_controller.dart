@@ -1,3 +1,4 @@
+// D:/matrixsphere/packages/shared_core/lib/core/sync_controller.dart
 import 'package:flutter/foundation.dart';
 
 typedef SyncAction = Future<void> Function();

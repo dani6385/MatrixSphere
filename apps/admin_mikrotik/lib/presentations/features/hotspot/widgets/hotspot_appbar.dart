@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:shared_core/shared_core.dart';
 
 class HotspotAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final int activeCount;
   final int totalCount;
   final bool isSearching;
-  final bool isSyncing;
+  final SyncController? syncController;
   final VoidCallback? onOpenDrawer;
   final VoidCallback? onToggleSearch;
   final VoidCallback? onRefresh;
@@ -17,7 +18,7 @@ class HotspotAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.activeCount = 0,
     this.totalCount = 0,
     this.isSearching = false,
-    this.isSyncing = false,
+    this.syncController,
     this.onOpenDrawer,
     this.onToggleSearch,
     this.onRefresh,
@@ -65,36 +66,39 @@ class HotspotAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: isSearching ? 'Tutup Pencarian' : 'Cari User Hotspot',
           onPressed: onToggleSearch,
         ),
-        if (isSyncing)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
-        else
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Sync Hotspot',
-            onPressed: onRefresh,
-          ),
-        if (onDisconnectAll != null)
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'kick_all') onDisconnectAll?.call();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'kick_all',
-                child: Text('Putuskan Semua User'),
-              ),
-            ],
-          ),
+        _buildSyncAction(),
       ],
+    );
+  }
+  Widget _buildSyncAction() {
+    final controller = syncController;
+
+    Widget buildButton(bool syncing) {
+      if (syncing) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: Center(
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      }
+
+      return IconButton(
+        icon: const Icon(Icons.refresh),
+        tooltip: 'Sync Bridges',
+        onPressed: onRefresh,
+      );
+    }
+
+    if (controller == null) return buildButton(false);
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (_, _) => buildButton(controller.isSyncing),
     );
   }
 }

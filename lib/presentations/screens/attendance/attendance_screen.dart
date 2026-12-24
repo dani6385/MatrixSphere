@@ -1,17 +1,27 @@
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
-import 'package:shared_core/shared_core.dart';
+import 'package:shared_core/core/sync_controller.dart';
 
 import 'data/attendance_data.dart';
+import 'widgets/attendance_appbar.dart';
 import 'widgets/attendance_body.dart';
 import 'widgets/attendance_end_drawer.dart';
 import 'widgets/attendance_main_drawer.dart';
+import 'widgets/attendance_submission_service.dart';
 
 class AttendanceScreen extends StatefulWidget {
-  final Widget? bottomNavigationBar;
+  final String? checkInTimeText;
+  final String? checkOutTimeText;
+  final ValueChanged<AttendanceDrawerRoute>? onSelectDrawerRoute;
+  final VoidCallback? onLogout;
 
-  const AttendanceScreen({super.key, this.bottomNavigationBar});
+  const AttendanceScreen({
+    super.key,
+    this.checkInTimeText = AttendanceHardcodeData.defaultCheckInTime,
+    this.checkOutTimeText,
+    this.onSelectDrawerRoute,
+    this.onLogout,
+  });
 
   @override
   State<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -19,161 +29,154 @@ class AttendanceScreen extends StatefulWidget {
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final SyncController _sync = SyncController();
+  final SyncController _syncController = SyncController();
+  final AttendanceSubmissionService _submissionService =
+      AttendanceSubmissionService();
 
-  late List<AttendanceRecord> _records;
-  WorkerGroup _selectedGroup = WorkerGroup.all;
-  AttendanceStatus? _selectedStatus;
+  bool _isLoadingLocation = false;
+  bool _isInRange = true;
+  double _distanceToOffice = AttendanceHardcodeData.defaultDistanceToOffice;
+  String? _checkInTime;
+  String? _checkOutTime;
+  final List<Map<String, dynamic>> _submittedLogs = [];
 
   @override
   void initState() {
     super.initState();
-    _records = AttendanceSeed.todayRecords();
+    _checkInTime = widget.checkInTimeText;
+    _checkOutTime = widget.checkOutTimeText;
   }
 
   @override
   void dispose() {
-    _sync.dispose(); // <- 2. Wajib di-dispose
+    _syncController.dispose();
     super.dispose();
   }
 
-  String _formatNowWib() {
-    final now = DateTime.now();
-    final hh = now.hour.toString().padLeft(2, '0');
-    final mm = now.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
-  }
-
-  Future<void> _syncAttendanceLogs() {
-    return _sync.run(() async {
-      // Ganti dengan fetch/sync RTDB absensi pekerja Seller & Matrix
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    });
-  }
-
-  void _toggleAttendance(AttendanceRecord target, {required bool isCheckOut}) {
-    final timeNow = _formatNowWib();
-    setState(() {
-      _records = _records.map((r) {
-        if (r.id != target.id) return r;
-        if (isCheckOut) {
-          return r.copyWith(
-            checkOutTime: timeNow,
-            notes: 'Check-out tercatat pukul $timeNow WIB.',
-          );
-        }
-        return r.copyWith(
-          checkInTime: timeNow,
-          status: AttendanceStatus.present,
-          isVerifiedByLocation: true,
-          notes: 'Check-in tercatat pukul $timeNow WIB.',
+  Future<void> _refreshLocation() async {
+    setState(() => _isLoadingLocation = true);
+    try {
+      await _syncController.run(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        if (!mounted) return;
+        setState(() {
+          _distanceToOffice = AttendanceHardcodeData.defaultDistanceToOffice;
+          _isInRange =
+              _distanceToOffice <= AttendanceHardcodeData.maxRadiusMeters;
+        });
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Gagal refresh lokasi: ${_syncController.lastError}'),
+          ),
         );
-      }).toList();
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isCheckOut
-              ? '${target.workerName} check-out pukul $timeNow WIB.'
-              : '${target.workerName} check-in pukul $timeNow WIB.',
-        ),
-      ),
-    );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingLocation = false);
+      }
+    }
   }
 
-  void _quickCheckInFirstPending() {
-    final idx = _records.indexWhere((r) => r.checkInTime == null);
-    if (idx == -1) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Semua pekerja sudah melakukan check-in.'),
-        ),
+  Future<void> _handleSubmitAction(
+    AttendanceActionType actionType,
+    XFile? capturedPhoto,
+  ) async {
+    final now = TimeOfDay.now();
+    final formattedTime =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+    await _syncController.run(() async {
+      final result = await _submissionService.submitAttendance(
+        appSource: 'matrixsphere',
+        screenName: 'attendance_screen',
+        shopId: AttendanceHardcodeData.defaultShopId,
+        employeeId: AttendanceHardcodeData.defaultEmployeeId,
+        employeeName: AttendanceHardcodeData.defaultEmployeeName,
+        isInRange: _isInRange,
+        distanceToOffice: _distanceToOffice,
+        latitude: AttendanceHardcodeData.defaultLatitude,
+        longitude: AttendanceHardcodeData.defaultLongitude,
+        onSubmitted: (record) async {
+          record['actionType'] = actionType.name;
+          record['time'] = formattedTime;
+          if (capturedPhoto != null) {
+            record['localPhotoPath'] = capturedPhoto.path;
+          }
+          _submittedLogs.insert(0, record);
+        },
       );
+
+      if (!mounted) return;
+      setState(() {
+        if (actionType == AttendanceActionType.checkIn) {
+          _checkInTime = formattedTime;
+        } else {
+          _checkOutTime = formattedTime;
+        }
+      });
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result.message)));
+    });
+  }
+
+  void _handleDrawerRoute(AttendanceDrawerRoute route) {
+    if (widget.onSelectDrawerRoute != null) {
+      widget.onSelectDrawerRoute!(route);
       return;
     }
-    _toggleAttendance(_records[idx], isCheckOut: false);
-  }
 
-  Future<void> _exportRekap() async {
-    final lines = _records
-        .map((r) {
-          final grup = r.group == WorkerGroup.seller ? 'Seller' : 'Matrix';
-          return '${r.workerName} ($grup) | ${r.status.name} | In: ${r.checkInTime ?? '-'} | Out: ${r.checkOutTime ?? '-'}';
-        })
-        .join('\n');
+    final message = switch (route) {
+      AttendanceDrawerRoute.attendanceHome => 'Sudah di Absensi Hari Ini',
+      AttendanceDrawerRoute.attendanceHistory =>
+        'Riwayat tersimpan: ${_submittedLogs.length + AttendanceHardcodeData.sampleHistory.length} data',
+      AttendanceDrawerRoute.leaveRequest =>
+        'Pengajuan izin/cuti (mode hardcode)',
+      AttendanceDrawerRoute.companyProfile =>
+        AttendanceHardcodeData.defaultCompanyName,
+      AttendanceDrawerRoute.settings =>
+        'Radius maks: ${AttendanceHardcodeData.maxRadiusMeters} m',
+    };
 
-    await Clipboard.setData(ClipboardData(text: lines));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Rekap absensi disalin ke clipboard.')),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _sync,
+      listenable: _syncController,
       builder: (context, _) {
+        final isSyncing = _syncController.isSyncing;
+
         return Scaffold(
           key: _scaffoldKey,
-          extendBody: widget.bottomNavigationBar != null,
-          appBar: AppBar(
-            title: const Text('Attendance'),
-            leading: IconButton(
-              icon: const Icon(Icons.menu),
-              tooltip: 'Menu Attendance',
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.sync),
-                tooltip: 'Sinkronkan absensi',
-                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-              ),
-              IconButton(
-                icon: const Icon(Icons.tune),
-                tooltip: 'Filter & Rekap',
-                onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
-              ),
-            ],
-            bottom: _sync.isSyncing
-                ? const PreferredSize(
-                    preferredSize: Size.fromHeight(2),
-                    child: LinearProgressIndicator(minHeight: 2),
-                  )
-                : null,
+          appBar: AttendanceAppBar(
+            onRefreshLocation: _refreshLocation,
+            onOpenEndDrawer: () => _scaffoldKey.currentState?.openEndDrawer(),
           ),
           drawer: AttendanceMainDrawer(
-            selectedGroup: _selectedGroup,
-            onSelectGroup: (group) => setState(() => _selectedGroup = group),
-            onQuickCheckIn: _quickCheckInFirstPending,
-            onOpenHistory: () => context.push('/attendance-history'),
-            onOpenLeave: () => context.push('/attendance-leave'),
-            onOpenLocation: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Geofence aktif: Store & NOC')),
-              );
-            },
+            activeRoute: AttendanceDrawerRoute.attendanceHome,
+            onSelectRoute: _handleDrawerRoute,
+            onLogout: widget.onLogout,
           ),
-          endDrawer: AttendanceEndDrawer(
-            selectedStatus: _selectedStatus,
-            onSelectStatus: (status) =>
-                setState(() => _selectedStatus = status),
-            onExportRekap: _exportRekap,
-            onSyncLogs: _syncAttendanceLogs,
-          ),
+          endDrawer: const AttendanceEndDrawer(),
           body: AttendanceBody(
-            records: _records,
-            selectedGroup: _selectedGroup,
-            selectedStatus: _selectedStatus,
-            onGroupChanged: (group) => setState(() => _selectedGroup = group),
-            onStatusChanged: (status) =>
-                setState(() => _selectedStatus = status),
-            onToggleAttendance: _toggleAttendance,
-            onRefresh: _syncAttendanceLogs,
+            isLoadingLocation: _isLoadingLocation,
+            isInRange: _isInRange,
+            distanceToOffice: _distanceToOffice,
+            isProcessing: isSyncing,
+            checkInTimeText: _checkInTime,
+            checkOutTimeText: _checkOutTime,
+            onRefreshLocation: _refreshLocation,
+            onSubmitAction: _handleSubmitAction,
           ),
-          bottomNavigationBar: widget.bottomNavigationBar,
         );
       },
     );

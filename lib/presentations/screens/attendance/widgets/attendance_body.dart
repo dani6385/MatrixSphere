@@ -1,26 +1,41 @@
-
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/presentations/screens/attendance/data/attendance_data.dart';
+import '../data/attendance_data.dart';
+
+enum AttendanceActionType { checkIn, checkOut }
 
 class AttendanceBody extends StatefulWidget {
-  final List<AttendanceRecord> records;
-  final WorkerGroup selectedGroup;
-  final AttendanceStatus? selectedStatus;
-  final ValueChanged<WorkerGroup> onGroupChanged;
-  final ValueChanged<AttendanceStatus?> onStatusChanged;
-  final void Function(AttendanceRecord record, {required bool isCheckOut})
-      onToggleAttendance;
-  final Future<void> Function()? onRefresh;
+  final bool isLoadingLocation;
+  final bool isInRange;
+  final double distanceToOffice;
+  final bool isProcessing;
+  final String? checkInTimeText;
+  final String? checkOutTimeText;
+  final Future<void> Function()? onRefreshLocation;
+  final Future<CameraController?> Function()? onRequestCamera;
+  final Future<void> Function(CameraController? controller)? onReleaseCamera;
+  final Future<void> Function(
+    AttendanceActionType actionType,
+    XFile? capturedPhoto,
+  )? onSubmitAction;
+  final Future<dynamic>? Function(String code)? onLookupEmployee;
+  final Future<void> Function(Map<dynamic, dynamic>? record)?
+      onAttendanceSubmitted;
 
   const AttendanceBody({
     super.key,
-    required this.records,
-    this.selectedGroup = WorkerGroup.all,
-    this.selectedStatus,
-    required this.onGroupChanged,
-    required this.onStatusChanged,
-    required this.onToggleAttendance,
-    this.onRefresh,
+    this.isLoadingLocation = false,
+    this.isInRange = true,
+    this.distanceToOffice = AttendanceHardcodeData.defaultDistanceToOffice,
+    this.isProcessing = false,
+    this.checkInTimeText = AttendanceHardcodeData.defaultCheckInTime,
+    this.checkOutTimeText,
+    this.onRefreshLocation,
+    this.onRequestCamera,
+    this.onReleaseCamera,
+    this.onSubmitAction,
+    this.onLookupEmployee,
+    this.onAttendanceSubmitted,
   });
 
   @override
@@ -28,250 +43,331 @@ class AttendanceBody extends StatefulWidget {
 }
 
 class _AttendanceBodyState extends State<AttendanceBody> {
-  String _statusLabel(AttendanceStatus status) {
-    switch (status) {
-      case AttendanceStatus.present:
-        return 'Hadir';
-      case AttendanceStatus.late:
-        return 'Terlambat';
-      case AttendanceStatus.leave:
-        return 'Izin/Cuti';
-      case AttendanceStatus.absent:
-        return 'Belum Absen';
-    }
-  }
+  bool _isOpeningCamera = false;
+  late String? _localCheckIn = widget.checkInTimeText;
+  late String? _localCheckOut = widget.checkOutTimeText;
 
-  String _groupLabel(WorkerGroup group) {
-    switch (group) {
-      case WorkerGroup.all:
-        return 'Semua';
-      case WorkerGroup.seller:
-        return 'Seller';
-      case WorkerGroup.matrix:
-        return 'Matrix';
-    }
-  }
+  bool get _hasCheckedIn => _localCheckIn != null && _localCheckIn!.isNotEmpty;
+  bool get _hasCheckedOut =>
+      _localCheckOut != null && _localCheckOut!.isNotEmpty;
 
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Future<void> _openCameraPopup(
+    BuildContext context,
+    AttendanceActionType actionType,
+  ) async {
+    if (_isOpeningCamera) return;
 
-    final sellerCount =
-        widget.records.where((r) => r.group == WorkerGroup.seller).length;
-    final matrixCount =
-        widget.records.where((r) => r.group == WorkerGroup.matrix).length;
-    final presentCount = widget.records
-        .where(
-          (r) =>
-              r.status == AttendanceStatus.present ||
-              r.status == AttendanceStatus.late,
-        )
-        .length;
+    setState(() => _isOpeningCamera = true);
+    CameraController? controller;
 
-    final filtered = widget.records.where((r) {
-      if (widget.selectedGroup != WorkerGroup.all &&
-          r.group != widget.selectedGroup) {
-        return false;
-      }
-      if (widget.selectedStatus != null && r.status != widget.selectedStatus) {
-        return false;
-      }
-      return true;
-    }).toList();
+    try {
+      controller = widget.onRequestCamera != null
+          ? await widget.onRequestCamera!.call()
+          : null;
+      if (!context.mounted) return;
 
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: widget.onRefresh ?? () async {},
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryBox(
-                    label: 'Pekerja Seller',
-                    value: '$sellerCount org',
-                    color: scheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SummaryBox(
-                    label: 'Pekerja Matrix',
-                    value: '$matrixCount org',
-                    color: Colors.teal,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SummaryBox(
-                    label: 'Hadir Hari Ini',
-                    value: '$presentCount/${widget.records.length}',
-                    color: Colors.green.shade700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SegmentedButton<WorkerGroup>(
-              segments: const [
-                ButtonSegment(
-                  value: WorkerGroup.all,
-                  icon: Icon(Icons.groups_outlined),
-                  label: Text('Semua'),
-                ),
-                ButtonSegment(
-                  value: WorkerGroup.seller,
-                  icon: Icon(Icons.storefront_outlined),
-                  label: Text('Seller'),
-                ),
-                ButtonSegment(
-                  value: WorkerGroup.matrix,
-                  icon: Icon(Icons.hub_outlined),
-                  label: Text('Matrix'),
-                ),
-              ],
-              selected: {widget.selectedGroup},
-              onSelectionChanged: (sel) => widget.onGroupChanged(sel.first),
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('Semua Status'),
-                    selected: widget.selectedStatus == null,
-                    onSelected: (_) => widget.onStatusChanged(null),
-                  ),
-                  const SizedBox(width: 8),
-                  for (final st in AttendanceStatus.values) ...[
-                    ChoiceChip(
-                      label: Text(_statusLabel(st)),
-                      selected: widget.selectedStatus == st,
-                      onSelected: (_) => widget.onStatusChanged(st),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            for (final r in filtered)
-              Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
+      final hasLiveCamera =
+          controller != null && controller.value.isInitialized;
+
+      final title = actionType == AttendanceActionType.checkIn
+          ? 'Popup Kamera • Check-In'
+          : 'Popup Kamera • Check-Out';
+
+      final XFile? photo = await showDialog<XFile>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          bool isCapturing = false;
+
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: Text(title),
+                contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                content: SizedBox(
+                  width: double.maxFinite,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  r.workerName,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15.5,
-                                  ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: hasLiveCamera
+                            ? AspectRatio(
+                                aspectRatio: controller!.value.aspectRatio > 0
+                                    ? 1 / controller.value.aspectRatio
+                                    : 3 / 4,
+                                child: CameraPreview(controller),
+                              )
+                            : Container(
+                                height: 220,
+                                color: Colors.black12,
+                                alignment: Alignment.center,
+                                child: const Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.face_retouching_natural, size: 56),
+                                    SizedBox(height: 8),
+                                    Text('Mode Hardcode • Simulasi Kamera'),
+                                  ],
                                 ),
-                                Text(
-                                  '${_groupLabel(r.group)} • ${r.roleTitle}',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Chip(label: Text(_statusLabel(r.status))),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${r.locationLabel} • ${r.shiftLabel}',
-                        style: const TextStyle(fontSize: 12.5),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Masuk: ${r.checkInTime ?? '-'} • Pulang: ${r.checkOutTime ?? '-'} • Geofence: ${r.isVerifiedByLocation ? 'Valid' : 'Perlu cek'}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (r.notes.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(r.notes, style: const TextStyle(fontSize: 12.5)),
-                      ],
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (r.checkInTime == null)
-                            FilledButton.tonal(
-                              onPressed: () => widget.onToggleAttendance(
-                                r,
-                                isCheckOut: false,
                               ),
-                              child: const Text('Check-in'),
-                            )
-                          else if (r.checkOutTime == null)
-                            OutlinedButton(
-                              onPressed: () => widget.onToggleAttendance(
-                                r,
-                                isCheckOut: true,
-                              ),
-                              child: const Text('Check-out'),
-                            ),
-                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        widget.isInRange
+                            ? 'Lokasi sesuai (${widget.distanceToOffice.toStringAsFixed(1)} m)'
+                            : 'Di luar radius (${widget.distanceToOffice.toStringAsFixed(1)} m)',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
-              ),
-          ],
-        ),
-      ),
-    );
+                actions: [
+                  TextButton(
+                    onPressed: isCapturing
+                        ? null
+                        : () => Navigator.of(dialogContext).pop(null),
+                    child: const Text('Batal'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: isCapturing
+                        ? null
+                        : () async {
+                            setDialogState(() => isCapturing = true);
+                            try {
+                              final captured = hasLiveCamera
+                                  ? await controller!.takePicture()
+                                  : XFile('hardcode_selfie.jpg');
+                              if (dialogContext.mounted) {
+                                Navigator.of(dialogContext).pop(captured);
+                              }
+                            } catch (e) {
+                              setDialogState(() => isCapturing = false);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text('Gagal mengambil foto: $e'),
+                                    ),
+                                  );
+                              }
+                            }
+                          },
+                    icon: isCapturing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.camera_alt),
+                    label: Text(isCapturing ? 'Mengambil...' : 'Ambil & Kirim'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+
+      if (photo != null) {
+        if (widget.onSubmitAction != null) {
+          await widget.onSubmitAction!(actionType, photo);
+        }
+        final now = TimeOfDay.now();
+        final formatted =
+            '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+        if (mounted) {
+          setState(() {
+            if (actionType == AttendanceActionType.checkIn) {
+              _localCheckIn = formatted;
+            } else {
+              _localCheckOut = formatted;
+            }
+          });
+        }
+        await widget.onAttendanceSubmitted?.call({
+          'employeeId': AttendanceHardcodeData.defaultEmployeeId,
+          'action': actionType.name,
+          'time': formatted,
+        });
+      }
+    } finally {
+      if (widget.onReleaseCamera != null) {
+        await widget.onReleaseCamera!.call(controller);
+      } else if (controller != null) {
+        await controller.dispose();
+      }
+      if (mounted) {
+        setState(() => _isOpeningCamera = false);
+      }
+    }
   }
-}
 
-class _SummaryBox extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
+  Future<void> _onButtonPressed(
+    BuildContext context,
+    AttendanceActionType actionType,
+  ) async {
+    if (widget.isProcessing || _isOpeningCamera) return;
 
-  const _SummaryBox({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+    final alreadyDone = actionType == AttendanceActionType.checkIn
+        ? _hasCheckedIn
+        : _hasCheckedOut;
+
+    if (alreadyDone) {
+      final label = actionType == AttendanceActionType.checkIn
+          ? 'Check-In'
+          : 'Check-Out';
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '$label hari ini sudah tercatat. Status akan reset jam 00.00.',
+            ),
+          ),
+        );
+      return;
+    }
+
+    await _openCameraPopup(context, actionType);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-                color: color,
+    final theme = Theme.of(context);
+    final systemBottomInset = MediaQuery.paddingOf(context).bottom;
+    final bottomPadding = 96.0 + systemBottomInset;
+    final isBusy = widget.isProcessing || _isOpeningCamera;
+
+    return RefreshIndicator(
+      onRefresh: widget.onRefreshLocation ?? () async {},
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            Icon(
+                              widget.isLoadingLocation
+                                  ? Icons.my_location
+                                  : (widget.isInRange
+                                        ? Icons.check_circle
+                                        : Icons.location_off),
+                              color: widget.isLoadingLocation
+                                  ? theme.colorScheme.primary
+                                  : (widget.isInRange
+                                        ? Colors.green
+                                        : Colors.red),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    widget.isLoadingLocation
+                                        ? 'Memuat lokasi...'
+                                        : (widget.isInRange
+                                              ? 'Dalam jangkauan absensi'
+                                              : 'Di luar jangkauan absensi'),
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Jarak ke titik lokasi: ${widget.distanceToOffice.toStringAsFixed(1)} m',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Check-In: ${_localCheckIn ?? "Belum"}  •  Check-Out: ${_localCheckOut ?? "Belum"}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 48,
+                            child: FilledButton.icon(
+                              onPressed: isBusy
+                                  ? null
+                                  : () => _onButtonPressed(
+                                      context,
+                                      AttendanceActionType.checkIn,
+                                    ),
+                              icon: Icon(
+                                _hasCheckedIn ? Icons.check : Icons.login,
+                              ),
+                              label: Text(
+                                _isOpeningCamera
+                                    ? 'Kamera...'
+                                    : (_hasCheckedIn
+                                          ? 'In $_localCheckIn'
+                                          : 'Check-In'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: SizedBox(
+                            height: 48,
+                            child: OutlinedButton.icon(
+                              onPressed: isBusy
+                                  ? null
+                                  : () => _onButtonPressed(
+                                      context,
+                                      AttendanceActionType.checkOut,
+                                    ),
+                              icon: Icon(
+                                _hasCheckedOut ? Icons.check : Icons.logout,
+                              ),
+                              label: Text(
+                                _isOpeningCamera
+                                    ? 'Kamera...'
+                                    : (_hasCheckedOut
+                                          ? 'Out $_localCheckOut'
+                                          : 'Check-Out'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 11)),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

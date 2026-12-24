@@ -1004,6 +1004,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.2.0"
+  shared_core:
+    dependency: "direct main"
+    description:
+      path: "../../packages/shared_core"
+      relative: true
+    source: path
+    version: "0.0.1"
   shared_preferences:
     dependency: transitive
     description:

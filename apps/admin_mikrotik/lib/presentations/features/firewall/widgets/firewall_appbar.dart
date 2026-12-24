@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:shared_core/shared_core.dart';
 
 class FirewallAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final int activeCount;
   final int totalCount;
   final bool isSearching;
-  final bool isSyncing;
+  final SyncController? syncController;
   final VoidCallback? onOpenDrawer;
   final VoidCallback? onToggleSearch;
   final VoidCallback? onAddRule;
@@ -17,7 +18,7 @@ class FirewallAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.activeCount = 0,
     this.totalCount = 0,
     this.isSearching = false,
-    this.isSyncing = false,
+    this.syncController,
     this.onOpenDrawer,
     this.onToggleSearch,
     this.onAddRule,
@@ -52,10 +53,7 @@ class FirewallAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           Text(
             '$activeCount Active / $totalCount Rules • GMT+7',
-            style: TextStyle(
-              fontSize: 11,
-              color: colorScheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -70,24 +68,40 @@ class FirewallAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: 'Tambah Firewall Rule',
           onPressed: onAddRule,
         ),
-        if (isSyncing)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
-        else
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Sync Firewall',
-            onPressed: onRefresh,
-          ),
+        _buildSyncAction(),
       ],
+    );
+  }
+  
+  Widget _buildSyncAction() {
+    final controller = syncController;
+
+    Widget buildButton(bool syncing) {
+      if (syncing) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: Center(
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      }
+
+      return IconButton(
+        icon: const Icon(Icons.refresh),
+        tooltip: 'Sync Bridges',
+        onPressed: onRefresh,
+      );
+    }
+
+    if (controller == null) return buildButton(false);
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (_, _) => buildButton(controller.isSyncing),
     );
   }
 }

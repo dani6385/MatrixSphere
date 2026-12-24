@@ -1,36 +1,39 @@
 import 'package:flutter/material.dart';
+import '../data/attendance_data.dart';
 
 class AttendanceAppBar extends StatelessWidget implements PreferredSizeWidget {
-  final String title;
+  final VoidCallback? onRefreshLocation;
+  final VoidCallback? onOpenEndDrawer;
 
   const AttendanceAppBar({
     super.key,
-    this.title = 'Absensi',
+    this.onRefreshLocation,
+    this.onOpenEndDrawer,
   });
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: Text(title),
-      leading: Builder(
-        builder: (context) => IconButton(
-          icon: const Icon(Icons.menu),
-          tooltip: 'Menu Attendance',
-          onPressed: () => Scaffold.of(context).openDrawer(),
-        ),
-      ),
+      title: const Text(AttendanceHardcodeData.appTitle),
+      backgroundColor: Colors.blueAccent,
+      foregroundColor: Colors.white,
       actions: [
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: 'Refresh Lokasi',
+          onPressed: onRefreshLocation ?? () {},
+        ),
         Builder(
-          builder: (context) => IconButton(
-            icon: const Icon(Icons.fact_check_outlined),
-            tooltip: 'Panel Menu Attendance',
-            onPressed: () => Scaffold.of(context).openEndDrawer(),
+          builder: (ctx) => IconButton(
+            icon: const Icon(Icons.tune),
+            tooltip: 'Panel Absensi',
+            onPressed: onOpenEndDrawer ?? () => Scaffold.of(ctx).openEndDrawer(),
           ),
         ),
       ],
     );
   }
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }

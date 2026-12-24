@@ -37,6 +37,8 @@ dependencies:
 
   matrix_sphere:
     path: ../../
+  shared_core:
+    path: ../../packages/shared_core
   #shared_services:
     #path: ../../packages/shared_services
   shared_ui:

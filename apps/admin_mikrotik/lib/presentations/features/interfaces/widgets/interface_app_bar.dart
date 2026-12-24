@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:shared_core/shared_core.dart';
 
 class InterfaceAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final int runningCount;
   final int totalCount;
   final bool isSearching;
-  final bool isSyncing;
+  final SyncController? syncController;
   final VoidCallback? onOpenDrawer;
   final VoidCallback? onToggleSearch;
   final VoidCallback? onRefresh;
@@ -16,7 +17,7 @@ class InterfaceAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.runningCount = 0,
     this.totalCount = 0,
     this.isSearching = false,
-    this.isSyncing = false,
+    this.syncController,
     this.onOpenDrawer,
     this.onToggleSearch,
     this.onRefresh,
@@ -50,10 +51,7 @@ class InterfaceAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           Text(
             '$runningCount Running / $totalCount Interfaces • GMT+7',
-            style: TextStyle(
-              fontSize: 11,
-              color: colorScheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -63,24 +61,40 @@ class InterfaceAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: isSearching ? 'Tutup Pencarian' : 'Cari Interface',
           onPressed: onToggleSearch,
         ),
-        if (isSyncing)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
-        else
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Sync Interfaces',
-            onPressed: onRefresh,
-          ),
+        _buildSyncAction(),
       ],
+    );
+  }
+
+  Widget _buildSyncAction() {
+    final controller = syncController;
+
+    Widget buildButton(bool syncing) {
+      if (syncing) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: Center(
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      }
+
+      return IconButton(
+        icon: const Icon(Icons.refresh),
+        tooltip: 'Sync Bridges',
+        onPressed: onRefresh,
+      );
+    }
+
+    if (controller == null) return buildButton(false);
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (_, _) => buildButton(controller.isSyncing),
     );
   }
 }
