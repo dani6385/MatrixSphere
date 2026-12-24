@@ -10,18 +10,20 @@ import 'package:matrix_sphere/navigations/shell_route.dart';
 
 import 'app_branches.dart';
 import 'app_navigator.dart';
+import 'shop_role_guard.dart';
 import 'shop_routes.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Dipakai jika ada pemanggil lama yang masih mengimpor fungsi ini.
 String? consumeMatrixRejectMessage() => null;
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.loginOptions,
+  initialLocation: AppRoutes.home, // Masuk ke Home dulu (sesuai redirect di ShopRoleGuard)
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
+  refreshListenable: ShopRoleGuard.instance,
+  redirect: ShopRoleGuard.instance.redirect,
   errorBuilder: (BuildContext context, GoRouterState state) {
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
