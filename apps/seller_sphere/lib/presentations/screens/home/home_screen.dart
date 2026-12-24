@@ -15,8 +15,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final String _activeRoute = 'home';
-
   late List<SellerProduct> _products;
   late List<SellerNotificationItem> _notifications;
 
@@ -226,13 +224,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _handleSelectRoute(String route) {
-    if (route == 'home') return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Navigasi ke modul: $route')));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -244,11 +235,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       drawerEnableOpenDragGesture: false,
       drawer: HomeMainDrawer(
-        activeRoute: _activeRoute,
-        bannerImageUrl: 'https://.../seller-banner.jpg',
-        logoImageUrl: 'https://.../seller-logo.png',
+        currentUid: '',
         onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
-        onSelectRoute: _handleSelectRoute,
         onLogout: () {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Sesi Seller Sphere ditutup.')),
