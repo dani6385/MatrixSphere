@@ -1,23 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'app_extractor.dart';
+import 'app_routes.dart';
+
 List<RouteBase> authRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
-    /*/ Halaman masuk utama skip login screen dan langsuk ke home,
-    GoRoute(
-      path: AppRoutes.login,
-      name: 'login',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const MatrixUserLoginScreen(),
-    ),
     // Halaman pilihan metode masuk (opsional)
     GoRoute(
       path: AppRoutes.loginOption,
       name: 'loginOption',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const LoginOptionScreen(),
+    ),
+    /*/ Halaman masuk utama skip login screen dan langsuk ke home,
+    GoRoute(
+      path: AppRoutes.login,
+      name: 'login',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const MatrixUserLoginScreen(),
     ),
     GoRoute(
       path: AppRoutes.forgotPassword,
