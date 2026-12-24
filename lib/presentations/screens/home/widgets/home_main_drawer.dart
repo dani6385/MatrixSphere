@@ -20,7 +20,6 @@ enum HomeNavSection {
 class HomeMainDrawer extends StatefulWidget {
   final HomeNavSection activeSection;
   final ValueChanged<HomeNavSection> onSelectSection;
-  final VoidCallback? onLogout;
   final VoidCallback? onOpenCompanyProfile;
 
   // Parameter opsional Company Profile (jika kosong, otomatis baca dari RTDB)
@@ -38,7 +37,6 @@ class HomeMainDrawer extends StatefulWidget {
     super.key,
     this.activeSection = HomeNavSection.home,
     this.onSelectSection = _defaultSelectSection,
-    this.onLogout,
     this.onOpenCompanyProfile,
     this.companyName,
     this.companyTagline,
@@ -384,23 +382,6 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                 ],
               ),
             ),
-            if (widget.onLogout != null) ...[
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(Icons.logout_rounded, color: colorScheme.error),
-                title: Text(
-                  'Keluar',
-                  style: TextStyle(
-                    color: colorScheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  widget.onLogout!();
-                },
-              ),
-            ],
           ],
         ),
       ),
