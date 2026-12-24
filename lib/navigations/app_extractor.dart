@@ -12,8 +12,7 @@ export 'package:matrix_sphere/presentations/features/profile/user_profile_screen
 export 'package:matrix_sphere/presentations/features/company/company_profile_screen.dart';
 //export 'package:matrix_sphere/presentations/features/company/company_edit_screen.dart';
 export 'package:matrix_sphere/presentations/features/managements/management_screen.dart';
-export 'package:matrix_sphere/presentations/features/managements/widgets/management_body.dart';
-export 'package:matrix_sphere/presentations/features/management_user/management_user_screen.dart';
+export 'package:matrix_sphere/presentations/features/management_user/management_user_screen.dart'; // sebagai list
 export 'package:matrix_sphere/presentations/features/chats/chat_screen.dart';
 export 'package:matrix_sphere/presentations/features/notifications/notification_screen.dart';
 /*export 'package:matrix_sphere/presentations/features/work_list/work_list_screen.dart';*/

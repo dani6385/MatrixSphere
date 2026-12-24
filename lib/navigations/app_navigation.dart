@@ -121,7 +121,12 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.attendance);
   }
-
+static Future<T?> pushToAttendanceHistory<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.attendance);
+  }
   static void openAttendanceHistory(BuildContext context) {
     context.push(AppRoutes.attendanceHistory);
   }
@@ -326,6 +331,7 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.companyProfile);
   }
+
   static Future<T?> pushToCompanySeller<T extends Object?>(
     BuildContext context, {
     String? targetUid,
@@ -338,7 +344,14 @@ class AppNavigation {
     BuildContext context, {
     String? targetUid,
   }) {
-    return context.push<T>(AppRoutes.management);
+    final location = (targetUid == null || targetUid.isEmpty)
+        ? AppRoutes.management
+        : Uri(
+            path: AppRoutes.management,
+            queryParameters: {'uid': targetUid},
+          ).toString();
+
+    return GoRouter.of(context).push<T>(location);
   }
 
   static void openManagementUser(BuildContext context) {

@@ -33,7 +33,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.summary,
         name: 'summary',
-        builder: (context, state) => const VoucherScreen(),
+        builder: (context, state) => const TopupScreen(),
       ),
     ],
   ),
