@@ -1,4 +1,5 @@
 // D:/matrixsphere/apps/shop_sphere/lib/navigations/app_router.dart
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
@@ -7,11 +8,13 @@ import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
 import 'app_navigator.dart';
 import 'shop_role_guard.dart';
 import 'shop_routes.dart';
+import 'telemetry_observer.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -19,12 +22,24 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 String? consumeMatrixRejectMessage() => null;
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.home, // Masuk ke Home dulu (sesuai redirect di ShopRoleGuard)
+  initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: ShopRoleGuard.instance,
   redirect: ShopRoleGuard.instance.redirect,
+  observers: <NavigatorObserver>[
+    TelemetryObserver(app: MatrixAppSource.shopSphere),
+  ],
   errorBuilder: (BuildContext context, GoRouterState state) {
+    final failedPath = state.uri.toString();
+    unawaited(
+      telemetryService.logRouteNotFound(
+        app: MatrixAppSource.shopSphere,
+        failedPath: failedPath,
+        fromRoute: telemetryService.currentRoute,
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(
@@ -39,10 +54,7 @@ final GoRouter appRouter = GoRouter(
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              Text(
-                'Path yang error: ${state.uri.toString()}',
-                textAlign: TextAlign.center,
-              ),
+              Text('Path yang error: $failedPath', textAlign: TextAlign.center),
               const SizedBox(height: 20),
               ElevatedButton(
                 onPressed: () => context.goToHome(),
