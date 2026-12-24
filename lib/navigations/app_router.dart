@@ -4,14 +4,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'package:matrix_sphere/navigations/app_navigator.dart';
-import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'package:matrix_sphere/navigations/auth_routes.dart';
-import 'package:matrix_sphere/navigations/context_navigation.dart';
-import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
-import 'package:matrix_sphere/navigations/matrix_routes.dart';
-import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
+
+import 'app_navigator.dart';
+import 'app_routes.dart';
+import 'auth_routes.dart';
+import 'context_navigation.dart';
+import 'fullscreen_routes.dart';
+import 'matrix_routes.dart';
+import 'shell_route.dart';
 import 'app_branches.dart';
 
 final Logger logger = Logger();
@@ -20,7 +21,7 @@ final Set<String> _loggedMissingRoutes = <String>{};
 
 GoRouter createMatrixRouter() {
   return GoRouter(
-    initialLocation: AppRoutes.home,
+    initialLocation: AppRoutes.login,
     debugLogDiagnostics: true,
     navigatorKey: rootNavigatorKey,
     errorBuilder: (BuildContext context, GoRouterState state) {
