@@ -17,12 +17,7 @@ class AppNavigator extends StatefulWidget {
 }
 
 class _AppNavigatorState extends State<AppNavigator> {
-  /// Fungsi yang dipanggil ketika salah satu item di BottomNavBar ditekan.
-  /// - `index`: urutan tab yang dipilih (0 sampai jumlah branch - 1).
-  /// - `initialLocation`: jika pengguna menekan tab yang sedang aktif,
-  ///   halaman akan dikembalikan ke rute awal tab tersebut.
   void _onItemTapped(int index) {
-    //AppGlobalScaffold.closeDrawer();
     widget.navigationShell.goBranch(
       index,
       initialLocation: index == widget.navigationShell.currentIndex,
@@ -31,48 +26,24 @@ class _AppNavigatorState extends State<AppNavigator> {
 
   @override
   Widget build(BuildContext context) {
-    // Mengambil indeks cabang (tab) yang sedang aktif saat ini
     final int currentIndex = widget.navigationShell.currentIndex;
     final double bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final double navClearance = bottomInset + 88;
+    final Color surfaceColor = Theme.of(context).colorScheme.surface;
 
     return Scaffold(
-      //key: AppGlobalScaffold.scaffoldKey,
-      // Memungkinkan konten body memanjang hingga ke belakang bottomNavigationBar
-      // (berguna jika BottomNavBar berbentuk melayang / transparan)
       extendBody: true,
+      backgroundColor: surfaceColor,
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
-      // Menampilkan halaman aktif sesuai cabang yang dipilih
       body: Padding(
         padding: EdgeInsets.only(bottom: navClearance),
         child: widget.navigationShell,
       ),
-
-      // =======================================================================
-      // OPSIONAL: Drawer samping (aktifkan jika SharedProjectDrawer sudah siap)
-      // Catatan: pastikan parameter `header` diisi widget valid seperti
-      // `const SizedBox.shrink()` (bukan `null`) agar tidak error tipe data.
-      // =======================================================================
-      /*
-      drawer: SharedProjectDrawer(
-        header: const SizedBox.shrink(),
-        menuBuilder: (context, currentRoute) {
-          return getDrawerSideMenuItems(context, currentRoute);
-        },
-      ),
-      endDrawer: SharedProjectDrawer(
-        header: const SizedBox.shrink(),
-        menuBuilder: (context, currentRoute) {
-          return getEndDrawerSideMenuItems(context, currentRoute);
-        },
-      ),
-      */
-
-      // Bilah navigasi bawah utama
       bottomNavigationBar: BottomNavBar(
         navigationShell: widget.navigationShell,
         currentIndex: currentIndex,
+        color: Colors.transparent,
         onTap: _onItemTapped,
         frosted: true,
       ),

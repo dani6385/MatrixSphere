@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
@@ -12,6 +14,7 @@ class BottomNavBar extends StatelessWidget {
   final int currentIndex;
   final Function(int) onTap;
   final bool frosted;
+  final Color? color;
 
   const BottomNavBar({
     super.key,
@@ -19,6 +22,7 @@ class BottomNavBar extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     this.frosted = true,
+    this.color,
   });
 
   Color? get selectedIconColor => null;
@@ -26,14 +30,12 @@ class BottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    // 1. Konfigurasi warna tab yang TIDAK TERPILIH (unselected)
     final Color unselectedColor = colorScheme.onSurfaceVariant;
-    // 2. Konfigurasi warna tab yang TERPILIH (selected)
-    // Use the theme's primary color to match the application theme.
     final Color selectedColor = colorScheme.primary;
-    // 3. Warna latar belakang khusus untuk tab yang sedang aktif (selected)
     final Color selectedBackgroundColor = selectedColor.withValues(alpha: 0.14);
-    // Daftar tab harus sesuai urutan StatefulShellBranch pada app_branches.dart
+    final Color overlayColor = color ?? Colors.transparent;
+    final double bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
     final List<GButton> tabs = [
       GButton(
         icon: Icons.home,
@@ -72,14 +74,43 @@ class BottomNavBar extends StatelessWidget {
       ),
     ];
 
-    return CustomBottomNavBar(
-      currentIndex: currentIndex,
-      selectedIndex: currentIndex,
-      onTap: onTap,
-      tabs: tabs,
-      items: const [],
-      selectedIconColor: selectedIconColor,
-      unselectedIconColor: selectedIconColor,
+    final Widget navContent = Theme(
+      data: Theme.of(context).copyWith(
+        canvasColor: Colors.transparent,
+        bottomAppBarTheme: const BottomAppBarThemeData(
+          color: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+        ),
+      ),
+      child: Material(
+        color: overlayColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: CustomBottomNavBar(
+            currentIndex: currentIndex,
+            selectedIndex: currentIndex,
+            onTap: onTap,
+            tabs: tabs,
+            items: const [],
+            selectedIconColor: selectedIconColor,
+            unselectedIconColor: selectedIconColor,
+          ),
+        ),
+      ),
+    );
+
+    if (!frosted) {
+      return navContent;
+    }
+
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: navContent,
+      ),
     );
   }
 }
