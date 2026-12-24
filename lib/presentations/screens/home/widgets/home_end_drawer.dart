@@ -178,9 +178,9 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoggingOut = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal logout: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal logout: $e')));
     }
   }
 
@@ -358,7 +358,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -399,7 +399,9 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.settings_outlined),
                             title: const Text('Pengaturan'),
-                            subtitle: const Text('Tema, sinkronisasi & telemetri'),
+                            subtitle: const Text(
+                              'Tema, sinkronisasi & telemetri',
+                            ),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: _handleOpenSettings,
                           ),
@@ -414,82 +416,102 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                             onChanged: (val) =>
                                 setState(() => _showMetrics = val),
                           ),
-                          const Spacer(),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: _isLoggingOut
-                                      ? null
-                                      : () {
-                                          setState(() {
-                                            _category = 'Semua';
-                                            _showMetrics = true;
-                                          });
-                                        },
-                                  child: const Text('Reset'),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: FilledButton(
-                                  onPressed: _isLoggingOut
-                                      ? null
-                                      : () {
-                                          widget.onApplyFilter?.call(
-                                            HomeEndFilterResult(
-                                              category: _category,
-                                              showMetricsSummary: _showMetrics,
-                                            ),
-                                          );
-                                          Navigator.of(context).pop();
-                                        },
-                                  child: const Text('Terapkan'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              onPressed: _isLoggingOut ? null : _handleLogout,
-                              icon: _isLoggingOut
-                                  ? SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: colorScheme.error,
-                                      ),
-                                    )
-                                  : Icon(
-                                      Icons.logout_rounded,
-                                      color: colorScheme.error,
-                                    ),
-                              label: Text(
-                                _isLoggingOut ? 'Keluar...' : 'Logout',
-                                style: TextStyle(
-                                  color: colorScheme.error,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: colorScheme.error.withValues(
-                                    alpha: 0.45,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
                   ),
                 ],
               ),
+            ),
+            Builder(
+              builder: (context) {
+                final bottomPadding =
+                    MediaQuery.viewPaddingOf(context).bottom + 16;
+                return Container(
+                  padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPadding),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surface,
+                    border: Border(
+                      top: BorderSide(
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _isLoggingOut
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        _category = 'Semua';
+                                        _showMetrics = true;
+                                      });
+                                    },
+                              child: const Text('Reset'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: _isLoggingOut
+                                  ? null
+                                  : () {
+                                      widget.onApplyFilter?.call(
+                                        HomeEndFilterResult(
+                                          category: _category,
+                                          showMetricsSummary: _showMetrics,
+                                        ),
+                                      );
+                                      Navigator.of(context).pop();
+                                    },
+                              child: const Text('Terapkan'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoggingOut ? null : _handleLogout,
+                          icon: _isLoggingOut
+                              ? SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: colorScheme.error,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.logout_rounded,
+                                  color: colorScheme.error,
+                                ),
+                          label: Text(
+                            _isLoggingOut ? 'Keluar...' : 'Logout',
+                            style: TextStyle(
+                              color: colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: colorScheme.error.withValues(alpha: 0.45),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ],
         ),
