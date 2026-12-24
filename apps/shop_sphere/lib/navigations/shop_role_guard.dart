@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:shared_services/shared_services.dart';
 
 /// Konteks peran pengguna di Shop Sphere.
 enum ShopAccessRole { guest, buyer, sellerStaff }
@@ -106,5 +107,90 @@ class ShopRoleGuard extends ChangeNotifier {
     }
 
     return null;
+  }
+}
+
+extension ShopRoleGuardSync on ShopRoleGuard {
+  Future<void> syncFromUid(
+    String? uid, {
+    bool? bypassAuth,
+  }) async {
+    if (bypassAuth != null) {
+      bypassAuthForHome = bypassAuth;
+    }
+
+    final cleanUid = uid?.trim() ?? '';
+    if (cleanUid.isEmpty) {
+      clearSession();
+      return;
+    }
+
+    final profile = await UnifiedService.instance.readUserByShopUid(cleanUid);
+    if (profile == null) {
+      // Fallback aman bila node users/{uid} belum ada
+      updateSession(
+        ShopRoleSession(
+          uid: cleanUid,
+          role: ShopAccessRole.buyer,
+        ),
+      );
+      return;
+    }
+
+    final session = _mapProfileToSession(cleanUid, profile);
+    updateSession(session);
+
+    await UnifiedService.instance.setUserIdentifier(cleanUid);
+    await UnifiedService.instance.setUserContext(
+      appKey: MatrixAppSource.shopSphere.key,
+      appLabel: MatrixAppSource.shopSphere.label,
+      uid: cleanUid,
+      role: session.role.name,
+    );
+  }
+
+  ShopRoleSession _mapProfileToSession(
+    String uid,
+    Map<String, dynamic> map,
+  ) {
+    // Sesuaikan key di bawah dengan struktur RTDB users/{uid} milikmu
+    final rawRole = (map['role'] ?? map['userRole'] ?? '').toString().toLowerCase();
+    final sellerMap = map['sellerStaff'] is Map
+        ? Map<String, dynamic>.from(map['sellerStaff'] as Map)
+        : map['sellerCompany'] is Map
+            ? Map<String, dynamic>.from(map['sellerCompany'] as Map)
+            : const <String, dynamic>{};
+
+    final companyName = (sellerMap['companyName'] ??
+            sellerMap['name'] ??
+            map['sellerCompanyName'] ??
+            '')
+        .toString()
+        .trim();
+
+    final isSeller = rawRole == 'seller_staff' ||
+        rawRole == 'seller' ||
+        map['isSellerStaff'] == true ||
+        companyName.isNotEmpty;
+
+    if (isSeller && companyName.isNotEmpty) {
+      return ShopRoleSession(
+        uid: uid,
+        role: ShopAccessRole.sellerStaff,
+        sellerCompanyName: companyName,
+        sellerRoleLabel: (sellerMap['roleLabel'] ??
+                map['sellerRoleLabel'] ??
+                'Staff Seller')
+            .toString(),
+        sellerStoreCode: (sellerMap['storeCode'] ??
+                map['sellerStoreCode'])
+            ?.toString(),
+      );
+    }
+
+    return ShopRoleSession(
+      uid: uid,
+      role: ShopAccessRole.buyer,
+    );
   }
 }

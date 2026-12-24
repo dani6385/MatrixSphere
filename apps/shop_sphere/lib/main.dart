@@ -1,12 +1,16 @@
-// matrixsphere/apps/admin_mikrotik/lib/main.dart
+// matrixsphere/apps/shop_sphere/lib/main.dart
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
+
 import 'package:shared_services/shared_services.dart';
 
-// Jika proyek Anda sudah punya firebase_options.dart untuk admin_mikrotik:
+import 'navigations/shop_role_guard.dart';
+
+// Jika proyek Anda sudah punya firebase_options.dart:
 // import 'firebase_options.dart';
 
 void main() {
@@ -29,6 +33,19 @@ void main() {
           MatrixAppSource.shopSphere,
           enableCrashlyticsInDebug: false,
         );
+
+        // Pasang listener auth di luar Firebase.initializeApp()
+        // dan setelah Firebase siap.
+        FirebaseAuth.instance.authStateChanges().listen((User? user) {
+          unawaited(
+            ShopRoleGuard.instance.syncFromUid(
+              user?.uid,
+              // Tetap true selama masih ingin masuk ke Home dulu;
+              // ubah ke false saat guard login sudah siap diberlakukan.
+              bypassAuth: true,
+            ),
+          );
+        });
       }
 
       // Pasang handler tambahan jika tetap ingin mencetak debug log lokal,
@@ -56,7 +73,7 @@ void main() {
       runApp(const ShopSphere());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di MatrixSphere: $error\n$stackTrace');
+      debugPrint('Uncaught error di ShopSphere: $error\n$stackTrace');
       if (Firebase.apps.isNotEmpty) {
         unawaited(
           UnifiedService.instance.recordCrash(

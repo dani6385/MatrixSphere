@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:shop_sphere/navigations/shop_role_guard.dart';
 
 class SellerCompanyInfo {
   final String companyName;
@@ -25,25 +26,24 @@ class HomeMainDrawer extends StatelessWidget {
 
   const HomeMainDrawer({
     super.key,
-    required this.currentUid,
+    this.currentUid,
     this.sellerCompany,
     this.appVersion = 'v1.0.0',
     this.onOpenSellerSphere,
     this.onOpenCompanyProfile,
   });
 
-  bool get _isSellerStaff =>
-      currentUid != null && currentUid!.isNotEmpty && sellerCompany != null;
-
   void _closeAndRun(BuildContext context, VoidCallback action) {
     Navigator.of(context).pop();
     action();
   }
 
-  void _openCompanyProfile(BuildContext context) {
+  void _openCompanyProfile(BuildContext context, bool isSellerStaff) {
     _closeAndRun(context, () {
       if (onOpenCompanyProfile != null) {
         onOpenCompanyProfile!();
+      } else if (isSellerStaff) {
+        context.push('/seller-company');
       } else {
         AppNavigation.pushToCompanyProfile(context);
       }
@@ -52,110 +52,137 @@ class HomeMainDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Drawer(
-      child: Column(
-        children: [
-          _CompanyDrawerHeader(
-            isSellerStaff: _isSellerStaff,
-            sellerCompany: sellerCompany,
-            onProfileTap: () => _openCompanyProfile(context),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                _SectionTitle(
-                  title: _isSellerStaff ? 'Perusahaan Seller' : 'Matrix Sphere',
-                ),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.apartment_rounded),
-                  title: Text(
-                    _isSellerStaff
-                        ? 'Profil Company Seller'
-                        : 'Profil Matrix Sphere',
-                  ),
-                  subtitle: Text(
-                    _isSellerStaff
-                        ? sellerCompany!.companyName
-                        : 'Ekosistem & identitas resmi',
-                  ),
-                  onTap: () => _openCompanyProfile(context),
-                ),
-                if (_isSellerStaff)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.store_mall_directory_outlined),
-                    title: const Text('Akses Portal Seller Sphere'),
-                    trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                    onTap: () => _closeAndRun(context, () {
-                      if (onOpenSellerSphere != null) {
-                        onOpenSellerSphere!();
-                      } else {
-                        context.push('/seller-portal');
-                      }
-                    }),
-                  )
-                else ...[
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.hub_outlined),
-                    title: const Text('Ekosistem Aplikasi'),
-                    onTap: () => _closeAndRun(
-                      context,
-                      () => context.push('/company/ecosystem'),
+    return ListenableBuilder(
+      listenable: ShopRoleGuard.instance,
+      builder: (context, _) {
+        final session = ShopRoleGuard.instance.session;
+
+        // Prioritaskan sesi aktif dari ShopRoleGuard; fallback ke parameter widget bila kosong.
+        final effectiveUid =
+            (session.uid != null && session.uid!.trim().isNotEmpty)
+                ? session.uid!.trim()
+                : currentUid;
+
+        final SellerCompanyInfo? effectiveSellerCompany = session.isSellerStaff
+            ? SellerCompanyInfo(
+                companyName: session.sellerCompanyName!,
+                roleLabel: session.sellerRoleLabel ?? 'Staff Seller',
+                storeCode: session.sellerStoreCode,
+              )
+            : (session.role == ShopAccessRole.buyer
+                ? null
+                : sellerCompany);
+
+        final isSellerStaff = effectiveUid != null &&
+            effectiveUid.isNotEmpty &&
+            effectiveSellerCompany != null;
+
+        return Drawer(
+          child: Column(
+            children: [
+              _CompanyDrawerHeader(
+                isSellerStaff: isSellerStaff,
+                sellerCompany: effectiveSellerCompany,
+                onProfileTap: () => _openCompanyProfile(context, isSellerStaff),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  children: [
+                    _SectionTitle(
+                      title: isSellerStaff ? 'Perusahaan Seller' : 'Matrix Sphere',
                     ),
-                  ),
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.add_business_outlined),
-                    title: const Text('Gabung Jadi Seller'),
-                    onTap: () => _closeAndRun(
-                      context,
-                      () => context.push('/seller/register'),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.apartment_rounded),
+                      title: Text(
+                        isSellerStaff
+                            ? 'Profil Company Seller'
+                            : 'Profil Matrix Sphere',
+                      ),
+                      subtitle: Text(
+                        isSellerStaff
+                            ? effectiveSellerCompany.companyName
+                            : 'Ekosistem & identitas resmi',
+                      ),
+                      onTap: () => _openCompanyProfile(context, isSellerStaff),
                     ),
-                  ),
-                ],
-                const Divider(height: 20, indent: 16, endIndent: 16),
-                const _SectionTitle(title: 'Legal & Kanal Resmi'),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.verified_user_outlined),
-                  title: const Text('Keamanan & Kebijakan'),
-                  onTap: () => _closeAndRun(
-                    context,
-                    () => AppNavigation.pushToAbout(context),
-                  ),
+                    if (isSellerStaff)
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.store_mall_directory_outlined),
+                        title: const Text('Akses Portal Seller Sphere'),
+                        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                        onTap: () => _closeAndRun(context, () {
+                          if (onOpenSellerSphere != null) {
+                            onOpenSellerSphere!();
+                          } else {
+                            context.push('/seller-portal');
+                          }
+                        }),
+                      )
+                    else ...[
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.hub_outlined),
+                        title: const Text('Ekosistem Aplikasi'),
+                        onTap: () => _closeAndRun(
+                          context,
+                          () => context.push('/company/ecosystem'),
+                        ),
+                      ),
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.add_business_outlined),
+                        title: const Text('Gabung Jadi Seller'),
+                        onTap: () => _closeAndRun(
+                          context,
+                          () => context.push('/seller/register'),
+                        ),
+                      ),
+                    ],
+                    const Divider(height: 20, indent: 16, endIndent: 16),
+                    const _SectionTitle(title: 'Legal & Kanal Resmi'),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.verified_user_outlined),
+                      title: const Text('Keamanan & Kebijakan'),
+                      onTap: () => _closeAndRun(
+                        context,
+                        () => AppNavigation.pushToAbout(context),
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.campaign_outlined),
+                      title: const Text('Kanal Resmi & Pengumuman'),
+                      onTap: () => _closeAndRun(
+                        context,
+                        () => context.push('/company/channels'),
+                      ),
+                    ),
+                    const Divider(height: 20, indent: 16, endIndent: 16),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.menu_open_rounded),
+                      title: const Text('Menu Akun & Pesanan'),
+                      subtitle: const Text('Buka panel kanan (End Drawer)'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Scaffold.of(context).openEndDrawer();
+                      },
+                    ),
+                  ],
                 ),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.campaign_outlined),
-                  title: const Text('Kanal Resmi & Pengumuman'),
-                  onTap: () => _closeAndRun(
-                    context,
-                    () => context.push('/company/channels'),
-                  ),
-                ),
-                const Divider(height: 20, indent: 16, endIndent: 16),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.menu_open_rounded),
-                  title: const Text('Menu Akun & Pesanan'),
-                  subtitle: const Text('Buka panel kanan (End Drawer)'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    Scaffold.of(context).openEndDrawer();
-                  },
-                ),
-              ],
-            ),
+              ),
+              _MainDrawerFooter(
+                appVersion: appVersion,
+                modeLabel: isSellerStaff ? 'Seller Staff Context' : 'Buyer App',
+              ),
+            ],
           ),
-          _MainDrawerFooter(
-            appVersion: appVersion,
-            modeLabel: _isSellerStaff ? 'Seller Staff Context' : 'Buyer App',
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
