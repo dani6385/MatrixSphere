@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/app_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 class HomeEndFilterResult {
@@ -28,6 +30,7 @@ class HomeEndDrawer extends StatefulWidget {
   final String usersPath;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpensettings;
+  final Future<void> Function()? onLogout;
 
   const HomeEndDrawer({
     super.key,
@@ -42,6 +45,7 @@ class HomeEndDrawer extends StatefulWidget {
     this.usersPath = 'users',
     this.onOpenProfile,
     this.onOpensettings,
+    this.onLogout,
   });
 
   @override
@@ -53,6 +57,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
 
   late String _category;
   late bool _showMetrics;
+  bool _isLoggingOut = false;
 
   String? _rtdbName;
   String? _rtdbEmail;
@@ -120,6 +125,63 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       return;
     }
     unawaited(AppNavigation.pushToSettings<void>(context));
+  }
+
+  Future<void> _handleLogout() async {
+    if (_isLoggingOut) return;
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Keluar dari Akun?'),
+        content: const Text(
+          'Sesi Anda akan diakhiri dan Anda perlu masuk kembali untuk mengakses Matrix Sphere.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isLoggingOut = true);
+
+    try {
+      if (widget.onLogout != null) {
+        await widget.onLogout!();
+      } else {
+        await FirebaseAuth.instance.signOut();
+      }
+
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+
+      final rootContext = rootNavigatorKey.currentContext;
+      if (rootContext != null && rootContext.mounted) {
+        AppNavigation.goToLogin(rootContext);
+      } else {
+        appRouter.go(AppRoutes.login);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoggingOut = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal logout: $e')),
+      );
+    }
   }
 
   @override
@@ -335,7 +397,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: _handleOpenSettings,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 8),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Tampilkan Ringkasan Metrik'),
@@ -348,31 +410,67 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () {
-                              setState(() {
-                                _category = 'Semua';
-                                _showMetrics = true;
-                              });
-                            },
+                            onPressed: _isLoggingOut
+                                ? null
+                                : () {
+                                    setState(() {
+                                      _category = 'Semua';
+                                      _showMetrics = true;
+                                    });
+                                  },
                             child: const Text('Reset'),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: FilledButton(
-                            onPressed: () {
-                              widget.onApplyFilter?.call(
-                                HomeEndFilterResult(
-                                  category: _category,
-                                  showMetricsSummary: _showMetrics,
-                                ),
-                              );
-                              Navigator.of(context).pop();
-                            },
+                            onPressed: _isLoggingOut
+                                ? null
+                                : () {
+                                    widget.onApplyFilter?.call(
+                                      HomeEndFilterResult(
+                                        category: _category,
+                                        showMetricsSummary: _showMetrics,
+                                      ),
+                                    );
+                                    Navigator.of(context).pop();
+                                  },
                             child: const Text('Terapkan'),
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _isLoggingOut ? null : _handleLogout,
+                        icon: _isLoggingOut
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: colorScheme.error,
+                                ),
+                              )
+                            : Icon(
+                                Icons.logout_rounded,
+                                color: colorScheme.error,
+                              ),
+                        label: Text(
+                          _isLoggingOut ? 'Keluar...' : 'Logout',
+                          style: TextStyle(
+                            color: colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(
+                            color: colorScheme.error.withValues(alpha: 0.45),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),

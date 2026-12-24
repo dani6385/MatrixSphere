@@ -47,6 +47,10 @@ class AppNavigation {
     return GoRouter.of(context).push<T>(AppRoutes.login, extra: targetUid);
   }
 
+  static void goToLogin(BuildContext context) {
+    GoRouter.of(context).go(AppRoutes.login);
+  }
+
   static void openForgotPassword(BuildContext context) {
     context.push(AppRoutes.forgotPassword);
   }
