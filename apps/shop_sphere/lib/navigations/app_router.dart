@@ -19,7 +19,7 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 String? consumeMatrixRejectMessage() => null;
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.home,
+  initialLocation: AppRoutes.loginOptions,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   errorBuilder: (BuildContext context, GoRouterState state) {
