@@ -32,13 +32,13 @@ class AppNavigation {
   // 2. AUTENTIKASI (AUTH)
   // ===========================================================================
 
-  static Future<T?> pushLoginOptions<T extends Object?>(BuildContext context) {
+  /*static Future<T?> pushLoginOptions<T extends Object?>(BuildContext context) {
     return GoRouter.of(context).push<T>(AppRoutes.loginOption);
   }
 
   static void goToLoginOptions(BuildContext context) {
     GoRouter.of(context).go(AppRoutes.loginOption);
-  }
+  }*/
 
   static Future<T?> pushToLogin<T extends Object?>(
     BuildContext context, {
@@ -55,12 +55,12 @@ class AppNavigation {
     context.push(AppRoutes.forgotPassword);
   }
 
-  static Future<T?> pushToUserRegistration<T extends Object?>(
+  /*static Future<T?> pushToUserRegistration<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {
     return context.push<T>(AppRoutes.userRegistration, extra: targetUid);
-  }
+  }*/
 
   static Future<T?> pushToShopRegistration<T extends Object?>(
     BuildContext context, {

@@ -4,9 +4,10 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/navigations/app_router.dart';
+
 import 'package:shared_services/shared_services.dart';
 
+import 'navigations/app_router.dart';
 import 'navigations/shop_role_guard.dart';
 import 'services/firebase_options.dart';
 
@@ -50,10 +51,7 @@ void main() {
         FirebaseAuth.instance.authStateChanges().listen((User? user) {
           unawaited(
             ShopRoleGuard.instance
-                .syncFromUid(
-                  user?.uid,
-                  bypassAuth: true,
-                )
+                .syncFromUid(user?.uid, bypassAuth: true)
                 .catchError((Object e, StackTrace st) {
                   debugPrint('ShopRoleGuard.syncFromUid gagal: $e\n$st');
                 }),
