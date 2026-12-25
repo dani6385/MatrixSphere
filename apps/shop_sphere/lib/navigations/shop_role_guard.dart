@@ -1,145 +1,196 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:logger/logger.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
-final Logger _roleGuardLogger = Logger();
+/// Konteks peran pengguna di Shop Sphere.
+enum ShopAccessRole { guest, buyer, sellerStaff }
 
-class RoleGuardDecisionResult {
-  final bool isAllowed;
-  final String? role;
-  final String? shopId;
-  final String? employeeId;
-  final bool isSellerWorker;
-  final bool isMatrixVerified;
-  final String? rejectMessage;
-
-  const RoleGuardDecisionResult({
-    required this.isAllowed,
-    this.role,
-    this.shopId,
-    this.employeeId,
-    this.isSellerWorker = false,
-    this.isMatrixVerified = false,
-    this.rejectMessage,
+/// Snapshot sesi & info perusahaan seller (diisi dari unifiedService / auth state).
+class ShopRoleSession {
+  const ShopRoleSession({
+    this.uid,
+    this.role = ShopAccessRole.guest,
+    this.sellerCompanyName,
+    this.sellerRoleLabel,
+    this.sellerStoreCode,
   });
+
+  final String? uid;
+  final ShopAccessRole role;
+  final String? sellerCompanyName;
+  final String? sellerRoleLabel;
+  final String? sellerStoreCode;
+
+  bool get isAuthenticated => uid != null && uid!.trim().isNotEmpty;
+  bool get isSellerStaff =>
+      isAuthenticated &&
+      role == ShopAccessRole.sellerStaff &&
+      sellerCompanyName != null &&
+      sellerCompanyName!.trim().isNotEmpty;
 }
 
-Future<bool> matrixRoleGuard({
-  String? uid,
-  bool signOutOnReject = false,
-  void Function(String message)? onRejected,
-  RtdbService? db,
-  FirebaseAuth? auth,
-}) async {
-  final firebaseAuth = auth ?? FirebaseAuth.instance;
-  final targetUid = (uid ?? firebaseAuth.currentUser?.uid ?? '').trim();
-  if (targetUid.isEmpty) {
-    onRejected?.call('Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.');
+/// Provider sesi aktif untuk GoRouter redirect & drawer role-awareness.
+/// Sambungkan `updateSession(...)` ke listener auth / unifiedService saat startup & login/logout.
+class ShopRoleGuard extends ChangeNotifier {
+  ShopRoleGuard._();
+
+  static final ShopRoleGuard instance = ShopRoleGuard._();
+
+  ShopRoleSession _session = const ShopRoleSession();
+
+  ShopRoleSession get session => _session;
+  bool bypassAuthForHome = true;
+  bool _matchesPrefix(String path, Set<String> routes) {
+    for (final route in routes) {
+      if (path == route || path.startsWith('$route/')) {
+        return true;
+      }
+    }
     return false;
   }
 
-  final database = db ?? rtdbService;
-  const notMemberLog = 'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere';
+  /// Rute yang boleh diakses tanpa login.
+  static const Set<String> publicPaths = <String>{
+    AppRoutes.loginOptions,
+    AppRoutes.login,
+    AppRoutes.userRegistration,
+    AppRoutes.companyProfile,
+  };
 
-  try {
-    final accessMap = await database.getMap('uid_access/$targetUid');
-    final empId = accessMap?['matrixEmployeeId']?.toString().trim() ?? '';
+  /// Rute yang hanya boleh diakses jika `uid` adalah pekerja/staf seller.
+  static const Set<String> sellerOnlyPaths = <String>{
+    '/seller-company',
+    '/seller-portal',
+  };
 
-    if (empId.isEmpty ||
-        empId.startsWith('EMP_') ||
-        empId.toUpperCase().contains('SELLER_SPHERE')) {
-      _roleGuardLogger.i('$notMemberLog (uid: $targetUid, empId: $empId)');
-      if (signOutOnReject) await firebaseAuth.signOut();
-      onRejected?.call(
-        'Akses Matrix Sphere ditolak: akun belum terdaftar sebagai anggota aktif.',
-      );
-      return false;
+  void updateSession(ShopRoleSession next) {
+    if (_isSameSession(_session, next)) return;
+    _session = next;
+    notifyListeners();
+  }
+
+  void clearSession() {
+    if (!_session.isAuthenticated && _session.role == ShopAccessRole.guest) {
+      return;
+    }
+    _session = const ShopRoleSession();
+    notifyListeners();
+  }
+
+  bool _isSameSession(ShopRoleSession a, ShopRoleSession b) {
+    return a.uid == b.uid &&
+        a.role == b.role &&
+        a.sellerCompanyName == b.sellerCompanyName &&
+        a.sellerRoleLabel == b.sellerRoleLabel &&
+        a.sellerStoreCode == b.sellerStoreCode;
+  }
+
+  /// Dipakai langsung pada `GoRouter.redirect`.
+  String? redirect(BuildContext context, GoRouterState state) {
+    if (bypassAuthForHome) return null;
+
+    final path = state.uri.path;
+    final isPublic = _matchesPrefix(path, publicPaths);
+    final isSellerRoute = _matchesPrefix(path, sellerOnlyPaths);
+
+    if (!_session.isAuthenticated) {
+      return isPublic ? null : AppRoutes.loginOptions;
     }
 
-    final record = await database.getMap('matrix/employees/$empId');
-    final isActive = record?['active'] == true;
-    final recordUid = record?['uid']?.toString().trim();
-    final appKey = record?['appKey']?.toString().trim();
-    final validAppKey =
-        appKey == null || appKey.isEmpty || appKey == 'matrix_sphere';
-
-    if (record == null || !isActive || recordUid != targetUid || !validAppKey) {
-      _roleGuardLogger.i('$notMemberLog (uid: $targetUid, empId: $empId)');
-      if (signOutOnReject) await firebaseAuth.signOut();
-      onRejected?.call(
-        'Akses Matrix Sphere ditolak: status kepegawaian tidak aktif atau tidak sesuai.',
-      );
-      return false;
+    if (isSellerRoute && !_session.isSellerStaff) {
+      return '/company/matrix-sphere';
     }
 
-    return true;
-  } catch (e) {
-    onRejected?.call('Gagal memverifikasi akses Matrix Sphere: $e');
-    return false;
+    if (path == AppRoutes.loginOptions || path == AppRoutes.login) {
+      return AppRoutes.home;
+    }
+
+    return null;
   }
 }
 
-class MatrixRoleGuard {
-  final RtdbService _db;
-  final FirebaseAuth _auth;
-
-  MatrixRoleGuard({RtdbService? db, FirebaseAuth? auth})
-    : _db = db ?? rtdbService,
-      _auth = auth ?? FirebaseAuth.instance;
-
-  Future<bool> verifyMatrixAccess({
-    String? uid,
-    void Function(String message)? onRejected,
-  }) {
-    return matrixRoleGuard(
-      uid: uid,
-      signOutOnReject: false,
-      onRejected: onRejected,
-      db: _db,
-      auth: _auth,
-    );
-  }
-
-  Future<RoleGuardDecisionResult> evaluateMatrixAccess({
-    bool signOutOnReject = true,
+extension ShopRoleGuardSync on ShopRoleGuard {
+  Future<void> syncFromUid(
+    String? uid, {
+    bool? bypassAuth,
   }) async {
-    final user = _auth.currentUser;
-    if (user == null) {
-      return const RoleGuardDecisionResult(
-        isAllowed: false,
-        rejectMessage:
-            'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
+    if (bypassAuth != null) {
+      bypassAuthForHome = bypassAuth;
+    }
+
+    final cleanUid = uid?.trim() ?? '';
+    if (cleanUid.isEmpty) {
+      clearSession();
+      return;
+    }
+
+    final profile = await UnifiedService.instance.readUserByShopUid(cleanUid);
+    if (profile == null) {
+      // Fallback aman bila node users/{uid} belum ada
+      updateSession(
+        ShopRoleSession(
+          uid: cleanUid,
+          role: ShopAccessRole.buyer,
+        ),
+      );
+      return;
+    }
+
+    final session = _mapProfileToSession(cleanUid, profile);
+    updateSession(session);
+
+    await UnifiedService.instance.setUserIdentifier(cleanUid);
+    await UnifiedService.instance.setUserContext(
+      appKey: MatrixAppSource.shopSphere.key,
+      appLabel: MatrixAppSource.shopSphere.label,
+      uid: cleanUid,
+      role: session.role.name,
+    );
+  }
+
+  ShopRoleSession _mapProfileToSession(
+    String uid,
+    Map<String, dynamic> map,
+  ) {
+    // Sesuaikan key di bawah dengan struktur RTDB users/{uid} milikmu
+    final rawRole = (map['role'] ?? map['userRole'] ?? '').toString().toLowerCase();
+    final sellerMap = map['sellerStaff'] is Map
+        ? Map<String, dynamic>.from(map['sellerStaff'] as Map)
+        : map['sellerCompany'] is Map
+            ? Map<String, dynamic>.from(map['sellerCompany'] as Map)
+            : const <String, dynamic>{};
+
+    final companyName = (sellerMap['companyName'] ??
+            sellerMap['name'] ??
+            map['sellerCompanyName'] ??
+            '')
+        .toString()
+        .trim();
+
+    final isSeller = rawRole == 'seller_staff' ||
+        rawRole == 'seller' ||
+        map['isSellerStaff'] == true ||
+        companyName.isNotEmpty;
+
+    if (isSeller && companyName.isNotEmpty) {
+      return ShopRoleSession(
+        uid: uid,
+        role: ShopAccessRole.sellerStaff,
+        sellerCompanyName: companyName,
+        sellerRoleLabel: (sellerMap['roleLabel'] ??
+                map['sellerRoleLabel'] ??
+                'Staff Seller')
+            .toString(),
+        sellerStoreCode: (sellerMap['storeCode'] ??
+                map['sellerStoreCode'])
+            ?.toString(),
       );
     }
 
-    String? rejectMsg;
-    final allowed = await matrixRoleGuard(
-      uid: user.uid,
-      signOutOnReject: signOutOnReject,
-      onRejected: (msg) => rejectMsg = msg,
-      db: _db,
-      auth: _auth,
-    );
-
-    final accessMap = await _db.getMap('uid_access/${user.uid}');
-    final sellerShopsRaw = accessMap?['sellerShops'];
-    final hasSellerShops = sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty;
-    final empId = accessMap?['matrixEmployeeId']?.toString().trim();
-
-    String? role;
-    if (allowed && empId != null && empId.isNotEmpty) {
-      final record = await _db.getMap('matrix/employees/$empId');
-      final rawRole = record?['role']?.toString().trim();
-      role = (rawRole != null && rawRole.isNotEmpty) ? rawRole : 'matrix_staff';
-    }
-
-    return RoleGuardDecisionResult(
-      isAllowed: allowed,
-      role: role,
-      employeeId: empId,
-      isSellerWorker: hasSellerShops,
-      isMatrixVerified: allowed,
-      rejectMessage: allowed ? null : rejectMsg,
+    return ShopRoleSession(
+      uid: uid,
+      role: ShopAccessRole.buyer,
     );
   }
 }
