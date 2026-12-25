@@ -5,8 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'package:matrix_sphere/navigations/app_branches.dart';
-import 'package:matrix_sphere/navigations/app_navigator.dart';
 
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
@@ -14,8 +12,12 @@ import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'package:matrix_sphere/navigations/telemetry_observer.dart';
 import 'package:shared_services/shared_services.dart';
 
+import 'app_branches.dart';
+import 'app_navigator.dart';
+import 'shop_routes.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -28,6 +30,7 @@ final GoRouter appRouter = GoRouter(
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
   ]),
+  observers: <NavigatorObserver>[MatrixRouteObserver()],
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
@@ -41,10 +44,6 @@ final GoRouter appRouter = GoRouter(
       '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location | Path: $rawPath',
     );
 
-    if (rawPath == '/' && AppRoutes.home != '/') {
-      return AppRoutes.home;
-    }
-
     if (isAuthRoute) {
       return AppRoutes.home;
     }
@@ -55,6 +54,7 @@ final GoRouter appRouter = GoRouter(
     final failedPath = state.uri.toString();
     final extraMap = state.extra is Map ? state.extra as Map : null;
     final targetUid = extraMap?['targetUid']?.toString();
+    final fromRoute = UnifiedService.instance.currentRoute ?? '-';
     final dedupKey = '$failedPath|${targetUid ?? ''}';
 
     if (_loggedMissingRoutes.add(dedupKey)) {
@@ -62,7 +62,9 @@ final GoRouter appRouter = GoRouter(
         unawaited(
           UnifiedService.instance
               .logRouteNotFound(
+                app: MatrixAppSource.shopSphere,
                 failedPath: failedPath,
+                fromRoute: fromRoute,
                 targetUid: targetUid,
                 recordNonFatalCrash: false,
               )
@@ -108,6 +110,6 @@ final GoRouter appRouter = GoRouter(
       branches: appBranches,
     ),
     ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
-    //...shopRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...shopRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );
