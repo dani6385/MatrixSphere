@@ -105,7 +105,7 @@ String? consumeMatrixRejectMessage() =>
     _matrixAccessNotifier.consumeRejectMessage();
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.home,
+  initialLocation: AppRoutes.login,
   observers: [TelemetryObserver()],
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
@@ -117,10 +117,7 @@ final GoRouter appRouter = GoRouter(
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
-    final bool isAuthRoute =
-        location == AppRoutes.login ||
-        location == AppRoutes.loginOption ||
-        location == AppRoutes.userRegistration;
+    final bool isAuthRoute = location == AppRoutes.login;
 
     logger.i(
       '--- Matrix REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
@@ -140,13 +137,6 @@ final GoRouter appRouter = GoRouter(
         unawaited(_matrixAccessNotifier.verify(uid));
       }
       return isAuthRoute ? null : AppRoutes.loginOption;
-    }
-
-    if (!allowed) {
-      if (location != AppRoutes.userRegistration) {
-        return AppRoutes.userRegistration;
-      }
-      return null;
     }
 
     if (isAuthRoute) {
