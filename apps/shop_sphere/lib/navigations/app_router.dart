@@ -20,83 +20,12 @@ final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
-
-class _ShopAccessNotifier extends ChangeNotifier {
-
-  String? _checkedUid;
-  bool? _isAllowed;
-  bool _isChecking = false;
-  String? _rejectMessage;
-
-  _ShopAccessNotifier();
-
-  bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
-  bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
-  String? get rejectMessage => _rejectMessage;
-
-  Future<void> verify(String uid) async {
-    _checkedUid = uid;
-    _isAllowed = null;
-    _isChecking = true;
-    _rejectMessage = null;
-    notifyListeners();
-
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null || user.uid != uid) return;
-
-      final tokenResult = await user.getIdTokenResult();
-      if (_checkedUid != uid) return;
-
-      _isAllowed = tokenResult.claims?['shopAccess'] == true;
-      if (_isAllowed == false) {
-        _rejectMessage = 'You do not have access to the shop.';
-      }
-    } catch (_) {
-      if (_checkedUid == uid) {
-        _isAllowed = false;
-        _rejectMessage = 'Unable to verify shop access.';
-      }
-    } finally {
-      if (_checkedUid == uid) {
-        _isChecking = false;
-        notifyListeners();
-      }
-    }
-  }
-
-  void reset() {
-    final hadState =
-        _checkedUid != null ||
-        _isAllowed != null ||
-        _isChecking ||
-        _rejectMessage != null;
-    _checkedUid = null;
-    _isAllowed = null;
-    _isChecking = false;
-    _rejectMessage = null;
-    if (hadState) notifyListeners();
-  }
-
-}
-
-final _ShopAccessNotifier _shopAccessNotifier = _ShopAccessNotifier();
-
-
-String? consumeShopRejectMessage() {
-  final msg = _shopAccessNotifier._rejectMessage;
-  _shopAccessNotifier._rejectMessage = null;
-  return msg;
-}
-
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
-    _shopAccessNotifier,
-    
   ]),
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
@@ -110,28 +39,7 @@ final GoRouter appRouter = GoRouter(
       '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
     );
 
-    if (currentUser == null) {
-      _shopAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.loginOptions;
-    }
-
-    final String uid = currentUser.uid;
-    final bool? allowed = _shopAccessNotifier.allowanceFor(uid);
-    logger.i('ShopAccess for $uid -> allowed: $allowed');
-
-    if (allowed == null) {
-      if (!_shopAccessNotifier.isCheckingFor(uid)) {
-        unawaited(_shopAccessNotifier.verify(uid));
-      }
-      return isAuthRoute ? null : AppRoutes.loginOptions;
-    }
-
-    if (!allowed) {
-      if (location != AppRoutes.userRegistration) {
-        return AppRoutes.userRegistration;
-      }
-      return null;
-    }
+    logger.i('ShopAccess for -> allowed: ');
 
     if (isAuthRoute) {
       return AppRoutes.home;
