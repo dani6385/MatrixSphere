@@ -1,12 +1,12 @@
-// matrixsphere/apps/Client_sphere/lib/navigations/app_router.dart
+// matrixsphere/apps/client_sphere/lib/navigations/app_router.dart
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-
 import 'package:matrix_sphere/navigations/app_navigator.dart';
+
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
@@ -17,8 +17,8 @@ import 'package:matrix_sphere/navigations/telemetry_observer.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
-import 'client_routes.dart';
 import 'client_role_guard.dart';
+import 'client_routes.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -42,25 +42,26 @@ final GoRouter appRouter = GoRouter(
         location == AppRoutes.userRegistration;
 
     logger.i(
-      '--- Client REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location | Path: $rawPath',
+      '--- Client REDIRECT --- LoggedIn: ${currentUser != null} | '
+      'TrackingId: ${DeviceTracker.instance.cachedInstallId ?? 'pending'} | '
+      'Location: $location | Path: $rawPath',
     );
 
-    // Biarkan user masuk ke Home tanpa login, dan izinkan membuka rute auth
-    // (login / loginOption / userRegistration) dari endDrawer.
-    if (isAuthRoute) {
-      return null;
-    }
-
-    // Jika sudah login dan membuka halaman login, arahkan ke Home.
+    // Jika sudah login dan membuka halaman login/opsi login, arahkan ke Home.
     if (currentUser != null &&
         (location == AppRoutes.login || location == AppRoutes.loginOption)) {
       return AppRoutes.home;
     }
 
-    // Delegasikan pengecekan rute khusus (misalnya seller-only) ke ClientRoleGuard.
+    // Jika belum login, izinkan masuk ke rute auth (karena dipicu dari endDrawer),
+    // namun jika ada guard lain yang mencoba mengarahkan rute non-auth ke loginOption,
+    // biarkan tetap ke Home untuk alur guest.
+    if (isAuthRoute) {
+      return null;
+    }
+
     return ClientRoleGuard.instance.redirect(context, state);
   },
-
   errorBuilder: (BuildContext context, GoRouterState state) {
     final failedPath = state.uri.toString();
     final extraMap = state.extra is Map ? state.extra as Map : null;

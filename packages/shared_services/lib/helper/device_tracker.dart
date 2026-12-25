@@ -71,20 +71,18 @@ class DeviceTracker {
 
     final device = await DeviceInfoHelper.getDeviceInfo();
     unawaited(
-      UnifiedService.instance
-          .recordLog(
-            app: app,
-            level: TelemetryLogLevel.info,
-            message: 'anon_install_linked: install_id=$installId',
-            extra: <String, Object?>{
-              'event': 'anon_install_linked',
-              'install_id': installId,
-              'uid': user.uid,
-              'platform': device['platform']?.toString() ?? 'unknown',
-              'device_model': device['device_model']?.toString() ?? 'unknown',
-            },
-          )
-          .catchError((_) {}),
+      UnifiedService.instance.recordLog(
+        app: app,
+        level: TelemetryLogLevel.info,
+        message: 'anon_install_linked: install_id=$installId',
+        extra: <String, Object?>{
+          'event': 'anon_install_linked',
+          'install_id': installId,
+          'uid': user.uid,
+          'platform': device['platform']?.toString() ?? 'unknown',
+          'device_model': device['device_model']?.toString() ?? 'unknown',
+        },
+      ).catchError((_) {}),
     );
   }
 
@@ -138,5 +136,13 @@ class DeviceTracker {
     }
 
     return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
+  }
+
+  Future<String> getEffectiveTrackingId() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid.trim();
+    if (uid != null && uid.isNotEmpty) {
+      return uid;
+    }
+    return getOrCreateInstallId();
   }
 }

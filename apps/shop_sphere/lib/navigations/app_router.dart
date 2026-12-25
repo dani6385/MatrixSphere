@@ -42,25 +42,26 @@ final GoRouter appRouter = GoRouter(
         location == AppRoutes.userRegistration;
 
     logger.i(
-      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location | Path: $rawPath',
+      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | '
+      'TrackingId: ${DeviceTracker.instance.cachedInstallId ?? 'pending'} | '
+      'Location: $location | Path: $rawPath',
     );
 
-    // Biarkan user masuk ke Home tanpa login, dan izinkan membuka rute auth
-    // (login / loginOption / userRegistration) dari endDrawer.
-    if (isAuthRoute) {
-      return null;
-    }
-
-    // Jika sudah login dan membuka halaman login, arahkan ke Home.
+    // Jika sudah login dan membuka halaman login/opsi login, arahkan ke Home.
     if (currentUser != null &&
         (location == AppRoutes.login || location == AppRoutes.loginOption)) {
       return AppRoutes.home;
     }
 
-    // Delegasikan pengecekan rute khusus (misalnya seller-only) ke ShopRoleGuard.
+    // Jika belum login, izinkan masuk ke rute auth (karena dipicu dari endDrawer),
+    // namun jika ada guard lain yang mencoba mengarahkan rute non-auth ke loginOption,
+    // biarkan tetap ke Home untuk alur guest.
+    if (isAuthRoute) {
+      return null;
+    }
+
     return ShopRoleGuard.instance.redirect(context, state);
   },
-
   errorBuilder: (BuildContext context, GoRouterState state) {
     final failedPath = state.uri.toString();
     final extraMap = state.extra is Map ? state.extra as Map : null;
