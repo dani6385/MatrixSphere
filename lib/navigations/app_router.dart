@@ -21,23 +21,6 @@ final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
-PortalAccessPolicy buildMatrixAccessPolicy({
-  bool isOwner = false,
-  bool isWorker = false,
-  String? shopId,
-}) {
-  final cleanShopId = shopId?.trim();
-  return PortalAccessPolicy(
-    appSource: MatrixAppSource.matrixSphere,
-    isOwner: isOwner,
-    isShopOwner: false,
-    isSellerWorker: isWorker && !isOwner,
-    shopId: (cleanShopId != null && cleanShopId.isNotEmpty)
-        ? cleanShopId
-        : null,
-  );
-}
-
 class _MatrixAccessNotifier extends ChangeNotifier {
   final MatrixRoleGuard _guard;
 
@@ -116,14 +99,6 @@ class _MatrixAccessNotifier extends ChangeNotifier {
 }
 
 final _MatrixAccessNotifier _matrixAccessNotifier = _MatrixAccessNotifier();
-
-PortalAccessPolicy get currentMatrixAccessPolicy {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  final allowed = uid != null
-      ? (_matrixAccessNotifier.allowanceFor(uid) ?? false)
-      : false;
-  return buildMatrixAccessPolicy(isOwner: allowed);
-}
 
 String? consumeMatrixRejectMessage() =>
     _matrixAccessNotifier.consumeRejectMessage();

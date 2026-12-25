@@ -1,28 +1,29 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/profile_appbar.dart';
 import 'widgets/user_profile_body.dart';
 
 class UserProfileScreen extends StatefulWidget {
-  final String usersPath;
   final MatrixAppSource appSource;
-  final bool isOwner;
-  final PortalAccessPolicy? accessPolicy;
-  final VoidCallback? onOpenCompanyProfile;
+  final String companyProfileRoute;
+  final String loginRoute;
 
   const UserProfileScreen({
     super.key,
-    this.usersPath = 'users',
     this.appSource = MatrixAppSource.matrixSphere,
-    this.isOwner = false,
-    this.accessPolicy,
-    this.onOpenCompanyProfile,
+    this.companyProfileRoute = '/company-profile',
+    this.loginRoute = '/login',
   });
 
   @override
@@ -30,102 +31,46 @@ class UserProfileScreen extends StatefulWidget {
 }
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseDatabase _db = FirebaseDatabase.instance;
   final UnifiedService _unifiedService = UnifiedService.instance;
-  final ImagePickerService _imagePickerService = imagePickerService;
-  final ImgbbService _imgbbService = ImgbbService();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _displayNameController;
-  late final TextEditingController _roleController;
-  late final TextEditingController _divisionController;
-  late final TextEditingController _emailController;
-  late final TextEditingController _phoneController;
-  late final TextEditingController _bioController;
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _roleController = TextEditingController();
+  final TextEditingController _divisionController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _bioController = TextEditingController();
 
   UserProfileData _profile = const UserProfileData();
   bool _isLoading = true;
+  bool _isEditing = false;
   bool _isSaving = false;
   bool _isUploadingPhoto = false;
   bool _isUploadingBanner = false;
-  bool _isEditing = false;
+  bool _canEditPersonal = true;
+  bool _canEditOrganization = false;
   String? _errorMessage;
-
-  PortalAccessPolicy get _policy =>
-      widget.accessPolicy ??
-      PortalAccessPolicy(appSource: widget.appSource, isOwner: widget.isOwner);
-
-  bool get _canEditPersonal => _policy.canEditPersonalProfile;
-  bool get _canEditOrganization => _policy.canEditOrganizationMembers;
-  bool get _canEditAny => _canEditPersonal || _canEditOrganization;
-  bool get _isBusy => _isLoading || _isSaving;
-
-  void _resetDraftControllers() {
-    _syncControllers(_profile);
-  }
-
-  void _toggleEdit() {
-    if (!_canEditAny || _isBusy) return;
-
-    final nextEditing = !_isEditing;
-    setState(() => _isEditing = nextEditing);
-
-    if (!nextEditing) {
-      _resetDraftControllers();
-    }
-
-    unawaited(
-      _unifiedService
-          .logEvent(
-            appKey: _policy.appSource.key,
-            appLabel: _policy.appSource.label,
-            eventName: nextEditing
-                ? 'profile_edit_started'
-                : 'profile_edit_cancelled',
-            params: <String, Object?>{'is_shop_portal': _policy.isShopPortal},
-          )
-          .catchError((_) {}),
-    );
-  }
-
-  void _openCompanyProfile() {
-    if (!_policy.canEditCompanyProfile) return;
-
-    if (widget.onOpenCompanyProfile != null) {
-      widget.onOpenCompanyProfile!();
-      return;
-    }
-
-    _showSnackBar('Profil perusahaan belum dikonfigurasi pada rute ini.');
-  }
 
   @override
   void initState() {
     super.initState();
-    _displayNameController = TextEditingController();
-    _roleController = TextEditingController();
-    _divisionController = TextEditingController();
-    _emailController = TextEditingController();
-    _phoneController = TextEditingController();
-    _bioController = TextEditingController();
-
-    final activeSource = _policy.appSource;
     _unifiedService.setCurrentRoute('/profile');
     unawaited(
-      _unifiedService
-          .logScreenView(
-            appKey: activeSource.key,
-            appLabel: activeSource.label,
-            screenName: 'user_profile_screen',
-            screenClass: 'UserProfileScreen',
-          )
-          .catchError((_) {}),
+      _unifiedService.logScreenView(
+        appKey: widget.appSource.key,
+        appLabel: widget.appSource.label,
+        screenName: 'user_profile_screen',
+        screenClass: 'UserProfileScreen',
+      ),
     );
     unawaited(_loadProfile());
   }
 
   @override
   void dispose() {
-    _displayNameController.dispose();
+    _nameController.dispose();
     _roleController.dispose();
     _divisionController.dispose();
     _emailController.dispose();
@@ -135,40 +80,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   void _syncControllers(UserProfileData data) {
-    _displayNameController.text = data.displayName;
+    _nameController.text = data.displayName;
     _roleController.text = data.role;
     _divisionController.text = data.division;
     _emailController.text = data.email;
     _phoneController.text = data.phone;
     _bioController.text = data.bio;
-  }
-
-  String? _resolveUid() {
-    final authUid = FirebaseAuth.instance.currentUser?.uid.trim();
-    if (authUid != null && authUid.isNotEmpty) return authUid;
-    final rtdbUid = (rtdbService.currentUid ?? '').trim();
-    return rtdbUid.isNotEmpty ? rtdbUid : null;
-  }
-
-  void _recordError(Object error, StackTrace stackTrace, String reason) {
-    unawaited(
-      _unifiedService
-          .recordCrash(
-            app: _policy.appSource,
-            error: error,
-            stackTrace: stackTrace,
-            reason: reason,
-            fatal: false,
-            extra: <String, dynamic>{
-              'screen': 'user_profile_screen',
-              'users_path': widget.usersPath,
-              'app_source': _policy.appSource.key,
-              'can_edit_personal': _canEditPersonal,
-              'can_edit_organization': _canEditOrganization,
-            },
-          )
-          .catchError((_) {}),
-    );
   }
 
   Future<void> _loadProfile() async {
@@ -178,112 +95,205 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     });
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      final uid = _resolveUid();
-      Map<String, dynamic> raw = const <String, dynamic>{};
-
-      if (uid != null) {
-        final loadedMap = await rtdbService.getMap('${widget.usersPath}/$uid');
-        if (loadedMap != null) {
-          raw = loadedMap;
-        }
+      final user = _auth.currentUser;
+      if (user == null) {
+        throw StateError('Sesi pengguna tidak ditemukan.');
       }
 
-      final photoUrl = (raw['photoUrl'] ?? raw['photo_url'] ?? user?.photoURL)
-          ?.toString()
-          .trim();
-      final bannerUrl = (raw['bannerUrl'] ?? raw['banner_url'])
-          ?.toString()
-          .trim();
+      final results = await Future.wait<DataSnapshot>([
+        _db.ref('users/${user.uid}').get(),
+        _db.ref('uid_access/${user.uid}').get(),
+      ]);
+
+      final userMap = results[0].value is Map
+          ? Map<String, dynamic>.from(results[0].value as Map)
+          : <String, dynamic>{};
+      final accessMap = results[1].value is Map
+          ? Map<String, dynamic>.from(results[1].value as Map)
+          : <String, dynamic>{};
+
+      final divisionsRaw = accessMap['divisions'];
+      final divisionsList = switch (divisionsRaw) {
+        List list => list.map((e) => e.toString()).toList(),
+        Map map =>
+          map.entries
+              .where((e) => e.value == true)
+              .map((e) => e.key.toString())
+              .toList(),
+        _ => const <String>[],
+      };
+
+      final isAdminOrOwner =
+          divisionsList.contains('20') ||
+          divisionsList.contains('19') ||
+          accessMap['matrixRole'] == 'matrix_admin';
 
       final loaded = UserProfileData(
         displayName:
-            (raw['displayName'] ??
-                    raw['display_name'] ??
-                    user?.displayName ??
+            (userMap['displayName'] ??
+                    userMap['name'] ??
+                    user.displayName ??
                     '')
-                .toString()
-                .trim(),
-        email: (raw['email'] ?? user?.email ?? '').toString().trim(),
-        role: (raw['role'] ?? 'Member').toString().trim(),
-        division: (raw['division'] ?? '-').toString().trim(),
-        phone: (raw['phoneNumber'] ?? raw['phone'] ?? '').toString().trim(),
-        bio: (raw['bio'] ?? '').toString().trim(),
-        photoUrl: (photoUrl != null && photoUrl.isNotEmpty) ? photoUrl : null,
-        bannerUrl: (bannerUrl != null && bannerUrl.isNotEmpty)
-            ? bannerUrl
-            : null,
+                .toString(),
+        email: (userMap['email'] ?? user.email ?? '').toString(),
+        role: (userMap['role'] ?? accessMap['matrixRole'] ?? 'Member')
+            .toString(),
+        division: divisionsList.isNotEmpty
+            ? 'Divisi: ${divisionsList.join(', ')}'
+            : (userMap['division'] ?? '-').toString(),
+        phone: (userMap['phone'] ?? user.phoneNumber ?? '').toString(),
+        bio: (userMap['bio'] ?? '').toString(),
+        photoUrl: (userMap['photoUrl'] ?? user.photoURL)?.toString(),
+        bannerUrl: userMap['bannerUrl']?.toString(),
+        canEditPersonal: true,
+        canEditOrganization: isAdminOrOwner,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _profile = loaded;
+        _canEditPersonal = loaded.canEditPersonal;
+        _canEditOrganization = loaded.canEditOrganization;
+        _isLoading = false;
+      });
+      _syncControllers(loaded);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Gagal memuat profil: $e';
+      });
+    }
+  }
+
+  Future<void> _toggleEditOrSave() async {
+    if (!_isEditing) {
+      _syncControllers(_profile);
+      setState(() => _isEditing = true);
+      return;
+    }
+
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    setState(() => _isSaving = true);
+    try {
+      final newName = _nameController.text.trim();
+      final newPhone = _phoneController.text.trim();
+      final newBio = _bioController.text.trim();
+      final newEmail = _emailController.text.trim();
+      final newRole = _roleController.text.trim();
+      final newDivision = _divisionController.text.trim();
+
+      final updates = <String, Object?>{
+        'updatedAt': ServerValue.timestamp,
+        if (_canEditPersonal) ...{
+          'displayName': newName,
+          'phone': newPhone,
+          'bio': newBio,
+          if (newEmail.isNotEmpty) 'email': newEmail,
+        },
+        if (_canEditOrganization) ...{
+          if (newRole.isNotEmpty) 'role': newRole,
+          if (newDivision.isNotEmpty) 'division': newDivision,
+        },
+      };
+
+      await _db.ref('users/${user.uid}').update(updates);
+
+      if (_canEditPersonal &&
+          newName.isNotEmpty &&
+          newName != user.displayName) {
+        await user.updateDisplayName(newName);
+      }
+
+      await _unifiedService.logEdit(
+        app: widget.appSource,
+        entity: 'user_profile',
+        targetId: user.uid,
+        summary: 'Perbarui profil pengguna',
+      );
+
+      final updated = UserProfileData(
+        displayName: _canEditPersonal ? newName : _profile.displayName,
+        email: _canEditPersonal && newEmail.isNotEmpty
+            ? newEmail
+            : _profile.email,
+        role: _canEditOrganization && newRole.isNotEmpty
+            ? newRole
+            : _profile.role,
+        division: _canEditOrganization && newDivision.isNotEmpty
+            ? newDivision
+            : _profile.division,
+        phone: _canEditPersonal ? newPhone : _profile.phone,
+        bio: _canEditPersonal ? newBio : _profile.bio,
+        photoUrl: _profile.photoUrl,
+        bannerUrl: _profile.bannerUrl,
         canEditPersonal: _canEditPersonal,
         canEditOrganization: _canEditOrganization,
       );
 
       if (!mounted) return;
       setState(() {
-        _profile = loaded;
-        _syncControllers(loaded);
-        _isLoading = false;
+        _profile = updated;
+        _isEditing = false;
+        _isSaving = false;
       });
-    } catch (e, st) {
-      _recordError(e, st, 'Gagal memuat profil pengguna');
+      _syncControllers(updated);
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Profil berhasil disimpan.')),
+        );
+    } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Gagal memuat profil pengguna: $e';
-      });
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Gagal menyimpan profil: $e')));
     }
   }
 
-  Future<String?> _uploadToImgbb(File file) async {
-    final dynamic service = _imgbbService;
-    final dynamic result = await service.uploadImage(file);
-    if (result is String) return result;
-    if (result is Map && result['url'] != null) {
-      return result['url'].toString();
-    }
-    try {
-      return result?.url?.toString();
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<void> _promptImageUrl({required bool isBanner}) async {
+    if (!_canEditPersonal) return;
+    final user = _auth.currentUser;
+    if (user == null) return;
 
-  Future<void> _pickAndUploadMedia({required bool isBanner}) async {
-    if (!_canEditPersonal) {
-      _showSnackBar(
-        'Perubahan foto/banner profil hanya diizinkan di Shop Sphere.',
-        isError: true,
-      );
-      return;
-    }
-
-    final uid = _resolveUid();
-    if (uid == null) {
-      _showSnackBar('Sesi pengguna tidak ditemukan.', isError: true);
-      return;
-    }
-
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Pilih dari Galeri'),
-              onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Ambil Foto Kamera'),
-              onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
-            ),
-          ],
-        ),
-      ),
+    final controller = TextEditingController(
+      text: isBanner ? (_profile.bannerUrl ?? '') : (_profile.photoUrl ?? ''),
     );
 
-    if (source == null) return;
+    final url = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(isBanner ? 'URL Banner Profil' : 'URL Foto Profil'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            hintText: 'https://...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogCtx).pop(controller.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (url == null) return;
 
     setState(() {
       if (isBanner) {
@@ -294,34 +304,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     });
 
     try {
-      final pickedFile = await _imagePickerService.pickSingleImage(
-        source: source,
-        imageQuality: 85,
-        maxWidth: isBanner ? 1600 : 900,
-        maxHeight: isBanner ? 900 : 900,
-      );
-      if (pickedFile == null) return;
+      final field = isBanner ? 'bannerUrl' : 'photoUrl';
+      await _db.ref('users/${user.uid}').update({
+        field: url,
+        'updatedAt': ServerValue.timestamp,
+      });
 
-      final uploadedUrl = await _uploadToImgbb(pickedFile);
-      if (uploadedUrl == null || uploadedUrl.trim().isEmpty) {
-        throw Exception('URL hasil unggahan ImgBB kosong');
-      }
-
-      final cleanUrl = uploadedUrl.trim();
-      final fieldKey = isBanner ? 'bannerUrl' : 'photoUrl';
-
-      await rtdbService.updateData(
-        '${widget.usersPath}/$uid',
-        <String, Object?>{
-          fieldKey: cleanUrl,
-          'updatedAt': DateTime.now().toIso8601String(),
-        },
-      );
-
-      if (!isBanner) {
-        try {
-          await FirebaseAuth.instance.currentUser?.updatePhotoURL(cleanUrl);
-        } catch (_) {}
+      if (!isBanner && url.isNotEmpty) {
+        await user.updatePhotoURL(url);
       }
 
       if (!mounted) return;
@@ -333,256 +323,114 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           division: _profile.division,
           phone: _profile.phone,
           bio: _profile.bio,
-          photoUrl: isBanner ? _profile.photoUrl : cleanUrl,
-          bannerUrl: isBanner ? cleanUrl : _profile.bannerUrl,
-          canEditPersonal: _canEditPersonal,
-          canEditOrganization: _canEditOrganization,
+          photoUrl: isBanner ? _profile.photoUrl : url,
+          bannerUrl: isBanner ? url : _profile.bannerUrl,
+          canEditPersonal: _profile.canEditPersonal,
+          canEditOrganization: _profile.canEditOrganization,
         );
       });
-
-      final activeSource = _policy.appSource;
-      unawaited(
-        _unifiedService
-            .logEvent(
-              appKey: activeSource.key,
-              appLabel: activeSource.label,
-              eventName: isBanner ? 'user_banner_updated' : 'user_photo_updated',
-              params: <String, Object?>{'uid': uid},
-            )
-            .catchError((_) {}),
-      );
-
-      unawaited(
-        _unifiedService
-            .logEdit(
-              app: activeSource,
-              entity: 'user_profile',
-              targetId: uid,
-              summary: isBanner ? 'Update banner profil' : 'Update foto profil',
-              changes: <String, dynamic>{fieldKey: cleanUrl},
-            )
-            .catchError((_) {}),
-      );
-
-      _showSnackBar(
-        isBanner ? 'Banner profil diperbarui.' : 'Foto profil diperbarui.',
-      );
-    } catch (e, st) {
-      _recordError(
-        e,
-        st,
-        isBanner ? 'Gagal upload banner profil' : 'Gagal upload foto profil',
-      );
-      _showSnackBar('Gagal mengunggah gambar: $e', isError: true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Gagal memperbarui gambar: $e')));
     } finally {
       if (mounted) {
         setState(() {
-          if (isBanner) {
-            _isUploadingBanner = false;
-          } else {
-            _isUploadingPhoto = false;
-          }
+          _isUploadingBanner = false;
+          _isUploadingPhoto = false;
         });
       }
     }
   }
 
-  Future<void> _saveProfile() async {
-    if (!_canEditAny) return;
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-
-    final uid = _resolveUid();
-    if (uid == null) {
-      _showSnackBar('Sesi pengguna tidak ditemukan.', isError: true);
-      return;
-    }
-
-    setState(() => _isSaving = true);
-
-    try {
-      final updated = UserProfileData(
-        displayName: _canEditPersonal
-            ? _displayNameController.text.trim()
-            : _profile.displayName,
-        email: _canEditPersonal ? _emailController.text.trim() : _profile.email,
-        role: _canEditOrganization
-            ? (_roleController.text.trim().isEmpty
-                  ? 'Member'
-                  : _roleController.text.trim())
-            : _profile.role,
-        division: _canEditOrganization
-            ? (_divisionController.text.trim().isEmpty
-                  ? '-'
-                  : _divisionController.text.trim())
-            : _profile.division,
-        phone: _canEditPersonal ? _phoneController.text.trim() : _profile.phone,
-        bio: _canEditPersonal ? _bioController.text.trim() : _profile.bio,
-        photoUrl: _profile.photoUrl,
-        bannerUrl: _profile.bannerUrl,
-        canEditPersonal: _canEditPersonal,
-        canEditOrganization: _canEditOrganization,
-      );
-
-      final payload = <String, Object?>{
-        'updatedAt': DateTime.now().toIso8601String(),
-      };
-      final changes = <String, dynamic>{};
-
-      if (_canEditPersonal) {
-        payload['displayName'] = updated.displayName;
-        payload['email'] = updated.email;
-        payload['phoneNumber'] = updated.phone;
-        payload['bio'] = updated.bio;
-        changes['displayName'] = updated.displayName;
-        changes['email'] = updated.email;
-        changes['phoneNumber'] = updated.phone;
-        changes['bio'] = updated.bio;
-      }
-
-      if (_canEditOrganization) {
-        payload['role'] = updated.role;
-        payload['division'] = updated.division;
-        changes['role'] = updated.role;
-        changes['division'] = updated.division;
-      }
-
-      await rtdbService.updateData('${widget.usersPath}/$uid', payload);
-
-      if (_canEditPersonal && updated.displayName.isNotEmpty) {
-        try {
-          await FirebaseAuth.instance.currentUser?.updateDisplayName(
-            updated.displayName,
-          );
-        } catch (_) {}
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _profile = updated;
-        _syncControllers(updated);
-        _isEditing = false;
-        _isSaving = false;
-      });
-
-      final activeSource = _policy.appSource;
-      unawaited(
-        _unifiedService
-            .logEvent(
-              appKey: activeSource.key,
-              appLabel: activeSource.label,
-              eventName: 'user_profile_saved',
-              params: <String, Object?>{
-                'uid': uid,
-                'edited_personal': _canEditPersonal,
-                'edited_organization': _canEditOrganization,
-              },
-            )
-            .catchError((_) {}),
-      );
-
-      unawaited(
-        _unifiedService
-            .logEdit(
-              app: activeSource,
-              entity: 'user_profile',
-              targetId: uid,
-              summary: _canEditPersonal
-                  ? 'Simpan profil pengguna'
-                  : 'Simpan data organisasi pengguna',
-              changes: changes,
-            )
-            .catchError((_) {}),
-      );
-
-      _showSnackBar(
-        _canEditPersonal
-            ? 'Profil pengguna berhasil disimpan.'
-            : 'Data divisi/role berhasil disimpan.',
-      );
-    } catch (e, st) {
-      _recordError(e, st, 'Gagal menyimpan profil pengguna');
-      if (!mounted) return;
-      setState(() => _isSaving = false);
-      _showSnackBar('Gagal menyimpan perubahan: $e', isError: true);
-    }
-  }
-
   Future<void> _exportTelemetry() async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      final uid = _resolveUid();
-      final activeSource = _policy.appSource;
-      final jsonContent = await _unifiedService.exportTelemetryJson(
-        app: activeSource,
+      final uid = _auth.currentUser?.uid;
+      final jsonStr = await _unifiedService.exportTelemetryJson(
+        app: widget.appSource,
         screen: 'user_profile_screen',
         uid: uid,
         limit: 30,
       );
-      final savedPath = await downloadTelemetryFile(
-        fileName: 'user_profile_telemetry.json',
-        content: jsonContent,
-      );
 
-      unawaited(
-        _unifiedService
-            .logEvent(
-              appKey: activeSource.key,
-              appLabel: activeSource.label,
-              eventName: 'user_profile_telemetry_exported',
-              params: <String, Object?>{'uid': uid ?? ''},
-            )
-            .catchError((_) {}),
-      );
+      final fileName =
+          'profile_telemetry_${widget.appSource.key}_${DateTime.now().millisecondsSinceEpoch}.json';
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/$fileName');
+      await file.writeAsString(jsonEncode(jsonDecode(jsonStr)), flush: true);
 
-      _showSnackBar('Telemetri disimpan: $savedPath');
-    } catch (e, st) {
-      _recordError(e, st, 'Gagal ekspor telemetri profil pengguna');
-      _showSnackBar('Gagal mengekspor telemetri: $e', isError: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/json')],
+          subject: 'Telemetri Profil ${widget.appSource.label}',
+        ),
+      );
+    } catch (e) {
+      await Clipboard.setData(ClipboardData(text: e.toString()));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Gagal mengekspor telemetri: $e')),
+        );
     }
   }
 
-  void _showSnackBar(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : null,
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final isBusy = _isSaving || _isUploadingPhoto || _isUploadingBanner;
+    final isBusy =
+        _isLoading || _isSaving || _isUploadingPhoto || _isUploadingBanner;
 
     return Scaffold(
       appBar: ProfileAppBar(
-        isEditing: _isEditing && _canEditAny,
+        title: 'Profil Pengguna',
+        isEditing: _isEditing,
         isBusy: isBusy,
-        policy: _policy,
-        canEditPersonal: _policy.canEditPersonalProfile,
-        canEditOrganization: _policy.canEditOrganizationMembers,
-        onOpenCompanyProfile: _policy.canEditCompanyProfile
-            ? _openCompanyProfile
-            : null,
-        onToggleEdit: _toggleEdit,
+        canEditPersonal: _canEditPersonal,
+        canEditOrganization: _canEditOrganization,
+        onToggleEdit: () {
+          if (_isEditing) {
+            _syncControllers(_profile);
+            setState(() => _isEditing = false);
+          } else {
+            unawaited(_toggleEditOrSave());
+          }
+        },
+        onOpenCompanyProfile: () => context.push(widget.companyProfileRoute),
         onRefresh: () => unawaited(_loadProfile()),
-        onExportTelemetry: _policy.canExportTelemetry ? _exportTelemetry : null,
+        onExportTelemetry: () => unawaited(_exportTelemetry()),
       ),
+      floatingActionButton: _isEditing
+          ? FloatingActionButton.extended(
+              onPressed: _isSaving
+                  ? null
+                  : () => unawaited(_toggleEditOrSave()),
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save_rounded),
+              label: Text(_isSaving ? 'Menyimpan...' : 'Simpan'),
+            )
+          : null,
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
           ? Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(_errorMessage!, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
-                    FilledButton.icon(
+                    FilledButton(
                       onPressed: () => unawaited(_loadProfile()),
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Coba Lagi'),
+                      child: const Text('Coba Lagi'),
                     ),
                   ],
                 ),
@@ -590,45 +438,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             )
           : UserProfileBody(
               profile: _profile,
-              isEditing: _isEditing && _canEditAny,
+              appSource: widget.appSource,
+              isEditing: _isEditing,
               isUploadingPhoto: _isUploadingPhoto,
               isUploadingBanner: _isUploadingBanner,
               canEditPersonal: _canEditPersonal,
               canEditOrganization: _canEditOrganization,
               formKey: _formKey,
-              displayNameController: _displayNameController,
+              displayNameController: _nameController,
               roleController: _roleController,
               divisionController: _divisionController,
               emailController: _emailController,
               phoneController: _phoneController,
               bioController: _bioController,
-              onPickPhoto: () =>
-                  unawaited(_pickAndUploadMedia(isBanner: false)),
-              onPickBanner: () =>
-                  unawaited(_pickAndUploadMedia(isBanner: true)),
+              onPickPhoto: () => unawaited(_promptImageUrl(isBanner: false)),
+              onPickBanner: () => unawaited(_promptImageUrl(isBanner: true)),
               onRefresh: _loadProfile,
             ),
-      bottomNavigationBar: (_isEditing && _canEditAny)
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                child: FilledButton.icon(
-                  onPressed: isBusy ? null : () => unawaited(_saveProfile()),
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.save_rounded),
-                  label: Text(_isSaving ? 'Menyimpan...' : 'Simpan Profil'),
-                ),
-              ),
-            )
-          : null,
     );
   }
 }

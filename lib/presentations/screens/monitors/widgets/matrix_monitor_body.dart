@@ -3,6 +3,8 @@ import 'dart:async';
 import 'dart:core';
 
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/division_access.dart';
+
 import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -17,7 +19,6 @@ class MatrixMonitorBody extends StatefulWidget {
 
 class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   final MatrixRoleGuard _roleGuard = MatrixRoleGuard();
-  final DivisionAccessService _divisionAccessService = DivisionAccessService();
   final UnifiedService _unifiedService = UnifiedService.instance;
 
   _MonitorMode _mode = _MonitorMode.crashes;
@@ -53,18 +54,38 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     );
 
     final uid = (rtdbService.currentUid ?? '').trim();
-    final divisionProfile = result.isAllowed && uid.isNotEmpty
-        ? await _divisionAccessService.resolveForUid(uid)
-        : DivisionAccessProfile(uid: uid);
+    final divisions = result.isAllowed
+        ? await getUserDivisions(uid: uid.isNotEmpty ? uid : null)
+        : const <int>{};
+
+    final hasMinDivisions = divisions.length >= minRequiredDivisionsPerUid;
+    final canViewAndDownload =
+        result.isAllowed &&
+        hasMinDivisions &&
+        divisions.contains(DivisionAccess.basic);
+    final canRepairAndDelete =
+        result.isAllowed &&
+        hasMinDivisions &&
+        divisions.contains(DivisionAccess.monitorView);
+
+    String? deniedMessage;
+    if (!result.isAllowed) {
+      deniedMessage = result.rejectMessage;
+    } else if (!hasMinDivisions) {
+      deniedMessage =
+          'Akses ditolak: akun Anda harus memiliki minimal $minRequiredDivisionsPerUid divisi aktif.';
+    } else if (!canViewAndDownload) {
+      deniedMessage =
+          'Akses ditolak: akun Anda belum memiliki Divisi 1 (Lihat & Download Monitor).';
+    }
 
     if (!mounted) return;
     setState(() {
       _isCheckingAccess = false;
-      _hasMonitorAccess = result.isAllowed;
-      _canDeleteTelemetry =
-          result.isAllowed && divisionProfile.canDeleteTelemetry;
-      _accessDeniedMessage = result.rejectMessage;
-      if (result.isAllowed) {
+      _hasMonitorAccess = canViewAndDownload;
+      _canDeleteTelemetry = canRepairAndDelete;
+      _accessDeniedMessage = deniedMessage;
+      if (canViewAndDownload) {
         _updateStream();
       }
     });
@@ -112,18 +133,17 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         for (final key in appKeys) key: <AnalyticsEventRecord>[],
       };
       final subs = appKeys.map((key) {
-        return _unifiedService.watchAnalyticsEventsByApp(key, limit: 100).listen(
-          (items) {
-            latestByApp[key] = items;
-            final merged = <AnalyticsEventRecord>[
-              for (final list in latestByApp.values) ...list,
-            ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-            if (!controller.isClosed) {
-              controller.add(merged.take(100).toList());
-            }
-          },
-          onError: controller.addError,
-        );
+        return _unifiedService
+            .watchAnalyticsEventsByApp(key, limit: 100)
+            .listen((items) {
+              latestByApp[key] = items;
+              final merged = <AnalyticsEventRecord>[
+                for (final list in latestByApp.values) ...list,
+              ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+              if (!controller.isClosed) {
+                controller.add(merged.take(100).toList());
+              }
+            }, onError: controller.addError);
       }).toList();
 
       controller.onCancel = () async {
@@ -160,16 +180,27 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     });
   }
 
-  Future<void> _deleteSingleRecord(TelemetryRecord item) async {
-    if (!_canDeleteTelemetry) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+  Future<bool> _ensureRepairDivisionAccess() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final allowed = await hasDivisionAccess(DivisionAccess.monitorView);
+    if (!mounted) return false;
+
+    if (!allowed) {
+      setState(() => _canDeleteTelemetry = false);
+      messenger.showSnackBar(
         const SnackBar(
           content: Text(
-            'Akses ditolak: hanya divisi IT / izin hapus telemetri yang dapat menghapus data.',
+            'Akses ditolak: hanya Divisi 5 (perbaikan/hapus telemetri) yang dapat menindak perbaikan.',
           ),
         ),
       );
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _deleteSingleRecord(TelemetryRecord item) async {
+    if (!_canDeleteTelemetry || !await _ensureRepairDivisionAccess()) {
       return;
     }
     final isLog = _mode == _MonitorMode.logs;
@@ -198,17 +229,10 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   }
 
   Future<void> _confirmClearAll() async {
-    if (!_canDeleteTelemetry) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Akses ditolak: hanya divisi IT / izin hapus telemetri yang dapat menghapus semua data.',
-          ),
-        ),
-      );
+    if (!_canDeleteTelemetry || !await _ensureRepairDivisionAccess()) {
       return;
     }
+    if (!mounted) return;
     if (_mode == _MonitorMode.analytics) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -248,10 +272,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     if (confirmed != true) return;
 
     try {
-      await _unifiedService.clearRecords(
-        filterApp: filter,
-        isLog: isLog,
-      );
+      await _unifiedService.clearRecords(filterApp: filter, isLog: isLog);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -451,6 +472,19 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     final messenger = ScaffoldMessenger.of(context);
     if (Navigator.of(dialogContext).canPop()) {
       Navigator.of(dialogContext).pop();
+    }
+
+    final canDownload = await hasDivisionAccess(DivisionAccess.basic);
+    if (!canDownload) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Akses ditolak: Divisi 1 diperlukan untuk mengunduh/membagikan data.',
+          ),
+        ),
+      );
+      return;
     }
 
     final safeApp = appKey.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
