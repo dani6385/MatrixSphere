@@ -4,10 +4,11 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/navigations/app_router.dart';
-import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
+
 import 'package:shared_services/shared_services.dart';
 
+import 'navigations/app_router.dart';
+import 'navigations/client_role_guard.dart';
 import 'services/firebase_options.dart';
 
 void main() {
@@ -49,7 +50,7 @@ void main() {
         // 4. Sinkronkan ClientRoleGuard saat auth berubah (dengan guard try/catch)
         FirebaseAuth.instance.authStateChanges().listen((User? user) {
           unawaited(
-            MatrixRoleGuard.instance.syncFromUid().then<void>(
+            ClientRoleGuard.instance.syncFromUid(user?.uid).then<void>(
               (_) {},
               onError: (Object e, StackTrace st) {
                 debugPrint('ClientRoleGuard.syncFromUid gagal: $e\n$st');
