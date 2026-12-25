@@ -1,0 +1,351 @@
+name: Consolidated Monorepo Multiplatform Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: 'read'
+  id-token: 'write'
+
+jobs:
+  # 1. JOB TO DETECT CHANGES
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Paths Filter
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            admin_mikrotik:
+              - 'apps/admin_mikrotik/**'
+            client_connectivity:
+              - 'apps/client_connectivity/**'
+            shop_sphere:
+              - 'apps/shop_sphere/**'
+            seller_sphere:
+              - 'apps/seller_sphere/**'
+            matrix_sphere:
+              - 'lib/**'
+              - 'packages/**'
+
+      - name: Generate Dynamic Matrix JSON
+        id: set-matrix
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MATRIX='["admin_mikrotik", "client_connectivity", "shop_sphere", "seller_sphere", "matrix_sphere"]'
+          else
+            LIST=()
+            [ "${{ steps.filter.outputs.admin_mikrotik }}" = "true" ] && LIST+=('"admin_mikrotik"')
+            [ "${{ steps.filter.outputs.client_connectivity }}" = "true" ] && LIST+=('"client_connectivity"')
+            [ "${{ steps.filter.outputs.shop_sphere }}" = "true" ] && LIST+=('"shop_sphere"')
+            [ "${{ steps.filter.outputs.seller_sphere }}" = "true" ] && LIST+=('"seller_sphere"')
+            [ "${{ steps.filter.outputs.matrix_sphere }}" = "true" ] && LIST+=('"matrix_sphere"')
+
+            if [ ${#LIST[@]} -gt 0 ]; then
+              IFS=,
+              MATRIX="[${LIST[*]}]"
+            else
+              MATRIX="[]"
+            fi
+          fi
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
+  # 2. UNIFIED MULTIPLATFORM BUILD JOB (android, web, windows, linux, ios)
+  build:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.matrix != '[]' && needs.detect-changes.outputs.matrix != ''
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.matrix) }}
+        platform: [android, web, windows, linux, ios]
+        include:
+          - platform: android
+            os: ubuntu-latest
+          - platform: web
+            os: ubuntu-latest
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+          - platform: ios
+            os: macos-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Resolve Project & Platform Variables
+        id: vars
+        shell: bash
+        run: |
+          PROJECT="${{ matrix.project }}"
+          PLATFORM="${{ matrix.platform }}"
+
+          DIR="apps/shop_sphere"
+          SITE=""
+          APP_ID=""
+
+          case "$PROJECT" in
+            shop_sphere)
+              DIR="apps/shop_sphere"
+              SITE="ss-shop-sph"
+              APP_ID="${{ secrets.FIREBASE_APP_ID_SHOP }}"
+              ;;
+            seller_sphere)
+              DIR="apps/seller_sphere"
+              SITE="ss-seller-sph"
+              APP_ID="${{ secrets.FIREBASE_APP_ID_SELLER }}"
+              ;;
+            admin_mikrotik)
+              DIR="apps/admin_mikrotik"
+              SITE="am-admin-mikrotik"
+              APP_ID="${{ secrets.FIREBASE_APP_ID_ADMIN }}"
+              ;;
+            client_connectivity)
+              DIR="apps/client_connectivity"
+              SITE="cc-client-connect"
+              APP_ID="${{ secrets.FIREBASE_APP_ID_CLIENT }}"
+              ;;
+            matrix_sphere)
+              DIR="."
+              SITE="ms-matrix-sphere"
+              APP_ID="${{ secrets.FIREBASE_APP_ID_MATRIX }}"
+              ;;
+          esac
+
+          ARTIFACT_PATH=""
+          case "$PLATFORM" in
+            android)
+              ARTIFACT_PATH="$DIR/build/app/outputs/flutter-apk/app-release.apk"
+              ;;
+            web)
+              ARTIFACT_PATH="$DIR/build/web"
+              ;;
+            windows)
+              ARTIFACT_PATH="$DIR/build/windows/x64/runner/Release"
+              ;;
+            linux)
+              ARTIFACT_PATH="$DIR/build/linux/x64/release/bundle"
+              ;;
+            ios)
+              ARTIFACT_PATH="$DIR/build/ios/ipa"
+              ;;
+          esac
+
+          {
+            echo "dir=$DIR"
+            echo "site=$SITE"
+            echo "app_id=$APP_ID"
+            echo "artifact_path=$ARTIFACT_PATH"
+          } >> "$GITHUB_OUTPUT"
+
+      # --- ENVIRONMENT SETUP ---
+      - name: Set up Java 17 for Android
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Cache Gradle Packages (Android)
+        if: matrix.platform == 'android'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-monorepo-${{ runner.os }}-${{ hashFiles('**/android/**/*.gradle*', '**/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-monorepo-${{ runner.os }}-
+
+      - name: Install Linux Build Dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - name: Set up MSVC Developer Command Prompt (Windows)
+        if: matrix.platform == 'windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Downgrade CMake for Windows
+        if: matrix.platform == 'windows'
+        run: choco install cmake --version=3.26.4 --allow-downgrade --yes --force
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      # --- VERSION BUMP ---
+      - name: Auto Increment Version in pubspec.yaml
+        shell: bash
+        run: |
+          PUBSPEC_PATH="${{ steps.vars.outputs.dir }}/pubspec.yaml"
+          RUN_NUM="${{ github.run_number }}"
+
+          if [ -f "$PUBSPEC_PATH" ]; then
+            VERSION_LINE=$(grep '^version:' "$PUBSPEC_PATH" | head -n 1)
+            RAW_VERSION=$(echo "$VERSION_LINE" | awk '{print $2}' | tr -d '"' | tr -d "'")
+            CURRENT_NAME=$(echo "$RAW_VERSION" | cut -d '+' -f 1)
+            [ -z "$CURRENT_NAME" ] && CURRENT_NAME="1.1.1"
+
+            MAJOR=$(echo "$CURRENT_NAME" | cut -d '.' -f 1)
+            MINOR=$(echo "$CURRENT_NAME" | cut -d '.' -f 2)
+            PATCH=$(echo "$CURRENT_NAME" | cut -d '.' -f 3)
+
+            [ -z "$MAJOR" ] && MAJOR="1"
+            [ -z "$MINOR" ] && MINOR="1"
+            [ -z "$PATCH" ] && PATCH="1"
+
+            NEXT_PATCH=$((PATCH + 1))
+            NEW_VERSION="${MAJOR}.${MINOR}.${NEXT_PATCH}+${RUN_NUM}"
+            echo "Updating $PUBSPEC_PATH -> $NEW_VERSION"
+            sed -i.bak "s/^version:.*/version: $NEW_VERSION/" "$PUBSPEC_PATH"
+            rm -f "$PUBSPEC_PATH.bak"
+          fi
+
+      # --- ANDROID KEYSTORE ---
+      - name: Setup Release Keystore & key.properties (Android)
+        if: matrix.platform == 'android'
+        shell: bash
+        run: |
+          TARGET_DIR="${{ steps.vars.outputs.dir }}"
+          ANDROID_DIR="$TARGET_DIR/android"
+          APP_ANDROID_DIR="$ANDROID_DIR/app"
+
+          mkdir -p "$APP_ANDROID_DIR"
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$APP_ANDROID_DIR/release.jks"
+
+          cat <<EOF > "$ANDROID_DIR/key.properties"
+          storePassword=${{ secrets.STORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=release.jks
+          EOF
+
+      # --- BUILD PROCESS ---
+      - name: Configure & Get Dependencies
+        shell: bash
+        run: |
+          cd "${{ steps.vars.outputs.dir }}"
+          case "${{ matrix.platform }}" in
+            web)
+              flutter config --enable-web
+              ;;
+            windows)
+              flutter config --enable-windows-desktop
+              ;;
+            linux)
+              flutter config --enable-linux-desktop
+              ;;
+            ios)
+              if [ -d "ios" ]; then
+                pod repo update || true
+              fi
+              ;;
+          esac
+
+          if [ "${{ matrix.platform }}" = "android" ]; then
+            flutter clean
+          fi
+          flutter pub get
+
+      - name: Build ${{ matrix.project }} for ${{ matrix.platform }}
+        shell: bash
+        env:
+          CL: "/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECAT_WARNINGS"
+          GRADLE_OPTS: "-Dorg.gradle.workers.max=2 -Dorg.gradle.daemon=false -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000"
+          API_KEY: ${{ (matrix.platform == 'web' && secrets.GOOGLE_MAPS_API_KEY_WEB) || (matrix.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY_ANDROID) || (matrix.platform == 'linux' && secrets.GOOGLE_MAPS_API_KEY_LINUX) || (matrix.platform == 'windows' && secrets.GOOGLE_MAPS_API_KEY_WINDOWS) || '' }}
+        run: |
+          cd "${{ steps.vars.outputs.dir }}"
+
+          DART_DEFINES="--dart-define=GOOGLE_MAPS_API_KEY=${API_KEY}"
+          DART_DEFINES="$DART_DEFINES --dart-define=IMGBB_API_KEY=${{ secrets.IMGBB_API_KEY }}"
+          DART_DEFINES="$DART_DEFINES --dart-define=DEFAULT_STREAM_KEY=${{ secrets.DEFAULT_STREAM_KEY }}"
+
+          if [ "${{ matrix.platform }}" = "android" ]; then
+            MAX_RETRIES=4
+            COUNT=0
+            until flutter build apk --release $DART_DEFINES -Ptarget="lib/main.dart" -Pgoogle-maps-api-key="${API_KEY}"; do
+              COUNT=$((COUNT + 1))
+              if [ "$COUNT" -ge "$MAX_RETRIES" ]; then
+                echo "Gagal build APK setelah $MAX_RETRIES percobaan."
+                exit 1
+              fi
+              find ~/.gradle/caches -name "*.lock" -delete 2>/dev/null || true
+              WAIT_TIME=$((COUNT * 30))
+              echo "Retry APK build ($COUNT/$MAX_RETRIES) dalam ${WAIT_TIME}s..."
+              sleep "$WAIT_TIME"
+            done
+          elif [ "${{ matrix.platform }}" = "ios" ]; then
+            # Build unsigned IPA agar tidak gagal di runner macOS tanpa sertifikat distribusi penuh
+            flutter build ipa --release --no-codesign $DART_DEFINES
+          else
+            flutter build "${{ matrix.platform }}" --release $DART_DEFINES
+          fi
+
+      - name: Get Commit Message
+        id: get_commit
+        shell: bash
+        run: |
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+          {
+            echo "COMMIT_MSG<<EOF"
+            echo "$COMMIT_MSG"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+
+      # --- DEPLOYMENT ---
+      - id: auth
+        name: Authenticate to Google Cloud
+        if: matrix.platform == 'web' || matrix.platform == 'android'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/359008687014/locations/global/workloadIdentityPools/github-matrixsphere-pool/providers/github-provider'
+          service_account: 'github-actions-deployer@matrixsphere-c3de9.iam.gserviceaccount.com'
+
+      - name: Deploy to Firebase Hosting (Web)
+        if: matrix.platform == 'web' && steps.vars.outputs.site != ''
+        run: npx firebase-tools@latest deploy --only "hosting:${{ steps.vars.outputs.site }}" --project "matrixsphere-c3de9"
+
+      - name: Deploy to App Distribution (Android)
+        if: matrix.platform == 'android' && steps.vars.outputs.app_id != ''
+        shell: bash
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          APK_PATH=$(find "${{ steps.vars.outputs.dir }}" -name "app-release.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "Error: File APK tidak ditemukan!"
+            exit 1
+          fi
+          npx firebase-tools appdistribution:distribute "$APK_PATH" \
+            --app "${{ steps.vars.outputs.app_id }}" \
+            --groups "sphere" \
+            --project "matrixsphere-c3de9" \
+            --release-notes "${{ env.COMMIT_MSG }}"
+
+      # --- ARTIFACTS ---
+      - name: Upload Build Artifact
+        if: always() && steps.vars.outputs.artifact_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.project }}-${{ matrix.platform }}-build
+          path: ${{ steps.vars.outputs.artifact_path }}
+          if-no-files-found: ignore
