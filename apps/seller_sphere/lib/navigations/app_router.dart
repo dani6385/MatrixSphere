@@ -1,4 +1,7 @@
-// matrixsphere/lib/navigations/app_router.dart
+// matrixsphere/apps/Seller_sphere/lib/navigations/app_router.dart
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
@@ -7,22 +10,78 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
+import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'package:matrix_sphere/navigations/telemetry_observer.dart';
+import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
 import 'seller_routes.dart';
+import 'seller_role_guard.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
-
-/// Dipakai jika ada pemanggil lama yang masih mengimpor fungsi ini.
-String? consumeMatrixRejectMessage() => null;
+final Set<String> _loggedMissingRoutes = <String>{};
 
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
+  refreshListenable: Listenable.merge([
+    RefreshStream(FirebaseAuth.instance.authStateChanges()),
+  ]),
+  observers: <NavigatorObserver>[TelemetryObserver()],
+  redirect: (BuildContext context, GoRouterState state) {
+    final User? currentUser = FirebaseAuth.instance.currentUser;
+    final String location = state.matchedLocation;
+    final String rawPath = state.uri.path;
+    final bool isAuthRoute =
+        location == AppRoutes.login ||
+        location == AppRoutes.loginOption ||
+        location == AppRoutes.userRegistration;
+
+    logger.i(
+      '--- Seller REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location | Path: $rawPath',
+    );
+
+    // Biarkan user masuk ke Home tanpa login, dan izinkan membuka rute auth
+    // (login / loginOption / userRegistration) dari endDrawer.
+    if (isAuthRoute) {
+      return null;
+    }
+
+    // Jika sudah login dan membuka halaman login, arahkan ke Home.
+    if (currentUser != null &&
+        (location == AppRoutes.login || location == AppRoutes.loginOption)) {
+      return AppRoutes.home;
+    }
+
+    // Delegasikan pengecekan rute khusus (misalnya seller-only) ke SellerRoleGuard.
+    return SellerRoleGuard.instance.redirect(context, state);
+  },
+
   errorBuilder: (BuildContext context, GoRouterState state) {
+    final failedPath = state.uri.toString();
+    final extraMap = state.extra is Map ? state.extra as Map : null;
+    final targetUid = extraMap?['targetUid']?.toString();
+    final fromRoute = UnifiedService.instance.currentRoute ?? '-';
+    final dedupKey = '$failedPath|${targetUid ?? ''}';
+
+    if (_loggedMissingRoutes.add(dedupKey)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(
+          UnifiedService.instance
+              .logRouteNotFound(
+                app: MatrixAppSource.sellerSphere,
+                failedPath: failedPath,
+                fromRoute: fromRoute,
+                targetUid: targetUid,
+                recordNonFatalCrash: false,
+              )
+              .catchError((_) {}),
+        );
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(

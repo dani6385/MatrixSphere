@@ -1,4 +1,7 @@
-// matrixsphere/lib/navigations/app_router.dart
+// matrixsphere/apps/Client_sphere/lib/navigations/app_router.dart
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
@@ -8,55 +11,78 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
+import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'package:matrix_sphere/navigations/telemetry_observer.dart';
+import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
 import 'client_routes.dart';
+import 'client_role_guard.dart';
 
 final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
-
-/// Ganti dengan pengecekan sesi asli (Firebase Auth / MatrixSessionAuth / unifiedService)
-bool isMatrixAuthenticated() => false;
-
-/// Route yang boleh diakses guest (Home + auth routes)
-const Set<String> _guestAllowedPrefixes = <String>{
-  AppRoutes.home,
-  AppRoutes.login,
-};
-
-String? consumeMatrixRejectMessage() => null;
+final Set<String> _loggedMissingRoutes = <String>{};
 
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
+  refreshListenable: Listenable.merge([
+    RefreshStream(FirebaseAuth.instance.authStateChanges()),
+  ]),
+  observers: <NavigatorObserver>[TelemetryObserver()],
   redirect: (BuildContext context, GoRouterState state) {
-    final path = state.uri.path;
-    final loggedIn = isMatrixAuthenticated();
+    final User? currentUser = FirebaseAuth.instance.currentUser;
+    final String location = state.matchedLocation;
+    final String rawPath = state.uri.path;
+    final bool isAuthRoute =
+        location == AppRoutes.login ||
+        location == AppRoutes.loginOption ||
+        location == AppRoutes.userRegistration;
 
-    final isGuestAllowed = _guestAllowedPrefixes.any(
-      (prefix) => path == prefix || path.startsWith('$prefix/'),
+    logger.i(
+      '--- Client REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location | Path: $rawPath',
     );
 
-    // Biarkan guest tetap di Home atau masuk ke halaman login
-    if (!loggedIn && !isGuestAllowed) {
-      final encodedFrom = Uri.encodeComponent(state.uri.toString());
-      return '/login?from=$encodedFrom';
+    // Biarkan user masuk ke Home tanpa login, dan izinkan membuka rute auth
+    // (login / loginOption / userRegistration) dari endDrawer.
+    if (isAuthRoute) {
+      return null;
     }
 
-    // Jika sudah login dan masih di /login, arahkan ke tujuan asal atau Home
-    if (loggedIn && path == AppRoutes.login) {
-      final from = state.uri.queryParameters['from'];
-      if (from != null && from.isNotEmpty) {
-        return Uri.decodeComponent(from);
-      }
+    // Jika sudah login dan membuka halaman login, arahkan ke Home.
+    if (currentUser != null &&
+        (location == AppRoutes.login || location == AppRoutes.loginOption)) {
       return AppRoutes.home;
     }
 
-    return null;
+    // Delegasikan pengecekan rute khusus (misalnya seller-only) ke ClientRoleGuard.
+    return ClientRoleGuard.instance.redirect(context, state);
   },
+
   errorBuilder: (BuildContext context, GoRouterState state) {
+    final failedPath = state.uri.toString();
+    final extraMap = state.extra is Map ? state.extra as Map : null;
+    final targetUid = extraMap?['targetUid']?.toString();
+    final fromRoute = UnifiedService.instance.currentRoute ?? '-';
+    final dedupKey = '$failedPath|${targetUid ?? ''}';
+
+    if (_loggedMissingRoutes.add(dedupKey)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(
+          UnifiedService.instance
+              .logRouteNotFound(
+                app: MatrixAppSource.clientConnect,
+                failedPath: failedPath,
+                fromRoute: fromRoute,
+                targetUid: targetUid,
+                recordNonFatalCrash: false,
+              )
+              .catchError((_) {}),
+        );
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Halaman Tidak Ditemukan')),
       body: Center(

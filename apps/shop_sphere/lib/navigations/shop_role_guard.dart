@@ -60,6 +60,7 @@ class ShopRoleGuard extends ChangeNotifier {
 
   /// Rute yang boleh diakses tanpa login.
   static const Set<String> publicPaths = <String>{
+    AppRoutes.home,
     AppRoutes.loginOption,
     AppRoutes.login,
     AppRoutes.userRegistration,

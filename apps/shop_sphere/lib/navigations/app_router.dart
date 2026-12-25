@@ -17,6 +17,7 @@ import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
 import 'app_navigator.dart';
+import 'shop_role_guard.dart';
 import 'shop_routes.dart';
 
 final Logger logger = Logger();
@@ -44,12 +45,22 @@ final GoRouter appRouter = GoRouter(
       '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location | Path: $rawPath',
     );
 
+    // Biarkan user masuk ke Home tanpa login, dan izinkan membuka rute auth
+    // (login / loginOption / userRegistration) dari endDrawer.
     if (isAuthRoute) {
+      return null;
+    }
+
+    // Jika sudah login dan membuka halaman login, arahkan ke Home.
+    if (currentUser != null &&
+        (location == AppRoutes.login || location == AppRoutes.loginOption)) {
       return AppRoutes.home;
     }
 
-    return null;
+    // Delegasikan pengecekan rute khusus (misalnya seller-only) ke ShopRoleGuard.
+    return ShopRoleGuard.instance.redirect(context, state);
   },
+
   errorBuilder: (BuildContext context, GoRouterState state) {
     final failedPath = state.uri.toString();
     final extraMap = state.extra is Map ? state.extra as Map : null;

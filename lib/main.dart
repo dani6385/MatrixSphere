@@ -33,9 +33,6 @@ void main() {
           enableCrashlyticsInDebug: false,
         );
         await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
-        await DeviceTracker.instance.startListening(
-          app: MatrixAppSource.matrixSphere,
-        );
         await matrixSessionAuth.syncWithFirebaseAuth();
 
         FirebaseAuth.instance.authStateChanges().listen((User? user) {
