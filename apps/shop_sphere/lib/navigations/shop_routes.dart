@@ -9,6 +9,24 @@ List<RouteBase> shopRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
+    GoRoute(
+      path: AppRoutes.userRegistration,
+      name: 'User Registration',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => RegistrationScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.forgotPassword,
+      name: 'Pencarian',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => ResetPasswordScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.verifyEmail,
+      name: 'Pencarian',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => VerificationScreen(targetContact: '',),
+    ),
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
     // =========================================================================
