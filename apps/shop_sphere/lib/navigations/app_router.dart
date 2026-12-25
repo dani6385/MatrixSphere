@@ -1,7 +1,6 @@
 // matrixsphere/apps/shop_sphere/lib/navigations/app_router.dart
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
@@ -10,9 +9,9 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
-import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
+
 import 'app_branches.dart';
 import 'shop_routes.dart';
 
@@ -20,145 +19,10 @@ final Logger logger = Logger();
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
-class _ShopAccessNotifier extends ChangeNotifier {
-
-  String? _checkedUid;
-  bool? _isAllowed;
-  bool _isChecking = false;
-  String? _rejectMessage;
-
-  bool? allowanceFor(String uid) => _checkedUid == uid ? _isAllowed : null;
-  bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
-  String? get rejectMessage => _rejectMessage;
-
-  void reset() {
-    final hadState =
-        _checkedUid != null ||
-        _isAllowed != null ||
-        _isChecking ||
-        _rejectMessage != null;
-    _checkedUid = null;
-    _isAllowed = null;
-    _isChecking = false;
-    _rejectMessage = null;
-    if (hadState) notifyListeners();
-  }
-
-  Future<void> verify(String uid, {bool forceRefresh = false}) async {
-    final targetUid = uid.trim();
-    if (targetUid.isEmpty) return;
-    if (!forceRefresh && _isChecking && _checkedUid == targetUid) return;
-    if (!forceRefresh &&
-        !_isChecking &&
-        _checkedUid == targetUid &&
-        _isAllowed != null) {
-      return;
-    }
-
-    _isChecking = true;
-    _checkedUid = targetUid;
-    _isAllowed = null;
-    _rejectMessage = null;
-    notifyListeners();
-
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null || user.uid != targetUid) return;
-
-      final tokenResult = await user.getIdTokenResult();
-      final claims = tokenResult.claims ?? const <String, dynamic>{};
-      final role = (claims['role'] ??
-              claims['userRole'] ??
-              claims['accountType'] ??
-              '')
-          .toString()
-          .trim()
-          .toLowerCase();
-      final allowed = claims['isShop'] == true ||
-          claims['shopAccess'] == true ||
-          const {'shop', 'seller', 'merchant', 'shop_owner', 'shop_admin'}
-              .contains(role);
-      if (!allowed) {
-        _rejectMessage = 'Akun ini tidak memiliki akses toko.';
-        logger.w('Akses toko ditolak untuk $targetUid: $_rejectMessage');
-      }
-      if (_checkedUid != targetUid) return;
-      _isAllowed = allowed;
-    } catch (e, stack) {
-      if (_checkedUid != targetUid) return;
-      logger.e(
-        'Gagal memverifikasi akses toko: $e',
-        error: e,
-        stackTrace: stack,
-      );
-      _isAllowed = false;
-    } finally {
-      if (_checkedUid == targetUid) {
-        _isChecking = false;
-      }
-      notifyListeners();
-    }
-  }
-}
-
-final _ShopAccessNotifier _shopAccessNotifier = _ShopAccessNotifier();
-
-String? consumeShopRejectMessage() {
-  final msg = _shopAccessNotifier._rejectMessage;
-  _shopAccessNotifier._rejectMessage = null;
-  return msg;
-}
-
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.home,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
-  refreshListenable: Listenable.merge([
-    RefreshStream(FirebaseAuth.instance.authStateChanges()),
-    _shopAccessNotifier,
-    matrixSessionAuth,
-  ]),
-  redirect: (BuildContext context, GoRouterState state) {
-    final User? currentUser = FirebaseAuth.instance.currentUser;
-    final String location = state.matchedLocation;
-    final bool isAuthRoute =
-        location == AppRoutes.login ||
-        location == AppRoutes.loginOption ||
-        location == AppRoutes.userRegistration;
-
-    logger.i(
-      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
-    );
-
-    if (currentUser == null) {
-      _shopAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.loginOption;
-    }
-
-    final String uid = currentUser.uid;
-    final bool? allowed = _shopAccessNotifier.allowanceFor(uid);
-    logger.i('ShopAccess for $uid -> allowed: $allowed');
-
-    if (allowed == null) {
-      if (!_shopAccessNotifier.isCheckingFor(uid)) {
-        unawaited(_shopAccessNotifier.verify(uid));
-      }
-      return isAuthRoute ? null : AppRoutes.loginOption;
-    }
-
-    if (!allowed) {
-      if (location != AppRoutes.userRegistration) {
-        return AppRoutes.userRegistration;
-      }
-      return null;
-    }
-
-    if (isAuthRoute) {
-      return AppRoutes.home;
-    }
-
-    return null;
-  },
   errorBuilder: (BuildContext context, GoRouterState state) {
     final failedPath = state.uri.toString();
     final extraMap = state.extra is Map ? state.extra as Map : null;
