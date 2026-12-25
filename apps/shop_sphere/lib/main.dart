@@ -17,6 +17,14 @@ void main() {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      await Firebase.initializeApp();
+
+      await UnifiedService.instance.initializeForApp(
+        MatrixAppSource.shopSphere,
+      );
+      await PreLoginDeviceTracker.instance.startListening(
+        app: MatrixAppSource.shopSphere,
+      );
 
       try {
         if (Firebase.apps.isEmpty) {
