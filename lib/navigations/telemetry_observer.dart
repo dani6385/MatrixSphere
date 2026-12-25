@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
 
-class MatrixRouteObserver extends NavigatorObserver {
+class TelemetryObserver extends NavigatorObserver {
   void _update(Route<dynamic>? route) {
     final name = route?.settings.name;
     if (name != null && name.isNotEmpty) {

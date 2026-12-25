@@ -11,23 +11,23 @@ List<RouteBase> shopRoutes({
   return <RouteBase>[
     // Auth Routes
     GoRoute(
-      path: AppRoutes.userRegistration, // '/streaming'
+      path: AppRoutes.userRegistration,
       name: 'Registration',
       builder: (context, state) => const RegistrationScreen(),
     ),
     GoRoute(
-      path: AppRoutes.forgotPassword, // '/streaming'
+      path: AppRoutes.forgotPassword,
       name: 'Forgot Password',
       builder: (context, state) => const ResetPasswordScreen(),
     ),
     GoRoute(
-      path: AppRoutes.verifyEmail, // '/streaming'
+      path: AppRoutes.verifyEmail,
       name: 'Verification',
       builder: (context, state) => const VerificationScreen(targetContact: ''),
     ),
     // App Shell Branches
     GoRoute(
-      path: AppRoutes.streaming, // '/streaming'
+      path: AppRoutes.streaming,
       name: 'streaming',
       builder: (context, state) => const FollowingScreen(),
     ),

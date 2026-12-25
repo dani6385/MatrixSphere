@@ -30,7 +30,7 @@ final GoRouter appRouter = GoRouter(
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
   ]),
-  observers: <NavigatorObserver>[MatrixRouteObserver()],
+  observers: <NavigatorObserver>[TelemetryObserver()],
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
