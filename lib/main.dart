@@ -1,10 +1,15 @@
 // matrixsphere/lib/main.dart
 import 'dart:async';
-import 'package:flutter/material.dart';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_services/helper/pre_login_device_tracker.dart';
 import 'package:shared_services/shared_services.dart';
-import 'services/firebase_options.dart';
+
 import 'navigations/app_router.dart';
+import 'navigations/matrix_role_guard.dart';
+import 'services/firebase_options.dart';
 
 void main() {
   runZonedGuarded(
@@ -13,26 +18,62 @@ void main() {
       WidgetsFlutterBinding.ensureInitialized();
 
       try {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp(
+            options: DefaultFirebaseOptions.currentPlatform,
+          );
+        }
+      } catch (e, st) {
+        debugPrint('Firebase.initializeApp gagal: $e\n$st');
+      }
 
+      if (Firebase.apps.isNotEmpty) {
         // 2. Inisialisasi telemetri terpusat (Crashlytics + RTDB + Analytics)
         await UnifiedService.instance.initializeForApp(
           MatrixAppSource.matrixSphere,
           enableCrashlyticsInDebug: false,
         );
         await UnifiedService.instance.setCustomKey('module', 'Matrix_sphere');
+        await PreLoginDeviceTracker.instance.startListening(
+          app: MatrixAppSource.matrixSphere,
+        );
         await matrixSessionAuth.syncWithFirebaseAuth();
-      } catch (e, stack) {
-        debugPrint('Gagal inisialisasi Firebase / UnifiedService: $e/n$stack');
+
+        FirebaseAuth.instance.authStateChanges().listen((User? user) {
+          unawaited(
+            MatrixRoleGuard.instance.syncFromUid(
+              uid: user?.uid,
+              signOutOnReject: false,
+            ),
+          );
+        });
       }
+
+      final previousFlutterError = FlutterError.onError;
+      FlutterError.onError = (FlutterErrorDetails details) {
+        debugPrint('FlutterError: ${details.exceptionAsString()}');
+        if (previousFlutterError != null) {
+          previousFlutterError(details);
+          return;
+        }
+        FlutterError.presentError(details);
+        unawaited(
+          UnifiedService.instance.recordCrash(
+            app: MatrixAppSource.matrixSphere,
+            error: details.exception,
+            stackTrace: details.stack,
+            reason: details.context?.toDescription() ?? 'FlutterError',
+            fatal: true,
+            flutterDetails: details,
+          ),
+        );
+      };
 
       // 3. Menjalankan aplikasi utama
       runApp(const MatrixSphere());
     },
     (error, stackTrace) {
-      debugPrint('Uncaught error di MatrixSphere: $error/n$stackTrace');
+      debugPrint('Uncaught error di MatrixSphere: $error\n$stackTrace');
       unawaited(
         UnifiedService.instance.recordCrash(
           app: MatrixAppSource.matrixSphere,

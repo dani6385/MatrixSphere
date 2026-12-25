@@ -24,22 +24,27 @@ class RoleGuardDecisionResult {
 
 class MatrixRoleGuard {
   MatrixRoleGuard({RtdbService? db, FirebaseAuth? auth, Logger? logger})
-    : _db = db ?? rtdbService,
-      _auth = auth ?? FirebaseAuth.instance,
-      _logger = logger ?? Logger();
+      : _db = db ?? rtdbService,
+        _auth = auth ?? FirebaseAuth.instance,
+        _logger = logger ?? Logger();
 
   final RtdbService _db;
   final FirebaseAuth _auth;
   final Logger _logger;
 
+  static final MatrixRoleGuard instance = MatrixRoleGuard();
+
   static const String _notMemberLogMessage =
       'Maaf, Anda tidak terdaftar sebagai anggota Matrix Sphere';
 
   Future<RoleGuardDecisionResult> evaluateMatrixAccess({
+    String? uid,
     bool signOutOnReject = true,
   }) async {
-    final user = _auth.currentUser;
-    if (user == null) {
+    final currentUser = _auth.currentUser;
+    final targetUid = (uid ?? currentUser?.uid ?? '').trim();
+
+    if (targetUid.isEmpty) {
       return const RoleGuardDecisionResult(
         isAllowed: false,
         rejectMessage:
@@ -47,20 +52,41 @@ class MatrixRoleGuard {
       );
     }
 
-    final uid = user.uid;
-    final accessMap = await _db.getMap('uid_access/$uid');
+    final shouldSignOutOnReject =
+        signOutOnReject && currentUser != null && currentUser.uid == targetUid;
+
+    final accessMap = await _db.getMap('uid_access/$targetUid');
 
     final sellerShopsRaw = accessMap?['sellerShops'];
     final hasSellerShops = sellerShopsRaw is Map && sellerShopsRaw.isNotEmpty;
+    final primaryShopId = accessMap?['primaryShopId']?.toString().trim();
+    final shopId =
+        (primaryShopId != null && primaryShopId.isNotEmpty) ? primaryShopId : null;
 
-    final matrixEmpId = accessMap?['matrixEmployeeId']?.toString().trim();
-    if (matrixEmpId == null || matrixEmpId.isEmpty) {
-      _logger.i('$_notMemberLogMessage (uid: $uid)');
-      if (signOutOnReject) {
+    if (accessMap?['matrixActive'] != true) {
+      _logger.i('$_notMemberLogMessage (uid: $targetUid, inactive)');
+      if (shouldSignOutOnReject) {
         await _auth.signOut();
       }
       return RoleGuardDecisionResult(
         isAllowed: false,
+        shopId: shopId,
+        isSellerWorker: hasSellerShops,
+        isMatrixVerified: false,
+        rejectMessage:
+            'Akses Matrix Sphere ditolak: status matrixActive belum aktif.',
+      );
+    }
+
+    final matrixEmpId = accessMap?['matrixEmployeeId']?.toString().trim();
+    if (matrixEmpId == null || matrixEmpId.isEmpty) {
+      _logger.i('$_notMemberLogMessage (uid: $targetUid)');
+      if (shouldSignOutOnReject) {
+        await _auth.signOut();
+      }
+      return RoleGuardDecisionResult(
+        isAllowed: false,
+        shopId: shopId,
         isSellerWorker: hasSellerShops,
         isMatrixVerified: false,
         rejectMessage:
@@ -71,12 +97,13 @@ class MatrixRoleGuard {
     // Tolak keras jika ID merupakan ID pekerja seller (EMP_...)
     if (matrixEmpId.startsWith('EMP_') ||
         matrixEmpId.toUpperCase().contains('SELLER_SPHERE')) {
-      _logger.i('$_notMemberLogMessage (uid: $uid, empId: $matrixEmpId)');
-      if (signOutOnReject) {
+      _logger.i('$_notMemberLogMessage (uid: $targetUid, empId: $matrixEmpId)');
+      if (shouldSignOutOnReject) {
         await _auth.signOut();
       }
       return RoleGuardDecisionResult(
         isAllowed: false,
+        shopId: shopId,
         employeeId: matrixEmpId,
         isSellerWorker: true,
         isMatrixVerified: false,
@@ -93,13 +120,17 @@ class MatrixRoleGuard {
     final validAppKey =
         appKey == null || appKey.isEmpty || appKey == 'matrix_sphere';
 
-    if (matrixRecord == null || !isActive || recordUid != uid || !validAppKey) {
-      _logger.i('$_notMemberLogMessage (uid: $uid, empId: $matrixEmpId)');
-      if (signOutOnReject) {
+    if (matrixRecord == null ||
+        !isActive ||
+        recordUid != targetUid ||
+        !validAppKey) {
+      _logger.i('$_notMemberLogMessage (uid: $targetUid, empId: $matrixEmpId)');
+      if (shouldSignOutOnReject) {
         await _auth.signOut();
       }
       return RoleGuardDecisionResult(
         isAllowed: false,
+        shopId: shopId,
         employeeId: matrixEmpId,
         isSellerWorker: hasSellerShops,
         isMatrixVerified: false,
@@ -108,14 +139,14 @@ class MatrixRoleGuard {
       );
     }
 
+    final rawRole = matrixRecord['role']?.toString().trim();
     final resolvedRole =
-        matrixRecord['role']?.toString().trim().isNotEmpty == true
-        ? matrixRecord['role'].toString().trim()
-        : 'matrix_staff';
+        (rawRole != null && rawRole.isNotEmpty) ? rawRole : 'matrix_staff';
 
     return RoleGuardDecisionResult(
       isAllowed: true,
       role: resolvedRole,
+      shopId: shopId,
       employeeId: matrixEmpId,
       isSellerWorker: hasSellerShops,
       isMatrixVerified: true,
@@ -123,10 +154,14 @@ class MatrixRoleGuard {
   }
 
   Future<bool> verifyMatrixAccess({
+    String? uid,
     void Function(String message)? onRejected,
   }) async {
     try {
-      final result = await evaluateMatrixAccess(signOutOnReject: false);
+      final result = await evaluateMatrixAccess(
+        uid: uid,
+        signOutOnReject: false,
+      );
       if (!result.isAllowed) {
         onRejected?.call(
           result.rejectMessage ?? 'Akun tidak memiliki akses ke Matrix Sphere.',
@@ -137,5 +172,28 @@ class MatrixRoleGuard {
       onRejected?.call('Gagal memverifikasi akses Matrix Sphere: $e');
       return false;
     }
+  }
+
+  Future<RoleGuardDecisionResult> syncFromUid({
+    String? uid,
+    bool signOutOnReject = false,
+  }) async {
+    final targetUid = (uid ?? _auth.currentUser?.uid ?? '').trim();
+    final result = await evaluateMatrixAccess(
+      uid: targetUid.isNotEmpty ? targetUid : null,
+      signOutOnReject: signOutOnReject,
+    );
+    if (result.isAllowed && targetUid.isNotEmpty) {
+      await UnifiedService.instance.bindUser(
+        targetUid,
+        app: MatrixAppSource.matrixSphere,
+      );
+      await UnifiedService.instance.setUserContext(
+        appKey: MatrixAppSource.matrixSphere.key,
+        appLabel: MatrixAppSource.matrixSphere.label,
+        uid: targetUid,
+      );
+    }
+    return result;
   }
 }
