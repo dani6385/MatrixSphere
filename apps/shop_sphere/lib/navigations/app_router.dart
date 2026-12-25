@@ -30,16 +30,19 @@ final GoRouter appRouter = GoRouter(
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
+    final String rawPath = state.uri.path;
     final bool isAuthRoute =
         location == AppRoutes.login ||
         location == AppRoutes.loginOptions ||
         location == AppRoutes.userRegistration;
 
     logger.i(
-      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
+      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location | Path: $rawPath',
     );
 
-    logger.i('ShopAccess for -> allowed: ');
+    if (rawPath == '/' && AppRoutes.home != '/') {
+      return AppRoutes.home;
+    }
 
     if (isAuthRoute) {
       return AppRoutes.home;
