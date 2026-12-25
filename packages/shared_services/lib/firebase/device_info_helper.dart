@@ -1,4 +1,3 @@
-// packages/shared_services/lib/firebase/device_info_helper.dart
 import 'dart:async';
 
 import 'package:device_info_plus/device_info_plus.dart';
@@ -10,8 +9,10 @@ class DeviceInfoHelper {
   static final DeviceInfoPlugin _plugin = DeviceInfoPlugin();
   static Map<String, Object>? _cachedInfo;
 
-  static Future<Map<String, Object>> getDeviceInfo() async {
-    if (_cachedInfo != null) return _cachedInfo!;
+  static Future<Map<String, Object>> getDeviceInfo({
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh && _cachedInfo != null) return _cachedInfo!;
 
     final Map<String, Object> info = <String, Object>{
       'platform': defaultTargetPlatform.name,
@@ -25,9 +26,12 @@ class DeviceInfoHelper {
       if (kIsWeb) {
         final webInfo = await _plugin.webBrowserInfo;
         info['platform'] = 'web';
-        info['device_model'] = webInfo.browserName.name;
-        info['os_version'] = webInfo.platform ?? 'unknown';
-        info['user_agent'] = _trim(webInfo.userAgent ?? '', 120);
+        info['device_model'] = _trim(webInfo.browserName.name, 80);
+        info['os_version'] = _trim(webInfo.platform ?? 'unknown', 80);
+        final userAgent = webInfo.userAgent;
+        if (userAgent != null && userAgent.trim().isNotEmpty) {
+          info['user_agent'] = _trim(userAgent, 120);
+        }
       } else {
         switch (defaultTargetPlatform) {
           case TargetPlatform.android:

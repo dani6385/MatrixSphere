@@ -5,78 +5,83 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
-import 'package:shared_services/helper/pre_login_device_tracker.dart';
-
 import 'package:shared_services/shared_services.dart';
 
 import 'navigations/shop_role_guard.dart';
-
-// Jika proyek Anda sudah punya firebase_options.dart:
-// import 'firebase_options.dart';
+import 'services/firebase_options.dart';
 
 void main() {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-      await Firebase.initializeApp();
 
-      await UnifiedService.instance.initializeForApp(
-        MatrixAppSource.shopSphere,
-      );
-      await PreLoginDeviceTracker.instance.startListening(
-        app: MatrixAppSource.shopSphere,
-      );
-
+      // 1. Inisialisasi Firebase sekali di dalam try/catch
       try {
         if (Firebase.apps.isEmpty) {
           await Firebase.initializeApp(
-            // options: DefaultFirebaseOptions.currentPlatform,
+            options: DefaultFirebaseOptions.currentPlatform,
           );
         }
       } catch (e, st) {
         debugPrint('Firebase.initializeApp gagal: $e\n$st');
       }
 
+      // 2. Inisialisasi UnifiedService (ini juga memasang FlutterError & PlatformDispatcher)
       if (Firebase.apps.isNotEmpty) {
-        await UnifiedService.instance.initializeForApp(
-          MatrixAppSource.shopSphere,
-          enableCrashlyticsInDebug: false,
-        );
+        try {
+          await UnifiedService.instance.initializeForApp(
+            MatrixAppSource.shopSphere,
+            enableCrashlyticsInDebug: false,
+          );
+        } catch (e, st) {
+          debugPrint('UnifiedService.initializeForApp gagal: $e\n$st');
+        }
 
-        // Pasang listener auth di luar Firebase.initializeApp()
-        // dan setelah Firebase siap.
+        // 3. Pasang PreLoginDeviceTracker setelah UnifiedService siap
+        try {
+          await DeviceTracker.instance.startListening(
+            app: MatrixAppSource.shopSphere,
+          );
+        } catch (e, st) {
+          debugPrint('PreLoginDeviceTracker gagal: $e\n$st');
+        }
+
+        // 4. Sinkronkan ShopRoleGuard saat auth berubah (dengan guard try/catch)
         FirebaseAuth.instance.authStateChanges().listen((User? user) {
           unawaited(
-            ShopRoleGuard.instance.syncFromUid(
-              user?.uid,
-              // Tetap true selama masih ingin masuk ke Home dulu;
-              // ubah ke false saat guard login sudah siap diberlakukan.
-              bypassAuth: true,
-            ),
+            ShopRoleGuard.instance
+                .syncFromUid(
+                  user?.uid,
+                  bypassAuth: true,
+                )
+                .catchError((Object e, StackTrace st) {
+                  debugPrint('ShopRoleGuard.syncFromUid gagal: $e\n$st');
+                }),
           );
         });
       }
 
-      // Pasang handler tambahan jika tetap ingin mencetak debug log lokal,
-      // namun tetap meneruskan ke UnifiedService agar crash tercatat di RTDB/Crashlytics.
+      // 5. Bungkus FlutterError.onError SETELAH initializeForApp agar tidak tertimpa
       final previousFlutterError = FlutterError.onError;
       FlutterError.onError = (FlutterErrorDetails details) {
         debugPrint('FlutterError: ${details.exceptionAsString()}');
         if (previousFlutterError != null) {
           previousFlutterError(details);
-          return;
+        } else {
+          FlutterError.presentError(details);
+          if (Firebase.apps.isNotEmpty) {
+            unawaited(
+              UnifiedService.instance.recordCrash(
+                app: MatrixAppSource.shopSphere,
+                error: details.exception,
+                stackTrace: details.stack,
+                reason: details.context?.toDescription() ?? 'FlutterError',
+                fatal: true,
+                flutterDetails: details,
+              ),
+            );
+          }
         }
-        FlutterError.presentError(details);
-        unawaited(
-          UnifiedService.instance.recordCrash(
-            app: MatrixAppSource.shopSphere,
-            error: details.exception,
-            stackTrace: details.stack,
-            reason: details.context?.toDescription() ?? 'FlutterError',
-            fatal: true,
-            flutterDetails: details,
-          ),
-        );
       };
 
       runApp(const ShopSphere());
@@ -116,10 +121,9 @@ class ShopSphere extends StatelessWidget {
         colorSchemeSeed: Colors.blue,
         brightness: Brightness.dark,
       ),
-      themeMode: ThemeMode.light, // paksa light dulu untuk tes
+      themeMode: ThemeMode.light,
       routerConfig: appRouter,
       builder: (context, child) {
-        // Pastikan selalu ada latar belakang solid jika child null saat transisi
         return ColoredBox(
           color: Theme.of(context).colorScheme.surface,
           child: child ?? const SizedBox.shrink(),

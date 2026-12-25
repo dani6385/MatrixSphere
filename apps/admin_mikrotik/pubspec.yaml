@@ -39,8 +39,8 @@ dependencies:
     path: ../../
   shared_core:
     path: ../../packages/shared_core
-  #shared_services:
-    #path: ../../packages/shared_services
+  shared_services:
+    path: ../../packages/shared_services
   shared_ui:
     path: ../../packages/shared_ui
   firebase_core: any
