@@ -9,6 +9,12 @@ List<RouteBase> adminRoutes({
 }) {
   return <RouteBase>[
     GoRoute(
+      path: AppRoutes.home,
+      name: 'Home',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const HomeScreen(),
+    ),
+    GoRoute(
       path: AppRoutes.bridges,
       name: 'bridges',
       parentNavigatorKey: rootNavigatorKey,

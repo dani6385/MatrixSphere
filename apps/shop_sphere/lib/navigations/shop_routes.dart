@@ -31,6 +31,12 @@ List<RouteBase> shopRoutes({
       name: 'streaming',
       builder: (context, state) => const FollowingScreen(),
     ),
+    GoRoute(
+      path: AppRoutes.home,
+      name: 'Home',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const HomeScreen(),
+    ),
   ];
 }
 
