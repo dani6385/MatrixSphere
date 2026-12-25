@@ -1,203 +1,130 @@
 import 'package:flutter/material.dart';
 
 class AccountEndDrawer extends StatelessWidget {
-  final String accountName;
-  final String accountHandle;
-  final String sessionStatus;
-  final String? accountBannerUrl;
-  final String? accountPhotoUrl;
-  final VoidCallback? onRotateApiKey;
-  final VoidCallback? onLogout;
+  final bool isNotificationsEnabled;
+  final bool isBiometricEnabled;
+  final ValueChanged<bool>? onNotificationsChanged;
+  final ValueChanged<bool>? onBiometricChanged;
+  final VoidCallback? onChangePassword;
+  final VoidCallback? onClearCache;
 
   const AccountEndDrawer({
     super.key,
-    this.accountName = 'admin_mikrotik',
-    this.accountHandle = 'Dani Nurjaman • MatrixSessionAuth',
-    this.sessionStatus = 'Authenticated',
-    this.accountBannerUrl,
-    this.accountPhotoUrl,
-    this.onRotateApiKey,
-    this.onLogout,
+    this.isNotificationsEnabled = true,
+    this.isBiometricEnabled = false,
+    this.onNotificationsChanged,
+    this.onBiometricChanged,
+    this.onChangePassword,
+    this.onClearCache,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
 
     return Drawer(
-      child: Column(
-        children: [
-          // Header: Banner Account + Foto Account
-          SizedBox(
-            height: 205,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                accountBannerUrl != null && accountBannerUrl!.isNotEmpty
-                    ? Image.network(
-                        accountBannerUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            _fallbackAccountBanner(colorScheme),
-                      )
-                    : _fallbackAccountBanner(colorScheme),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.25),
-                        Colors.black.withValues(alpha: 0.84),
-                      ],
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Opsi & Keamanan',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                ),
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 60,
-                              height: 60,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: Colors.white, width: 2),
-                                color: colorScheme.surfaceContainerHighest,
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: accountPhotoUrl != null &&
-                                      accountPhotoUrl!.isNotEmpty
-                                  ? Image.network(
-                                      accountPhotoUrl!,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => const Icon(
-                                        Icons.admin_panel_settings,
-                                        size: 30,
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.admin_panel_settings,
-                                      size: 30,
-                                    ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    accountName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    accountHandle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.85),
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.teal.withValues(alpha: 0.35),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: Colors.tealAccent,
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      sessionStatus,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
-                ),
-              ],
-            ),
-          ),
-
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.security),
-                  title: Text('Token & Sesi'),
-                  subtitle: Text('Firebase RTDB + Crashlytics linked'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.sync_lock),
-                  title: const Text('Rotate Router API Key'),
-                  subtitle: const Text('Perbarui akses RouterOS 8728/443'),
-                  onTap: onRotateApiKey,
-                ),
-                const Divider(),
-                const ListTile(
-                  leading: Icon(Icons.info_outline),
-                  title: Text('Zona Waktu'),
-                  subtitle: Text('Asia/Jakarta (GMT+7)'),
-                ),
-              ],
-            ),
-          ),
-
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  onPressed: onLogout,
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Logout Account'),
-                ),
+                ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _fallbackAccountBanner(ColorScheme scheme) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.secondary, scheme.primary],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+            const Divider(height: 1),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Text(
+                      'PREFERENSI',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.notifications_outlined),
+                    title: const Text('Notifikasi Sistem'),
+                    subtitle: const Text('Terima alert & laporan harian'),
+                    value: isNotificationsEnabled,
+                    onChanged: onNotificationsChanged,
+                  ),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.fingerprint),
+                    title: const Text('Kunci Biometrik'),
+                    subtitle: const Text('Gunakan sidik jari saat membuka app'),
+                    value: isBiometricEnabled,
+                    onChanged: onBiometricChanged,
+                  ),
+                  const Divider(),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Text(
+                      'KEAMANAN AKUN',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.lock_reset_outlined),
+                    title: const Text('Ubah Kata Sandi'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      if (onChangePassword != null) onChangePassword!();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.cleaning_services_outlined),
+                    title: const Text('Bersihkan Cache Lokal'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      if (onClearCache != null) onClearCache!();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const Icon(Icons.verified_user_outlined, size: 18, color: Colors.green),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Sesi Aktif • MatrixSessionAuth',
+                      style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

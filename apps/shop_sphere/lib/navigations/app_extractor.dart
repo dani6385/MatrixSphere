@@ -1,22 +1,13 @@
-// auth
-export 'package:shop_sphere/presentations/auth/registrations/register_screen.dart';
+// export auth
+export 'package:shop_sphere/presentations/auth/registrations/shop_user_register_screen.dart';
 export 'package:shop_sphere/presentations/auth/reset_password/reset_password_screen.dart';
 export 'package:shop_sphere/presentations/auth/verifications/verification_screen.dart';
-// bottom navbar
-export 'package:shop_sphere/presentations/screens/home/home_screen.dart';
-export 'package:shop_sphere/presentations/screens/follows/following_screen.dart';
-export 'package:shop_sphere/presentations/screens/members/member_screen.dart';
-export 'package:shop_sphere/presentations/screens/vouchers/vouchers_screen.dart';
-export 'package:shop_sphere/presentations/screens/controlers/controller_screen.dart';
+//export bottom navbar
+export 'package:shop_sphere/presentations/screens/home/shop_home_screen.dart';
+export 'package:shop_sphere/presentations/screens/home/widgets/shop_home_end_drawer.dart';
+export 'package:shop_sphere/presentations/screens/explores/shop_explore_screen.dart';
 export 'package:shop_sphere/presentations/screens/accounts/account_screen.dart';
-// features
+export 'package:shop_sphere/presentations/screens/carts/shop_cart_screen.dart';
+export 'package:shop_sphere/presentations/screens/orders/shop_order_screen.dart';
+// export features
 export 'package:shop_sphere/presentations/features/searching/searching_screen.dart';
-/*export 'package:shop_sphere/presentations/features/company/company_profile_screen.dart';
-export 'package:shop_sphere/presentations/features/company/company_edit_screen.dart';
-export 'package:shop_sphere/presentations/features/management/management_screen.dart';
-export 'package:shop_sphere/presentations/features/management/widgets/management_roles.dart';
-export 'package:shop_sphere/presentations/features/work_list/work_list_screen.dart';
-export 'package:shop_sphere/presentations/features/chats/chat_screen.dart';
-export 'package:shop_sphere/presentations/features/notifications/notification_screen.dart';
-export 'package:shop_sphere/presentations/features/history/attendance/_screenhistory_attendance.dart';
-export 'package:shop_sphere/presentations/features/settings/setting_screen.dart';*/

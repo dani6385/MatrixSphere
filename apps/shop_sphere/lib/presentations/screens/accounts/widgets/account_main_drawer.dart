@@ -2,176 +2,139 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class AccountMainDrawer extends StatelessWidget {
-  final String displayName;
-  final String roleLabel;
-  final String? bannerUrl;
-  final String? photoUrl;
-  final String currentRoute;
+  final String userName;
+  final String userRole;
+  final String userEmail;
+  final VoidCallback? onLogout;
 
   const AccountMainDrawer({
     super.key,
-    this.displayName = 'Dani Nurjaman',
-    this.roleLabel = 'Admin Mikrotik • Rumahonline',
-    this.bannerUrl,
-    this.photoUrl,
-    this.currentRoute = '/admin-mikrotik/account',
+    this.userName = 'Admin Matrix',
+    this.userRole = 'Administrator',
+    this.userEmail = 'admin@matrixsphere.local',
+    this.onLogout,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
 
     return Drawer(
       child: Column(
         children: [
-          // Header: Banner + Foto
-          SizedBox(
-            height: 200,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                bannerUrl != null && bannerUrl!.isNotEmpty
-                    ? Image.network(
-                        bannerUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _fallbackBanner(colorScheme),
-                      )
-                    : _fallbackBanner(colorScheme),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.20),
-                        Colors.black.withValues(alpha: 0.80),
-                      ],
-                    ),
-                  ),
-                ),
-                SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 58,
-                              height: 58,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
-                                color: colorScheme.surfaceContainerHighest,
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: photoUrl != null && photoUrl!.isNotEmpty
-                                  ? Image.network(
-                                      photoUrl!,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const Icon(Icons.person, size: 30),
-                                    )
-                                  : const Icon(Icons.person, size: 30),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    roleLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.88),
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          UserAccountsDrawerHeader(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary,
             ),
+            currentAccountPicture: CircleAvatar(
+              backgroundColor: theme.colorScheme.onPrimary,
+              child: Text(
+                userName.isNotEmpty ? userName[0].toUpperCase() : 'A',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            accountName: Text(
+              userName,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            accountEmail: Text('$userRole • $userEmail'),
           ),
-
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: EdgeInsets.zero,
               children: [
-                ListTile(
-                  leading: const Icon(Icons.router_outlined),
-                  title: const Text('Dashboard Mikrotik'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/admin-mikrotik');
-                  },
+                _buildDrawerItem(
+                  context,
+                  icon: Icons.home_outlined,
+                  label: 'Matrix Home',
+                  route: '/home',
                 ),
-                ListTile(
-                  leading: const Icon(Icons.badge_outlined),
-                  title: const Text('Profil & Akun'),
-                  selected: currentRoute == '/admin-mikrotik/account',
-                  onTap: () => Navigator.pop(context),
+                _buildDrawerItem(
+                  context,
+                  icon: Icons.badge_outlined,
+                  label: 'Attendance',
+                  route: '/attendance',
                 ),
-                ListTile(
-                  leading: const Icon(Icons.key_outlined),
-                  title: const Text('Kredensial API Router'),
-                  onTap: () => Navigator.pop(context),
+                _buildDrawerItem(
+                  context,
+                  icon: Icons.monitor_heart_outlined,
+                  label: 'Monitor',
+                  route: '/monitor',
+                ),
+                _buildDrawerItem(
+                  context,
+                  icon: Icons.bar_chart_outlined,
+                  label: 'Summary',
+                  route: '/summary',
+                ),
+                _buildDrawerItem(
+                  context,
+                  icon: Icons.settings_applications_outlined,
+                  label: 'System',
+                  route: '/system',
                 ),
                 const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.hub_outlined),
-                  title: const Text('Matrix Home'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    context.go('/matrix-home');
-                  },
+                _buildDrawerItem(
+                  context,
+                  icon: Icons.account_circle,
+                  label: 'Account',
+                  route: '/account',
+                  isSelected: true,
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(
-              'Account Drawer • MatrixSphere',
-              style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: const Text(
+              'Logout',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
             ),
+            onTap: () {
+              Navigator.of(context).pop();
+              if (onLogout != null) onLogout!();
+            },
           ),
+          const SizedBox(height: 8),
         ],
       ),
     );
   }
 
-  Widget _fallbackBanner(ColorScheme scheme) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primary, scheme.primaryContainer],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+  Widget _buildDrawerItem(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String route,
+    bool isSelected = false,
+  }) {
+    final theme = Theme.of(context);
+
+    return ListTile(
+      leading: Icon(
+        icon,
+        color: isSelected ? theme.colorScheme.primary : null,
+      ),
+      title: Text(
+        label,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: isSelected ? theme.colorScheme.primary : null,
         ),
       ),
+      selected: isSelected,
+      selectedTileColor: theme.colorScheme.primary.withValues(alpha: 0.08),
+      onTap: () {
+        Navigator.of(context).pop();
+        if (!isSelected) {
+          context.go(route);
+        }
+      },
     );
   }
 }

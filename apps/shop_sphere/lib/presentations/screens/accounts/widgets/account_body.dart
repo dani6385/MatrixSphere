@@ -1,179 +1,252 @@
+// matrixsphere/apps/shop_sphere/lib/presentations/screens/accounts/widgets/account_body.dart
 import 'package:flutter/material.dart';
 
-class AccountBody extends StatefulWidget {
-  final String initialFullName;
-  final String initialUsername;
-  final String initialRouterHost;
-  final String initialApiPort;
-  final bool isEditing;
-  final bool alertOnDisconnect;
-  final ValueChanged<bool>? onToggleDisconnectAlert;
-  final void Function({
-    required String fullName,
-    required String username,
-    required String routerHost,
-    required String apiPort,
-  })? onSubmit;
+class AccountBody extends StatelessWidget {
+  final String fullName;
+  final String username;
+  final String role;
+  final String email;
+  final String phone;
+  final String lastLogin;
+  final String? shopUid;
+  final String? shopId;
+  final String? sellerEmployeeId;
+  final String? matrixEmployeeId;
+  final String? loginMethod;
+  final VoidCallback? onEditProfile;
+  final VoidCallback? onLogout;
 
   const AccountBody({
     super.key,
-    this.initialFullName = 'Dani Nurjaman',
-    this.initialUsername = 'admin_mikrotik',
-    this.initialRouterHost = '192.168.88.1',
-    this.initialApiPort = '8728',
-    this.isEditing = false,
-    this.alertOnDisconnect = true,
-    this.onToggleDisconnectAlert,
-    this.onSubmit,
+    this.fullName = 'Admin Matrix',
+    this.username = 'admin_matrix',
+    this.role = 'Administrator',
+    this.email = 'admin@matrixsphere.local',
+    this.phone = '+62 812-xxxx-xxxx',
+    this.lastLogin = 'Hari ini, 18:30 WIB',
+    this.shopUid,
+    this.shopId,
+    this.sellerEmployeeId,
+    this.matrixEmployeeId,
+    this.loginMethod,
+    this.onEditProfile,
+    this.onLogout,
   });
 
-  @override
-  State<AccountBody> createState() => _AccountBodyState();
-}
-
-class _AccountBodyState extends State<AccountBody> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
-  late final TextEditingController _userController;
-  late final TextEditingController _hostController;
-  late final TextEditingController _portController;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.initialFullName);
-    _userController = TextEditingController(text: widget.initialUsername);
-    _hostController = TextEditingController(text: widget.initialRouterHost);
-    _portController = TextEditingController(text: widget.initialApiPort);
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _userController.dispose();
-    _hostController.dispose();
-    _portController.dispose();
-    super.dispose();
-  }
-
-  void _handleSave() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    widget.onSubmit?.call(
-      fullName: _nameController.text.trim(),
-      username: _userController.text.trim(),
-      routerHost: _hostController.text.trim(),
-      apiPort: _portController.text.trim(),
-    );
-  }
+  bool _hasValue(String? v) => v != null && v.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
+    final theme = Theme.of(context);
+    final badges = <({String label, String value, Color color})>[
+      if (_hasValue(matrixEmployeeId))
+        (
+          label: 'Matrix ID',
+          value: matrixEmployeeId!.trim(),
+          color: theme.colorScheme.primary,
+        ),
+      if (_hasValue(shopId))
+        (
+          label: 'Shop ID',
+          value: shopId!.trim(),
+          color: Colors.teal,
+        ),
+      if (_hasValue(sellerEmployeeId))
+        (
+          label: 'Seller Staff',
+          value: sellerEmployeeId!.trim(),
+          color: Colors.indigo,
+        ),
+    ];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Identitas Akun',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
+          // Kartu Header Profil
           Card(
-            elevation: 0.5,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                children: [
-                  TextFormField(
-                    controller: _nameController,
-                    enabled: widget.isEditing,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Lengkap',
-                      prefixIcon: Icon(Icons.person_outline),
-                    ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _userController,
-                    enabled: widget.isEditing,
-                    decoration: const InputDecoration(
-                      labelText: 'Username Account',
-                      prefixIcon: Icon(Icons.alternate_email),
-                    ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-                  ),
-                ],
-              ),
+            elevation: 0,
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Koneksi RouterOS',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          Card(
-            elevation: 0.5,
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextFormField(
-                      controller: _hostController,
-                      enabled: widget.isEditing,
-                      decoration: const InputDecoration(
-                        labelText: 'IP / Host Router',
-                        prefixIcon: Icon(Icons.router),
+                  CircleAvatar(
+                    radius: 34,
+                    backgroundColor: theme.colorScheme.primary,
+                    child: Text(
+                      fullName.isNotEmpty ? fullName[0].toUpperCase() : 'A',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onPrimary,
                       ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Wajib diisi'
-                          : null,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 16),
                   Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      controller: _portController,
-                      enabled: widget.isEditing,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'API Port',
-                        prefixIcon: Icon(Icons.numbers),
-                      ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Wajib diisi'
-                          : null,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fullName,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary.withValues(
+                                  alpha: 0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                role,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                            for (final badge in badges)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: badge.color.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: badge.color.withValues(alpha: 0.4),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${badge.label}: ${badge.value}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: badge.color,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 18),
-          Card(
-            elevation: 0.5,
-            child: SwitchListTile(
-              title: const Text('Notifikasi Router Disconnect'),
-              subtitle: const Text('Kirim alert saat sesi API terputus'),
-              value: widget.alertOnDisconnect,
-              onChanged: widget.onToggleDisconnectAlert,
+          const SizedBox(height: 20),
+
+          // Informasi Akun
+          Text(
+            'Informasi Akun',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
             ),
           ),
-          if (widget.isEditing) ...[
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: _handleSave,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('Simpan Account'),
+          const SizedBox(height: 8),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: theme.dividerColor.withValues(alpha: 0.5),
+              ),
             ),
+            child: Column(
+              children: [
+                if (_hasValue(shopUid)) ...[
+                  _buildInfoTile(
+                    Icons.fingerprint,
+                    'Shop UID (Identitas Utama)',
+                    shopUid!.trim(),
+                  ),
+                  const Divider(height: 1),
+                ],
+                _buildInfoTile(Icons.person_outline, 'Username', username),
+                const Divider(height: 1),
+                _buildInfoTile(Icons.email_outlined, 'Email', email),
+                const Divider(height: 1),
+                _buildInfoTile(Icons.phone_outlined, 'Nomor Telepon', phone),
+                const Divider(height: 1),
+                if (_hasValue(loginMethod)) ...[
+                  _buildInfoTile(
+                    Icons.login,
+                    'Metode Login',
+                    loginMethod!.trim(),
+                  ),
+                  const Divider(height: 1),
+                ],
+                _buildInfoTile(Icons.access_time, 'Login Terakhir', lastLogin),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // Tombol Aksi
+          if (onEditProfile != null) ...[
+            FilledButton.icon(
+              onPressed: onEditProfile,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit Profil'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
           ],
+          OutlinedButton.icon(
+            onPressed: onLogout,
+            icon: const Icon(Icons.logout, color: Colors.red),
+            label: const Text(
+              'Keluar dari Sesi',
+              style: TextStyle(color: Colors.red),
+            ),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              side: const BorderSide(color: Colors.red),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildInfoTile(IconData icon, String label, String value) {
+    return ListTile(
+      leading: Icon(icon, size: 22),
+      title: Text(
+        label,
+        style: const TextStyle(fontSize: 12, color: Colors.grey),
+      ),
+      subtitle: Text(
+        value,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
       ),
     );
   }

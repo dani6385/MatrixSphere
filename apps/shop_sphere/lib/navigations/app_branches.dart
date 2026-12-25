@@ -1,61 +1,84 @@
+//matrixsphere/apps/navigations/app_branches.dart
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
-
 import 'app_extractor.dart';
 
+/*String _currentUserId(GoRouterState state) {
+  final extraUid = state.extra is Map<String, dynamic>
+      ? (state.extra as Map<String, dynamic>)['userId']?.toString()
+      : null;
+  final authUid = FirebaseAuth.instance.currentUser?.uid;
+  if (extraUid != null && extraUid.isNotEmpty) return extraUid;
+  return authUid ?? '';
+}*/
 
 final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
-  // Branch 0: Beranda / Home (rute default di dalam shell)
+  // Branch 0: Beranda / Katalog Toko
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.home,
-        name: 'home',
-        builder: (context, state) => const HomeScreen(),
+        name: 'shop_home',
+        builder: (context, state) {
+          //final uid = _currentUserId(state);
+          return ShopHomeScreen();
+        },
       ),
     ],
   ),
 
-  // Branch 1: Persetujuan / Systems
+  // Branch 1: Pencarian / Jelajah Produk & Toko
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.streaming,
-        name: 'Streaming',
-        builder: (context, state) => const FollowingScreen(),
+        path: AppRoutes.explore,
+        name: 'shop_explore',
+        builder: (context, state) {
+          //final uid = _currentUserId(state);
+          return ShopExploreScreen();
+        },
       ),
     ],
   ),
 
-  // Branch 2: Analitik / Analytics
+  // Branch 2: Keranjang / Checkout
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.members,
-        name: 'Member',
-        builder: (context, state) => const MemberScreen(),
+        path: AppRoutes.cart,
+        name: 'shop_cart',
+        builder: (context, state) {
+          //final uid = _currentUserId(state);
+          return ShopCartScreen();
+        },
       ),
     ],
   ),
 
-  // Branch 3: Transaksi & Proyek / Transactions
+  // Branch 3: Pesanan / Riwayat Transaksi
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.controller,
-        name: 'Controller',
-        builder: (context, state) => const ControllerScreen(),
+        path: AppRoutes.orders,
+        name: 'shop_orders',
+        builder: (context, state) {
+          //final uid = _currentUserId(state);
+          return OrderScreen();
+        },
       ),
     ],
   ),
 
-  // Branch 4: Kehadiran / Attendance
+  // Branch 4: Wishlist / Produk Favorit (Pengganti Profile)
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.account,
-        name: 'account',
-        builder: (context, state) => const AccountScreen(),
+        path: AppRoutes.wishlist,
+        name: 'searching_screen',
+        builder: (context, state) {
+          //final uid = _currentUserId(state);
+          return AccountScreen();
+        },
       ),
     ],
   ),
