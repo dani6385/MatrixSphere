@@ -1,181 +1,343 @@
-import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
-import 'package:shared_core/core/sync_controller.dart';
+import 'dart:async';
 
-import 'data/attendance_data.dart';
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:shared_services/shared_services.dart';
 import 'widgets/attendance_appbar.dart';
 import 'widgets/attendance_body.dart';
-import 'widgets/attendance_end_drawer.dart';
 import 'widgets/attendance_main_drawer.dart';
+import 'widgets/attendance_end_drawer.dart';
 import 'widgets/attendance_submission_service.dart';
 
 class AttendanceScreen extends StatefulWidget {
-  final String? checkInTimeText;
-  final String? checkOutTimeText;
-  final ValueChanged<AttendanceDrawerRoute>? onSelectDrawerRoute;
-  final VoidCallback? onLogout;
+  final String? shopId;
 
-  const AttendanceScreen({
-    super.key,
-    this.checkInTimeText = AttendanceHardcodeData.defaultCheckInTime,
-    this.checkOutTimeText,
-    this.onSelectDrawerRoute,
-    this.onLogout,
-  });
+  const AttendanceScreen({super.key, this.shopId});
 
   @override
-  State<AttendanceScreen> createState() => _AttendanceScreenState();
+  State<AttendanceScreen> createState() => AttendanceScreenState();
 }
 
-class _AttendanceScreenState extends State<AttendanceScreen> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final SyncController _syncController = SyncController();
+class AttendanceScreenState extends State<AttendanceScreen>
+    with WidgetsBindingObserver {
+  static const String _screenName = 'attendance_screen';
   final AttendanceSubmissionService _submissionService =
       AttendanceSubmissionService();
+  final CameraLifecycleGuard _cameraGuard = CameraLifecycleGuard();
 
-  bool _isLoadingLocation = false;
-  bool _isInRange = true;
-  double _distanceToOffice = AttendanceHardcodeData.defaultDistanceToOffice;
-  String? _checkInTime;
-  String? _checkOutTime;
-  final List<Map<String, dynamic>> _submittedLogs = [];
+  CameraController? _cameraController;
+  bool _isCameraInitialized = false;
+  bool _isLoadingLocation = true;
+  bool _isInRange = false;
+  double _distanceToOffice = 0.0;
+  bool _isProcessing = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _checkInTime = widget.checkInTimeText;
-    _checkOutTime = widget.checkOutTimeText;
-  }
+  MatrixAppSource get _appSource => MatrixAppSource.matrixSphere;
 
   @override
   void dispose() {
-    _syncController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _cameraGuard.markDisposing();
+
+    final controller = _cameraController;
+    _cameraController = null;
+    _isCameraInitialized = false;
+
+    unawaited(_cameraGuard.enqueueDispose(controller).catchError((_) {}));
     super.dispose();
   }
 
-  Future<void> _refreshLocation() async {
-    setState(() => _isLoadingLocation = true);
-    try {
-      await _syncController.run(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-        if (!mounted) return;
-        setState(() {
-          _distanceToOffice = AttendanceHardcodeData.defaultDistanceToOffice;
-          _isInRange =
-              _distanceToOffice <= AttendanceHardcodeData.maxRadiusMeters;
-        });
-      });
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Gagal refresh lokasi: ${_syncController.lastError}'),
-          ),
-        );
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingLocation = false);
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_cameraGuard.isDisposed) return;
+
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _cameraGuard.nextGeneration();
+      final controller = _cameraController;
+      _cameraController = null;
+
+      if (mounted && _isCameraInitialized) {
+        setState(() => _isCameraInitialized = false);
       }
+
+      unawaited(_cameraGuard.enqueueDispose(controller).catchError((_) {}));
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(_initCamera());
     }
   }
 
-  Future<void> _handleSubmitAction(
-    AttendanceActionType actionType,
-    XFile? capturedPhoto,
-  ) async {
-    final now = TimeOfDay.now();
-    final formattedTime =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+  Future<void> _initCamera() async {
+    final gen = _cameraGuard.nextGeneration();
+    CameraController? controller;
 
-    await _syncController.run(() async {
-      final result = await _submissionService.submitAttendance(
-        appSource: 'matrixsphere',
-        screenName: 'attendance_screen',
-        shopId: AttendanceHardcodeData.defaultShopId,
-        employeeId: AttendanceHardcodeData.defaultEmployeeId,
-        employeeName: AttendanceHardcodeData.defaultEmployeeName,
-        isInRange: _isInRange,
-        distanceToOffice: _distanceToOffice,
-        latitude: AttendanceHardcodeData.defaultLatitude,
-        longitude: AttendanceHardcodeData.defaultLongitude,
-        onSubmitted: (record) async {
-          record['actionType'] = actionType.name;
-          record['time'] = formattedTime;
-          if (capturedPhoto != null) {
-            record['localPhotoPath'] = capturedPhoto.path;
-          }
-          _submittedLogs.insert(0, record);
-        },
+    try {
+      final cameras = await availableCameras();
+      if (!_cameraGuard.isCurrentGeneration(gen) ||
+          !mounted ||
+          cameras.isEmpty) {
+        return;
+      }
+
+      final frontCamera = cameras.firstWhere(
+        (cam) => cam.lensDirection == CameraLensDirection.front,
+        orElse: () => cameras.first,
       );
 
-      if (!mounted) return;
-      setState(() {
-        if (actionType == AttendanceActionType.checkIn) {
-          _checkInTime = formattedTime;
-        } else {
-          _checkOutTime = formattedTime;
-        }
-      });
+      controller = CameraController(
+        frontCamera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
+      await controller.initialize();
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(result.message)));
+      if (!_cameraGuard.isCurrentGeneration(gen) || !mounted) {
+        await _cameraGuard.disposeSafely(controller);
+        return;
+      }
+
+      final previous = _cameraController;
+      _cameraController = controller;
+      setState(() => _isCameraInitialized = true);
+
+      if (previous != null && previous != controller) {
+        unawaited(_cameraGuard.enqueueDispose(previous).catchError((_) {}));
+      }
+    } catch (e, st) {
+      await _cameraGuard.disposeSafely(controller);
+      if (_cameraGuard.isCurrentGeneration(gen) && mounted) {
+        setState(() {
+          _cameraController = null;
+          _isCameraInitialized = false;
+        });
+      }
+      unawaited(
+        UnifiedService.instance
+            .recordLog(
+              app: _appSource,
+              level: TelemetryLogLevel.warning,
+              message: 'Gagal inisialisasi kamera di AttendanceScreen: $e',
+              error: e,
+              stackTrace: st,
+            )
+            .catchError((_) {}),
+      );
+    }
+  }
+
+  Future<void> _handleReleaseCamera(CameraController? controller) async {
+    await _cameraGuard.enqueueDispose(controller);
+  }
+
+  Future<CameraController?> _handleRequestCamera() async {
+    final cameras = await availableCameras();
+    if (cameras.isEmpty) return null;
+
+    final frontCamera = cameras.firstWhere(
+      (cam) => cam.lensDirection == CameraLensDirection.front,
+      orElse: () => cameras.first,
+    );
+
+    final controller = CameraController(
+      frontCamera,
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
+
+    await controller.initialize();
+    return controller;
+  }
+
+  Future<void> refreshLocation() async {
+    final activeShopId = (widget.shopId ?? '').trim();
+    if (!mounted) return;
+    setState(() => _isLoadingLocation = true);
+
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      throw StateError('Layanan lokasi (GPS) perangkat tidak aktif.');
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      throw StateError('Izin akses lokasi tidak diberikan.');
+    }
+
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+    );
+
+    double? targetLat;
+    double? targetLng;
+    double allowedRadiusMeters = 100.0;
+
+    final configPath = activeShopId.isNotEmpty
+        ? 'shops/$activeShopId'
+        : 'attendance_config/matrix';
+    final configMap = await rtdbService.getMap(configPath);
+    if (configMap != null) {
+      final rawLat = configMap['latitude'] ?? configMap['lat'];
+      final rawLng = configMap['longitude'] ?? configMap['lng'];
+      final rawRadius = configMap['radiusMeters'] ?? configMap['radius'];
+
+      if (rawLat is num) targetLat = rawLat.toDouble();
+      if (rawLng is num) targetLng = rawLng.toDouble();
+      if (rawRadius is num && rawRadius > 0) {
+        allowedRadiusMeters = rawRadius.toDouble();
+      }
+    }
+
+    double distanceMeters = 0.0;
+    bool inRange = true;
+
+    if (targetLat != null && targetLng != null) {
+      distanceMeters = Geolocator.distanceBetween(
+        position.latitude,
+        position.longitude,
+        targetLat,
+        targetLng,
+      );
+      inRange = distanceMeters <= allowedRadiusMeters;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isLoadingLocation = false;
+      _distanceToOffice = distanceMeters;
+      _isInRange = inRange;
     });
   }
 
-  void _handleDrawerRoute(AttendanceDrawerRoute route) {
-    if (widget.onSelectDrawerRoute != null) {
-      widget.onSelectDrawerRoute!(route);
-      return;
+  Future<CameraController?> tryCreateCameraController({
+    CameraLensDirection preferredLens = CameraLensDirection.front,
+    ResolutionPreset resolution = ResolutionPreset.medium,
+  }) async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) return null;
+
+      final selected = cameras.firstWhere(
+        (cam) => cam.lensDirection == preferredLens,
+        orElse: () => cameras.first,
+      );
+
+      final controller = CameraController(
+        selected,
+        resolution,
+        enableAudio: false,
+      );
+      await controller.initialize();
+      return controller;
+    } on CameraException catch (e) {
+      if (kDebugMode) {
+        debugPrint('[CAMERA] ${e.code}: ${e.description}');
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
+  }
 
-    final message = switch (route) {
-      AttendanceDrawerRoute.attendanceHome => 'Sudah di Absensi Hari Ini',
-      AttendanceDrawerRoute.attendanceHistory =>
-        'Riwayat tersimpan: ${_submittedLogs.length + AttendanceHardcodeData.sampleHistory.length} data',
-      AttendanceDrawerRoute.leaveRequest =>
-        'Pengajuan izin/cuti (mode hardcode)',
-      AttendanceDrawerRoute.companyProfile =>
-        AttendanceHardcodeData.defaultCompanyName,
-      AttendanceDrawerRoute.settings =>
-        'Radius maks: ${AttendanceHardcodeData.maxRadiusMeters} m',
-    };
+  Future<void> _handleAttendanceSubmitted(Map<dynamic, dynamic>? record) async {
+    if (record == null) return;
+    final uid = (record['employeeId'] ?? '').toString().trim();
+    if (uid.isEmpty) return;
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    final activeShopId = (widget.shopId ?? '').trim();
+    final scopeKey = activeShopId.isNotEmpty ? 'shop_$activeShopId' : 'matrix';
+    final now = DateTime.now();
+    final dateKey =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+    await rtdbService.setAttendanceRecord(
+      scopeKey: scopeKey,
+      uid: uid,
+      dateKey: dateKey,
+      attendanceData: Map<String, Object?>.from(record),
+      shopId: activeShopId.isNotEmpty ? activeShopId : null,
+    );
+  }
+
+  Future<void> _handleSubmitAttendance(
+    AttendanceActionType actionType,
+    XFile? capturedPhoto,
+  ) async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    await _submissionService.submitAttendance(
+      appSource: _appSource,
+      screenName: _screenName,
+      shopId: widget.shopId,
+      cameraController: _cameraController,
+      isCameraInitialized: _isCameraInitialized,
+      isInRange: _isInRange,
+      distanceToOffice: _distanceToOffice,
+    );
+  }
+
+  void _handleSelectRoute(AttendanceDrawerRoute route) {
+    switch (route) {
+      case AttendanceDrawerRoute.companyProfile:
+        AppNavigation.pushToCompanyProfile(context);
+        break;
+      case AttendanceDrawerRoute.attendanceHome:
+      case AttendanceDrawerRoute.attendanceHistory:
+      case AttendanceDrawerRoute.leaveRequest:
+      case AttendanceDrawerRoute.settings:
+        break;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _syncController,
-      builder: (context, _) {
-        final isSyncing = _syncController.isSyncing;
-
-        return Scaffold(
-          key: _scaffoldKey,
-          appBar: AttendanceAppBar(onRefreshLocation: _refreshLocation),
-          drawer: AttendanceMainDrawer(
-            activeRoute: AttendanceDrawerRoute.attendanceHome,
-            onSelectRoute: _handleDrawerRoute,
-            onLogout: widget.onLogout,
-          ),
-          endDrawer: const AttendanceEndDrawer(),
-          body: AttendanceBody(
-            isLoadingLocation: _isLoadingLocation,
-            isInRange: _isInRange,
-            distanceToOffice: _distanceToOffice,
-            isProcessing: isSyncing,
-            checkInTimeText: _checkInTime,
-            checkOutTimeText: _checkOutTime,
-            onRefreshLocation: _refreshLocation,
-            onSubmitAction: _handleSubmitAction,
-          ),
-        );
-      },
+    return Scaffold(
+      appBar: AttendanceAppBar(onRefreshLocation: () {}),
+      drawerEnableOpenDragGesture: false,
+      endDrawerEnableOpenDragGesture: false,
+      drawer: AttendanceMainDrawer(
+        activeRoute: AttendanceDrawerRoute.attendanceHistory,
+        appVersion: '1.0.0',
+        company: const AttendanceDrawerCompany(
+          name: 'PT Matrix Sphere',
+          taglineOrAddress: 'Operasional & Lapangan',
+          bannerUrl: 'https://example.com/company-banner.jpg',
+        ),
+        user: const AttendanceDrawerUser(
+          name: 'Budi Santoso',
+          roleOrEmail: 'Teknisi • budi@contoh.co.id',
+          avatarUrl: 'https://example.com/avatar.jpg',
+        ),
+        onSelectRoute: _handleSelectRoute,
+        onLogout: () {},
+      ),
+      endDrawer: AttendanceEndDrawer(),
+      body: AttendanceBody(
+        isLoadingLocation: _isLoadingLocation,
+        isInRange: _isInRange,
+        distanceToOffice: _distanceToOffice,
+        isProcessing: _isProcessing,
+        /*checkInTimeText: _checkInTimeText,
+        checkOutTimeText: _checkOutTimeText,
+        onRefreshLocation: _handleRefreshLocation,*/
+        onRequestCamera: _handleRequestCamera,
+        onReleaseCamera: _handleReleaseCamera,
+        onSubmitAction: _handleSubmitAttendance,
+        onLookupEmployee: (code) async {
+          final trimmed = code.trim();
+          if (trimmed.isEmpty) return null;
+          return rtdbService.getMap('users/$trimmed');
+        },
+        onAttendanceSubmitted: _handleAttendanceSubmitted,
+      ),
     );
   }
 }

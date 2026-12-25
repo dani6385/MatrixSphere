@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:matrix_sphere/navigations/app_router.dart';
-import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 class HomeEndFilterResult {
@@ -30,7 +28,6 @@ class HomeEndDrawer extends StatefulWidget {
   final String usersPath;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpensettings;
-  final Future<void> Function()? onLogout;
 
   const HomeEndDrawer({
     super.key,
@@ -45,7 +42,6 @@ class HomeEndDrawer extends StatefulWidget {
     this.usersPath = 'users',
     this.onOpenProfile,
     this.onOpensettings,
-    this.onLogout,
   });
 
   @override
@@ -57,7 +53,6 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
 
   late String _category;
   late bool _showMetrics;
-  bool _isLoggingOut = false;
 
   String? _rtdbName;
   String? _rtdbEmail;
@@ -125,63 +120,6 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       return;
     }
     unawaited(AppNavigation.pushToSettings<void>(context));
-  }
-
-  Future<void> _handleLogout() async {
-    if (_isLoggingOut) return;
-
-    final colorScheme = Theme.of(context).colorScheme;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Keluar dari Akun?'),
-        content: const Text(
-          'Sesi Anda akan diakhiri dan Anda perlu masuk kembali untuk mengakses Matrix Sphere.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.error,
-              foregroundColor: colorScheme.onError,
-            ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _isLoggingOut = true);
-
-    try {
-      if (widget.onLogout != null) {
-        await widget.onLogout!();
-      } else {
-        await FirebaseAuth.instance.signOut();
-      }
-
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-
-      final rootContext = rootNavigatorKey.currentContext;
-      if (rootContext != null && rootContext.mounted) {
-        AppNavigation.goToLogin(rootContext);
-      } else {
-        appRouter.go(AppRoutes.login);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoggingOut = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal logout: $e')));
-    }
   }
 
   @override
@@ -352,166 +290,93 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
               ),
             ),
             Expanded(
-              child: CustomScrollView(
-                physics: const ClampingScrollPhysics(),
-                slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.tune_rounded),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Filter & Tampilan Home',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.tune_rounded),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Filter & Tampilan Home',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Kategori Modul',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _categories.map((cat) {
+                        return ChoiceChip(
+                          label: Text(cat),
+                          selected: _category == cat,
+                          onSelected: (_) => setState(() => _category = cat),
+                        );
+                      }).toList(),
+                    ),
+                    const Divider(height: 24),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.settings_outlined),
+                      title: const Text('Pengaturan'),
+                      subtitle: const Text('Tema, sinkronisasi & telemetri'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _handleOpenSettings,
+                    ),
+                    const SizedBox(height: 20),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Tampilkan Ringkasan Metrik'),
+                      subtitle: const Text('User aktif, approval & crash-free'),
+                      value: _showMetrics,
+                      onChanged: (val) => setState(() => _showMetrics = val),
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setState(() {
+                                _category = 'Semua';
+                                _showMetrics = true;
+                              });
+                            },
+                            child: const Text('Reset'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () {
+                              widget.onApplyFilter?.call(
+                                HomeEndFilterResult(
+                                  category: _category,
+                                  showMetricsSummary: _showMetrics,
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Kategori Modul',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _categories.map((cat) {
-                              return ChoiceChip(
-                                label: Text(cat),
-                                selected: _category == cat,
-                                onSelected: (_) =>
-                                    setState(() => _category = cat),
                               );
-                            }).toList(),
+                              Navigator.of(context).pop();
+                            },
+                            child: const Text('Terapkan'),
                           ),
-                          const Divider(height: 24),
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.settings_outlined),
-                            title: const Text('Pengaturan'),
-                            subtitle: const Text(
-                              'Tema, sinkronisasi & telemetri',
-                            ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: _handleOpenSettings,
-                          ),
-                          const SizedBox(height: 8),
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Tampilkan Ringkasan Metrik'),
-                            subtitle: const Text(
-                              'User aktif, approval & crash-free',
-                            ),
-                            value: _showMetrics,
-                            onChanged: (val) =>
-                                setState(() => _showMetrics = val),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Builder(
-              builder: (context) {
-                final bottomPadding =
-                    MediaQuery.viewPaddingOf(context).bottom + 16;
-                return Container(
-                  padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPadding),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surface,
-                    border: Border(
-                      top: BorderSide(
-                        color: colorScheme.outlineVariant.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: _isLoggingOut
-                                  ? null
-                                  : () {
-                                      setState(() {
-                                        _category = 'Semua';
-                                        _showMetrics = true;
-                                      });
-                                    },
-                              child: const Text('Reset'),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: _isLoggingOut
-                                  ? null
-                                  : () {
-                                      widget.onApplyFilter?.call(
-                                        HomeEndFilterResult(
-                                          category: _category,
-                                          showMetricsSummary: _showMetrics,
-                                        ),
-                                      );
-                                      Navigator.of(context).pop();
-                                    },
-                              child: const Text('Terapkan'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _isLoggingOut ? null : _handleLogout,
-                          icon: _isLoggingOut
-                              ? SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: colorScheme.error,
-                                  ),
-                                )
-                              : Icon(
-                                  Icons.logout_rounded,
-                                  color: colorScheme.error,
-                                ),
-                          label: Text(
-                            _isLoggingOut ? 'Keluar...' : 'Logout',
-                            style: TextStyle(
-                              color: colorScheme.error,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(
-                              color: colorScheme.error.withValues(alpha: 0.45),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
             ),
           ],
         ),

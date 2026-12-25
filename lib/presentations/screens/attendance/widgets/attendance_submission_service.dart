@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:camera/camera.dart';
-import '../data/attendance_data.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_services/shared_services.dart';
 
 class AttendanceSubmissionResult {
   final bool success;
@@ -14,20 +17,32 @@ class AttendanceSubmissionResult {
 }
 
 class AttendanceSubmissionService {
+  final ImgbbService? _imgbbService;
+
+  AttendanceSubmissionService({RtdbService? rtdbService, this._imgbbService});
+
+  static RtdbService rtdbServiceInstanceFallback() => rtdbService;
+
   Future<AttendanceSubmissionResult> submitAttendance({
-    String appSource = 'matrixsphere',
-    String screenName = 'attendance_screen',
-    String shopId = AttendanceHardcodeData.defaultShopId,
-    String employeeId = AttendanceHardcodeData.defaultEmployeeId,
-    String employeeName = AttendanceHardcodeData.defaultEmployeeName,
+    required MatrixAppSource appSource,
+    required String screenName,
+    String? shopId,
+    String? employeeId,
+    String? employeeName,
     CameraController? cameraController,
     bool isCameraInitialized = false,
-    bool isInRange = true,
-    double distanceToOffice = AttendanceHardcodeData.defaultDistanceToOffice,
-    double? latitude = AttendanceHardcodeData.defaultLatitude,
-    double? longitude = AttendanceHardcodeData.defaultLongitude,
+    bool isInRange = false,
+    double distanceToOffice = 0.0,
+    double? latitude,
+    double? longitude,
     Future<void> Function(Map<String, Object?> record)? onSubmitted,
   }) async {
+    (shopId ?? '').trim();
+    final resolvedUid = (employeeId ?? '').trim().isNotEmpty
+        ? employeeId!.trim()
+        : (FirebaseAuth.instance.currentUser?.uid ?? '').trim();
+
+    String? photoUrl;
     String? localPhotoPath;
 
     if (isCameraInitialized &&
@@ -36,8 +51,16 @@ class AttendanceSubmissionService {
         !cameraController.value.isTakingPicture) {
       final XFile captured = await cameraController.takePicture();
       localPhotoPath = captured.path;
-    } else {
-      localPhotoPath = 'hardcode_selfie.jpg';
+
+      if (_imgbbService != null && localPhotoPath.isNotEmpty) {
+        final uploaded = await _imgbbService.uploadFile(File(localPhotoPath));
+        final url = uploaded.displayUrl.isNotEmpty
+            ? uploaded.displayUrl
+            : uploaded.url;
+        if (url.trim().isNotEmpty) {
+          photoUrl = url.trim();
+        }
+      }
     }
 
     final now = DateTime.now();
@@ -45,27 +68,23 @@ class AttendanceSubmissionService {
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
     final record = <String, Object?>{
-      'appSource': appSource,
-      'screenName': screenName,
-      'shopId': shopId,
-      'employeeId': employeeId,
-      'employeeName': employeeName,
+      'employeeId': resolvedUid,
+      if (employeeName != null && employeeName.trim().isNotEmpty)
+        'employeeName': employeeName.trim(),
       'dateKey': dateKey,
       'submittedAt': now.toIso8601String(),
       'timestamp': now.millisecondsSinceEpoch,
       'isInRange': isInRange,
       'distanceToOffice': distanceToOffice,
-      'latitude': latitude,
-      'longitude': longitude,
-      'photoUrl': 'https://example.invalid/hardcode-attendance.jpg',
-      'localPhotoPath': localPhotoPath,
+      'latitude': ?latitude,
+      'longitude': ?longitude,
+      'photoUrl': ?photoUrl,
+      'localPhotoPath': ?localPhotoPath,
     };
-
-    await onSubmitted?.call(record);
 
     return AttendanceSubmissionResult(
       success: true,
-      message: 'Absensi hardcode berhasil disimpan ($dateKey).',
+      message: 'Absensi berhasil disimpan ($dateKey).',
       record: record,
     );
   }

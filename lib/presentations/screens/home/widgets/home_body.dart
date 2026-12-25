@@ -21,8 +21,6 @@ class HomeModuleCardItem {
   final IconData icon;
   final Color color;
   final String? badgeCount;
-  final List<double>? usageByDay;
-  final List<String>? dayLabels;
   final VoidCallback onTap;
 
   const HomeModuleCardItem({
@@ -33,8 +31,6 @@ class HomeModuleCardItem {
     required this.icon,
     required this.color,
     this.badgeCount,
-    this.usageByDay,
-    this.dayLabels,
     required this.onTap,
   });
 }
@@ -107,176 +103,6 @@ class _CrashFreeStatCard extends StatelessWidget {
   }
 }
 
-class _UsageLineChart extends StatelessWidget {
-  final List<double> values;
-  final List<String> labels;
-  final Color color;
-
-  const _UsageLineChart({
-    required this.values,
-    required this.labels,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final safeValues = values.isEmpty ? const <double>[0] : values;
-    final maxVal = safeValues.reduce((a, b) => a > b ? a : b);
-    final maxText = maxVal >= 1000
-        ? '${(maxVal / 1000).toStringAsFixed(1)}k'
-        : maxVal.toStringAsFixed(0);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Penggunaan / hari',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 10,
-              ),
-            ),
-            Text(
-              'Max $maxText',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w700,
-                fontSize: 10,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        SizedBox(
-          height: 44,
-          child: CustomPaint(
-            painter: _UsageLinePainter(
-              values: safeValues,
-              lineColor: color,
-              gridColor: colorScheme.outlineVariant.withValues(alpha: 0.45),
-            ),
-          ),
-        ),
-        const SizedBox(height: 3),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              labels.isNotEmpty ? labels.first : 'Sen',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 9.5,
-              ),
-            ),
-            if (labels.length > 2)
-              Text(
-                labels[labels.length ~/ 2],
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontSize: 9.5,
-                ),
-              ),
-            Text(
-              labels.isNotEmpty ? labels.last : 'Min',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 9.5,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _UsageLinePainter extends CustomPainter {
-  final List<double> values;
-  final Color lineColor;
-  final Color gridColor;
-
-  const _UsageLinePainter({
-    required this.values,
-    required this.lineColor,
-    required this.gridColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-
-    final gridPaint = Paint()
-      ..color = gridColor
-      ..strokeWidth = 0.8;
-
-    for (final ratio in const [0.0, 0.5, 1.0]) {
-      final y = size.height * ratio;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    final minVal = values.reduce((a, b) => a < b ? a : b);
-    final maxVal = values.reduce((a, b) => a > b ? a : b);
-    final span = (maxVal - minVal) == 0 ? 1.0 : (maxVal - minVal);
-
-    final points = <Offset>[];
-    final count = values.length;
-    for (var i = 0; i < count; i++) {
-      final x = count == 1 ? size.width / 2 : (i / (count - 1)) * size.width;
-      final normalized = (values[i] - minVal) / span;
-      final y = size.height - 4 - (normalized * (size.height - 8));
-      points.add(Offset(x, y));
-    }
-
-    final linePath = Path()..moveTo(points.first.dx, points.first.dy);
-    for (var i = 1; i < points.length; i++) {
-      linePath.lineTo(points[i].dx, points[i].dy);
-    }
-
-    final fillPath = Path.from(linePath)
-      ..lineTo(points.last.dx, size.height)
-      ..lineTo(points.first.dx, size.height)
-      ..close();
-
-    final fillPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          lineColor.withValues(alpha: 0.24),
-          lineColor.withValues(alpha: 0.01),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-
-    canvas.drawPath(fillPath, fillPaint);
-
-    final linePaint = Paint()
-      ..color = lineColor
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    canvas.drawPath(linePath, linePaint);
-
-    final dotPaint = Paint()..color = lineColor;
-    for (final pt in points) {
-      canvas.drawCircle(pt, 2.2, dotPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _UsageLinePainter oldDelegate) {
-    return oldDelegate.values != values ||
-        oldDelegate.lineColor != lineColor ||
-        oldDelegate.gridColor != gridColor;
-  }
-}
-
 class HomeBody extends StatelessWidget {
   final bool showMetricsSummary;
   final String selectedCategory;
@@ -298,14 +124,6 @@ class HomeBody extends StatelessWidget {
     this.crashFreeMetrics,
     this.onCrashFreeTap,
   });
-
-  List<double> _fallbackUsageFor(String id) {
-    final seed = id.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) % 97);
-    return List<double>.generate(7, (i) {
-      final wave = ((seed + i * 19) % 45) + 15;
-      return wave.toDouble();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -434,14 +252,10 @@ class HomeBody extends StatelessWidget {
               crossAxisCount: 2,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.96,
+              childAspectRatio: 1.18,
             ),
             itemBuilder: (context, index) {
               final item = modules[index];
-              final usageValues = item.usageByDay ?? _fallbackUsageFor(item.id);
-              final dayLabels = item.dayLabels ??
-                  const ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-
               return Card(
                 elevation: 0,
                 clipBehavior: Clip.antiAlias,
@@ -491,12 +305,6 @@ class HomeBody extends StatelessWidget {
                                 ),
                               ),
                           ],
-                        ),
-                        const SizedBox(height: 10),
-                        _UsageLineChart(
-                          values: usageValues,
-                          labels: dayLabels,
-                          color: item.color,
                         ),
                         const Spacer(),
                         Text(

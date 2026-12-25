@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_router.dart';
+import 'package:shared_services/helper/pre_login_device_tracker.dart';
 
 import 'package:shared_services/shared_services.dart';
 

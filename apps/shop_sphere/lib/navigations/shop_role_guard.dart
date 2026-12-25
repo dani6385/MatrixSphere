@@ -60,7 +60,7 @@ class ShopRoleGuard extends ChangeNotifier {
 
   /// Rute yang boleh diakses tanpa login.
   static const Set<String> publicPaths = <String>{
-    AppRoutes.loginOptions,
+    AppRoutes.loginOption,
     AppRoutes.login,
     AppRoutes.userRegistration,
     AppRoutes.companyProfile,
@@ -107,14 +107,14 @@ class ShopRoleGuard extends ChangeNotifier {
     final isSellerRoute = _matchesPrefix(path, sellerOnlyPaths);
 
     if (!_session.isAuthenticated) {
-      return isPublic ? null : AppRoutes.loginOptions;
+      return isPublic ? null : AppRoutes.loginOption;
     }
 
     if (isSellerRoute && !_session.isSellerStaff) {
       return '/company/matrix-sphere';
     }
 
-    if (path == AppRoutes.loginOptions || path == AppRoutes.login) {
+    if (path == AppRoutes.loginOption || path == AppRoutes.login) {
       return AppRoutes.home;
     }
 

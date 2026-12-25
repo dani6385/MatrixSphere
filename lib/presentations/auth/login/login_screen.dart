@@ -1,6 +1,4 @@
 // D:/matrixsphere/lib/presentations/auth/login/login_screen.dart
-import 'dart:async';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -9,104 +7,18 @@ import 'package:shared_services/shared_services.dart';
 import 'widgets/login_appbar.dart';
 import 'widgets/login_body.dart';
 
-class _LoginCapabilities {
-  final bool showLoginOptions;
-  final bool showLoginMethods;
-  final bool enableForgotPassword;
-  final bool enableLogin;
-  final bool enableUserRegistration;
-  final bool enableShopRegistration;
-  final String? forgotPasswordRoute;
-  final String? userRegisterRoute;
-  final String? shopRegisterRoute;
-
-  const _LoginCapabilities({
-    this.enableForgotPassword = true,
-    this.enableUserRegistration = false,
-    this.enableShopRegistration = false,
-    this.userRegisterRoute,
-    this.shopRegisterRoute,
-  }) : forgotPasswordRoute = '/reset-password', enableLogin = true, showLoginMethods = true, showLoginOptions = false;
-}
-
-class _LoginPortalView {
-  final String label;
-  final String initialRoute;
-  final Color accentColor;
-  final _LoginCapabilities capabilities;
-
-  const _LoginPortalView({
-    required this.label,
-    required this.initialRoute,
-    required this.accentColor,
-    required this.capabilities,
-  });
-
-  factory _LoginPortalView.fromAppSource(
-    MatrixAppSource appSource, {
-    required ColorScheme colorScheme,
-    required String initialRoute,
-  }) {
-    switch (appSource) {
-      case MatrixAppSource.shopSphere:
-        return _LoginPortalView(
-          label: 'Shop Sphere',
-          initialRoute: initialRoute,
-          accentColor: colorScheme.primary,
-          capabilities: const _LoginCapabilities(
-            enableUserRegistration: true,
-            userRegisterRoute: '/user-registration',
-          ),
-        );
-      case MatrixAppSource.sellerSphere:
-        return _LoginPortalView(
-          label: 'Seller Sphere',
-          initialRoute: initialRoute,
-          accentColor: colorScheme.primary,
-          capabilities: const _LoginCapabilities(
-            enableShopRegistration: true,
-            shopRegisterRoute: '/shop-registration',
-          ),
-        );
-      case MatrixAppSource.adminMikrotik:
-        return _LoginPortalView(
-          label: 'Admin Mikrotik',
-          initialRoute: initialRoute,
-          accentColor: colorScheme.primary,
-          capabilities: const _LoginCapabilities(
-            enableForgotPassword: false,
-          ),
-        );
-      case MatrixAppSource.clientConnect:
-        return _LoginPortalView(
-          label: 'Client Connect',
-          initialRoute: initialRoute,
-          accentColor: colorScheme.primary,
-          capabilities: const _LoginCapabilities(
-            enableForgotPassword: false,
-          ),
-        );
-      case MatrixAppSource.matrixSphere:
-        return _LoginPortalView(
-          label: 'MatrixSphere',
-          initialRoute: initialRoute,
-          accentColor: colorScheme.primary,
-          capabilities: const _LoginCapabilities(),
-        );
-    }
-  }
-}
-
 class LoginScreen extends StatefulWidget {
   final VoidCallback? onLoginSuccess;
+  final LoginPortalConfig portal;
   final MatrixAppSource appSource;
-  final String initialRoute;
+  final bool lockPortal;
 
   const LoginScreen({
     super.key,
     this.onLoginSuccess,
+    this.portal = MatrixLoginPortals.matrixSphere,
     this.appSource = MatrixAppSource.matrixSphere,
-    this.initialRoute = '/',
+    this.lockPortal = false,
   });
 
   @override
@@ -114,121 +26,225 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  bool _isLoading = false;
-  String? _errorMessage;
+  late LoginPortalConfig _activePortal;
+  late MatrixAppSource _activeAppSource;
+  late final PortalAuthController _authController;
 
-  void _clearError() {
-    if (_errorMessage != null) {
-      setState(() => _errorMessage = null);
+  bool get _isPortalLocked => widget.lockPortal || MatrixLoginPortals.isLocked;
+
+  @override
+  void initState() {
+    super.initState();
+    _activePortal = _resolveInitialPortal(widget.portal);
+    _activeAppSource = _resolveAppSourceForPortal(
+      _activePortal,
+      widget.appSource,
+    );
+    _authController = PortalAuthController(
+      portal: _activePortal,
+      appSource: _activeAppSource,
+    );
+  }
+
+  LoginPortalConfig _resolveInitialPortal(LoginPortalConfig requested) {
+    if (MatrixLoginPortals.isLocked) {
+      return MatrixLoginPortals.lockedPortal!;
+    }
+    return requested;
+  }
+
+  @override
+  void dispose() {
+    _authController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextPortal = _resolveInitialPortal(widget.portal);
+    final nextAppSource = _resolveAppSourceForPortal(
+      nextPortal,
+      widget.appSource,
+    );
+
+    if (oldWidget.portal.key != nextPortal.key ||
+        oldWidget.appSource.key != nextAppSource.key ||
+        oldWidget.lockPortal != widget.lockPortal) {
+      _activePortal = nextPortal;
+      _activeAppSource = nextAppSource;
+      _authController.updatePortal(
+        portal: _activePortal,
+        appSource: _activeAppSource,
+      );
     }
   }
 
-  Future<void> _handleLogin(String identifier, String password) async {
-    if (_isLoading) return;
+  MatrixAppSource _resolveAppSourceForPortal(
+    LoginPortalConfig portal,
+    MatrixAppSource fallback,
+  ) {
+    switch (portal.key) {
+      case 'shop_sphere':
+        return MatrixAppSource.shopSphere;
+      case 'seller_sphere':
+        return MatrixAppSource.sellerSphere;
+      case 'client_connect':
+        return MatrixAppSource.clientConnect;
+      case 'admin_mikrotik':
+        return MatrixAppSource.adminMikrotik;
+      case 'matrix_sphere':
+        return MatrixAppSource.matrixSphere;
+      default:
+        return fallback;
+    }
+  }
+
+  Future<void> _openPortalPickerSheet() async {
+    if (_isPortalLocked || _authController.isLoading || !mounted) return;
+
+    final selectedPortal = await showModalBottomSheet<LoginPortalConfig>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final colorScheme = theme.colorScheme;
+        final currentPortal = _activePortal;
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Pilih Portal Login',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Sesuaikan alur autentikasi dan route tujuan',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final portal in [
+                  MatrixLoginPortals.matrixSphere,
+                  MatrixLoginPortals.shopSphere,
+                  MatrixLoginPortals.sellerSphere,
+                  MatrixLoginPortals.clientConnect,
+                  MatrixLoginPortals.adminMikrotik,
+                ]) ...[
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    tileColor: portal.key == currentPortal.key
+                        ? portal.accentColor.withValues(alpha: 0.12)
+                        : null,
+                    leading: CircleAvatar(
+                      backgroundColor: portal.accentColor.withValues(
+                        alpha: 0.16,
+                      ),
+                      foregroundColor: portal.accentColor,
+                      child: Icon(portal.icon),
+                    ),
+                    title: Text(
+                      portal.label,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      portal.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: portal.key == currentPortal.key
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: portal.accentColor,
+                          )
+                        : null,
+                    onTap: () => Navigator.of(sheetContext).pop(portal),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selectedPortal == null || !mounted) return;
+
+    final nextAppSource = _resolveAppSourceForPortal(
+      selectedPortal,
+      widget.appSource,
+    );
 
     setState(() {
-      _isLoading = true;
-      _errorMessage = null;
+      _activePortal = selectedPortal;
+      _activeAppSource = nextAppSource;
     });
+    _authController.updatePortal(
+      portal: _activePortal,
+      appSource: _activeAppSource,
+    );
 
-    final email = identifier.trim();
+    final uri = Uri(
+      path: '/login',
+      queryParameters: <String, String>{'portal': selectedPortal.key},
+    );
+    context.replace(uri.toString());
+  }
 
-    try {
-      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-      final user = credential.user;
+  Future<void> _handleLogin(String identifier, String password) async {
+    final User? user = await _authController.signInWithEmail(
+      email: identifier,
+      password: password,
+    );
+    if (user == null || !mounted) return;
 
-      if (user != null) {
-        unawaited(
-          UnifiedService.instance.bindUser(user.uid, app: widget.appSource),
-        );
-      }
-
-      unawaited(
-        UnifiedService.instance.recordLog(
-          app: widget.appSource,
-          level: TelemetryLogLevel.info,
-          message: 'Login berhasil',
-          extra: <String, dynamic>{
-            'email': email,
-            'uid': user?.uid,
-            'screen': 'LoginScreen',
-          },
-        ),
-      );
-
-      if (!mounted) return;
-
-      if (widget.onLoginSuccess != null) {
-        widget.onLoginSuccess!();
-      } else {
-        context.go(widget.initialRoute);
-      }
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = e.message ?? 'Email atau password tidak valid.';
-      });
-      unawaited(
-        UnifiedService.instance.recordLog(
-          app: widget.appSource,
-          level: TelemetryLogLevel.error,
-          message: 'Login gagal',
-          extra: <String, dynamic>{
-            'email': email,
-            'code': e.code,
-            'screen': 'LoginScreen',
-          },
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = 'Terjadi kesalahan saat masuk: $e';
-      });
-      unawaited(
-        UnifiedService.instance.recordLog(
-          app: widget.appSource,
-          level: TelemetryLogLevel.error,
-          message: 'Exception saat login',
-          extra: <String, dynamic>{
-            'email': email,
-            'error': e.toString(),
-            'screen': 'LoginScreen',
-          },
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+    if (widget.onLoginSuccess != null) {
+      widget.onLoginSuccess!();
+    } else {
+      context.go(_activePortal.initialRoute);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final portalView = _LoginPortalView.fromAppSource(
-      widget.appSource,
-      colorScheme: colorScheme,
-      initialRoute: widget.initialRoute,
-    );
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: LoginAppBar(
-        title: 'Login ${portalView.label}',
+        title: 'Login ${_activePortal.label}',
         onBack: Navigator.canPop(context) ? () => Navigator.pop(context) : null,
       ),
-      body: LoginBody(
-        portal: portalView,
-        isLoading: _isLoading,
-        errorMessage: _errorMessage,
-        onDismissError: _clearError,
-        onSubmit: _handleLogin,
-        onOpenRoute: (route) => context.push(route),
+      body: ListenableBuilder(
+        listenable: _authController,
+        builder: (context, _) {
+          return LoginBody(
+            portal: _activePortal,
+            isLoading: _authController.isLoading,
+            errorMessage: _authController.errorMessage,
+            onDismissError: _authController.clearError,
+            onSubmit: _handleLogin,
+            onSwitchPortal: _isPortalLocked ? null : _openPortalPickerSheet,
+            onOpenRoute: (route) {
+              final uri = Uri(
+                path: route,
+                queryParameters: {'portal': _activePortal.key},
+              );
+              context.push(uri.toString());
+            },
+          );
+        },
       ),
     );
   }

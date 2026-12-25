@@ -485,9 +485,7 @@ class UnifiedService {
   }
 
   /// Helper khusus mencatat log error.
-  Future<void> logError(
-    MatrixAppSource appSource,
-    String s, {
+  Future<void> logError({
     MatrixAppSource? app,
     required String message,
     required Object error,
@@ -832,42 +830,6 @@ class UnifiedService {
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
 
-  /// Menyiapkan payload telemetri dan mengeksekusi *share handler* dari app
-  /// (misalnya `share_plus` + `path_provider` di `matrix_sphere`), sehingga
-  /// `shared_services` tetap bebas dari ketergantungan UI/platform spesifik.
-  Future<String> shareTelemetryExport({
-    MatrixAppSource? app,
-    String? screen,
-    String? uid,
-    int limit = 30,
-    String? fileName,
-    String? subject,
-    required Future<void> Function(
-      String fileName,
-      String content,
-      String mimeType,
-      String subject,
-    ) onShare,
-  }) async {
-    final targetApp = app ?? activeApp;
-    final jsonContent = await exportTelemetryJson(
-      app: targetApp,
-      screen: screen,
-      uid: uid,
-      limit: limit,
-    );
-
-    final timestamp =
-        DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
-    final resolvedName =
-        fileName ?? 'telemetry_${targetApp.key}_$timestamp.json';
-    final resolvedSubject = subject ?? 'Export Telemetri ${targetApp.label}';
-
-    await onShare(
-        resolvedName, jsonContent, 'application/json', resolvedSubject);
-    return resolvedName;
-  }
-
   // ---------------------------------------------------------------------------
   // STREAMS & KELOLA DATA RTDB
   // ---------------------------------------------------------------------------
@@ -1073,6 +1035,7 @@ extension UnifiedServiceAuthExtension on UnifiedService {
     return null;
   }
 }
+
 
 final telemetryService = UnifiedService.instance;
 

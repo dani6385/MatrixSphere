@@ -3,12 +3,14 @@ class ShopSphereBindings {
   final String? shopId;
   final String? sellerEmployeeId;
   final String? matrixEmployeeId;
+  final String? email;
 
   const ShopSphereBindings({
     required this.shopUid,
     this.shopId,
     this.sellerEmployeeId,
     this.matrixEmployeeId,
+    this.email,
   });
 
   bool get hasMatrixAccess =>
@@ -16,29 +18,24 @@ class ShopSphereBindings {
 
   factory ShopSphereBindings.fromMap({
     required String shopUid,
-    Map<String, dynamic>? userMap,
+    Map<dynamic, dynamic>? userMap,
   }) {
-    final map = userMap ?? const <String, dynamic>{};
+    final bindings = (userMap?['bindings'] as Map?) ?? const {};
+    final profile = (userMap?['profile'] as Map?) ?? const {};
 
-    String? readNonEmpty(List<String> keys) {
-      for (final key in keys) {
-        final raw = map[key]?.toString().trim();
-        if (raw != null && raw.isNotEmpty) return raw;
-      }
-      return null;
+    String? readString(Map source, String key) {
+      final raw = source[key];
+      if (raw == null) return null;
+      final value = raw.toString().trim();
+      return value.isEmpty ? null : value;
     }
 
     return ShopSphereBindings(
       shopUid: shopUid,
-      shopId: readNonEmpty(['shopId', 'shop_id']),
-      sellerEmployeeId: readNonEmpty([
-        'sellerEmployeeId',
-        'seller_employee_id',
-      ]),
-      matrixEmployeeId: readNonEmpty([
-        'matrixEmployeeId',
-        'matrix_employee_id',
-      ]),
+      shopId: readString(bindings, 'shopId'),
+      sellerEmployeeId: readString(bindings, 'sellerEmployeeId'),
+      matrixEmployeeId: readString(bindings, 'matrixEmployeeId'),
+      email: readString(profile, 'email'),
     );
   }
 }

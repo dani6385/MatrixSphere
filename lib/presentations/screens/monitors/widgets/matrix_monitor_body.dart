@@ -1,14 +1,9 @@
 // matrixsphere/lib/presentations/screens/monitors/widgets/matrix_monitor_body.dart
 import 'dart:async';
 import 'dart:core';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_services/shared_services.dart';
 
 enum _MonitorMode { crashes, logs, analytics }
@@ -22,7 +17,7 @@ class MatrixMonitorBody extends StatefulWidget {
 
 class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   final MatrixRoleGuard _roleGuard = MatrixRoleGuard();
-  //final DivisionAccessService _divisionAccessService = DivisionAccessService();
+  final DivisionAccessService _divisionAccessService = DivisionAccessService();
   final UnifiedService _unifiedService = UnifiedService.instance;
 
   _MonitorMode _mode = _MonitorMode.crashes;
@@ -57,23 +52,19 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       signOutOnReject: false,
     );
 
-    final canView =
-        result.isAllowed && await hasDivisionAccess(DivisionAccess.monitorView);
-    final canDelete =
-        result.isAllowed &&
-        await hasDivisionAccess(DivisionAccess.itTelemetryDelete);
+    final uid = (rtdbService.currentUid ?? '').trim();
+    final divisionProfile = result.isAllowed && uid.isNotEmpty
+        ? await _divisionAccessService.resolveForUid(uid)
+        : DivisionAccessProfile(uid: uid);
 
     if (!mounted) return;
     setState(() {
       _isCheckingAccess = false;
-      _hasMonitorAccess = canView;
-      _canDeleteTelemetry = canDelete;
-      _accessDeniedMessage = result.isAllowed
-          ? (canView
-                ? null
-                : 'Akses ditolak: akun Anda belum memiliki Divisi 5 (Perbaikan).')
-          : result.rejectMessage;
-      if (canView) {
+      _hasMonitorAccess = result.isAllowed;
+      _canDeleteTelemetry =
+          result.isAllowed && divisionProfile.canDeleteTelemetry;
+      _accessDeniedMessage = result.rejectMessage;
+      if (result.isAllowed) {
         _updateStream();
       }
     });
@@ -121,17 +112,18 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         for (final key in appKeys) key: <AnalyticsEventRecord>[],
       };
       final subs = appKeys.map((key) {
-        return _unifiedService
-            .watchAnalyticsEventsByApp(key, limit: 100)
-            .listen((items) {
-              latestByApp[key] = items;
-              final merged = <AnalyticsEventRecord>[
-                for (final list in latestByApp.values) ...list,
-              ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-              if (!controller.isClosed) {
-                controller.add(merged.take(100).toList());
-              }
-            }, onError: controller.addError);
+        return _unifiedService.watchAnalyticsEventsByApp(key, limit: 100).listen(
+          (items) {
+            latestByApp[key] = items;
+            final merged = <AnalyticsEventRecord>[
+              for (final list in latestByApp.values) ...list,
+            ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+            if (!controller.isClosed) {
+              controller.add(merged.take(100).toList());
+            }
+          },
+          onError: controller.addError,
+        );
       }).toList();
 
       controller.onCancel = () async {
@@ -174,7 +166,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Akses ditolak: hanya divisi 5 (IT / izin hapus) telemetri yang dapat menghapus data.',
+            'Akses ditolak: hanya divisi IT / izin hapus telemetri yang dapat menghapus data.',
           ),
         ),
       );
@@ -256,7 +248,10 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     if (confirmed != true) return;
 
     try {
-      await _unifiedService.clearRecords(filterApp: filter, isLog: isLog);
+      await _unifiedService.clearRecords(
+        filterApp: filter,
+        isLog: isLog,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -446,62 +441,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     );
   }
 
-  Future<String> downloadTelemetryFile({
-    required String fileName,
-    required String content,
-  }) async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/$fileName');
-      await file.writeAsString(content, flush: true);
-
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: 'text/plain')],
-          subject: fileName,
-          text: 'Laporan telemetri: $fileName',
-        ),
-      );
-      return 'Siap dibagikan: $fileName';
-    } catch (_) {
-      await Clipboard.setData(ClipboardData(text: content));
-      return 'Gagal membuka share sheet, detail disalin ke clipboard.';
-    }
-  }
-
-  Future<void> _exportMassJson() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final fileName = await _unifiedService.shareTelemetryExport(
-        app: _resolveFilter(_selectedAppKey),
-        screen: 'matrix_monitor_body',
-        limit: 50,
-        onShare: (fileName, content, mimeType, subject) async {
-          final dir = await getTemporaryDirectory();
-          final file = File('${dir.path}/$fileName');
-          await file.writeAsString(content, flush: true);
-
-          await SharePlus.instance.share(
-            ShareParams(
-              files: [XFile(file.path, mimeType: 'text/plain')],
-              subject: fileName,
-              text: 'Laporan telemetri: $fileName',
-            ),
-          );
-        },
-      );
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Export JSON siap dibagikan: $fileName')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Gagal mengekspor JSON: $e')),
-      );
-    }
-  }
-
   Future<void> _handleDownload({
     required BuildContext dialogContext,
     required String appKey,
@@ -514,12 +453,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
       Navigator.of(dialogContext).pop();
     }
 
-    appKey.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    recordId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     final safeApp = appKey.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final safeCategory = category.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     final safeId = recordId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final fileName = 'telemetry_${safeApp}_${safeCategory}_$safeId.txt';
+    final fileName = '${safeApp}_${category}_$safeId.txt';
 
     try {
       final resultMsg = await downloadTelemetryFile(
@@ -850,11 +786,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                 onPressed: () {
                   setState(() => _showFilterChips = !_showFilterChips);
                 },
-              ),
-              IconButton(
-                tooltip: 'Export & bagikan JSON (50 log terbaru)',
-                icon: const Icon(Icons.ios_share_rounded),
-                onPressed: _exportMassJson,
               ),
               if (_canDeleteTelemetry) ...[
                 IconButton(

@@ -37,7 +37,7 @@ final GoRouter appRouter = GoRouter(
     final String rawPath = state.uri.path;
     final bool isAuthRoute =
         location == AppRoutes.login ||
-        location == AppRoutes.loginOptions ||
+        location == AppRoutes.loginOption ||
         location == AppRoutes.userRegistration;
 
     logger.i(

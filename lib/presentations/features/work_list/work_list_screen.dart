@@ -569,7 +569,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
         canAddWorker: canAddWorker,
         onRefresh: () => unawaited(_loadWorkers()),
         onScanQrAddWorker: () => unawaited(_handleScanQrAddWorker()),
-        onOpenManagement: () => AppNavigation.openManagementUser(context),
+        onOpenManagement: () => AppNavigation.pushToManagementUser(context),
       ),
       body: WorkListBody(
         workers: _workers,

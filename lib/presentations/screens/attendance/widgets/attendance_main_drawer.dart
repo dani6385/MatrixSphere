@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/presentations/screens/attendance/data/attendance_data.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class AttendanceDrawerUser {
   final String name;
@@ -52,12 +50,12 @@ class AttendanceMainDrawer extends StatelessWidget {
 
   const AttendanceMainDrawer({
     super.key,
-    this.user = AttendanceHardcodeData.defaultUser,
-    this.company = AttendanceHardcodeData.defaultCompany,
-    this.activeRoute = AttendanceDrawerRoute.attendanceHome,
+    required this.user,
+    required this.company,
+    this.activeRoute,
     this.onSelectRoute,
     this.onLogout,
-    this.appVersion = AttendanceHardcodeData.appVersion,
+    this.appVersion,
   });
 
   @override
@@ -77,20 +75,29 @@ class AttendanceMainDrawer extends StatelessWidget {
                   icon: Icons.fingerprint_rounded,
                   label: 'Absensi Hari Ini',
                   selected: activeRoute == AttendanceDrawerRoute.attendanceHome,
-                  onTap: () => AppNavigation.pushToAttendanceHistory(context),
+                  onTap: () => _handleRouteTap(
+                    context,
+                    AttendanceDrawerRoute.attendanceHome,
+                  ),
                 ),
                 _DrawerNavTile(
                   icon: Icons.history_rounded,
                   label: 'Riwayat Absensi',
                   selected:
                       activeRoute == AttendanceDrawerRoute.attendanceHistory,
-                  onTap: () => AppNavigation.pushToAttendanceHistory(context),
+                  onTap: () => _handleRouteTap(
+                    context,
+                    AttendanceDrawerRoute.attendanceHistory,
+                  ),
                 ),
                 _DrawerNavTile(
                   icon: Icons.event_note_rounded,
                   label: 'Pengajuan Izin / Cuti',
                   selected: activeRoute == AttendanceDrawerRoute.leaveRequest,
-                  onTap: () => AppNavigation.pushToAttendanceHistory(context),
+                  onTap: () => _handleRouteTap(
+                    context,
+                    AttendanceDrawerRoute.leaveRequest,
+                  ),
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -100,13 +107,17 @@ class AttendanceMainDrawer extends StatelessWidget {
                   icon: Icons.business_rounded,
                   label: 'Profil Perusahaan',
                   selected: activeRoute == AttendanceDrawerRoute.companyProfile,
-                  onTap: () => AppNavigation.pushToCompanyProfile(context),
+                  onTap: () => _handleRouteTap(
+                    context,
+                    AttendanceDrawerRoute.companyProfile,
+                  ),
                 ),
                 _DrawerNavTile(
                   icon: Icons.settings_outlined,
                   label: 'Pengaturan',
                   selected: activeRoute == AttendanceDrawerRoute.settings,
-                  onTap: () => AppNavigation.pushToSettings(context),
+                  onTap: () =>
+                      _handleRouteTap(context, AttendanceDrawerRoute.settings),
                 ),
               ],
             ),
@@ -171,6 +182,11 @@ class AttendanceMainDrawer extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _handleRouteTap(BuildContext context, AttendanceDrawerRoute route) {
+    Navigator.of(context).pop();
+    onSelectRoute?.call(route);
   }
 }
 

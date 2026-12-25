@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:shared_services/shared_services.dart';
 
 class LoginBody extends StatefulWidget {
-  final dynamic portal;
+  final LoginPortalConfig portal;
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback? onDismissError;
@@ -12,7 +13,7 @@ class LoginBody extends StatefulWidget {
 
   const LoginBody({
     super.key,
-    required this.portal,
+    this.portal = MatrixLoginPortals.matrixSphere,
     required this.isLoading,
     required this.errorMessage,
     this.onDismissError,
@@ -49,6 +50,41 @@ class _LoginBodyState extends State<LoginBody> {
     );
   }
 
+  List<String> _portalNotes(LoginPortalConfig portal) {
+    switch (portal.key) {
+      case 'shop_sphere':
+        return const [
+          'Akun Terdaftar Shop Sphere:',
+          '• Masuk menggunakan email pembeli aktif',
+          '• Belum punya akun? Gunakan menu Daftar Akun',
+        ];
+      case 'seller_sphere':
+        return const [
+          'Akun Terdaftar Seller Sphere:',
+          '• Gunakan akun pemilik/pengelola toko aktif',
+          '• Pendaftaran toko baru melalui menu Daftar Toko',
+        ];
+      case 'admin_mikrotik':
+        return const [
+          'Akun Terdaftar Admin Mikrotik:',
+          '• Khusus operator jaringan terotorisasi',
+          '• Pastikan akses portal aktif di MatrixRoleGuard',
+        ];
+      case 'client_connect':
+        return const [
+          'Akun Terdaftar Client Connect:',
+          '• Gunakan kredensial klien yang sudah diaktifkan',
+          '• Pastikan akses portal aktif di MatrixRoleGuard',
+        ];
+      default:
+        return const [
+          'Akun Terdaftar MatrixSphere:',
+          '• Gunakan email anggota aktif di Firebase Auth',
+          '• Pastikan akses MatrixRoleGuard telah aktif',
+        ];
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -58,6 +94,7 @@ class _LoginBodyState extends State<LoginBody> {
     final accent = portal.accentColor;
     final hasError =
         widget.errorMessage != null && widget.errorMessage!.trim().isNotEmpty;
+    final notes = _portalNotes(portal);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -155,6 +192,7 @@ class _LoginBodyState extends State<LoginBody> {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [for (final line in notes) Text(line)],
                     ),
                   ),
                 ),

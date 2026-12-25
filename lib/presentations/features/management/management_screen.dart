@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
@@ -343,10 +344,20 @@ class _ManagementScreenState extends State<ManagementScreen> {
 
   Future<void> _exportTelemetry() async {
     try {
-      await _unifiedService
+      final logs = await _unifiedService
           .watchLogs(filterApp: widget.appSource, limit: 30)
           .first;
-      
+      final payload = <String, dynamic>{
+        'screen': 'management_screen',
+        'appKey': widget.appSource.key,
+        'targetUid': _record.uid,
+        'actorRole': _policy.actorRole.key,
+        'logs': logs.map((e) => e.toMap()).toList(),
+      };
+      final savedPath = await downloadTelemetryFile(
+        fileName: 'management_telemetry.json',
+        content: const JsonEncoder.withIndent('  ').convert(payload),
+      );
 
       unawaited(
         _unifiedService
@@ -359,7 +370,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
             .catchError((_) {}),
       );
 
-      _showSnackBar('Telemetri disimpan:');
+      _showSnackBar('Telemetri disimpan: $savedPath');
     } catch (e, st) {
       _recordError(
         e,

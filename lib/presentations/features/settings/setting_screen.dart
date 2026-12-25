@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -322,9 +323,28 @@ class _SettingScreenState extends State<SettingScreen> {
     setState(() => _isBusy = true);
 
     try {
-      await _unifiedService
+      final logs = await _unifiedService
           .watchLogs(filterApp: widget.appSource, limit: 30)
           .first;
+      final payload = <String, dynamic>{
+        'screen': 'setting_screen',
+        'appKey': widget.appSource.key,
+        'uid': _resolvedUid,
+        'role': _policy.actorRole.key,
+        'preferences': <String, dynamic>{
+          'themeMode': _preferences.themeMode.name,
+          'notificationsEnabled': _preferences.notificationsEnabled,
+          'crashTelemetryEnabled': _preferences.crashTelemetryEnabled,
+          'autoSyncRtdb': _preferences.autoSyncRtdb,
+          'companyPath': _preferences.companyPath,
+        },
+        'logs': logs.map((e) => e.toMap()).toList(),
+      };
+
+      final savedPath = await downloadTelemetryFile(
+        fileName: 'settings_telemetry.json',
+        content: const JsonEncoder.withIndent('  ').convert(payload),
+      );
 
       unawaited(
         _unifiedService
@@ -337,7 +357,7 @@ class _SettingScreenState extends State<SettingScreen> {
             .catchError((_) {}),
       );
 
-      _showSnackBar('Telemetri disimpan:');
+      _showSnackBar('Telemetri disimpan: $savedPath');
     } catch (e, st) {
       _recordError(
         e,
@@ -467,7 +487,7 @@ class _SettingScreenState extends State<SettingScreen> {
         ),
         onOpenCompanyProfile: () =>
             unawaited(AppNavigation.pushToCompanyProfile<void>(context)),
-        onOpenManagement: () => AppNavigation.openManagementUser(context),
+        onOpenManagement: () => AppNavigation.pushToManagementUser(context),
         onOpenMonitor: () => unawaited(
           AppNavigation.pushToMonitor<void>(
             context,

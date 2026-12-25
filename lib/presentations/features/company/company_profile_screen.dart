@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -156,7 +157,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
   String _resolveWritablePath(String candidatePath) {
     if (candidatePath == 'attendance_config/matrix') {
-      final shopId = (widget.shopId ?? '').trim();
+      final shopId = (widget.shopId ?? matrixSessionAuth.shopId ?? '').trim();
       if (shopId.isNotEmpty && !widget.isMatrixWorker) {
         return 'seller/$shopId/company_profile';
       }
@@ -596,9 +597,19 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
   Future<void> _exportTelemetry() async {
     try {
-      await _unifiedService
+      final logs = await _unifiedService
           .watchLogs(filterApp: widget.appSource, limit: 30)
           .first;
+      final payload = <String, dynamic>{
+        'screen': 'company_profile_screen',
+        'appKey': widget.appSource.key,
+        'companyPath': _resolvedPath,
+        'logs': logs.map((e) => e.toMap()).toList(),
+      };
+      final savedPath = await downloadTelemetryFile(
+        fileName: 'company_profile_telemetry.json',
+        content: const JsonEncoder.withIndent('  ').convert(payload),
+      );
 
       unawaited(
         _unifiedService
@@ -612,13 +623,13 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
               (_) => _unifiedService.recordLog(
                 app: widget.appSource,
                 level: TelemetryLogLevel.info,
-                message: 'Ekspor telemetri profil perusahaan ke',
+                message: 'Ekspor telemetri profil perusahaan ke $savedPath',
               ),
             )
             .catchError((_) {}),
       );
 
-      _showSnackBar('Telemetri disimpan:');
+      _showSnackBar('Telemetri disimpan: $savedPath');
     } catch (e, st) {
       final stack = st == StackTrace.empty ? StackTrace.current : st;
       _recordError(

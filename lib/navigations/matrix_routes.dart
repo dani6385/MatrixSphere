@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-List<RouteBase> matrixRoutes({
+List<RouteBase> matrixROutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
@@ -14,5 +14,5 @@ List<RouteBase> matrixRoutes({
 List<RouteBase> buildFullscreenRoutes(
   GlobalKey<NavigatorState> rootNavigatorKey,
 ) {
-  return matrixRoutes(rootNavigatorKey: rootNavigatorKey);
+  return matrixROutes(rootNavigatorKey: rootNavigatorKey);
 }

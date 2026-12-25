@@ -82,8 +82,19 @@ class CompanyProfileLoader {
   }) {
     final paths = <String>[];
     final cleanCustom = (customPath ?? '').trim();
- 
+    final cleanShopId = (shopId ?? matrixSessionAuth.shopId ?? '').trim();
+
     if (cleanCustom.isNotEmpty) paths.add(cleanCustom);
+
+    if (cleanShopId.isNotEmpty && !isMatrixWorker) {
+      paths.add('seller/$cleanShopId/company_profile');
+      paths.add('matrix/company_profile');
+    } else {
+      paths.add('matrix/company_profile');
+      if (cleanShopId.isNotEmpty) {
+        paths.add('seller/$cleanShopId/company_profile');
+      }
+    }
 
     // Fallback ke node yang sudah ada di RTDB export
     paths.add('attendance_config/matrix');

@@ -1,6 +1,7 @@
 // matrixsphere/lib/navigations/fullscreen_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_services/shared_services.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'app_extractor.dart';
 
@@ -12,11 +13,23 @@ List<RouteBase> fullScreenRoutes({
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
     // =========================================================================
     GoRoute(
-      path: AppRoutes.userProfile,
-      name: 'userProfile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => UserProfileScreen(),
-    ),
+  path: AppRoutes.userProfile,
+  name: 'userProfile',
+  parentNavigatorKey: rootNavigatorKey,
+  builder: (context, state) {
+    final policy = PortalAccessPolicyRouterX.resolveFromState(
+      state.extra,
+      fallbackApp: MatrixAppSource.matrixSphere,
+    );
+
+    return UserProfileScreen(
+      appSource: policy.appSource,
+      isOwner: policy.isOwner,
+      accessPolicy: policy,
+    );
+  },
+),
+
     GoRoute(
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
@@ -27,7 +40,7 @@ List<RouteBase> fullScreenRoutes({
       path: AppRoutes.attendanceHistory,
       name: 'Attendance History',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const AttendanceHistoryScreen(),
+      builder: (context, state) => const HistoryAttendanceScreen(),
     ),
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH

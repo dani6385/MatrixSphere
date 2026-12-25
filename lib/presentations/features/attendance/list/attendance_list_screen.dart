@@ -1,22 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/presentations/screens/attendance/data/attendance_data.dart';
-import 'package:matrix_sphere/presentations/screens/attendance/widgets/attendance_main_drawer.dart';
 import 'package:shared_core/core/sync_controller.dart';
 
 import 'widgets/attendance_list_appbar.dart';
 import 'widgets/attendance_list_body.dart';
 import 'widgets/attendance_list_end_drawer.dart';
+import 'widgets/attendance_list_main_drawer.dart';
+
+enum AttendanceListDrawerAction {
+  quickCheckIn,
+  openHistory,
+  openLeave,
+  openLocation,
+  exportRekap,
+}
 
 class AttendanceListScreen extends StatefulWidget {
   final List<AttendanceRecord>? initialRecords;
-  final ValueChanged<AttendanceDrawerRoute>? onSelectDrawerRoute;
-  final VoidCallback? onLogout;
+  final ValueChanged<AttendanceListDrawerAction>? onDrawerAction;
+  final Future<void> Function()? onSyncLogs;
+  final Future<void> Function(List<AttendanceRecord> records)? onExportRekap;
 
   const AttendanceListScreen({
     super.key,
     this.initialRecords,
-    this.onSelectDrawerRoute,
-    this.onLogout,
+    this.onDrawerAction,
+    this.onSyncLogs,
+    this.onExportRekap,
   });
 
   @override
@@ -54,7 +66,11 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
   Future<void> _refreshRecords() async {
     try {
       await _syncController.run(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 450));
+        if (widget.onSyncLogs != null) {
+          await widget.onSyncLogs!();
+        } else {
+          await Future<void>.delayed(const Duration(milliseconds: 450));
+        }
       });
     } catch (_) {
       if (!mounted) return;
@@ -62,7 +78,9 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Gagal sinkronisasi UID: ${_syncController.lastError}'),
+            content: Text(
+              'Gagal sinkronisasi UID: ${_syncController.lastError}',
+            ),
           ),
         );
     }
@@ -114,9 +132,9 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
           children: [
             Text(
               record.workerName,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text('UID: ${record.workerId}'),
@@ -135,26 +153,34 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
     );
   }
 
-  void _handleDrawerRoute(AttendanceDrawerRoute route) {
-    if (widget.onSelectDrawerRoute != null) {
-      widget.onSelectDrawerRoute!(route);
+  void _dispatchAction(
+    AttendanceListDrawerAction action,
+    String fallbackMessage,
+  ) {
+    if (widget.onDrawerAction != null) {
+      widget.onDrawerAction!(action);
       return;
     }
-
-    final message = switch (route) {
-      AttendanceDrawerRoute.attendanceHome => 'Buka halaman Absensi Hari Ini',
-      AttendanceDrawerRoute.attendanceHistory =>
-        'Sudah di Daftar Kehadiran ($_checkedInUidCount/${_records.length} UID)',
-      AttendanceDrawerRoute.leaveRequest => 'Pengajuan izin/cuti (mode hardcode)',
-      AttendanceDrawerRoute.companyProfile =>
-        AttendanceHardcodeData.defaultCompanyName,
-      AttendanceDrawerRoute.settings =>
-        'Radius maks: ${AttendanceHardcodeData.maxRadiusMeters} m',
-    };
-
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(fallbackMessage)));
+  }
+
+  Future<void> _handleExportRekap() async {
+    if (widget.onExportRekap != null) {
+      await widget.onExportRekap!(_records);
+      return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Rekap siap: $_checkedInUidCount/${_records.length} UID tercatat.',
+          ),
+        ),
+      );
   }
 
   @override
@@ -171,11 +197,31 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
         onRefresh: _refreshRecords,
       ),
       drawer: AttendanceMainDrawer(
-        activeRoute: AttendanceDrawerRoute.attendanceHistory,
-        onSelectRoute: _handleDrawerRoute,
-        onLogout: widget.onLogout,
+        selectedGroup: _selectedGroup,
+        onSelectGroup: (group) => setState(() => _selectedGroup = group),
+        onQuickCheckIn: () => _dispatchAction(
+          AttendanceListDrawerAction.quickCheckIn,
+          'Buka fitur Check-in / Check-out cepat',
+        ),
+        onOpenHistory: () => _dispatchAction(
+          AttendanceListDrawerAction.openHistory,
+          'Riwayat kehadiran ($_checkedInUidCount/${_records.length} UID)',
+        ),
+        onOpenLeave: () => _dispatchAction(
+          AttendanceListDrawerAction.openLeave,
+          'Pengajuan izin & cuti',
+        ),
+        onOpenLocation: () => _dispatchAction(
+          AttendanceListDrawerAction.openLocation,
+          'Radius maks: ${AttendanceHardcodeData.maxRadiusMeters} m',
+        ),
       ),
-      endDrawer: const AttendanceEndDrawer(),
+      endDrawer: AttendanceEndDrawer(
+        selectedStatus: _selectedStatus,
+        onSelectStatus: (status) => setState(() => _selectedStatus = status),
+        onExportRekap: () => unawaited(_handleExportRekap()),
+        onSyncLogs: () => unawaited(_refreshRecords()),
+      ),
       body: AttendanceBody(
         records: _records,
         selectedGroup: _selectedGroup,
