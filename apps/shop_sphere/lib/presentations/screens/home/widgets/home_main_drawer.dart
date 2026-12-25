@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:shop_sphere/navigations/shop_role_guard.dart';
+import 'package:shop_sphere/navigations/bukan_shop_role_guard.dart';
 
 class SellerCompanyInfo {
   final String companyName;

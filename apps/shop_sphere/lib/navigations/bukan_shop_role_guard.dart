@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:shared_services/shared_services.dart';
+
+/// Konteks peran pengguna di Shop Sphere.
+enum ShopAccessRole { guest, buyer, sellerStaff }
+
+/// Snapshot sesi & info perusahaan seller (diisi dari unifiedService / auth state).
+class ShopRoleSession {
+  const ShopRoleSession({
+    this.uid,
+    this.role = ShopAccessRole.guest,
+    this.sellerCompanyName,
+    this.sellerRoleLabel,
+    this.sellerStoreCode,
+  });
+
+  final String? uid;
+  final ShopAccessRole role;
+  final String? sellerCompanyName;
+  final String? sellerRoleLabel;
+  final String? sellerStoreCode;
+
+  bool get isAuthenticated => uid != null && uid!.trim().isNotEmpty;
+  bool get isSellerStaff =>
+      isAuthenticated &&
+      role == ShopAccessRole.sellerStaff &&
+      sellerCompanyName != null &&
+      sellerCompanyName!.trim().isNotEmpty;
+}
+
+/// Provider sesi aktif untuk GoRouter redirect & drawer role-awareness.
+/// Sambungkan `updateSession(...)` ke listener auth / unifiedService saat startup & login/logout.
+class ShopRoleGuard extends ChangeNotifier {
+  ShopRoleGuard._();
+
+  static final ShopRoleGuard instance = ShopRoleGuard._();
+
+  ShopRoleSession _session = const ShopRoleSession();
+
+  ShopRoleSession get session => _session;
+  bool bypassAuthForHome = true;
+  bool _matchesPrefix(String path, Set<String> routes) {
+    for (final route in routes) {
+      if (path == route || path.startsWith('$route/')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Rute yang boleh diakses tanpa login.
+  static const Set<String> publicPaths = <String>{
+    AppRoutes.loginOptions,
+    AppRoutes.login,
+    AppRoutes.userRegistration,
+    AppRoutes.companyProfile,
+  };
+
+  /// Rute yang hanya boleh diakses jika `uid` adalah pekerja/staf seller.
+  static const Set<String> sellerOnlyPaths = <String>{
+    '/seller-company',
+    '/seller-portal',
+  };
+
+  void updateSession(ShopRoleSession next) {
+    if (_isSameSession(_session, next)) return;
+    _session = next;
+    notifyListeners();
+  }
+
+  void clearSession() {
+    if (!_session.isAuthenticated && _session.role == ShopAccessRole.guest) {
+      return;
+    }
+    _session = const ShopRoleSession();
+    notifyListeners();
+  }
+
+  bool _isSameSession(ShopRoleSession a, ShopRoleSession b) {
+    return a.uid == b.uid &&
+        a.role == b.role &&
+        a.sellerCompanyName == b.sellerCompanyName &&
+        a.sellerRoleLabel == b.sellerRoleLabel &&
+        a.sellerStoreCode == b.sellerStoreCode;
+  }
+
+  /// Dipakai langsung pada `GoRouter.redirect`.
+  String? redirect(BuildContext context, GoRouterState state) {
+    if (bypassAuthForHome) return null;
+
+    final path = state.uri.path;
+    final isPublic = _matchesPrefix(path, publicPaths);
+    final isSellerRoute = _matchesPrefix(path, sellerOnlyPaths);
+
+    if (!_session.isAuthenticated) {
+      return isPublic ? null : AppRoutes.loginOptions;
+    }
+
+    if (isSellerRoute && !_session.isSellerStaff) {
+      return '/company/matrix-sphere';
+    }
+
+    if (path == AppRoutes.loginOptions || path == AppRoutes.login) {
+      return AppRoutes.home;
+    }
+
+    return null;
+  }
+}
+
+extension ShopRoleGuardSync on ShopRoleGuard {
+  Future<void> syncFromUid(
+    String? uid, {
+    bool? bypassAuth,
+  }) async {
+    if (bypassAuth != null) {
+      bypassAuthForHome = bypassAuth;
+    }
+
+    final cleanUid = uid?.trim() ?? '';
+    if (cleanUid.isEmpty) {
+      clearSession();
+      return;
+    }
+
+    final profile = await UnifiedService.instance.readUserByShopUid(cleanUid);
+    if (profile == null) {
+      // Fallback aman bila node users/{uid} belum ada
+      updateSession(
+        ShopRoleSession(
+          uid: cleanUid,
+          role: ShopAccessRole.buyer,
+        ),
+      );
+      return;
+    }
+
+    final session = _mapProfileToSession(cleanUid, profile);
+    updateSession(session);
+
+    await UnifiedService.instance.setUserIdentifier(cleanUid);
+    await UnifiedService.instance.setUserContext(
+      appKey: MatrixAppSource.shopSphere.key,
+      appLabel: MatrixAppSource.shopSphere.label,
+      uid: cleanUid,
+      role: session.role.name,
+    );
+  }
+
+  ShopRoleSession _mapProfileToSession(
+    String uid,
+    Map<String, dynamic> map,
+  ) {
+    // Sesuaikan key di bawah dengan struktur RTDB users/{uid} milikmu
+    final rawRole = (map['role'] ?? map['userRole'] ?? '').toString().toLowerCase();
+    final sellerMap = map['sellerStaff'] is Map
+        ? Map<String, dynamic>.from(map['sellerStaff'] as Map)
+        : map['sellerCompany'] is Map
+            ? Map<String, dynamic>.from(map['sellerCompany'] as Map)
+            : const <String, dynamic>{};
+
+    final companyName = (sellerMap['companyName'] ??
+            sellerMap['name'] ??
+            map['sellerCompanyName'] ??
+            '')
+        .toString()
+        .trim();
+
+    final isSeller = rawRole == 'seller_staff' ||
+        rawRole == 'seller' ||
+        map['isSellerStaff'] == true ||
+        companyName.isNotEmpty;
+
+    if (isSeller && companyName.isNotEmpty) {
+      return ShopRoleSession(
+        uid: uid,
+        role: ShopAccessRole.sellerStaff,
+        sellerCompanyName: companyName,
+        sellerRoleLabel: (sellerMap['roleLabel'] ??
+                map['sellerRoleLabel'] ??
+                'Staff Seller')
+            .toString(),
+        sellerStoreCode: (sellerMap['storeCode'] ??
+                map['sellerStoreCode'])
+            ?.toString(),
+      );
+    }
+
+    return ShopRoleSession(
+      uid: uid,
+      role: ShopAccessRole.buyer,
+    );
+  }
+}

@@ -8,7 +8,7 @@ import 'package:matrix_sphere/navigations/app_router.dart';
 
 import 'package:shared_services/shared_services.dart';
 
-import 'navigations/shop_role_guard.dart';
+import 'navigations/bukan_shop_role_guard.dart';
 
 // Jika proyek Anda sudah punya firebase_options.dart:
 // import 'firebase_options.dart';
