@@ -9,6 +9,23 @@ List<RouteBase> shopRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
 }) {
   return <RouteBase>[
+    // Auth Routes
+    GoRoute(
+      path: AppRoutes.userRegistration, // '/streaming'
+      name: 'Registration',
+      builder: (context, state) => const RegistrationScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.forgotPassword, // '/streaming'
+      name: 'Forgot Password',
+      builder: (context, state) => const ResetPasswordScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.verifyEmail, // '/streaming'
+      name: 'Verification',
+      builder: (context, state) => const VerificationScreen(targetContact: ''),
+    ),
+    // App Shell Branches
     GoRoute(
       path: AppRoutes.streaming, // '/streaming'
       name: 'streaming',
