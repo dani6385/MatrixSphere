@@ -17,11 +17,11 @@ class DivisionAccess {
   static const int hrView = 12;
   static const int userManagement = 13;
   static const int networkView = 14;
-  static const int networkManage = 15;
-  static const int itSupport = 16;
-  static const int itTelemetryDelete = 17;
-  static const int auditor = 18;
-  static const int manager = 19;
+  static const int itSupport = 15;
+  static const int itTelemetryDelete = 16;
+  static const int auditor = 17;
+  static const int manager = 18;
+  static const int owner = 19;
   static const int superAdmin = 20;
 
   static const List<int> all = [
@@ -39,11 +39,11 @@ class DivisionAccess {
     hrView,
     userManagement,
     networkView,
-    networkManage,
     itSupport,
     itTelemetryDelete,
     auditor,
     manager,
+    owner,
     superAdmin,
   ];
 
