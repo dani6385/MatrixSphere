@@ -11,23 +11,31 @@ class ShopRoleSession {
   const ShopRoleSession({
     this.uid,
     this.role = ShopAccessRole.guest,
+    this.shopId,
+    this.isMatrixStaff = false,
     this.sellerCompanyName,
     this.sellerRoleLabel,
     this.sellerStoreCode,
+    this.brandLogoUrl,
+    this.brandBannerUrl,
   });
 
   final String? uid;
   final ShopAccessRole role;
+  final String? shopId;
+  final bool isMatrixStaff;
   final String? sellerCompanyName;
   final String? sellerRoleLabel;
   final String? sellerStoreCode;
+  final String? brandLogoUrl;
+  final String? brandBannerUrl;
 
   bool get isAuthenticated => uid != null && uid!.trim().isNotEmpty;
   bool get isSellerStaff =>
       isAuthenticated &&
       role == ShopAccessRole.sellerStaff &&
-      sellerCompanyName != null &&
-      sellerCompanyName!.trim().isNotEmpty;
+      ((shopId != null && shopId!.trim().isNotEmpty) ||
+          (sellerCompanyName != null && sellerCompanyName!.trim().isNotEmpty));
 }
 
 /// Provider sesi aktif untuk GoRouter redirect & drawer role-awareness.
@@ -81,9 +89,13 @@ class ShopRoleGuard extends ChangeNotifier {
   bool _isSameSession(ShopRoleSession a, ShopRoleSession b) {
     return a.uid == b.uid &&
         a.role == b.role &&
+        a.shopId == b.shopId &&
+        a.isMatrixStaff == b.isMatrixStaff &&
         a.sellerCompanyName == b.sellerCompanyName &&
         a.sellerRoleLabel == b.sellerRoleLabel &&
-        a.sellerStoreCode == b.sellerStoreCode;
+        a.sellerStoreCode == b.sellerStoreCode &&
+        a.brandLogoUrl == b.brandLogoUrl &&
+        a.brandBannerUrl == b.brandBannerUrl;
   }
 
   /// Dipakai langsung pada `GoRouter.redirect`.
@@ -111,10 +123,7 @@ class ShopRoleGuard extends ChangeNotifier {
 }
 
 extension ShopRoleGuardSync on ShopRoleGuard {
-  Future<void> syncFromUid(
-    String? uid, {
-    bool? bypassAuth,
-  }) async {
+  Future<void> syncFromUid(String? uid, {bool? bypassAuth}) async {
     if (bypassAuth != null) {
       bypassAuthForHome = bypassAuth;
     }
@@ -128,12 +137,7 @@ extension ShopRoleGuardSync on ShopRoleGuard {
     final profile = await UnifiedService.instance.readUserByShopUid(cleanUid);
     if (profile == null) {
       // Fallback aman bila node users/{uid} belum ada
-      updateSession(
-        ShopRoleSession(
-          uid: cleanUid,
-          role: ShopAccessRole.buyer,
-        ),
-      );
+      updateSession(ShopRoleSession(uid: cleanUid, role: ShopAccessRole.buyer));
       return;
     }
 
@@ -149,26 +153,27 @@ extension ShopRoleGuardSync on ShopRoleGuard {
     );
   }
 
-  ShopRoleSession _mapProfileToSession(
-    String uid,
-    Map<String, dynamic> map,
-  ) {
+  ShopRoleSession _mapProfileToSession(String uid, Map<String, dynamic> map) {
     // Sesuaikan key di bawah dengan struktur RTDB users/{uid} milikmu
-    final rawRole = (map['role'] ?? map['userRole'] ?? '').toString().toLowerCase();
+    final rawRole = (map['role'] ?? map['userRole'] ?? '')
+        .toString()
+        .toLowerCase();
     final sellerMap = map['sellerStaff'] is Map
         ? Map<String, dynamic>.from(map['sellerStaff'] as Map)
         : map['sellerCompany'] is Map
-            ? Map<String, dynamic>.from(map['sellerCompany'] as Map)
-            : const <String, dynamic>{};
+        ? Map<String, dynamic>.from(map['sellerCompany'] as Map)
+        : const <String, dynamic>{};
 
-    final companyName = (sellerMap['companyName'] ??
-            sellerMap['name'] ??
-            map['sellerCompanyName'] ??
-            '')
-        .toString()
-        .trim();
+    final companyName =
+        (sellerMap['companyName'] ??
+                sellerMap['name'] ??
+                map['sellerCompanyName'] ??
+                '')
+            .toString()
+            .trim();
 
-    final isSeller = rawRole == 'seller_staff' ||
+    final isSeller =
+        rawRole == 'seller_staff' ||
         rawRole == 'seller' ||
         map['isSellerStaff'] == true ||
         companyName.isNotEmpty;
@@ -178,19 +183,14 @@ extension ShopRoleGuardSync on ShopRoleGuard {
         uid: uid,
         role: ShopAccessRole.sellerStaff,
         sellerCompanyName: companyName,
-        sellerRoleLabel: (sellerMap['roleLabel'] ??
-                map['sellerRoleLabel'] ??
-                'Staff Seller')
-            .toString(),
-        sellerStoreCode: (sellerMap['storeCode'] ??
-                map['sellerStoreCode'])
+        sellerRoleLabel:
+            (sellerMap['roleLabel'] ?? map['sellerRoleLabel'] ?? 'Staff Seller')
+                .toString(),
+        sellerStoreCode: (sellerMap['storeCode'] ?? map['sellerStoreCode'])
             ?.toString(),
       );
     }
 
-    return ShopRoleSession(
-      uid: uid,
-      role: ShopAccessRole.buyer,
-    );
+    return ShopRoleSession(uid: uid, role: ShopAccessRole.buyer);
   }
 }

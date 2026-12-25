@@ -3,23 +3,35 @@ import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shop_sphere/navigations/shop_role_guard.dart';
 
+enum DrawerIdentitySource {
+  sellerShop,
+  matrixSphere,
+  defaultBuyer,
+}
+
 class SellerCompanyInfo {
   final String companyName;
   final String roleLabel;
+  final String? shopId;
   final String? storeCode;
   final String? logoUrl;
+  final String? bannerUrl;
 
   const SellerCompanyInfo({
     required this.companyName,
     required this.roleLabel,
+    this.shopId,
     this.storeCode,
     this.logoUrl,
+    this.bannerUrl,
   });
 }
 
 class HomeMainDrawer extends StatelessWidget {
   final String? currentUid;
   final SellerCompanyInfo? sellerCompany;
+  final String? matrixLogoUrl;
+  final String? matrixBannerUrl;
   final String appVersion;
   final VoidCallback? onOpenSellerSphere;
   final VoidCallback? onOpenCompanyProfile;
@@ -28,6 +40,8 @@ class HomeMainDrawer extends StatelessWidget {
     super.key,
     this.currentUid,
     this.sellerCompany,
+    this.matrixLogoUrl,
+    this.matrixBannerUrl,
     this.appVersion = 'v1.0.0',
     this.onOpenSellerSphere,
     this.onOpenCompanyProfile,
@@ -38,12 +52,20 @@ class HomeMainDrawer extends StatelessWidget {
     action();
   }
 
-  void _openCompanyProfile(BuildContext context, bool isSellerStaff) {
+  void _openCompanyProfile(
+    BuildContext context, {
+    required DrawerIdentitySource source,
+    String? shopId,
+  }) {
     _closeAndRun(context, () {
       if (onOpenCompanyProfile != null) {
         onOpenCompanyProfile!();
-      } else if (isSellerStaff) {
-        context.push('/seller-company');
+      } else if (source == DrawerIdentitySource.sellerShop) {
+        if (shopId != null && shopId.trim().isNotEmpty) {
+          context.push('/seller-company/$shopId');
+        } else {
+          context.push('/seller-company');
+        }
       } else {
         AppNavigation.pushToCompanyProfile(context);
       }
@@ -57,40 +79,93 @@ class HomeMainDrawer extends StatelessWidget {
       builder: (context, _) {
         final session = ShopRoleGuard.instance.session;
 
-        // Prioritaskan sesi aktif dari ShopRoleGuard; fallback ke parameter widget bila kosong.
+        // Prioritaskan UID dari sesi aktif ShopRoleGuard
         final effectiveUid =
             (session.uid != null && session.uid!.trim().isNotEmpty)
                 ? session.uid!.trim()
-                : currentUid;
+                : currentUid?.trim();
+
+        // Tentukan sumber identitas:
+        // 1. Jika UID bekerja pada seller (punya shopId) -> sellerShop
+        // 2. Jika UID bekerja pada Matrix -> matrixSphere
+        // 3. Selain itu -> defaultBuyer
+        final hasValidUid = effectiveUid != null && effectiveUid.isNotEmpty;
 
         final SellerCompanyInfo? effectiveSellerCompany = session.isSellerStaff
             ? SellerCompanyInfo(
-                companyName: session.sellerCompanyName!,
+                companyName: (session.sellerCompanyName?.trim().isNotEmpty ??
+                        false)
+                    ? session.sellerCompanyName!.trim()
+                    : 'Toko ${session.shopId ?? ''}'.trim(),
                 roleLabel: session.sellerRoleLabel ?? 'Staff Seller',
+                shopId: session.shopId,
                 storeCode: session.sellerStoreCode,
+                logoUrl: session.brandLogoUrl,
+                bannerUrl: session.brandBannerUrl,
               )
-            : (session.role == ShopAccessRole.buyer
+            : (session.role == ShopAccessRole.buyer || session.isMatrixStaff
                 ? null
                 : sellerCompany);
 
-        final isSellerStaff = effectiveUid != null &&
-            effectiveUid.isNotEmpty &&
-            effectiveSellerCompany != null;
+        final DrawerIdentitySource identitySource;
+        if (hasValidUid && effectiveSellerCompany != null) {
+          identitySource = DrawerIdentitySource.sellerShop;
+        } else if (hasValidUid && session.isMatrixStaff) {
+          identitySource = DrawerIdentitySource.matrixSphere;
+        } else {
+          identitySource = DrawerIdentitySource.defaultBuyer;
+        }
+
+        final isSellerStaff = identitySource == DrawerIdentitySource.sellerShop;
+        final isMatrixStaff =
+            identitySource == DrawerIdentitySource.matrixSphere;
+
+        final headerTitle = isSellerStaff
+            ? effectiveSellerCompany!.companyName
+            : 'Matrix Sphere';
+
+        final headerBadge = isSellerStaff
+            ? _buildSellerBadge(effectiveSellerCompany!)
+            : isMatrixStaff
+                ? 'Matrix Staff Context'
+                : 'Official Company Profile';
+
+        final headerLogoUrl = isSellerStaff
+            ? effectiveSellerCompany!.logoUrl
+            : (session.brandLogoUrl ?? matrixLogoUrl);
+
+        final headerBannerUrl = isSellerStaff
+            ? effectiveSellerCompany!.bannerUrl
+            : (session.brandBannerUrl ?? matrixBannerUrl);
+
+        final footerModeLabel = isSellerStaff
+            ? 'Seller Staff Context'
+            : isMatrixStaff
+                ? 'Matrix Staff'
+                : 'Buyer App';
 
         return Drawer(
           child: Column(
             children: [
               _CompanyDrawerHeader(
-                isSellerStaff: isSellerStaff,
-                sellerCompany: effectiveSellerCompany,
-                onProfileTap: () => _openCompanyProfile(context, isSellerStaff),
+                source: identitySource,
+                title: headerTitle,
+                badge: headerBadge,
+                logoUrl: headerLogoUrl,
+                bannerUrl: headerBannerUrl,
+                onProfileTap: () => _openCompanyProfile(
+                  context,
+                  source: identitySource,
+                  shopId: effectiveSellerCompany?.shopId,
+                ),
               ),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   children: [
                     _SectionTitle(
-                      title: isSellerStaff ? 'Perusahaan Seller' : 'Matrix Sphere',
+                      title:
+                          isSellerStaff ? 'Perusahaan Seller' : 'Matrix Sphere',
                     ),
                     ListTile(
                       dense: true,
@@ -102,17 +177,25 @@ class HomeMainDrawer extends StatelessWidget {
                       ),
                       subtitle: Text(
                         isSellerStaff
-                            ? effectiveSellerCompany.companyName
-                            : 'Ekosistem & identitas resmi',
+                            ? effectiveSellerCompany!.companyName
+                            : isMatrixStaff
+                                ? 'Identitas internal Matrix Sphere'
+                                : 'Ekosistem & identitas resmi',
                       ),
-                      onTap: () => _openCompanyProfile(context, isSellerStaff),
+                      onTap: () => _openCompanyProfile(
+                        context,
+                        source: identitySource,
+                        shopId: effectiveSellerCompany?.shopId,
+                      ),
                     ),
                     if (isSellerStaff)
                       ListTile(
                         dense: true,
-                        leading: const Icon(Icons.store_mall_directory_outlined),
+                        leading:
+                            const Icon(Icons.store_mall_directory_outlined),
                         title: const Text('Akses Portal Seller Sphere'),
-                        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                        trailing:
+                            const Icon(Icons.open_in_new_rounded, size: 18),
                         onTap: () => _closeAndRun(context, () {
                           if (onOpenSellerSphere != null) {
                             onOpenSellerSphere!();
@@ -177,7 +260,7 @@ class HomeMainDrawer extends StatelessWidget {
               ),
               _MainDrawerFooter(
                 appVersion: appVersion,
-                modeLabel: isSellerStaff ? 'Seller Staff Context' : 'Buyer App',
+                modeLabel: footerModeLabel,
               ),
             ],
           ),
@@ -185,82 +268,131 @@ class HomeMainDrawer extends StatelessWidget {
       },
     );
   }
+
+  String _buildSellerBadge(SellerCompanyInfo info) {
+    final code = info.storeCode?.trim();
+    final shopId = info.shopId?.trim();
+    if (code != null && code.isNotEmpty) {
+      return '${info.roleLabel} • $code';
+    }
+    if (shopId != null && shopId.isNotEmpty) {
+      return '${info.roleLabel} • $shopId';
+    }
+    return info.roleLabel;
+  }
 }
 
 class _CompanyDrawerHeader extends StatelessWidget {
   const _CompanyDrawerHeader({
-    required this.isSellerStaff,
-    required this.sellerCompany,
+    required this.source,
+    required this.title,
+    required this.badge,
+    required this.logoUrl,
+    required this.bannerUrl,
     required this.onProfileTap,
   });
 
-  final bool isSellerStaff;
-  final SellerCompanyInfo? sellerCompany;
+  final DrawerIdentitySource source;
+  final String title;
+  final String badge;
+  final String? logoUrl;
+  final String? bannerUrl;
   final VoidCallback onProfileTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final title = isSellerStaff ? sellerCompany!.companyName : 'Matrix Sphere';
-    final badge = isSellerStaff
-        ? (sellerCompany!.storeCode != null
-              ? '${sellerCompany!.roleLabel} • ${sellerCompany!.storeCode}'
-              : sellerCompany!.roleLabel)
-        : 'Official Company Profile';
+    final isSellerStaff = source == DrawerIdentitySource.sellerShop;
+    final hasBanner = bannerUrl != null && bannerUrl!.trim().isNotEmpty;
+    final hasLogo = logoUrl != null && logoUrl!.trim().isNotEmpty;
+
+    final fallbackColor = isSellerStaff
+        ? colors.secondaryContainer.withValues(alpha: 0.7)
+        : colors.primaryContainer.withValues(alpha: 0.65);
+
+    final textColor = hasBanner ? Colors.white : colors.onSurface;
+    final subtitleColor =
+        hasBanner ? Colors.white.withValues(alpha: 0.88) : colors.onSurfaceVariant;
 
     return InkWell(
       onTap: onProfileTap,
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.fromLTRB(
-          16,
-          MediaQuery.of(context).padding.top + 18,
-          16,
-          18,
+        decoration: BoxDecoration(
+          color: fallbackColor,
+          image: hasBanner
+              ? DecorationImage(
+                  image: NetworkImage(bannerUrl!.trim()),
+                  fit: BoxFit.cover,
+                )
+              : null,
         ),
-        color: isSellerStaff
-            ? colors.secondaryContainer.withValues(alpha: 0.7)
-            : colors.primaryContainer.withValues(alpha: 0.65),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 26,
-              backgroundColor: colors.primary,
-              child: Icon(
-                isSellerStaff
-                    ? Icons.storefront_rounded
-                    : Icons.blur_circular_rounded,
-                color: colors.onPrimary,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            MediaQuery.of(context).padding.top + 18,
+            16,
+            18,
+          ),
+          decoration: BoxDecoration(
+            gradient: hasBanner
+                ? LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.35),
+                      Colors.black.withValues(alpha: 0.68),
+                    ],
+                  )
+                : null,
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: colors.primary,
+                backgroundImage:
+                    hasLogo ? NetworkImage(logoUrl!.trim()) : null,
+                onBackgroundImageError: hasLogo ? (_, _) {} : null,
+                child: hasLogo
+                    ? null
+                    : Icon(
+                        isSellerStaff
+                            ? Icons.storefront_rounded
+                            : Icons.blur_circular_rounded,
+                        color: colors.onPrimary,
+                      ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    badge,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                    const SizedBox(height: 4),
+                    Text(
+                      badge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: subtitleColor,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right_rounded),
-          ],
+              Icon(Icons.chevron_right_rounded, color: textColor),
+            ],
+          ),
         ),
       ),
     );
