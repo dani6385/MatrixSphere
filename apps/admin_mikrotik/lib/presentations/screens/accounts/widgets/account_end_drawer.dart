@@ -6,6 +6,7 @@ class AccountEndDrawer extends StatelessWidget {
   final String sessionStatus;
   final String? accountBannerUrl;
   final String? accountPhotoUrl;
+  final VoidCallback? onOpenMikrotikConfig;
   final VoidCallback? onRotateApiKey;
   final VoidCallback? onLogout;
 
@@ -16,9 +17,11 @@ class AccountEndDrawer extends StatelessWidget {
     this.sessionStatus = 'Authenticated',
     this.accountBannerUrl,
     this.accountPhotoUrl,
+    this.onOpenMikrotikConfig,
     this.onRotateApiKey,
     this.onLogout,
   });
+
 
   @override
   Widget build(BuildContext context) {
@@ -156,6 +159,16 @@ class AccountEndDrawer extends StatelessWidget {
                   title: Text('Token & Sesi'),
                   subtitle: Text('Firebase RTDB + Crashlytics linked'),
                 ),
+ListTile(
+  leading: const Icon(Icons.router_outlined),
+  title: const Text('MikroTik Config'),
+  subtitle: const Text('IP, port API, hotspot & kredensial router'),
+  onTap: () {
+    Navigator.pop(context);
+    onOpenMikrotikConfig?.call();
+  },
+),
+
                 ListTile(
                   leading: const Icon(Icons.sync_lock),
                   title: const Text('Rotate Router API Key'),
