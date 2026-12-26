@@ -86,6 +86,7 @@ class AppRoutes {
   static const String bridges = '/mikrotik/bridges';
   static const String firewall = '/mikrotik/firewall';
   static const String nat = '/mikrotik/nat';
+static const String mikrotikConfig = '/mikrotik/config';
   // ===========================================================================
   // 7. SHOP SPHERE
   // ===========================================================================
