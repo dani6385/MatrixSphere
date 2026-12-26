@@ -318,6 +318,12 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.nat);
   }
+static Future<T?> pushToMikrotiConfig<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.mikrotikConfig);
+  }
   // ===========================================================================
   // 4. PROFIL & EDIT PROFIL (FULLSCREEN OVER ROOT NAVIGATOR)
   // ===========================================================================
