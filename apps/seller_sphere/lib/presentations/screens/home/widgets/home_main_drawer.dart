@@ -75,13 +75,40 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     }
   }
 
-  Future<Map<String, dynamic>?> _safeGetMap(String path) async {
+  Future<Map<String, dynamic>?> _loadFirstAvailableMap(
+    List<String> paths, {
+    required MatrixAppSource appSource,
+  }) async {
     if (Firebase.apps.isEmpty) return null;
-    try {
-      return await rtdbService.getMap(path);
-    } catch (_) {
-      return null;
+    Object? lastError;
+    StackTrace? lastStack;
+
+    for (final path in paths.toSet()) {
+      try {
+        final candidate = await rtdbService.getMap(path);
+        if (candidate != null && candidate.isNotEmpty) {
+          return candidate;
+        }
+      } catch (e, st) {
+        lastError = e;
+        lastStack = st;
+      }
     }
+
+    if (lastError != null) {
+      unawaited(
+        UnifiedService.instance
+            .recordLog(
+              app: appSource,
+              level: TelemetryLogLevel.warning,
+              message: 'Gagal memuat company profile multi-path: $lastError',
+              error: lastError,
+              stackTrace: lastStack,
+            )
+            .catchError((_) {}),
+      );
+    }
+    return null;
   }
 
   Future<void> _loadCompanyProfiles() async {
@@ -90,10 +117,21 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
         ? session.shopId?.trim()
         : null;
 
-    final matrixProfile = await _safeGetMap(_matrixCompanyPath);
+    final matrixProfile = await _loadFirstAvailableMap(
+      const [_matrixCompanyPath, 'company_profile'],
+      appSource: MatrixAppSource.sellerSphere,
+    );
+
     Map<String, dynamic>? sellerProfile;
     if (shopId != null && shopId.isNotEmpty) {
-      sellerProfile = await _safeGetMap('seller/$shopId/company_profile');
+      sellerProfile = await _loadFirstAvailableMap(
+        [
+          'seller/$shopId/company_profile',
+          _matrixCompanyPath,
+          'company_profile',
+        ],
+        appSource: MatrixAppSource.sellerSphere,
+      );
     }
 
     if (!mounted) return;
@@ -110,17 +148,49 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     return text.isEmpty ? null : text;
   }
 
+  String? _readProfileName(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    return _readNonEmpty(
+      raw['name'] ?? raw['companyName'] ?? raw['displayName'],
+    );
+  }
+
+  String? _readProfileTagline(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    return _readNonEmpty(
+      raw['tagline'] ?? raw['subtitle'] ?? raw['industry'] ?? raw['address'],
+    );
+  }
+
+  String? _readProfileLogoUrl(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    return _readNonEmpty(
+      raw['logoPhotoUrl'] ??
+          raw['logoUrl'] ??
+          raw['logo_url'] ??
+          raw['photoUrl'] ??
+          raw['photo_url'],
+    );
+  }
+
+  String? _readProfileBannerUrl(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    return _readNonEmpty(
+      raw['bannerUrl'] ??
+          raw['banner_url'] ??
+          raw['coverUrl'] ??
+          raw['cover_url'],
+    );
+  }
+
   SellerCompanyInfo _buildMatrixDefaultInfo() {
     return SellerCompanyInfo(
-      companyName:
-          _readNonEmpty(_matrixCompanyProfile?['name']) ?? 'Matrix Sphere',
+      companyName: _readProfileName(_matrixCompanyProfile) ?? 'Matrix Sphere',
       roleLabel:
-          _readNonEmpty(_matrixCompanyProfile?['industry']) ??
+          _readProfileTagline(_matrixCompanyProfile) ??
           'Official Company Profile',
-      logoUrl:
-          _readNonEmpty(_matrixCompanyProfile?['logoUrl']) ??
-          _readNonEmpty(_matrixCompanyProfile?['logoPhotoUrl']),
-      bannerUrl: _readNonEmpty(_matrixCompanyProfile?['bannerUrl']),
+      logoUrl: _readProfileLogoUrl(_matrixCompanyProfile),
+      bannerUrl: _readProfileBannerUrl(_matrixCompanyProfile),
     );
   }
 
@@ -138,17 +208,19 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     final shopId = session.shopId!;
     return SellerCompanyInfo(
       companyName:
-          _readNonEmpty(_sellerCompanyProfile?['name']) ??
-          _readNonEmpty(_sellerCompanyProfile?['companyName']) ??
+          _readProfileName(_sellerCompanyProfile) ??
           _readNonEmpty(session.sellerCompanyName) ??
           'Toko $shopId',
-      roleLabel: _readNonEmpty(session.sellerRoleLabel) ?? 'Seller',
+      roleLabel:
+          _readNonEmpty(session.sellerRoleLabel) ??
+          _readProfileTagline(_sellerCompanyProfile) ??
+          'Seller',
       storeCode: _readNonEmpty(session.sellerStoreCode) ?? shopId,
       logoUrl:
-          _readNonEmpty(_sellerCompanyProfile?['logoUrl']) ??
+          _readProfileLogoUrl(_sellerCompanyProfile) ??
           _readNonEmpty(session.brandLogoUrl),
       bannerUrl:
-          _readNonEmpty(_sellerCompanyProfile?['bannerUrl']) ??
+          _readProfileBannerUrl(_sellerCompanyProfile) ??
           _readNonEmpty(session.brandBannerUrl),
     );
   }
@@ -378,114 +450,134 @@ class _CompanyDrawerHeader extends StatelessWidget {
     final hasBanner = bannerUrl != null && bannerUrl.isNotEmpty;
     final hasLogo = logoUrl != null && logoUrl.isNotEmpty;
 
-    final fallbackColor = isSellerStaff
-        ? colors.secondaryContainer.withValues(alpha: 0.85)
-        : colors.primaryContainer.withValues(alpha: 0.85);
-
-    return Material(
-      color: fallbackColor,
-      child: InkWell(
-        onTap: onProfileTap,
-        child: SizedBox(
-          width: double.infinity,
-          height: 148 + MediaQuery.of(context).padding.top,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (hasBanner)
-                Image.network(
-                  bannerUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => ColoredBox(color: fallbackColor),
-                )
-              else
-                ColoredBox(color: fallbackColor),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: hasBanner ? 0.25 : 0.05),
-                      Colors.black.withValues(alpha: hasBanner ? 0.72 : 0.22),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        12,
+        MediaQuery.of(context).padding.top + 12,
+        12,
+        4,
+      ),
+      child: Material(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onProfileTap,
+          child: SizedBox(
+            height: 168,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isSellerStaff
+                          ? [colors.secondary, colors.secondaryContainer]
+                          : [colors.primary, colors.primaryContainer],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: hasBanner
+                      ? Image.network(
+                          bannerUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        )
+                      : null,
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.16),
+                        Colors.black.withValues(alpha: 0.72),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.surface,
+                          border: Border.all(
+                            color: Colors.white,
+                            width: 2.2,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: hasLogo
+                            ? Image.network(
+                                logoUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Icon(
+                                  isSellerStaff
+                                      ? Icons.storefront_rounded
+                                      : Icons.hub_rounded,
+                                  color: colors.primary,
+                                  size: 28,
+                                ),
+                              )
+                            : Icon(
+                                isSellerStaff
+                                    ? Icons.storefront_rounded
+                                    : Icons.hub_rounded,
+                                color: colors.primary,
+                                size: 28,
+                              ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        badge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  MediaQuery.of(context).padding.top + 18,
-                  16,
-                  18,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.primary,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          width: 1.5,
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: hasLogo
-                          ? Image.network(
-                              logoUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Icon(
-                                isSellerStaff
-                                    ? Icons.storefront_rounded
-                                    : Icons.blur_circular_rounded,
-                                color: colors.onPrimary,
-                              ),
-                            )
-                          : Icon(
-                              isSellerStaff
-                                  ? Icons.storefront_rounded
-                                  : Icons.blur_circular_rounded,
-                              color: colors.onPrimary,
-                            ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            badge,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.88),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Colors.white,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
