@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:seller_sphere/presentations/auth/shop_registrtion/data/shop_registration_data.dart';
 
-
-
 class ShopRegistrationBody extends StatelessWidget {
   final GlobalKey<FormState> formKey;
+  final TextEditingController ownerUidController;
   final TextEditingController shopNameController;
   final TextEditingController shopIdController;
   final TextEditingController emailController;
@@ -12,20 +11,30 @@ class ShopRegistrationBody extends StatelessWidget {
   final TextEditingController addressController;
   final TextEditingController cityController;
   final TextEditingController taglineController;
+  final TextEditingController passwordController;
 
   final String selectedCategory;
   final bool requestVoucherSalesAccount;
   final bool acceptedTerms;
   final bool isSubmitting;
+  final bool isCheckingUid;
   final bool isAuthenticated;
+  final bool isUidVerified;
+  final bool obscurePassword;
+  final String? verifiedUserLabel;
+  final String? uidErrorMessage;
   final String? activeUid;
   final String? errorMessage;
 
+  final ValueChanged<String>? onOwnerUidChanged;
+  final VoidCallback onVerifyUid;
+  final VoidCallback onGoToUserRegistration;
   final ValueChanged<String> onShopNameChanged;
   final ValueChanged<String>? onShopIdChanged;
   final ValueChanged<String> onCategoryChanged;
   final ValueChanged<bool> onVoucherSalesChanged;
   final ValueChanged<bool> onAcceptedTermsChanged;
+  final VoidCallback onToggleObscurePassword;
   final VoidCallback onSubmit;
   final VoidCallback? onGoToLogin;
   final VoidCallback? onDismissError;
@@ -33,6 +42,7 @@ class ShopRegistrationBody extends StatelessWidget {
   const ShopRegistrationBody({
     super.key,
     required this.formKey,
+    required this.ownerUidController,
     required this.shopNameController,
     required this.shopIdController,
     required this.emailController,
@@ -40,18 +50,28 @@ class ShopRegistrationBody extends StatelessWidget {
     required this.addressController,
     required this.cityController,
     required this.taglineController,
+    required this.passwordController,
     required this.selectedCategory,
     required this.requestVoucherSalesAccount,
     required this.acceptedTerms,
     required this.isSubmitting,
+    this.isCheckingUid = false,
     required this.isAuthenticated,
+    this.isUidVerified = false,
+    this.obscurePassword = true,
+    this.verifiedUserLabel,
+    this.uidErrorMessage,
     this.activeUid,
     this.errorMessage,
+    this.onOwnerUidChanged,
+    required this.onVerifyUid,
+    required this.onGoToUserRegistration,
     required this.onShopNameChanged,
     this.onShopIdChanged,
     required this.onCategoryChanged,
     required this.onVoucherSalesChanged,
     required this.onAcceptedTermsChanged,
+    required this.onToggleObscurePassword,
     required this.onSubmit,
     this.onGoToLogin,
     this.onDismissError,
@@ -62,6 +82,7 @@ class ShopRegistrationBody extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final hasError = errorMessage != null && errorMessage!.trim().isNotEmpty;
+    final canEditShopForm = isUidVerified && !isSubmitting;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -73,66 +94,179 @@ class ShopRegistrationBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Info Banner Status Akun & Alur Approval
+                // Langkah 1: Sertakan & Verifikasi UID Shop Sphere
                 Card(
                   elevation: 0,
-                  color: (isAuthenticated ? scheme.primaryContainer : Colors.orange.shade100)
-                      .withValues(alpha: 0.55),
+                  color: (isUidVerified
+                          ? Colors.green
+                          : (uidErrorMessage != null
+                                ? scheme.error
+                                : scheme.primary))
+                      .withValues(alpha: 0.08),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
-                      color: (isAuthenticated ? scheme.primary : Colors.orange)
-                          .withValues(alpha: 0.35),
+                      color: (isUidVerified
+                              ? Colors.green
+                              : (uidErrorMessage != null
+                                    ? scheme.error
+                                    : scheme.primary))
+                          .withValues(alpha: 0.40),
                     ),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
                           children: [
                             Icon(
-                              isAuthenticated
-                                  ? Icons.storefront_rounded
-                                  : Icons.lock_outline_rounded,
-                              color: isAuthenticated
-                                  ? scheme.primary
-                                  : Colors.orange.shade800,
+                              isUidVerified
+                                  ? Icons.verified_user_rounded
+                                  : Icons.fingerprint_rounded,
+                              color: isUidVerified
+                                  ? Colors.green
+                                  : scheme.primary,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                isAuthenticated
-                                    ? 'Buka Toko di Seller Sphere'
-                                    : 'Login Diperlukan',
+                                'Langkah 1: UID Shop Sphere',
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
+                            if (isUidVerified)
+                              const Chip(
+                                label: Text(
+                                  'Terverifikasi',
+                                  style: TextStyle(fontSize: 11),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          isAuthenticated
-                              ? 'Owner UID: ${activeUid ?? '-'}\n'
-                                'Pengajuan akan masuk ke antrean approval Divisi 9 Matrix Sphere '
-                                'dengan status Pending.'
-                              : 'Untuk mendaftarkan toko, silakan login menggunakan akun '
-                                'Shop Sphere (shopUid) terlebih dahulu.',
+                          isUidVerified
+                              ? (verifiedUserLabel ??
+                                    'UID terverifikasi. Silakan lanjutkan pendaftaran toko di bawah.')
+                              : 'Masukkan UID yang terdaftar di Shop Sphere untuk melanjutkan pendaftaran toko.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
-                        if (!isAuthenticated && onGoToLogin != null) ...[
+                        const SizedBox(height: 10),
+                        TextFormField(
+                          controller: ownerUidController,
+                          enabled: !isSubmitting && !isCheckingUid,
+                          onChanged: onOwnerUidChanged,
+                          decoration: const InputDecoration(
+                            labelText: 'UID Shop Sphere *',
+                            hintText: 'Contoh: SzggRGLuYBVLDQMp3RoJkPx47nM2',
+                            prefixIcon: Icon(Icons.badge_outlined),
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                        if (!isAuthenticated) ...[
                           const SizedBox(height: 10),
-                          FilledButton.icon(
-                            onPressed: onGoToLogin,
-                            icon: const Icon(Icons.login_rounded, size: 18),
-                            label: const Text('Login Akun Shop Sphere'),
+                          TextFormField(
+                            controller: emailController,
+                            enabled: !isSubmitting && !isCheckingUid,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Email Akun Shop Sphere *',
+                              prefixIcon: Icon(Icons.email_outlined),
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            validator: (val) {
+                              if (!ShopRegistrationData.isValidEmail(val ?? '')) {
+                                return 'Masukkan alamat email yang valid.';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          TextFormField(
+                            controller: passwordController,
+                            enabled: !isSubmitting && !isCheckingUid,
+                            obscureText: obscurePassword,
+                            decoration: InputDecoration(
+                              labelText: 'Password Akun Shop Sphere *',
+                              prefixIcon: const Icon(Icons.lock_outline_rounded),
+                              suffixIcon: IconButton(
+                                onPressed: isSubmitting
+                                    ? null
+                                    : onToggleObscurePassword,
+                                icon: Icon(
+                                  obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                ),
+                              ),
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            validator: (val) {
+                              if (val == null || val.length < 6) {
+                                return 'Password minimal 6 karakter.';
+                              }
+                              return null;
+                            },
                           ),
                         ],
+                        if (uidErrorMessage != null &&
+                            uidErrorMessage!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            uidErrorMessage!,
+                            style: TextStyle(
+                              color: scheme.error,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
+                          onPressed: (isCheckingUid || isSubmitting)
+                              ? null
+                              : onVerifyUid,
+                          icon: isCheckingUid
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.verified_outlined, size: 18),
+                          label: Text(
+                            isCheckingUid
+                                ? 'Memverifikasi UID...'
+                                : (isUidVerified
+                                      ? 'Verifikasi Ulang UID'
+                                      : 'Verifikasi UID Shop Sphere'),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        OutlinedButton.icon(
+                          onPressed: isSubmitting
+                              ? null
+                              : onGoToUserRegistration,
+                          icon: const Icon(
+                            Icons.person_add_alt_1_outlined,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'Belum Punya UID? Daftar User Registration',
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -163,7 +297,11 @@ class ShopRegistrationBody extends StatelessWidget {
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             onPressed: onDismissError,
-                            icon: Icon(Icons.close, color: scheme.error, size: 18),
+                            icon: Icon(
+                              Icons.close,
+                              color: scheme.error,
+                              size: 18,
+                            ),
                           ),
                       ],
                     ),
@@ -171,15 +309,17 @@ class ShopRegistrationBody extends StatelessWidget {
                   const SizedBox(height: 14),
                 ],
 
-                // Bagian 1: Identitas Toko
+                // Langkah 2: Formulir Pendaftaran Toko (terbuka setelah UID terverifikasi)
                 _FormSectionTitle(
-                  icon: Icons.badge_outlined,
-                  title: 'Identitas Toko',
+                  icon: Icons.storefront_rounded,
+                  title: isUidVerified
+                      ? 'Langkah 2: Identitas Toko'
+                      : 'Langkah 2: Identitas Toko (Terkunci sebelum UID valid)',
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: shopNameController,
-                  enabled: !isSubmitting && isAuthenticated,
+                  enabled: canEditShopForm,
                   textInputAction: TextInputAction.next,
                   onChanged: onShopNameChanged,
                   decoration: const InputDecoration(
@@ -198,14 +338,15 @@ class ShopRegistrationBody extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: shopIdController,
-                  enabled: !isSubmitting && isAuthenticated,
+                  enabled: canEditShopForm,
                   textCapitalization: TextCapitalization.characters,
                   textInputAction: TextInputAction.next,
                   onChanged: onShopIdChanged,
                   decoration: const InputDecoration(
                     labelText: 'Shop ID (unik) *',
                     hintText: 'Contoh: BERKAH_JAYA_MART',
-                    helperText: 'Huruf kapital, angka, dan underscore (3-32 karakter).',
+                    helperText:
+                        'Huruf kapital, angka, dan underscore (3-32 karakter).',
                     prefixIcon: Icon(Icons.tag_rounded),
                     border: OutlineInputBorder(),
                   ),
@@ -231,7 +372,7 @@ class ShopRegistrationBody extends StatelessWidget {
                   items: ShopRegistrationData.categories
                       .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                       .toList(),
-                  onChanged: (!isSubmitting && isAuthenticated)
+                  onChanged: canEditShopForm
                       ? (val) {
                           if (val != null) onCategoryChanged(val);
                         }
@@ -240,7 +381,7 @@ class ShopRegistrationBody extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: taglineController,
-                  enabled: !isSubmitting && isAuthenticated,
+                  enabled: canEditShopForm,
                   maxLines: 2,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
@@ -252,33 +393,35 @@ class ShopRegistrationBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
 
-                // Bagian 2: Kontak & Lokasi
-                _FormSectionTitle(
+                // Bagian Kontak & Lokasi
+                const _FormSectionTitle(
                   icon: Icons.location_on_outlined,
                   title: 'Kontak & Alamat Usaha',
                 ),
                 const SizedBox(height: 10),
-                TextFormField(
-                  controller: emailController,
-                  enabled: !isSubmitting && isAuthenticated,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Email Toko *',
-                    prefixIcon: Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(),
+                if (isAuthenticated) ...[
+                  TextFormField(
+                    controller: emailController,
+                    enabled: canEditShopForm,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Email Toko *',
+                      prefixIcon: Icon(Icons.email_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (val) {
+                      if (!ShopRegistrationData.isValidEmail(val ?? '')) {
+                        return 'Masukkan alamat email yang valid.';
+                      }
+                      return null;
+                    },
                   ),
-                  validator: (val) {
-                    if (!ShopRegistrationData.isValidEmail(val ?? '')) {
-                      return 'Masukkan alamat email yang valid.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                ],
                 TextFormField(
                   controller: phoneController,
-                  enabled: !isSubmitting && isAuthenticated,
+                  enabled: canEditShopForm,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
@@ -297,7 +440,7 @@ class ShopRegistrationBody extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: cityController,
-                  enabled: !isSubmitting && isAuthenticated,
+                  enabled: canEditShopForm,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
                     labelText: 'Kota / Kabupaten *',
@@ -315,7 +458,7 @@ class ShopRegistrationBody extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: addressController,
-                  enabled: !isSubmitting && isAuthenticated,
+                  enabled: canEditShopForm,
                   maxLines: 3,
                   textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
@@ -348,9 +491,7 @@ class ShopRegistrationBody extends StatelessWidget {
                       'di Seller Sphere & transaksi offline.',
                     ),
                     value: requestVoucherSalesAccount,
-                    onChanged: (!isSubmitting && isAuthenticated)
-                        ? onVoucherSalesChanged
-                        : null,
+                    onChanged: canEditShopForm ? onVoucherSalesChanged : null,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -359,7 +500,7 @@ class ShopRegistrationBody extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
                   value: acceptedTerms,
-                  onChanged: (!isSubmitting && isAuthenticated)
+                  onChanged: canEditShopForm
                       ? (val) => onAcceptedTermsChanged(val ?? false)
                       : null,
                   title: const Text(
@@ -373,9 +514,7 @@ class ShopRegistrationBody extends StatelessWidget {
                 SizedBox(
                   height: 50,
                   child: FilledButton.icon(
-                    onPressed: (isAuthenticated && !isSubmitting)
-                        ? onSubmit
-                        : null,
+                    onPressed: canEditShopForm ? onSubmit : null,
                     icon: isSubmitting
                         ? SizedBox(
                             width: 18,
@@ -421,11 +560,13 @@ class _FormSectionTitle extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
         ),
       ],
     );
