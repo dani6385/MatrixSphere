@@ -117,10 +117,16 @@ class SellerRoleGuard extends ChangeNotifier {
   }
 
   /// Rute yang boleh diakses sebelum login / sebagai tamu.
-  /// `AppRoutes.home` dibuka untuk alur tamu; fitur/rute seller terlindungi
-  /// tetap mewajibkan login akun Shop Sphere + `shopUid` valid.
+  /// Seluruh tab shell utama (`home`, `liveStreaming`, `summary`, `monitor`,
+  /// `attendance`) dibuka agar tombol bottom navbar tidak memantul ke Home;
+  /// fitur/rute seller terlindungi (`sellerOnlyPaths`) tetap mewajibkan login
+  /// akun Shop Sphere + `shopId` valid yang sudah di-approval Matrix Sphere.
   static const Set<String> publicPaths = <String>{
     AppRoutes.home,
+    AppRoutes.liveStreaming,
+    AppRoutes.summary,
+    AppRoutes.monitor,
+    AppRoutes.attendance,
     AppRoutes.loginOption,
     AppRoutes.login,
     AppRoutes.userRegistration,

@@ -10,12 +10,6 @@ List<RouteBase> sellerRoutes({
 }) {
   return <RouteBase>[
     GoRoute(
-      path: AppRoutes.home,
-      name: 'Home',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const HomeScreen(),
-    ),
-    GoRoute(
       path: AppRoutes.simulation, // '/simulation'
       name: 'simulation',
       builder: (context, state) => const SimulationScreen(),
