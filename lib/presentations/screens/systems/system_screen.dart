@@ -19,33 +19,6 @@ class _SystemScreenState extends State<SystemScreen>
   String _selectedModule = 'Semua';
   String _selectedStatus = 'Semua';
 
-  final List<SystemCaseItem> _approvals = [
-    const SystemCaseItem(
-      id: 'apr-1',
-      title: 'Verifikasi Toko: Berkah Jaya Mart',
-      subtitle: 'Pengajuan akun seller baru & dokumen usaha',
-      module: 'Seller Sphere',
-      status: 'Pending',
-      timestamp: '18 Des 2026 • 09:15',
-    ),
-    const SystemCaseItem(
-      id: 'apr-2',
-      title: 'Akses Router Node-04 (Wilayah Timur)',
-      subtitle: 'Permintaan hak akses admin konfigurasi hotspot',
-      module: 'Admin Mikrotik',
-      status: 'Pending',
-      timestamp: '18 Des 2026 • 10:40',
-    ),
-    const SystemCaseItem(
-      id: 'apr-3',
-      title: 'Aktivasi Katalog Promo Akhir Tahun',
-      subtitle: 'Persetujuan kampanye diskon etalase',
-      module: 'Shop Sphere',
-      status: 'Selesai',
-      timestamp: '17 Des 2026 • 16:20',
-    ),
-  ];
-
   final List<SystemCaseItem> _violations = [
     const SystemCaseItem(
       id: 'vio-1',
@@ -141,32 +114,6 @@ class _SystemScreenState extends State<SystemScreen>
     }).toList();
   }
 
-  void _handleApprovalDecision(String id, bool approved) {
-    final index = _approvals.indexWhere((e) => e.id == id);
-    if (index == -1) return;
-
-    final current = _approvals[index];
-    setState(() {
-      _approvals[index] = SystemCaseItem(
-        id: current.id,
-        title: current.title,
-        subtitle: current.subtitle,
-        module: current.module,
-        status: approved ? 'Disetujui' : 'Ditolak',
-        timestamp: current.timestamp,
-        badgeText: current.badgeText,
-      );
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          approved ? 'Item approval disetujui' : 'Item approval ditolak',
-        ),
-      ),
-    );
-  }
-
   void _handleMarkResolved(List<SystemCaseItem> list, String id, String label) {
     final index = list.indexWhere((e) => e.id == id);
     if (index == -1) return;
@@ -231,7 +178,6 @@ class _SystemScreenState extends State<SystemScreen>
       ),
       body: SystemBody(
         tabController: _tabController,
-        approvals: _applyFilters(_approvals),
         violations: _applyFilters(_violations),
         complaints: _applyFilters(_complaints),
         userUsages: _selectedModule == 'Semua'
@@ -239,7 +185,6 @@ class _SystemScreenState extends State<SystemScreen>
             : _userUsages
                 .where((u) => u.moduleName == _selectedModule)
                 .toList(),
-        onDecisionApproval: _handleApprovalDecision,
         onMarkResolved: (id) {
           if (currentTab == 1) {
             _handleMarkResolved(_violations, id, 'Pelanggaran');

@@ -111,7 +111,7 @@ class SystemBody extends StatefulWidget {
   const SystemBody({
     super.key,
     required this.tabController,
-    required this.approvals,
+    this.approvals = const <SystemCaseItem>[],
     required this.violations,
     required this.complaints,
     required this.userUsages,
@@ -753,8 +753,7 @@ class _SystemBodyState extends State<SystemBody> {
   }
 
   Widget _buildApprovalTab(BuildContext context) {
-    final useRtdbData =
-        widget.enableRtdbApprovalSync && _rtdbLoaded && _rtdbApprovals.isNotEmpty;
+    final useRtdbData = widget.enableRtdbApprovalSync;
 
     final filteredRtdb = _rtdbApprovals.where((r) {
       if (_approvalFilter == 'Semua') return true;
@@ -811,10 +810,14 @@ class _SystemBodyState extends State<SystemBody> {
             )
           else if (useRtdbData) ...[
             if (filteredRtdb.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 36),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 36),
                 child: Center(
-                  child: Text('Tidak ada toko pada filter ini.'),
+                  child: Text(
+                    _rtdbApprovals.isEmpty
+                        ? 'Tidak ada antrean approval di RTDB.'
+                        : 'Tidak ada toko pada filter ini.',
+                  ),
                 ),
               )
             else
