@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+
+/// Data master & payload pendaftaran toko Seller Sphere.
+///
+/// Seluruh field diselaraskan dengan skema Firebase RTDB pada:
+/// - `seller/{shopId}`
+/// - `seller_sphere/shops/{shopId}`
+/// - `uid_access/{ownerUid}/ownedShops/{shopId}`
+/// sehingga langsung terbaca oleh `SystemBody` (Divisi 9 Approval Toko),
+/// `ShopApprovalDetailScreen`, dan `SellerRoleGuard`.
+@immutable
+class ShopRegistrationPayload {
+  final String shopId;
+  final String ownerUid;
+  final String shopName;
+  final String category;
+  final String email;
+  final String phoneNumber;
+  final String address;
+  final String city;
+  final String tagline;
+  final bool requestVoucherSalesAccount;
+  final String submittedAtIso;
+
+  const ShopRegistrationPayload({
+    required this.shopId,
+    required this.ownerUid,
+    required this.shopName,
+    required this.category,
+    required this.email,
+    required this.phoneNumber,
+    required this.address,
+    required this.city,
+    this.tagline = '',
+    this.requestVoucherSalesAccount = false,
+    required this.submittedAtIso,
+  });
+
+  String get salesAccountId => 'SALES_$shopId';
+
+  /// Payload untuk node `seller/{shopId}`.
+  /// `verified` selalu `false` dan `status` selalu `'pending'` agar hanya
+  /// Divisi 9 (Approval Toko) Matrix Sphere yang dapat menyetujuinya.
+  Map<String, Object?> toSellerMap() {
+    return <String, Object?>{
+      'shopId': shopId,
+      'name': shopName,
+      'ownerId': ownerUid,
+      'ownerUid': ownerUid,
+      'category': category,
+      'email': email,
+      'phoneNumber': phoneNumber,
+      'address': address,
+      'city': city,
+      if (tagline.isNotEmpty) 'tagline': tagline,
+      if (requestVoucherSalesAccount) 'salesAccountId': salesAccountId,
+      'status': 'pending',
+      'verified': false,
+      'active': false,
+      'createdAt': submittedAtIso,
+      'updatedAt': submittedAtIso,
+      'company_profile': <String, Object?>{
+        'name': shopName,
+        'email': email,
+        'phone': phoneNumber,
+        'address': '$address, $city',
+        'industry': category,
+        'tagline': tagline,
+        'updatedAt': submittedAtIso,
+      },
+    };
+  }
+
+  /// Payload untuk node `seller_sphere/shops/{shopId}`.
+  Map<String, Object?> toSellerSphereShopMap() {
+    return <String, Object?>{
+      'shopId': shopId,
+      'name': shopName,
+      'ownerUid': ownerUid,
+      'category': category,
+      'status': 'pending',
+      'verified': false,
+      'createdAt': submittedAtIso,
+      'updatedAt': submittedAtIso,
+    };
+  }
+}
+
+class ShopRegistrationData {
+  ShopRegistrationData._();
+
+  static const List<String> categories = <String>[
+    'Voucher WiFi & ISP',
+    'Elektronik & IoT',
+    'Retail / Toko Umum',
+    'Jasa & Instalasi',
+    'Aksesoris Jaringan',
+    'Lainnya',
+  ];
+
+  /// Mengubah nama toko bebas menjadi format `shopId` kanonik huruf kapital
+  /// dengan pemisah garis bawah (mis. `"Berkah Jaya Mart"` -> `"BERKAH_JAYA_MART"`).
+  static String normalizeShopId(String input) {
+    final upper = input
+        .trim()
+        .toUpperCase()
+        .replaceAll(RegExp(r'[^A-Z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    if (upper.isEmpty) return '';
+    return upper.length > 32 ? upper.substring(0, 32) : upper;
+  }
+
+  static bool isValidShopId(String shopId) {
+    return RegExp(r'^[A-Z0-9][A-Z0-9_]{2,31}$').hasMatch(shopId.trim());
+  }
+
+  static bool isValidEmail(String email) {
+    final trimmed = email.trim();
+    return trimmed.contains('@') && trimmed.contains('.');
+  }
+
+  static bool isValidPhone(String phone) {
+    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length >= 9 && digits.length <= 15;
+  }
+}

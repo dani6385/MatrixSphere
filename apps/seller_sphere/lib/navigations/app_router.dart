@@ -111,6 +111,7 @@ final GoRouter appRouter = GoRouter(
       rootNavigatorKey: rootNavigatorKey,
       appSource: MatrixAppSource.sellerSphere,
       portalLabel: 'Seller Sphere',
+      shopRegisterRoute: AppRoutes.shopRegistration,
       loginNotes: const [
         'Akun Terdaftar Seller Sphere:',
         '• Login menggunakan akun Shop Sphere yang sudah terdaftar',

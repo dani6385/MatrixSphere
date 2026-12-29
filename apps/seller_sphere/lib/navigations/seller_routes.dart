@@ -20,6 +20,12 @@ List<RouteBase> sellerRoutes({
       name: 'simulation',
       builder: (context, state) => const SimulationScreen(),
     ),
+    GoRoute(
+      path: AppRoutes.shopRegistration, // '/shop-registration'
+      name: 'shopRegistration',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ShopRegistrationScreen(),
+    ),
   ];
 }
 

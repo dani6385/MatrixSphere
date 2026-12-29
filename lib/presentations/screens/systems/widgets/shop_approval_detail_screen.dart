@@ -120,11 +120,16 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
     final sphereStatus = _readNonEmpty(_sphereShopMap?['status'])
         ?.toLowerCase();
 
+    final isExplicitPending =
+        latestStatus == 'pending' ||
+        (latestStatus == null &&
+            (sellerStatus == 'pending' || sphereStatus == 'pending'));
+
     final isRejected =
         (latestStatus != null && blockedStatuses.contains(latestStatus)) ||
         (sellerStatus != null && blockedStatuses.contains(sellerStatus)) ||
         (sphereStatus != null && blockedStatuses.contains(sphereStatus)) ||
-        _sellerMap?['active'] == false;
+        (!isExplicitPending && _sellerMap?['active'] == false);
 
     final isApproved =
         !isRejected &&

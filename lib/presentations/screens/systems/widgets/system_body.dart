@@ -318,11 +318,16 @@ class _SystemBodyState extends State<SystemBody> {
             _readNonEmpty(sellerMap?['verifiedAt']) ??
             _readNonEmpty(sphereMap?['verifiedAt']);
 
+        final isExplicitPending =
+            latestStatus == 'pending' ||
+            (latestStatus == null &&
+                (sellerStatus == 'pending' || sphereStatus == 'pending'));
+
         final isRejected =
             (latestStatus != null && blockedStatuses.contains(latestStatus)) ||
             (sellerStatus != null && blockedStatuses.contains(sellerStatus)) ||
             (sphereStatus != null && blockedStatuses.contains(sphereStatus)) ||
-            sellerMap?['active'] == false;
+            (!isExplicitPending && sellerMap?['active'] == false);
 
         final isApproved =
             !isRejected &&
