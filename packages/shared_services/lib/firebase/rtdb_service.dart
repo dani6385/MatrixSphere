@@ -261,11 +261,36 @@ class RtdbService {
   ) =>
       setData('attendance/matrix/$uid/$dateKey', attendanceData);
 
-  Future<String> createProduct(Map<String, Object?> productData) =>
-      pushData('products', productData);
+  static String productsPath(String shopId) => 'products/$shopId';
 
-  Future<void> updateProduct(String productId, Map<String, Object?> updates) =>
-      updateData('products/$productId', updates);
+  static String productPath(String shopId, String productId) =>
+      'products/$shopId/$productId';
+
+  Future<String> createProduct({
+    required String shopId,
+    required Map<String, Object?> productData,
+  }) =>
+      pushData(productsPath(shopId), productData);
+
+  Future<void> setProduct({
+    required String shopId,
+    required String productId,
+    required Map<String, Object?> productData,
+  }) =>
+      setData(productPath(shopId, productId), productData);
+
+  Future<void> updateProduct({
+    required String shopId,
+    required String productId,
+    required Map<String, Object?> updates,
+  }) =>
+      updateData(productPath(shopId, productId), updates);
+
+  Future<Map<String, dynamic>?> getProduct({
+    required String shopId,
+    required String productId,
+  }) =>
+      getMap(productPath(shopId, productId));
 
   Future<void> logStockChange(
     String productId,

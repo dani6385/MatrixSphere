@@ -201,8 +201,9 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
       return;
     }
 
-    final productMap = await rtdbService.getMap(
-      'seller/$activeShopId/products/${parsed.productId}',
+    final productMap = await rtdbService.getProduct(
+      shopId: activeShopId,
+      productId: parsed.productId,
     );
     if (scannedShopId.isEmpty && productMap == null) {
       _showCartSnackBar(

@@ -31,36 +31,26 @@ final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
+    SellerRoleGuard.instance,
   ]),
   observers: <NavigatorObserver>[TelemetryObserver()],
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
     final String rawPath = state.uri.path;
-    final bool isAuthRoute =
-        location == AppRoutes.login ||
-        location == AppRoutes.loginOption ||
-        location == AppRoutes.userRegistration;
+    final bool isLoggedIn = currentUser != null;
+    final SellerRoleSession guardSession = SellerRoleGuard.instance.session;
 
     logger.i(
-      '--- Seller REDIRECT --- LoggedIn: ${currentUser != null} | '
+      '--- Seller REDIRECT --- LoggedIn: $isLoggedIn | '
+      'HasShopUid: ${guardSession.hasValidShopUid} | '
+      'CanAccessSeller: ${guardSession.canAccessSellerSphere} | '
       'TrackingId: ${DeviceTracker.instance.cachedInstallId ?? 'pending'} | '
       'Location: $location | Path: $rawPath',
     );
 
-    // Jika sudah login dan membuka halaman login/opsi login, arahkan ke Home.
-    if (currentUser != null &&
-        (location == AppRoutes.login || location == AppRoutes.loginOption)) {
-      return AppRoutes.home;
-    }
-
-    // Jika belum login, izinkan masuk ke rute auth (karena dipicu dari endDrawer),
-    // namun jika ada guard lain yang mencoba mengarahkan rute non-auth ke loginOption,
-    // biarkan tetap ke Home untuk alur guest.
-    if (isAuthRoute) {
-      return null;
-    }
-
+    // Seluruh pengecekan login akun Shop Sphere + kepemilikan shopUid
+    // dipusatkan di SellerRoleGuard agar tidak terjadi redirect loop.
     return SellerRoleGuard.instance.redirect(context, state);
   },
   errorBuilder: (BuildContext context, GoRouterState state) {
