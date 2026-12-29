@@ -106,10 +106,11 @@ class SellerRoleGuard extends ChangeNotifier {
     return false;
   }
 
-  /// Rute yang boleh diakses tanpa login / sebelum verifikasi `shopUid`.
-  /// `AppRoutes.home` sengaja TIDAK dimasukkan ke sini agar Seller Sphere
-  /// hanya bisa dimasuki oleh akun Shop Sphere yang sudah terdaftar.
+  /// Rute yang boleh diakses sebelum login / sebagai tamu.
+  /// `AppRoutes.home` dibuka untuk alur tamu; fitur/rute seller terlindungi
+  /// tetap mewajibkan login akun Shop Sphere + `shopUid` valid.
   static const Set<String> publicPaths = <String>{
+    AppRoutes.home,
     AppRoutes.loginOption,
     AppRoutes.login,
     AppRoutes.userRegistration,

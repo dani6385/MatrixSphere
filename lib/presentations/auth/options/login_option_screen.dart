@@ -2,18 +2,33 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/presentations/auth/login/login_screen.dart'
+    show LoginAccessResult;
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/login_option_appbar.dart';
 import 'widgets/login_option_body.dart';
 
-// Sesuaikan import berikut dengan lokasi file proyek Anda:
-// import 'package:matrixsphere/services/matrix_session_auth.dart';
-// import 'package:matrixsphere/services/shop_sphere_bindings.dart';
-// import 'package:matrixsphere/services/unified_service.dart';
-
 class LoginOptionScreen extends StatefulWidget {
-  const LoginOptionScreen({super.key});
+  final MatrixAppSource appSource;
+  final String? portalLabel;
+  final String successRoute;
+  final String? helpText;
+  final String? activeSessionHint;
+  final bool? allowGuestToHome;
+  final Future<LoginAccessResult> Function(User user)? onValidateAccess;
+
+  const LoginOptionScreen({
+    super.key,
+    this.appSource = MatrixAppSource.matrixSphere,
+    this.portalLabel,
+    this.successRoute = AppRoutes.home,
+    this.helpText,
+    this.activeSessionHint,
+    this.allowGuestToHome,
+    this.onValidateAccess,
+  });
 
   @override
   State<LoginOptionScreen> createState() => _LoginOptionScreenState();
@@ -21,6 +36,40 @@ class LoginOptionScreen extends StatefulWidget {
 
 class _LoginOptionScreenState extends State<LoginOptionScreen> {
   bool _isLoading = false;
+
+  String get _resolvedPortalLabel =>
+      (widget.portalLabel?.trim().isNotEmpty == true)
+          ? widget.portalLabel!.trim()
+          : widget.appSource.label;
+
+  /// Semua proyek selain Matrix Sphere diizinkan masuk ke Home sebagai tamu.
+  bool get _canContinueAsGuest =>
+      widget.allowGuestToHome ??
+      (widget.appSource != MatrixAppSource.matrixSphere);
+
+  String get _resolvedHelpText {
+    if (widget.helpText != null && widget.helpText!.trim().isNotEmpty) {
+      return widget.helpText!.trim();
+    }
+    if (widget.appSource == MatrixAppSource.matrixSphere) {
+      return 'Masuk menggunakan akun Shop Sphere (shopUid). Akses MatrixSphere '
+          'memerlukan binding matrixEmployeeId yang aktif.';
+    }
+    return 'Masuk menggunakan akun Shop Sphere (shopUid) yang terdaftar untuk '
+        'mengakses fitur lengkap $_resolvedPortalLabel, atau lanjut ke Home '
+        'terlebih dahulu sebagai tamu.';
+  }
+
+  String get _resolvedSessionHint {
+    if (widget.activeSessionHint != null &&
+        widget.activeSessionHint!.trim().isNotEmpty) {
+      return widget.activeSessionHint!.trim();
+    }
+    if (widget.appSource == MatrixAppSource.matrixSphere) {
+      return 'Identitas Shop Sphere (shopUid) • MatrixSessionAuth';
+    }
+    return 'Identitas Terpadu $_resolvedPortalLabel • Shop Sphere (shopUid)';
+  }
 
   Future<void> _handleOption(
     BuildContext context,
@@ -30,7 +79,7 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
 
     switch (option) {
       case LoginOptionType.emailPassword:
-        final result = await context.push('/login');
+        final result = await context.push(AppRoutes.login);
         if (!context.mounted) return;
         await _finalizeLoginFlow(loginMethod: 'emailPassword', result: result);
 
@@ -48,23 +97,17 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
   }
 
   Future<void> _handleBiometricLogin() async {
-    // 1. Jalankan autentikasi biometrik lokal (local_auth) di sini.
-    // 2. Jika sukses, ambil shopUid sesi tersimpan lalu panggil _bindAndVerifyShopUid.
     _showMessage('Autentikasi biometrik belum diaktifkan pada perangkat ini.');
   }
 
   Future<void> _handleSsoLogin() async {
-    // 1. Jalankan provider SSO (misalnya Google Sign-In) -> FirebaseAuth.
-    // 2. Ambil user.uid sebagai shopUid lalu panggil _bindAndVerifyShopUid.
-    _showMessage('SSO belum dikonfigurasi untuk MatrixSphere.');
+    _showMessage('SSO belum dikonfigurasi untuk $_resolvedPortalLabel.');
   }
 
   Future<void> _finalizeLoginFlow({
     required String loginMethod,
     Object? result,
   }) async {
-    // Jika halaman /login atau /verification mengembalikan shopUid via Map/String,
-    // pakai itu; jika tidak, fallback ke FirebaseAuth currentUser.uid.
     String? shopUid;
     String? email;
 
@@ -106,10 +149,11 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         userMap: userMap,
       );
       await UnifiedService.instance.recordLog(
-        app: MatrixAppSource.matrixSphere,
+        app: widget.appSource,
         level: TelemetryLogLevel.info,
         message: 'Bind identitas shopUid berhasil',
         extra: <String, dynamic>{
+          'app': widget.appSource.key,
           'shopUid': bindings.shopUid,
           'hasShopId': bindings.shopId != null,
           'hasSellerEmployeeId': bindings.sellerEmployeeId != null,
@@ -117,20 +161,34 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         },
       );
 
-      if (!bindings.hasMatrixAccess) {
-        // Hindari sesi MatrixSphere nyangkut jika akun tidak punya matrixEmployeeId
-        // matrixSessionAuth.signOutSession();
-        // await FirebaseAuth.instance.signOut();
-
-        final roleHint = bindings.shopId != null
-            ? 'Akun ini memiliki shopId (${bindings.shopId}), tetapi bukan pekerja Matrix.'
-            : 'Akun ini belum memiliki matrixEmployeeId.';
-        _showMessage('Akses MatrixSphere ditolak. $roleHint');
-        return;
+      final currentUser = FirebaseAuth.instance.currentUser;
+      final validator = widget.onValidateAccess;
+      if (validator != null && currentUser != null) {
+        final guardResult = await validator(currentUser);
+        if (!guardResult.isAllowed) {
+          if (guardResult.signOutOnReject) {
+            await FirebaseAuth.instance.signOut();
+            matrixSessionAuth.signOutSession();
+          }
+          _showMessage(
+            guardResult.rejectMessage ??
+                'Akses $_resolvedPortalLabel ditolak.',
+          );
+          return;
+        }
       }
 
+      matrixSessionAuth.bindIdentity(
+        shopUid: bindings.shopUid,
+        email: email ?? bindings.email ?? currentUser?.email,
+        loginMethod: loginMethod,
+        shopId: bindings.shopId,
+        sellerEmployeeId: bindings.sellerEmployeeId,
+        matrixEmployeeId: bindings.matrixEmployeeId,
+      );
+
       if (!mounted) return;
-      context.go('/home');
+      context.go(widget.successRoute);
     } catch (e) {
       _showMessage('Gagal memuat bindings akun ($loginMethod): $e');
     } finally {
@@ -156,10 +214,7 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Bantuan Masuk'),
-              content: const Text(
-                'Masuk menggunakan akun Shop Sphere (shopUid). Akses MatrixSphere '
-                'memerlukan binding matrixEmployeeId yang aktif.',
-              ),
+              content: Text(_resolvedHelpText),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
@@ -171,14 +226,15 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         },
       ),
       body: LoginOptionBody(
-        appName: 'MatrixSphere',
-        activeSessionHint:
-            'Identitas Shop Sphere (shopUid) • MatrixSessionAuth',
+        appName: _resolvedPortalLabel,
+        activeSessionHint: _resolvedSessionHint,
         isLoading: _isLoading,
         showBiometric: true,
         isBiometricAvailable: true,
         onSelectOption: (option) => _handleOption(context, option),
-        onForgotPassword: () => context.push('/reset-password'),
+        onContinueAsGuest:
+            _canContinueAsGuest ? () => context.go(widget.successRoute) : null,
+        onForgotPassword: () => context.push(AppRoutes.resetPassword),
       ),
     );
   }
