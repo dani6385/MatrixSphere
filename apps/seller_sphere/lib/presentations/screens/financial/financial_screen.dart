@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_core/shared_core.dart';
 
 import 'widgets/financial_appbar.dart';
@@ -190,12 +191,12 @@ class _FinancialScreenState extends State<FinancialScreen> {
         company: _company,
         granularity: _granularity,
         onSelectGranularity: (next) => setState(() => _granularity = next),
-        onNavigateHome: () => context.go('/'),
+        onNavigateHome: () => context.go(AppRoutes.home),
         onNavigateManagement: () => context.push('/management'),
         onNavigateAttendanceHistory: () => context.push('/attendance-history'),
-        onNavigateStreaming: () => context.push('/streaming'),
-        onNavigateNotifications: () => context.push('/notifications'),
-        onNavigateSettings: () => context.push('/settings'),
+        onNavigateStreaming: () => context.go(AppRoutes.liveStreaming),
+        onNavigateNotifications: () => context.push(AppRoutes.notifications),
+        onNavigateSettings: () => context.push(AppRoutes.settings),
       ),
       endDrawer: FinancialEndDrawer(
         user: _user,

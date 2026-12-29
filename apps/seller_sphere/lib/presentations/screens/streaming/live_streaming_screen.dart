@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_core/shared_core.dart';
 
 import 'widgets/live_streaming_appbar.dart';
@@ -238,13 +239,13 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
         channels: _channels,
         activeChannelId: _activeChannel.id,
         onSelectChannel: (ch) => setState(() => _activeChannel = ch),
-        onNavigateHome: () => context.go('/'),
+        onNavigateHome: () => context.go(AppRoutes.home),
         onNavigateManagement: () => context.push('/management'),
         onNavigateAttendanceHistory: () => context.push('/attendance-history'),
-        onNavigateTransaction: () => context.push('/transaction'),
-        onNavigateFinancial: () => context.push('/financial'),
-        onNavigateSimulation: () => context.push('/simulation'),
-        onNavigateSettings: () => context.push('/settings'),
+        onNavigateTransaction: () => context.go(AppRoutes.summary),
+        onNavigateFinancial: () => context.go(AppRoutes.monitor),
+        onNavigateSimulation: () => context.push(AppRoutes.simulation),
+        onNavigateSettings: () => context.push(AppRoutes.settings),
       ),
       endDrawer: LiveStreamingEndDrawer(
         seller: _seller,
