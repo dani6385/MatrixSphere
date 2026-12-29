@@ -103,11 +103,9 @@ class SellerRoleGuard extends ChangeNotifier {
   /// Nonaktif secara default agar guard `shopUid` + login Shop Sphere aktif.
   bool bypassAuthForHome = false;
 
-  /// Rute tujuan bila user sudah login Firebase tetapi belum terdaftar di
-  /// Shop Sphere / belum memiliki `shopUid`.
-  /// Saat rute `AppRoutes.shopRegistration` sudah didaftarkan di router,
-  /// nilai ini dapat diarahkan ke `AppRoutes.shopRegistration`.
-  String unregisteredRedirectPath = AppRoutes.loginOption;
+  /// Rute tujuan bila user belum login / belum memiliki `shopUid` seller
+  /// atau belum di-approval Matrix Sphere (diarahkan ke Home sebagai tamu).
+  String unregisteredRedirectPath = AppRoutes.home;
 
   bool _matchesPrefix(String path, Set<String> routes) {
     for (final route in routes) {
@@ -219,12 +217,13 @@ class SellerRoleGuard extends ChangeNotifier {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String currentUid = currentUser?.uid.trim() ?? '';
 
-    // 1. Wajib login dengan FirebaseAuth (akun Shop Sphere).
+    // 1. Jika belum login, arahkan rute non-publik ke Home terlebih dahulu
+    //    (rute auth seperti /login-option, /login, /shop-registration tetap bisa dibuka).
     if (currentUid.isEmpty) {
       if (_session.isAuthenticated) {
         clearSession();
       }
-      return isPublic ? null : AppRoutes.loginOption;
+      return isPublic ? null : AppRoutes.home;
     }
 
     // 2. Pastikan sesi guard sudah disinkronkan dari RTDB untuk UID aktif.
