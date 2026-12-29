@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:seller_sphere/presentations/auth/shop_registrtion/data/shop_registration_data.dart';
 
-import '../data/shop_registration_data.dart';
+
 
 class ShopRegistrationBody extends StatelessWidget {
   final GlobalKey<FormState> formKey;

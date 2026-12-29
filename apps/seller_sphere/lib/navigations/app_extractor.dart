@@ -1,5 +1,5 @@
 // auth
-export 'package:seller_sphere/presentations/auth/shop_regidtration_screen.dart';
+export 'package:seller_sphere/presentations/auth/shop_registrtion/shop_registration_screen.dart';
 /*export 'package:seller_sphere/presentations/auth/login/login_screen.dart';
 export 'package:seller_sphere/presentations/auth/options/login_option_screen.dart';*/
 // bottom navbar

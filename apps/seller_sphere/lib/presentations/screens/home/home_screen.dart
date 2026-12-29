@@ -246,10 +246,6 @@ class _HomeScreenState extends State<HomeScreen> {
       endDrawerEnableOpenDragGesture: false,
       endDrawer: HomeEndDrawer(
         notifications: _notifications,
-        userName: 'Nama User',
-        userEmail: 'user@sellersphere.id',
-        userBannerUrl: 'https://.../user-banner.jpg',
-        userPhotoUrl: 'https://.../user-photo.jpg',
         onOpenUserProfile: () => AppNavigation.pushToUserProfile(context),
         onMarkAllRead: _markAllNotificationsRead,
         onQuickFilterStock: (mode) {
