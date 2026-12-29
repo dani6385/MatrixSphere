@@ -114,7 +114,11 @@ final GoRouter appRouter = GoRouter(
     );
   },
   routes: [
-    ...authRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...authRoutes(
+      rootNavigatorKey: rootNavigatorKey,
+      appSource: MatrixAppSource.adminMikrotik,
+      portalLabel: 'Admin Mikrotik',
+    ),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);

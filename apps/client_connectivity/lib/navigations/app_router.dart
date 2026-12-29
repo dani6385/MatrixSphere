@@ -114,7 +114,11 @@ final GoRouter appRouter = GoRouter(
     );
   },
   routes: [
-    ...authRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...authRoutes(
+      rootNavigatorKey: rootNavigatorKey,
+      appSource: MatrixAppSource.clientConnect,
+      portalLabel: 'Client Connect',
+    ),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);

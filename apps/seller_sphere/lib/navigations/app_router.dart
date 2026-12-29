@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'package:matrix_sphere/navigations/app_navigator.dart';
+import 'app_navigator.dart';
 
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
@@ -14,6 +14,8 @@ import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:matrix_sphere/navigations/telemetry_observer.dart';
+import 'package:matrix_sphere/presentations/auth/login/login_screen.dart'
+    show LoginAccessResult;
 import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
@@ -105,7 +107,27 @@ final GoRouter appRouter = GoRouter(
     );
   },
   routes: [
-    ...authRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...authRoutes(
+      rootNavigatorKey: rootNavigatorKey,
+      appSource: MatrixAppSource.sellerSphere,
+      portalLabel: 'Seller Sphere',
+      loginNotes: const [
+        'Akun Terdaftar Seller Sphere:',
+        '• Login menggunakan akun Shop Sphere yang sudah terdaftar',
+        '• Pastikan akun memiliki shopUid aktif di Firebase RTDB',
+      ],
+      onValidateAccess: (user) async {
+        final allowed =
+            await SellerRoleGuard.instance.checkCanAccessSeller(user.uid);
+        if (!allowed) {
+          return LoginAccessResult.deny(
+            SellerRoleGuard.instance.session.deniedReason ??
+                'Akun ini belum terdaftar di Shop Sphere atau belum memiliki shopUid.',
+          );
+        }
+        return const LoginAccessResult.allow();
+      },
+    ),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);

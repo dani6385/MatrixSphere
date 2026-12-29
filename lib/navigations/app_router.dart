@@ -14,6 +14,8 @@ import 'package:matrix_sphere/navigations/matrix_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:matrix_sphere/presentations/auth/login/login_screen.dart'
+    show LoginAccessResult;
 import 'app_branches.dart';
 import 'matrix_role_guard.dart';
 import 'telemetry_observer.dart';
@@ -196,8 +198,26 @@ final GoRouter appRouter = GoRouter(
   routes: [
     ...authRoutes(
       rootNavigatorKey: rootNavigatorKey,
-      /*defaultPortal: MatrixLoginPortals.matrixSphere,
-        lockPortalSelection: true,*/
+      appSource: MatrixAppSource.matrixSphere,
+      portalLabel: 'MatrixSphere',
+      loginNotes: const [
+        'Akun Terdaftar MatrixSphere:',
+        '• Gunakan email anggota aktif di Firebase Auth',
+        '• Pastikan akses MatrixRoleGuard telah aktif',
+      ],
+      onValidateAccess: (_) async {
+        final guardResult = await MatrixRoleGuard.instance.evaluateMatrixAccess(
+          signOutOnReject: true,
+        );
+        if (!guardResult.isAllowed) {
+          return LoginAccessResult.deny(
+            guardResult.rejectMessage ??
+                'Akses ditolak: akun Anda belum memenuhi syarat MatrixRoleGuard.',
+            signOutOnReject: false,
+          );
+        }
+        return const LoginAccessResult.allow();
+      },
     ),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {

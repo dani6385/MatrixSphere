@@ -1,4 +1,5 @@
 // D:/matrixsphere/lib/navigations/auth_routes.dart
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
@@ -9,6 +10,14 @@ import 'app_extractor.dart';
 List<RouteBase> authRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
   MatrixAppSource appSource = MatrixAppSource.matrixSphere,
+  String? loginTitle,
+  String? portalLabel,
+  String successRoute = AppRoutes.home,
+  List<String>? loginNotes,
+  Future<LoginAccessResult> Function(User user)? onValidateAccess,
+  String? forgotPasswordRoute,
+  String? userRegisterRoute,
+  String? shopRegisterRoute,
   bool? lockPortalSelection,
 }) {
   return <RouteBase>[
@@ -22,7 +31,17 @@ List<RouteBase> authRoutes({
       path: AppRoutes.login,
       name: 'login',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const LoginScreen(),
+      builder: (context, state) => LoginScreen(
+        appSource: appSource,
+        title: loginTitle,
+        portalLabel: portalLabel,
+        successRoute: successRoute,
+        loginNotes: loginNotes,
+        onValidateAccess: onValidateAccess,
+        forgotPasswordRoute: forgotPasswordRoute,
+        userRegisterRoute: userRegisterRoute,
+        shopRegisterRoute: shopRegisterRoute,
+      ),
     ),
   ];
 }

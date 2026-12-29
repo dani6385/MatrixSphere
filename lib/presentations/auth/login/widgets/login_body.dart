@@ -15,6 +15,7 @@ class LoginBody extends StatefulWidget {
   final String? forgotPasswordRoute;
   final String? userRegisterRoute;
   final String? shopRegisterRoute;
+  final List<String>? loginNotes;
 
   const LoginBody({
     super.key,
@@ -32,6 +33,7 @@ class LoginBody extends StatefulWidget {
     this.forgotPasswordRoute,
     this.userRegisterRoute,
     this.shopRegisterRoute,
+    this.loginNotes,
   });
 
   @override
@@ -61,11 +63,17 @@ class _LoginBodyState extends State<LoginBody> {
     );
   }
 
-  static const List<String> _loginNotes = [
-    'Akun Terdaftar MatrixSphere:',
-    '• Gunakan email anggota aktif di Firebase Auth',
-    '• Pastikan akses MatrixRoleGuard telah aktif',
-  ];
+  List<String> get _resolvedLoginNotes {
+    final customNotes = widget.loginNotes;
+    if (customNotes != null && customNotes.isNotEmpty) {
+      return customNotes;
+    }
+    return [
+      'Akun Terdaftar ${widget.portalLabel}:',
+      '• Gunakan email dan password yang terdaftar di Firebase Auth',
+      '• Pastikan akun Anda memiliki izin akses ke ${widget.portalLabel}',
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -172,7 +180,9 @@ class _LoginBodyState extends State<LoginBody> {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [for (final line in _loginNotes) Text(line)],
+                      children: [
+                        for (final line in _resolvedLoginNotes) Text(line),
+                      ],
                     ),
                   ),
                 ),

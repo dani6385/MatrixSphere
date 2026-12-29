@@ -210,7 +210,11 @@ final GoRouter appRouter = GoRouter(
     );
   },
   routes: [
-    ...authRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...authRoutes(
+      rootNavigatorKey: rootNavigatorKey,
+      appSource: MatrixAppSource.shopSphere,
+      portalLabel: 'Shop Sphere',
+    ),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {
         return AppNavigator(navigationShell: navigationShell);

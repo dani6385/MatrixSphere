@@ -3,15 +3,36 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/login_appbar.dart';
 import 'widgets/login_body.dart';
 
+/// Hasil validasi akses setelah login Firebase Auth berhasil.
+/// Digunakan agar satu `LoginScreen` bisa memakai role guard berbeda-beda
+/// di tiap proyek (Matrix Sphere, Seller Sphere, Shop Sphere, Admin Mikrotik,
+/// maupun Client Connect).
+class LoginAccessResult {
+  final bool isAllowed;
+  final String? rejectMessage;
+  final bool signOutOnReject;
+
+  const LoginAccessResult.allow()
+      : isAllowed = true,
+        rejectMessage = null,
+        signOutOnReject = false;
+
+  const LoginAccessResult.deny(
+    this.rejectMessage, {
+    this.signOutOnReject = true,
+  }) : isAllowed = false;
+}
+
 class LoginScreen extends StatefulWidget {
-  final String title;
-  final String portalLabel;
+  final MatrixAppSource appSource;
+  final String? title;
+  final String? portalLabel;
   final String successRoute;
   final VoidCallback? onBack;
   final VoidCallback? onSwitchPortal;
@@ -20,12 +41,18 @@ class LoginScreen extends StatefulWidget {
   final String? forgotPasswordRoute;
   final String? userRegisterRoute;
   final String? shopRegisterRoute;
+  final List<String>? loginNotes;
+
+  /// Callback opsional untuk mengecek role guard spesifik proyek setelah
+  /// Firebase Auth berhasil. Jika `null`, login langsung dilanjutkan.
+  final Future<LoginAccessResult> Function(User user)? onValidateAccess;
 
   const LoginScreen({
     super.key,
-    this.title = 'Login MatrixSphere',
-    this.portalLabel = 'MatrixSphere',
-    this.successRoute = '/home',
+    this.appSource = MatrixAppSource.matrixSphere,
+    this.title,
+    this.portalLabel,
+    this.successRoute = AppRoutes.home,
     this.onBack,
     this.onSwitchPortal,
     this.showLoginOptions = false,
@@ -33,6 +60,8 @@ class LoginScreen extends StatefulWidget {
     this.forgotPasswordRoute,
     this.userRegisterRoute,
     this.shopRegisterRoute,
+    this.loginNotes,
+    this.onValidateAccess,
   });
 
   @override
@@ -41,21 +70,29 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final MatrixRoleGuard _roleGuard = MatrixRoleGuard();
   final UnifiedService _unifiedService = UnifiedService.instance;
 
   bool _isLoading = false;
   String? _errorMessage;
   String _loginMethod = 'email';
 
+  String get _resolvedPortalLabel =>
+      (widget.portalLabel?.trim().isNotEmpty == true)
+          ? widget.portalLabel!.trim()
+          : widget.appSource.label;
+
+  String get _resolvedTitle => (widget.title?.trim().isNotEmpty == true)
+      ? widget.title!.trim()
+      : 'Login $_resolvedPortalLabel';
+
   @override
   void initState() {
     super.initState();
-    _unifiedService.setCurrentRoute('/login');
+    _unifiedService.setCurrentRoute(AppRoutes.login);
     unawaited(
       _unifiedService.logScreenView(
-        appKey: MatrixAppSource.matrixSphere.key,
-        appLabel: MatrixAppSource.matrixSphere.label,
+        appKey: widget.appSource.key,
+        appLabel: widget.appSource.label,
         screenName: 'login_screen',
         screenClass: 'LoginScreen',
       ),
@@ -107,36 +144,41 @@ class _LoginScreenState extends State<LoginScreen> {
         throw StateError('Sesi pengguna tidak ditemukan setelah login.');
       }
 
-      // Evaluasi akses RTDB (uid_access, matrixActive, minimal 3 divisi)
-      final guardResult = await _roleGuard.evaluateMatrixAccess(
-        signOutOnReject: true,
-      );
-
-      if (!guardResult.isAllowed) {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          _errorMessage = guardResult.rejectMessage ??
-              'Akses ditolak: akun Anda belum memenuhi syarat MatrixRoleGuard.';
-        });
-        return;
+      // Evaluasi role guard khusus proyek bila disediakan oleh router.
+      final validator = widget.onValidateAccess;
+      if (validator != null) {
+        final guardResult = await validator(user);
+        if (!guardResult.isAllowed) {
+          if (guardResult.signOutOnReject) {
+            await _auth.signOut();
+            matrixSessionAuth.signOutSession();
+          }
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+            _errorMessage = guardResult.rejectMessage ??
+                'Akses ditolak: akun Anda belum memenuhi syarat akses $_resolvedPortalLabel.';
+          });
+          return;
+        }
       }
 
+      await matrixSessionAuth.syncWithFirebaseAuth(auth: _auth);
       await _unifiedService.bindUser(
         user.uid,
-        app: MatrixAppSource.matrixSphere,
+        app: widget.appSource,
       );
       await _unifiedService.setUserContext(
-        appKey: MatrixAppSource.matrixSphere.key,
-        appLabel: MatrixAppSource.matrixSphere.label,
+        appKey: widget.appSource.key,
+        appLabel: widget.appSource.label,
         uid: user.uid,
       );
       await _unifiedService.logEvent(
-        appKey: MatrixAppSource.matrixSphere.key,
-        appLabel: MatrixAppSource.matrixSphere.label,
-        eventName: 'matrix_login_success',
-        route: '/login',
-        params: <String, Object?>{'portal': widget.portalLabel},
+        appKey: widget.appSource.key,
+        appLabel: widget.appSource.label,
+        eventName: '${widget.appSource.key}_login_success',
+        route: AppRoutes.login,
+        params: <String, Object?>{'portal': _resolvedPortalLabel},
       );
 
       if (!mounted) return;
@@ -169,12 +211,12 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: LoginAppBar(
-        title: widget.title,
+        title: _resolvedTitle,
         onBack: widget.onBack ?? (canPop ? () => Navigator.of(context).pop() : null),
       ),
       body: SafeArea(
         child: LoginBody(
-          portalLabel: widget.portalLabel,
+          portalLabel: _resolvedPortalLabel,
           isLoading: _isLoading,
           errorMessage: _errorMessage,
           onDismissError: () {
@@ -197,6 +239,7 @@ class _LoginScreenState extends State<LoginScreen> {
           forgotPasswordRoute: widget.forgotPasswordRoute,
           userRegisterRoute: widget.userRegisterRoute,
           shopRegisterRoute: widget.shopRegisterRoute,
+          loginNotes: widget.loginNotes,
         ),
       ),
     );
