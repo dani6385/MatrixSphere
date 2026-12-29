@@ -1,6 +1,6 @@
+import 'package:admin_mikrotik/presentations/features/configuration/data/mikrotik_config_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../data/mikrotik_config_data.dart';
 
 class MikrotikConfigBody extends StatefulWidget {
   final MikrotikRouterConfig config;

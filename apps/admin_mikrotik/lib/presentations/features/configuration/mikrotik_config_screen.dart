@@ -2,9 +2,9 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_core/core/sync_controller.dart';
 
-import '../data/mikrotik_config_data.dart';
-import '../widgets/mikrotik_config_app_bar.dart';
-import '../widgets/mikrotik_config_body.dart';
+import 'data/mikrotik_config_data.dart';
+import 'widgets/mikrotik_config_app_bar.dart';
+import 'widgets/mikrotik_config_body.dart';
 
 class MikrotikConfigScreen extends StatefulWidget {
   final String initialShopId;

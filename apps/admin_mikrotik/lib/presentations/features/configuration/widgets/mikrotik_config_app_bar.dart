@@ -124,7 +124,7 @@ class MikrotikConfigAppBar extends StatelessWidget implements PreferredSizeWidge
 
     return ListenableBuilder(
       listenable: controller,
-      builder: (_, __) => buildButton(controller.isSyncing),
+      builder: (_, _) => buildButton(controller.isSyncing),
     );
   }
 }
