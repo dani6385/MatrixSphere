@@ -38,6 +38,8 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
   Map<String, dynamic>? _sphereShopMap;
   Map<String, dynamic>? _latestApprovalMap;
   Map<String, dynamic>? _ownerUserMap;
+  Map<String, dynamic>? _approverUserMap;
+  Map<String, dynamic>? _approverAccessMap;
   Map<String, dynamic>? _salesAccountMap;
   List<Map<String, dynamic>> _approvalHistory = const <Map<String, dynamic>>[];
   int _productCount = 0;
@@ -211,11 +213,21 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
           _readNonEmpty(sphereMap?['ownerUid']) ??
           _readNonEmpty(widget.initialOwnerUid);
       final salesAccountId = _readNonEmpty(sellerMap?['salesAccountId']);
+      final approverUid =
+          _readNonEmpty(latestApprovalMap?['approvedByUid']) ??
+          _readNonEmpty(sellerMap?['verifiedBy']) ??
+          _readNonEmpty(sphereMap?['verifiedBy']);
 
       final extraResults = await Future.wait<Map<String, dynamic>?>([
         ownerUid != null ? _safeGetMap('users/$ownerUid') : Future.value(null),
         salesAccountId != null
             ? _safeGetMap('sales_accounts/$salesAccountId')
+            : Future.value(null),
+        approverUid != null
+            ? _safeGetMap('users/$approverUid')
+            : Future.value(null),
+        approverUid != null
+            ? _safeGetMap('uid_access/$approverUid')
             : Future.value(null),
       ]);
 
@@ -244,6 +256,8 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
         _latestApprovalMap = latestApprovalMap;
         _ownerUserMap = extraResults[0];
         _salesAccountMap = extraResults[1];
+        _approverUserMap = extraResults[2];
+        _approverAccessMap = extraResults[3];
         _approvalHistory = historyList;
         _productCount = productsMap?.length ?? 0;
         _isLoading = false;
@@ -463,6 +477,19 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
     final divListText = _userDivisions.isEmpty
         ? '-'
         : (_userDivisions.toList()..sort()).join(', ');
+
+    final currentActorUid = FirebaseAuth.instance.currentUser?.uid.trim();
+    final approverDivRaw = _approverAccessMap?['divisions'];
+    final approverDivText = approverDivRaw is List && approverDivRaw.isNotEmpty
+        ? (approverDivRaw
+                  .map((e) => int.tryParse('$e'))
+                  .whereType<int>()
+                  .toList()
+                ..sort())
+              .join(', ')
+        : '-';
+    final approverName = _readNonEmpty(_approverUserMap?['displayName']);
+    final approverEmail = _readNonEmpty(_approverUserMap?['email']);
 
     return Scaffold(
       appBar: AppBar(
@@ -691,6 +718,49 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
                     const SizedBox(height: 12),
                   ],
 
+                  // Informasi Approval oleh Matrix Sphere (UID Approver)
+                  _SectionCard(
+                    title: 'Approval Matrix Sphere',
+                    icon: Icons.how_to_reg_outlined,
+                    children: [
+                      _InfoRow(
+                        label: 'UID Approver',
+                        value: _resolvedVerifiedBy ?? 'Belum ada approval',
+                        onCopy: _resolvedVerifiedBy != null
+                            ? () => _copyValue(
+                                  'UID Approver',
+                                  _resolvedVerifiedBy!,
+                                )
+                            : null,
+                      ),
+                      if (approverName != null)
+                        _InfoRow(
+                          label: 'Nama Approver',
+                          value: approverName,
+                        ),
+                      if (approverEmail != null)
+                        _InfoRow(
+                          label: 'Email Approver',
+                          value: approverEmail,
+                        ),
+                      if (_resolvedVerifiedBy != null)
+                        _InfoRow(
+                          label: 'Divisi Approver',
+                          value: '[$approverDivText]',
+                        ),
+                      _InfoRow(
+                        label: 'Waktu Approval',
+                        value: _resolvedVerifiedAt ?? '-',
+                      ),
+                      if (_resolvedApprovalNote != null)
+                        _InfoRow(
+                          label: 'Catatan Approval',
+                          value: _resolvedApprovalNote!,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
                   // Panel Aksi Approval Divisi 9
                   _SectionCard(
                     title: 'Keputusan Approval (Divisi 9)',
@@ -698,6 +768,17 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
                         ? Icons.verified_user
                         : Icons.lock_outline,
                     children: [
+                      _InfoRow(
+                        label: 'UID Anda (Aktor)',
+                        value: (currentActorUid != null &&
+                                currentActorUid.isNotEmpty)
+                            ? currentActorUid
+                            : '-',
+                        onCopy: (currentActorUid != null &&
+                                currentActorUid.isNotEmpty)
+                            ? () => _copyValue('UID Anda', currentActorUid)
+                            : null,
+                      ),
                       Text(
                         _canApproveShops
                             ? 'Divisi Anda: [$divListText] • Anda berhak menyetujui atau menolak toko ini.'
@@ -790,9 +871,29 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
                                     ),
                                   ],
                                 ),
-                                Text(
-                                  'Oleh: $by',
-                                  style: const TextStyle(fontSize: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'UID Approver: $by'
+                                        '${by == _resolvedVerifiedBy && approverName != null ? ' ($approverName)' : ''}',
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                    if (by != '-')
+                                      InkWell(
+                                        onTap: () =>
+                                            _copyValue('UID Approver', by),
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(2),
+                                          child: Icon(
+                                            Icons.copy_outlined,
+                                            size: 14,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                                 if (note != null)
                                   Text(
