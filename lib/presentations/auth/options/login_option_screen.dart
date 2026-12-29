@@ -170,10 +170,13 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
             await FirebaseAuth.instance.signOut();
             matrixSessionAuth.signOutSession();
           }
-          _showMessage(
-            guardResult.rejectMessage ??
-                'Akses $_resolvedPortalLabel ditolak.',
-          );
+          final message = guardResult.rejectMessage ??
+              'Akses $_resolvedPortalLabel ditolak.';
+          _showMessage(message);
+          final redirectRoute = guardResult.redirectToRoute?.trim();
+          if (mounted && redirectRoute != null && redirectRoute.isNotEmpty) {
+            context.go(redirectRoute);
+          }
           return;
         }
       }

@@ -114,7 +114,7 @@ final GoRouter appRouter = GoRouter(
       loginNotes: const [
         'Akun Terdaftar Seller Sphere:',
         '• Login menggunakan akun Shop Sphere yang sudah terdaftar',
-        '• Pastikan akun memiliki shopUid aktif di Firebase RTDB',
+        '• Pastikan akun memiliki shopId aktif sebagai seller',
       ],
       onValidateAccess: (user) async {
         final allowed =
@@ -122,7 +122,10 @@ final GoRouter appRouter = GoRouter(
         if (!allowed) {
           return LoginAccessResult.deny(
             SellerRoleGuard.instance.session.deniedReason ??
-                'Akun ini belum terdaftar di Shop Sphere atau belum memiliki shopUid.',
+                'Akun UID (${user.uid}) belum terdaftar sebagai seller. '
+                    'Anda akan ditetapkan sebagai tamu untuk melihat aplikasi kami.',
+            signOutOnReject: false,
+            redirectToRoute: AppRoutes.home,
           );
         }
         return const LoginAccessResult.allow();

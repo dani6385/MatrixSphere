@@ -1,13 +1,19 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/division_access.dart';
+import 'package:shared_services/shared_services.dart';
 
 class SystemCaseItem {
   final String id;
   final String title;
   final String subtitle;
   final String module; // Shop Sphere, Seller Sphere, Admin Mikrotik, Client Connect
-  final String status; // Pending, Ditinjau, Selesai
+  final String status; // Pending, Ditinjau, Disetujui, Ditolak, Selesai
   final String timestamp;
   final String? badgeText;
 
@@ -36,6 +42,59 @@ class ModuleUserUsage {
   });
 }
 
+class _ShopApprovalRecord {
+  final String shopId;
+  final String? ownerUid;
+  final String shopName;
+  final String status; // Pending, Disetujui, Ditolak
+  final String rawStatus;
+  final String? verifiedBy;
+  final String? verifiedAt;
+  final String? salesAccountId;
+  final bool hasSellerNode;
+  final bool hasSphereNode;
+
+  const _ShopApprovalRecord({
+    required this.shopId,
+    this.ownerUid,
+    required this.shopName,
+    required this.status,
+    required this.rawStatus,
+    this.verifiedBy,
+    this.verifiedAt,
+    this.salesAccountId,
+    this.hasSellerNode = false,
+    this.hasSphereNode = false,
+  });
+
+  bool get isPending => status.toLowerCase() == 'pending';
+
+  SystemCaseItem toCaseItem() {
+    final ownerLabel = (ownerUid != null && ownerUid!.isNotEmpty)
+        ? 'Owner UID: $ownerUid'
+        : 'Owner UID: belum tercatat';
+    final salesLabel = (salesAccountId != null && salesAccountId!.isNotEmpty)
+        ? ' • Sales: $salesAccountId'
+        : '';
+    final verifierLabel = (verifiedBy != null && verifiedBy!.isNotEmpty)
+        ? ' • Oleh: $verifiedBy'
+        : '';
+    final ts = (verifiedAt != null && verifiedAt!.isNotEmpty)
+        ? verifiedAt!
+        : 'Menunggu peninjauan Divisi 9';
+
+    return SystemCaseItem(
+      id: shopId,
+      title: '$shopName ($shopId)',
+      subtitle: '$ownerLabel$salesLabel$verifierLabel',
+      module: 'Seller Sphere',
+      status: status,
+      timestamp: ts,
+      badgeText: isPending ? 'Perlu Approval' : rawStatus.toUpperCase(),
+    );
+  }
+}
+
 class SystemBody extends StatefulWidget {
   final TabController tabController;
   final List<SystemCaseItem> approvals;
@@ -44,6 +103,10 @@ class SystemBody extends StatefulWidget {
   final List<ModuleUserUsage> userUsages;
   final void Function(String id, bool approved)? onDecisionApproval;
   final ValueChanged<String>? onMarkResolved;
+
+  /// Aktifkan sinkronisasi antrean approval toko langsung dari Firebase RTDB
+  /// dengan pembatasan akses `DivisionAccess.approval` (Divisi 9).
+  final bool enableRtdbApprovalSync;
 
   const SystemBody({
     super.key,
@@ -54,6 +117,7 @@ class SystemBody extends StatefulWidget {
     required this.userUsages,
     this.onDecisionApproval,
     this.onMarkResolved,
+    this.enableRtdbApprovalSync = true,
   });
 
   @override
@@ -63,6 +127,36 @@ class SystemBody extends StatefulWidget {
 class _SystemBodyState extends State<SystemBody> {
   int? _selectedModuleIndex;
 
+  // State sinkronisasi RTDB & akses Divisi 9 (Approval Toko)
+  bool _isLoadingApprovals = false;
+  bool _isSubmittingDecision = false;
+  String? _submittingShopId;
+  String? _rtdbError;
+  bool _rtdbLoaded = false;
+  String _approvalFilter = 'Semua';
+
+  bool _canApproveShops = false;
+  Set<int> _userDivisions = const <int>{};
+  List<_ShopApprovalRecord> _rtdbApprovals = const <_ShopApprovalRecord>[];
+
+  StreamSubscription<DatabaseEvent>? _sellerSub;
+  StreamSubscription<DatabaseEvent>? _sphereSub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.enableRtdbApprovalSync) {
+      unawaited(_initializeApprovalSync());
+    }
+  }
+
+  @override
+  void dispose() {
+    _sellerSub?.cancel();
+    _sphereSub?.cancel();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(covariant SystemBody oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -70,6 +164,447 @@ class _SystemBodyState extends State<SystemBody> {
         _selectedModuleIndex! >= widget.userUsages.length) {
       _selectedModuleIndex = null;
     }
+  }
+
+  Future<void> _initializeApprovalSync() async {
+    await Future.wait([
+      _refreshDivisionAccess(),
+      _loadApprovalsFromRtdb(),
+    ]);
+
+    if (!mounted || Firebase.apps.isEmpty) return;
+
+    // Dengarkan perubahan real-time agar antrean approval selalu up-to-date.
+    try {
+      _sellerSub = FirebaseDatabase.instance
+          .ref('seller')
+          .onValue
+          .listen((_) => unawaited(_loadApprovalsFromRtdb(silent: true)),
+              onError: (_) {});
+      _sphereSub = FirebaseDatabase.instance
+          .ref('seller_sphere/shops')
+          .onValue
+          .listen((_) => unawaited(_loadApprovalsFromRtdb(silent: true)),
+              onError: (_) {});
+    } catch (_) {
+      // Abaikan bila listener real-time tidak didukung / belum diizinkan.
+    }
+  }
+
+  Future<void> _refreshDivisionAccess() async {
+    if (Firebase.apps.isEmpty) return;
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final divisions = await getUserDivisions(uid: uid);
+      final canApprove = await hasDivisionAccess(
+        DivisionAccess.approval,
+        uid: uid,
+      );
+      if (!mounted) return;
+      setState(() {
+        _userDivisions = divisions;
+        _canApproveShops = canApprove;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _userDivisions = const <int>{};
+        _canApproveShops = false;
+      });
+    }
+  }
+
+  Future<Map<String, dynamic>?> _safeGetMap(String path) async {
+    try {
+      return await rtdbService.getMap(path);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _readNonEmpty(Object? raw) {
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
+  Future<void> _loadApprovalsFromRtdb({bool silent = false}) async {
+    if (!widget.enableRtdbApprovalSync || Firebase.apps.isEmpty) return;
+
+    if (!silent && mounted) {
+      setState(() {
+        _isLoadingApprovals = true;
+        _rtdbError = null;
+      });
+    }
+
+    try {
+      final results = await Future.wait<Map<String, dynamic>?>([
+        _safeGetMap('seller'),
+        _safeGetMap('seller_sphere/shops'),
+        _safeGetMap('approvals/shops'),
+      ]);
+
+      final sellerRoot = results[0] ?? const <String, dynamic>{};
+      final sphereRoot = results[1] ?? const <String, dynamic>{};
+      final approvalsRoot = results[2] ?? const <String, dynamic>{};
+
+      final shopIds = <String>{
+        ...sellerRoot.keys,
+        ...sphereRoot.keys,
+        ...approvalsRoot.keys,
+      }.where((k) => k.trim().isNotEmpty).toList()
+        ..sort();
+
+      const blockedStatuses = <String>{
+        'rejected',
+        'revoked',
+        'suspended',
+        'blocked',
+        'inactive',
+      };
+      const approvedStatuses = <String>{'approved', 'verified', 'active'};
+
+      final records = <_ShopApprovalRecord>[];
+      for (final shopId in shopIds) {
+        final sellerMap = sellerRoot[shopId] is Map
+            ? Map<String, dynamic>.from(sellerRoot[shopId] as Map)
+            : null;
+        final sphereMap = sphereRoot[shopId] is Map
+            ? Map<String, dynamic>.from(sphereRoot[shopId] as Map)
+            : null;
+        final approvalWrapper = approvalsRoot[shopId] is Map
+            ? Map<String, dynamic>.from(approvalsRoot[shopId] as Map)
+            : null;
+        final latestApproval = approvalWrapper?['latestApproval'] is Map
+            ? Map<String, dynamic>.from(
+                approvalWrapper!['latestApproval'] as Map,
+              )
+            : null;
+
+        final profileMap = sellerMap?['company_profile'] is Map
+            ? Map<String, dynamic>.from(sellerMap!['company_profile'] as Map)
+            : null;
+
+        final shopName =
+            _readNonEmpty(profileMap?['name']) ??
+            _readNonEmpty(profileMap?['companyName']) ??
+            _readNonEmpty(sellerMap?['name']) ??
+            _readNonEmpty(sellerMap?['shopName']) ??
+            _readNonEmpty(sphereMap?['name']) ??
+            'Toko $shopId';
+
+        final ownerUid =
+            _readNonEmpty(sellerMap?['ownerId']) ??
+            _readNonEmpty(sellerMap?['ownerUid']) ??
+            _readNonEmpty(sphereMap?['ownerUid']);
+
+        final salesAccountId = _readNonEmpty(sellerMap?['salesAccountId']);
+
+        final latestStatus = _readNonEmpty(latestApproval?['status'])
+            ?.toLowerCase();
+        final sellerStatus = _readNonEmpty(sellerMap?['status'])?.toLowerCase();
+        final sphereStatus = _readNonEmpty(sphereMap?['status'])?.toLowerCase();
+
+        final verifiedBy =
+            _readNonEmpty(latestApproval?['approvedByUid']) ??
+            _readNonEmpty(sellerMap?['verifiedBy']) ??
+            _readNonEmpty(sphereMap?['verifiedBy']);
+
+        final verifiedAt =
+            _readNonEmpty(latestApproval?['approvedAt']) ??
+            _readNonEmpty(sellerMap?['verifiedAt']) ??
+            _readNonEmpty(sphereMap?['verifiedAt']);
+
+        final isRejected =
+            (latestStatus != null && blockedStatuses.contains(latestStatus)) ||
+            (sellerStatus != null && blockedStatuses.contains(sellerStatus)) ||
+            (sphereStatus != null && blockedStatuses.contains(sphereStatus)) ||
+            sellerMap?['active'] == false;
+
+        final isApproved =
+            !isRejected &&
+            ((latestStatus != null &&
+                    approvedStatuses.contains(latestStatus)) ||
+                latestApproval?['approved'] == true ||
+                sellerMap?['verified'] == true ||
+                sphereMap?['verified'] == true);
+
+        final String displayStatus;
+        final String rawStatus;
+        if (isRejected) {
+          displayStatus = 'Ditolak';
+          rawStatus = latestStatus ?? sellerStatus ?? sphereStatus ?? 'rejected';
+        } else if (isApproved) {
+          displayStatus = 'Disetujui';
+          rawStatus = latestStatus ?? sellerStatus ?? sphereStatus ?? 'approved';
+        } else {
+          displayStatus = 'Pending';
+          rawStatus = latestStatus ?? sellerStatus ?? sphereStatus ?? 'pending';
+        }
+
+        records.add(
+          _ShopApprovalRecord(
+            shopId: shopId,
+            ownerUid: ownerUid,
+            shopName: shopName,
+            status: displayStatus,
+            rawStatus: rawStatus,
+            verifiedBy: verifiedBy,
+            verifiedAt: verifiedAt,
+            salesAccountId: salesAccountId,
+            hasSellerNode: sellerMap != null,
+            hasSphereNode: sphereMap != null,
+          ),
+        );
+      }
+
+      // Urutkan agar status Pending selalu tampil paling atas.
+      int priority(String status) => switch (status.toLowerCase()) {
+            'pending' => 0,
+            'ditolak' => 1,
+            _ => 2,
+          };
+      records.sort((a, b) {
+        final p = priority(a.status).compareTo(priority(b.status));
+        return p != 0 ? p : a.shopId.compareTo(b.shopId);
+      });
+
+      if (!mounted) return;
+      setState(() {
+        _rtdbApprovals = records;
+        _rtdbLoaded = true;
+        _isLoadingApprovals = false;
+        _rtdbError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingApprovals = false;
+        _rtdbError = 'Gagal memuat antrean approval RTDB: $e';
+      });
+    }
+  }
+
+  Future<void> _handleRtdbApprovalDecision(
+    _ShopApprovalRecord record,
+    bool approved,
+  ) async {
+    if (_isSubmittingDecision) return;
+
+    // Verifikasi ulang izin Divisi 9 (Approval Toko) secara live dari RTDB.
+    final actorUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    if (actorUid.isEmpty) {
+      _showSnack('Silakan login terlebih dahulu untuk melakukan approval.');
+      return;
+    }
+
+    final allowed = await hasDivisionAccess(
+      DivisionAccess.approval,
+      uid: actorUid,
+    );
+    if (!mounted) return;
+    setState(() => _canApproveShops = allowed);
+
+    if (!allowed) {
+      _showSnack(
+        'Akses ditolak: hanya ${DivisionAccess.labelOf(DivisionAccess.approval)} '
+        'dengan minimal $minRequiredDivisionsPerUid divisi aktif yang dapat '
+        'melakukan approval toko.',
+        isError: true,
+      );
+      return;
+    }
+
+    final note = await _showDecisionConfirmDialog(record, approved);
+    if (note == null || !mounted) return;
+
+    setState(() {
+      _isSubmittingDecision = true;
+      _submittingShopId = record.shopId;
+    });
+
+    final nowIso = DateTime.now().toIso8601String();
+    final approvalId = 'apr_${DateTime.now().millisecondsSinceEpoch}';
+    final statusWord = approved ? 'approved' : 'rejected';
+    final shopStatus = approved ? 'active' : 'rejected';
+    int succeededWrites = 0;
+
+    try {
+      // 1. Update status verifikasi di seller/{shopId}
+      if (record.hasSellerNode || !record.hasSphereNode) {
+        try {
+          await rtdbService.updateData('seller/${record.shopId}', {
+            'verified': approved,
+            'active': approved,
+            'status': shopStatus,
+            'verifiedAt': nowIso,
+            'verifiedBy': actorUid,
+            if (note.isNotEmpty) 'approvalNote': note,
+          });
+          succeededWrites++;
+        } catch (_) {}
+      }
+
+      // 2. Update status verifikasi di seller_sphere/shops/{shopId}
+      if (record.hasSphereNode || !record.hasSellerNode) {
+        try {
+          await rtdbService.updateData(
+            'seller_sphere/shops/${record.shopId}',
+            {
+              'verified': approved,
+              'status': shopStatus,
+              'verifiedAt': nowIso,
+              'verifiedBy': actorUid,
+              if (note.isNotEmpty) 'approvalNote': note,
+            },
+          );
+          succeededWrites++;
+        } catch (_) {}
+      }
+
+      // 3. Sinkronkan matrix_shop_approvals & uid_access milik owner bila tercatat
+      final ownerUid = record.ownerUid;
+      if (ownerUid != null && ownerUid.isNotEmpty) {
+        try {
+          await rtdbService.updateData('matrix_shop_approvals/$ownerUid', {
+            'shopId': record.shopId,
+            'status': statusWord,
+            'approved': approved,
+            'verified': approved,
+            'approvedByUid': actorUid,
+            'approvedAt': nowIso,
+            if (note.isNotEmpty) 'note': note,
+          });
+          succeededWrites++;
+        } catch (_) {}
+
+        try {
+          final uidUpdates = <String, Object?>{
+            'verified': approved,
+            'updatedAt': nowIso,
+            if (approved) ...{
+              'primaryShopId': record.shopId,
+              'ownedShops/${record.shopId}': true,
+              'sellerShops/${record.shopId}': true,
+            },
+          };
+          await rtdbService.updateData('uid_access/$ownerUid', uidUpdates);
+        } catch (_) {}
+      }
+
+      // 4. Catat audit trail di approvals/shops/{shopId} (opsional sesuai rules investigasi)
+      try {
+        await rtdbService.setData(
+          'approvals/shops/${record.shopId}/history/$approvalId',
+          {
+            'shopId': record.shopId,
+            'approvedByUid': actorUid,
+            'approvedAt': ServerValue.timestamp,
+            'status': statusWord,
+            if (note.isNotEmpty) 'note': note,
+          },
+        );
+      } catch (_) {}
+
+      try {
+        await rtdbService.setData(
+          'approvals/shops/${record.shopId}/latestApproval',
+          {
+            'shopId': record.shopId,
+            'approvedByUid': actorUid,
+            'approvedAt': nowIso,
+            'status': statusWord,
+            'approved': approved,
+            if (note.isNotEmpty) 'note': note,
+          },
+        );
+      } catch (_) {}
+
+      if (succeededWrites == 0) {
+        throw StateError(
+          'Tidak ada path approval RTDB yang berhasil ditulis. Periksa aturan akses database.',
+        );
+      }
+
+      widget.onDecisionApproval?.call(record.shopId, approved);
+      await _loadApprovalsFromRtdb(silent: true);
+
+      if (!mounted) return;
+      _showSnack(
+        approved
+            ? 'Toko "${record.shopName}" (${record.shopId}) berhasil disetujui.'
+            : 'Toko "${record.shopName}" (${record.shopId}) ditolak.',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack('Gagal menyimpan keputusan approval: $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmittingDecision = false;
+          _submittingShopId = null;
+        });
+      }
+    }
+  }
+
+  Future<String?> _showDecisionConfirmDialog(
+    _ShopApprovalRecord record,
+    bool approved,
+  ) async {
+    final noteCtrl = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(approved ? 'Setujui Toko?' : 'Tolak Toko?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${record.shopName} (${record.shopId})\n'
+              'Status saat ini: ${record.status}',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: noteCtrl,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: approved
+                    ? 'Catatan approval (opsional)'
+                    : 'Alasan penolakan (opsional)',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(noteCtrl.text.trim()),
+            child: Text(approved ? 'Setujui' : 'Tolak'),
+          ),
+        ],
+      ),
+    );
+    noteCtrl.dispose();
+    return result;
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+        ),
+      );
   }
 
   double _bottomNavPadding(BuildContext context) {
@@ -140,83 +675,348 @@ class _SystemBodyState extends State<SystemBody> {
     );
   }
 
-  Widget _buildApprovalTab(BuildContext context) {
-    if (widget.approvals.isEmpty) {
-      return const Center(child: Text('Tidak ada antrean approval.'));
-    }
+  Widget _buildDivisionAccessBanner(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final pendingCount = _rtdbApprovals.where((r) => r.isPending).length;
+    final divListText = _userDivisions.isEmpty
+        ? '-'
+        : (_userDivisions.toList()..sort()).join(', ');
 
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(12, 12, 12, _bottomNavPadding(context)),
-      itemCount: widget.approvals.length,
-      itemBuilder: (context, index) {
-        final item = widget.approvals[index];
-        final color = _statusColor(item.status);
-        final isPending = item.status.toLowerCase() == 'pending';
+    final Color accent = _canApproveShops ? Colors.green : Colors.orange;
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Chip(
-                      label: Text(item.module),
-                      visualDensity: VisualDensity.compact,
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      color: accent.withValues(alpha: 0.10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: accent.withValues(alpha: 0.45)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              _canApproveShops ? Icons.verified_user : Icons.lock_outline,
+              color: accent,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _canApproveShops
+                        ? 'Akses Approval Aktif (${DivisionAccess.labelOf(DivisionAccess.approval)})'
+                        : 'Mode Lihat Saja — Memerlukan ${DivisionAccess.labelOf(DivisionAccess.approval)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                      color: scheme.onSurface,
                     ),
-                    const Spacer(),
-                    Text(
-                      item.status,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  item.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(item.subtitle),
-                const SizedBox(height: 6),
-                Text(
-                  item.timestamp,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                if (isPending && widget.onDecisionApproval != null) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () =>
-                            widget.onDecisionApproval!(item.id, false),
-                        icon: const Icon(Icons.close, size: 18),
-                        label: const Text('Tolak'),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        onPressed: () =>
-                            widget.onDecisionApproval!(item.id, true),
-                        icon: const Icon(Icons.check, size: 18),
-                        label: const Text('Setujui'),
-                      ),
-                    ],
+                  const SizedBox(height: 2),
+                  Text(
+                    'Divisi Anda: [$divListText] • '
+                    '${_rtdbLoaded ? "$pendingCount pending / ${_rtdbApprovals.length} toko RTDB" : "Menyinkronkan RTDB..."}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
-              ],
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Sinkronkan ulang RTDB',
+              onPressed: _isLoadingApprovals
+                  ? null
+                  : () {
+                      unawaited(_refreshDivisionAccess());
+                      unawaited(_loadApprovalsFromRtdb());
+                    },
+              icon: _isLoadingApprovals
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildApprovalTab(BuildContext context) {
+    final useRtdbData =
+        widget.enableRtdbApprovalSync && _rtdbLoaded && _rtdbApprovals.isNotEmpty;
+
+    final filteredRtdb = _rtdbApprovals.where((r) {
+      if (_approvalFilter == 'Semua') return true;
+      return r.status.toLowerCase() == _approvalFilter.toLowerCase();
+    }).toList();
+
+    final fallbackItems = widget.approvals.where((r) {
+      if (_approvalFilter == 'Semua') return true;
+      return r.status.toLowerCase() == _approvalFilter.toLowerCase();
+    }).toList();
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _refreshDivisionAccess();
+        await _loadApprovalsFromRtdb();
+      },
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(12, 12, 12, _bottomNavPadding(context)),
+        children: [
+          if (widget.enableRtdbApprovalSync) _buildDivisionAccessBanner(context),
+          if (_rtdbError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                _rtdbError!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: ['Semua', 'Pending', 'Disetujui', 'Ditolak'].map((label) {
+                final selected = _approvalFilter == label;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(label),
+                    selected: selected,
+                    onSelected: (_) => setState(() => _approvalFilter = label),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                );
+              }).toList(),
             ),
           ),
-        );
-      },
+          const SizedBox(height: 10),
+          if (_isLoadingApprovals && !_rtdbLoaded)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (useRtdbData) ...[
+            if (filteredRtdb.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 36),
+                child: Center(
+                  child: Text('Tidak ada toko pada filter ini.'),
+                ),
+              )
+            else
+              ...filteredRtdb.map((record) {
+                final item = record.toCaseItem();
+                final color = _statusColor(item.status);
+                final isBusy =
+                    _isSubmittingDecision && _submittingShopId == record.shopId;
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Chip(
+                              label: Text(item.module),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            if (item.badgeText != null) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  item.badgeText!,
+                                  style: TextStyle(
+                                    color: color,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const Spacer(),
+                            Text(
+                              item.status,
+                              style: TextStyle(
+                                color: color,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.title,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(item.subtitle),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.timestamp,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        if (record.isPending) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: (_canApproveShops && !isBusy)
+                                    ? () => _handleRtdbApprovalDecision(
+                                          record,
+                                          false,
+                                        )
+                                    : null,
+                                icon: const Icon(Icons.close, size: 18),
+                                label: const Text('Tolak'),
+                              ),
+                              const SizedBox(width: 8),
+                              ElevatedButton.icon(
+                                onPressed: (_canApproveShops && !isBusy)
+                                    ? () => _handleRtdbApprovalDecision(
+                                          record,
+                                          true,
+                                        )
+                                    : null,
+                                icon: isBusy
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.check, size: 18),
+                                label: const Text('Setujui'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ] else if (fallbackItems.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: Center(child: Text('Tidak ada antrean approval.')),
+            )
+          else
+            ...fallbackItems.map((item) {
+              final color = _statusColor(item.status);
+              final isPending = item.status.toLowerCase() == 'pending';
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Chip(
+                            label: Text(item.module),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          const Spacer(),
+                          Text(
+                            item.status,
+                            style: TextStyle(
+                              color: color,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(item.subtitle),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.timestamp,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      if (isPending && widget.onDecisionApproval != null) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: (!widget.enableRtdbApprovalSync ||
+                                      _canApproveShops)
+                                  ? () => widget.onDecisionApproval!(
+                                        item.id,
+                                        false,
+                                      )
+                                  : null,
+                              icon: const Icon(Icons.close, size: 18),
+                              label: const Text('Tolak'),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              onPressed: (!widget.enableRtdbApprovalSync ||
+                                      _canApproveShops)
+                                  ? () => widget.onDecisionApproval!(
+                                        item.id,
+                                        true,
+                                      )
+                                  : null,
+                              icon: const Icon(Icons.check, size: 18),
+                              label: const Text('Setujui'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 

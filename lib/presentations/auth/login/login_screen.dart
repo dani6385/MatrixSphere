@@ -17,15 +17,18 @@ class LoginAccessResult {
   final bool isAllowed;
   final String? rejectMessage;
   final bool signOutOnReject;
+  final String? redirectToRoute;
 
   const LoginAccessResult.allow()
       : isAllowed = true,
         rejectMessage = null,
-        signOutOnReject = false;
+        signOutOnReject = false,
+        redirectToRoute = null;
 
   const LoginAccessResult.deny(
     this.rejectMessage, {
     this.signOutOnReject = true,
+    this.redirectToRoute,
   }) : isAllowed = false;
 }
 
@@ -154,10 +157,25 @@ class _LoginScreenState extends State<LoginScreen> {
             matrixSessionAuth.signOutSession();
           }
           if (!mounted) return;
+          final message = guardResult.rejectMessage ??
+              'Akses ditolak: akun Anda belum memenuhi syarat akses $_resolvedPortalLabel.';
+          final redirectRoute = guardResult.redirectToRoute?.trim();
+          if (redirectRoute != null && redirectRoute.isNotEmpty) {
+            setState(() => _isLoading = false);
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(message),
+                  duration: const Duration(seconds: 5),
+                ),
+              );
+            context.go(redirectRoute);
+            return;
+          }
           setState(() {
             _isLoading = false;
-            _errorMessage = guardResult.rejectMessage ??
-                'Akses ditolak: akun Anda belum memenuhi syarat akses $_resolvedPortalLabel.';
+            _errorMessage = message;
           });
           return;
         }

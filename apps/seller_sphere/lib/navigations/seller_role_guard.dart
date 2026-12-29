@@ -17,10 +17,15 @@ class SellerRoleSession {
     this.shopUid,
     this.role = SellerAccessRole.guest,
     this.shopId,
+    this.salesAccountId,
     this.sellerEmployeeId,
     this.email,
     this.isShopRegistered = false,
     this.isLoggedInWithShopSphere = false,
+    this.isShopApprovedByMatrix = false,
+    this.shopApprovalStatus,
+    this.approvedByUid,
+    this.approvedAt,
     this.isMatrixStaff = false,
     this.sellerCompanyName,
     this.sellerRoleLabel,
@@ -34,10 +39,15 @@ class SellerRoleSession {
   final String? shopUid;
   final SellerAccessRole role;
   final String? shopId;
+  final String? salesAccountId;
   final String? sellerEmployeeId;
   final String? email;
   final bool isShopRegistered;
   final bool isLoggedInWithShopSphere;
+  final bool isShopApprovedByMatrix;
+  final String? shopApprovalStatus;
+  final String? approvedByUid;
+  final String? approvedAt;
   final bool isMatrixStaff;
   final String? sellerCompanyName;
   final String? sellerRoleLabel;
@@ -51,23 +61,25 @@ class SellerRoleSession {
   bool get hasValidShopUid =>
       shopUid != null && shopUid!.trim().isNotEmpty;
 
-  /// Syarat utama masuk ke Seller Sphere:
+  bool get hasValidShopId =>
+      shopId != null && shopId!.trim().isNotEmpty;
+
+  /// Syarat utama masuk sebagai Seller di Seller Sphere:
   /// 1. Sudah login (FirebaseAuth / akun Shop Sphere)
-  /// 2. Sudah terdaftar di Shop Sphere
-  /// 3. Memiliki `shopUid` yang valid
+  /// 2. Sudah terdaftar di Shop Sphere dan memiliki `shopUid`
+  /// 3. Memiliki `shopId` valid (dari `uid_access` atau `users`)
+  /// 4. `shopId` sudah mendapat approval / verifikasi dari Matrix Sphere
   bool get canAccessSellerSphere =>
       isAuthenticated &&
       isLoggedInWithShopSphere &&
       isShopRegistered &&
-      hasValidShopUid;
+      hasValidShopUid &&
+      hasValidShopId &&
+      isShopApprovedByMatrix;
 
   /// Syarat khusus rute manajemen toko/perusahaan seller.
   bool get isSellerStaff =>
-      canAccessSellerSphere &&
-      role == SellerAccessRole.sellerStaff &&
-      ((shopId != null && shopId!.trim().isNotEmpty) ||
-          (sellerEmployeeId != null && sellerEmployeeId!.trim().isNotEmpty) ||
-          (sellerCompanyName != null && sellerCompanyName!.trim().isNotEmpty));
+      canAccessSellerSphere && role == SellerAccessRole.sellerStaff;
 }
 
 /// Provider sesi & guard akses GoRouter untuk Seller Sphere.
@@ -178,10 +190,15 @@ class SellerRoleGuard extends ChangeNotifier {
         a.shopUid == b.shopUid &&
         a.role == b.role &&
         a.shopId == b.shopId &&
+        a.salesAccountId == b.salesAccountId &&
         a.sellerEmployeeId == b.sellerEmployeeId &&
         a.email == b.email &&
         a.isShopRegistered == b.isShopRegistered &&
         a.isLoggedInWithShopSphere == b.isLoggedInWithShopSphere &&
+        a.isShopApprovedByMatrix == b.isShopApprovedByMatrix &&
+        a.shopApprovalStatus == b.shopApprovalStatus &&
+        a.approvedByUid == b.approvedByUid &&
+        a.approvedAt == b.approvedAt &&
         a.isMatrixStaff == b.isMatrixStaff &&
         a.sellerCompanyName == b.sellerCompanyName &&
         a.sellerRoleLabel == b.sellerRoleLabel &&
@@ -267,21 +284,51 @@ extension SellerRoleGuardSync on SellerRoleGuard {
     _setSyncing(value: true, pendingUid: cleanUid);
 
     try {
-      final profile = await UnifiedService.instance.readUserByShopUid(cleanUid);
+      Future<Map<String, dynamic>?> safeGetMap(String path) async {
+        try {
+          return await rtdbService.getMap(path);
+        } catch (_) {
+          return null;
+        }
+      }
 
-      Map<String, dynamic>? shopSphereNode;
-      try {
-        shopSphereNode = await rtdbService.getMap('shop_sphere/$cleanUid');
-      } catch (_) {
-        // Node shop_sphere bersifat opsional jika registrasi masih tercatat di users/{uid}
-        shopSphereNode = null;
+      final profile = await UnifiedService.instance.readUserByShopUid(cleanUid);
+      final uidAccessNode = await safeGetMap('uid_access/$cleanUid');
+      final shopSphereNode = await safeGetMap('shop_sphere/$cleanUid');
+
+      final candidateShopId = _resolveShopId(
+        userMap: profile,
+        uidAccessMap: uidAccessNode,
+      );
+
+      Map<String, dynamic>? latestApprovalNode;
+      Map<String, dynamic>? sellerNode;
+      Map<String, dynamic>? sellerSphereShopNode;
+      Map<String, dynamic>? matrixShopApprovalNode;
+
+      if (candidateShopId != null) {
+        final approvalResults = await Future.wait<Map<String, dynamic>?>([
+          safeGetMap('approvals/shops/$candidateShopId/latestApproval'),
+          safeGetMap('seller/$candidateShopId'),
+          safeGetMap('seller_sphere/shops/$candidateShopId'),
+          safeGetMap('matrix_shop_approvals/$cleanUid'),
+        ]);
+        latestApprovalNode = approvalResults[0];
+        sellerNode = approvalResults[1];
+        sellerSphereShopNode = approvalResults[2];
+        matrixShopApprovalNode = approvalResults[3];
       }
 
       final currentUser = FirebaseAuth.instance.currentUser;
       final session = _mapToSession(
         uid: cleanUid,
         userMap: profile,
+        uidAccessMap: uidAccessNode,
         shopSphereMap: shopSphereNode,
+        latestApprovalMap: latestApprovalNode,
+        sellerMap: sellerNode,
+        sellerSphereShopMap: sellerSphereShopNode,
+        matrixShopApprovalMap: matrixShopApprovalNode,
         authEmail: currentUser?.email,
       );
 
@@ -317,10 +364,187 @@ extension SellerRoleGuardSync on SellerRoleGuard {
     }
   }
 
+  String? _readNonEmpty(Object? raw) {
+    if (raw == null) return null;
+    final value = raw.toString().trim();
+    return value.isEmpty ? null : value;
+  }
+
+  String? _firstEnabledShopKey(Object? rawMap) {
+    if (rawMap is! Map) return null;
+    for (final entry in rawMap.entries) {
+      final key = entry.key.toString().trim();
+      final value = entry.value;
+      if (key.isEmpty) continue;
+      if (value == true || (value is Map && value.isNotEmpty)) {
+        return key;
+      }
+    }
+    return null;
+  }
+
+  /// Resolves `shopId` according to RTDB schema priority:
+  /// 1. `uid_access/{uid}.primaryShopId` / `ownedShops` / `sellerShops`
+  /// 2. `users/{uid}.primaryShopId` / `bindings.shopId` / `shopId`
+  String? _resolveShopId({
+    required Map<String, dynamic>? userMap,
+    required Map<String, dynamic>? uidAccessMap,
+  }) {
+    final rawBindings = userMap?['bindings'] is Map
+        ? Map<String, dynamic>.from(userMap!['bindings'] as Map)
+        : const <String, dynamic>{};
+
+    return _readNonEmpty(uidAccessMap?['primaryShopId']) ??
+        _firstEnabledShopKey(uidAccessMap?['ownedShops']) ??
+        _firstEnabledShopKey(uidAccessMap?['sellerShops']) ??
+        _readNonEmpty(userMap?['primaryShopId']) ??
+        _readNonEmpty(rawBindings['shopId']) ??
+        _readNonEmpty(userMap?['shopId']);
+  }
+
+  ({
+    bool isApproved,
+    String status,
+    String? approvedByUid,
+    String? approvedAt,
+  }) _evaluateMatrixShopApproval({
+    required String shopId,
+    required Map<String, dynamic>? latestApprovalMap,
+    required Map<String, dynamic>? sellerMap,
+    required Map<String, dynamic>? sellerSphereShopMap,
+    required Map<String, dynamic>? matrixShopApprovalMap,
+  }) {
+    const approvedStatuses = <String>{'approved', 'verified', 'active'};
+    const blockedStatuses = <String>{
+      'rejected',
+      'revoked',
+      'suspended',
+      'blocked',
+      'inactive',
+    };
+
+    String? normalizedStatus(Object? raw) {
+      final value = _readNonEmpty(raw)?.toLowerCase();
+      return value;
+    }
+
+    final latestStatus = normalizedStatus(latestApprovalMap?['status']);
+    final sellerStatus = normalizedStatus(sellerMap?['status']);
+    final sphereStatus = normalizedStatus(sellerSphereShopMap?['status']);
+    final matrixApprovalShopId = _readNonEmpty(matrixShopApprovalMap?['shopId']);
+    final matchesMatrixApprovalShop =
+        matrixApprovalShopId == null || matrixApprovalShopId == shopId;
+    final matrixStatus = matchesMatrixApprovalShop
+        ? normalizedStatus(matrixShopApprovalMap?['status'])
+        : null;
+
+    final approvedByUid =
+        _readNonEmpty(latestApprovalMap?['approvedByUid']) ??
+        _readNonEmpty(sellerMap?['verifiedBy']) ??
+        (matchesMatrixApprovalShop
+            ? _readNonEmpty(matrixShopApprovalMap?['approvedByUid']) ??
+                _readNonEmpty(matrixShopApprovalMap?['verifiedBy'])
+            : null);
+
+    final approvedAt =
+        _readNonEmpty(latestApprovalMap?['approvedAt']) ??
+        _readNonEmpty(sellerMap?['verifiedAt']) ??
+        (matchesMatrixApprovalShop
+            ? _readNonEmpty(matrixShopApprovalMap?['approvedAt']) ??
+                _readNonEmpty(matrixShopApprovalMap?['verifiedAt'])
+            : null);
+
+    // 1. Cek penolakan / penonaktifan eksplisit terlebih dahulu.
+    if (latestStatus != null && blockedStatuses.contains(latestStatus)) {
+      return (
+        isApproved: false,
+        status: latestStatus,
+        approvedByUid: approvedByUid,
+        approvedAt: approvedAt,
+      );
+    }
+    if (sellerMap?['active'] == false ||
+        (sellerStatus != null && blockedStatuses.contains(sellerStatus))) {
+      return (
+        isApproved: false,
+        status: sellerStatus ?? 'inactive',
+        approvedByUid: approvedByUid,
+        approvedAt: approvedAt,
+      );
+    }
+    if (sphereStatus != null && blockedStatuses.contains(sphereStatus)) {
+      return (
+        isApproved: false,
+        status: sphereStatus,
+        approvedByUid: approvedByUid,
+        approvedAt: approvedAt,
+      );
+    }
+    if (matrixStatus != null && blockedStatuses.contains(matrixStatus)) {
+      return (
+        isApproved: false,
+        status: matrixStatus,
+        approvedByUid: approvedByUid,
+        approvedAt: approvedAt,
+      );
+    }
+
+    // 2. Cek bukti approval / verifikasi resmi dari Matrix Sphere:
+    //    - `approvals/shops/{shopId}/latestApproval` (status approved/verified/active)
+    //    - `seller/{shopId}.verified == true`
+    //    - `seller_sphere/shops/{shopId}.verified == true`
+    //    - `matrix_shop_approvals/{uid}` (approved/verified == true atau status disetujui)
+    final approvedByLatestNode =
+        latestApprovalMap != null &&
+        ((latestStatus != null && approvedStatuses.contains(latestStatus)) ||
+            latestApprovalMap['approved'] == true);
+
+    final approvedBySellerNode =
+        sellerMap?['verified'] == true && sellerMap?['active'] != false;
+
+    final approvedBySphereNode = sellerSphereShopMap?['verified'] == true;
+
+    final approvedByMatrixUserNode =
+        matchesMatrixApprovalShop &&
+        matrixShopApprovalMap != null &&
+        (matrixShopApprovalMap['approved'] == true ||
+            matrixShopApprovalMap['verified'] == true ||
+            (matrixStatus != null && approvedStatuses.contains(matrixStatus)));
+
+    final isApproved =
+        approvedByLatestNode ||
+        approvedBySellerNode ||
+        approvedBySphereNode ||
+        approvedByMatrixUserNode;
+
+    if (isApproved) {
+      return (
+        isApproved: true,
+        status: latestStatus ?? 'approved',
+        approvedByUid: approvedByUid,
+        approvedAt: approvedAt,
+      );
+    }
+
+    final pendingStatus =
+        latestStatus ?? matrixStatus ?? sellerStatus ?? sphereStatus ?? 'pending';
+    return (
+      isApproved: false,
+      status: pendingStatus,
+      approvedByUid: approvedByUid,
+      approvedAt: approvedAt,
+    );
+  }
+
   SellerRoleSession _mapToSession({
     required String uid,
     required Map<String, dynamic>? userMap,
+    required Map<String, dynamic>? uidAccessMap,
     required Map<String, dynamic>? shopSphereMap,
+    required Map<String, dynamic>? latestApprovalMap,
+    required Map<String, dynamic>? sellerMap,
+    required Map<String, dynamic>? sellerSphereShopMap,
+    required Map<String, dynamic>? matrixShopApprovalMap,
     String? authEmail,
   }) {
     final bindings = ShopSphereBindings.fromMap(
@@ -336,18 +560,25 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         ? Map<String, dynamic>.from(userMap!['shopSphere'] as Map)
         : const <String, dynamic>{};
 
-    String? readNonEmpty(Object? raw) {
-      if (raw == null) return null;
-      final value = raw.toString().trim();
-      return value.isEmpty ? null : value;
-    }
+    final rawRoles = userMap?['roles'] is Map
+        ? Map<String, dynamic>.from(userMap!['roles'] as Map)
+        : const <String, dynamic>{};
 
     // Ambil shopUid eksplisit dari node RTDB bila tersedia.
     final explicitShopUid =
-        readNonEmpty(rawBindings['shopUid']) ??
-        readNonEmpty(userMap?['shopUid']) ??
-        readNonEmpty(shopSphereMap?['shopUid']) ??
-        readNonEmpty(rawShopSphereInUser['shopUid']);
+        _readNonEmpty(rawBindings['shopUid']) ??
+        _readNonEmpty(userMap?['shopUid']) ??
+        _readNonEmpty(shopSphereMap?['shopUid']) ??
+        _readNonEmpty(rawShopSphereInUser['shopUid']);
+
+    final resolvedShopId = _resolveShopId(
+      userMap: userMap,
+      uidAccessMap: uidAccessMap,
+    );
+
+    final resolvedSalesAccountId =
+        _readNonEmpty(uidAccessMap?['salesAccountId']) ??
+        _readNonEmpty(userMap?['salesAccountId']);
 
     final rawRole = (userMap?['role'] ?? userMap?['userRole'] ?? '')
         .toString()
@@ -357,29 +588,23 @@ extension SellerRoleGuardSync on SellerRoleGuard {
     final hasShopSphereNode =
         shopSphereMap != null && shopSphereMap.isNotEmpty;
     final hasShopSphereFlag =
+        userMap?['hasShopAccount'] == true ||
+        userMap?['isShopMember'] == true ||
         userMap?['isShopRegistered'] == true ||
         userMap?['shopSphereRegistered'] == true ||
+        rawRoles['isShopMember'] == true ||
         rawShopSphereInUser.isNotEmpty;
-    final hasShopRole =
-        rawRole == 'shop' ||
-        rawRole == 'shop_user' ||
-        rawRole == 'buyer' ||
-        rawRole == 'seller' ||
-        rawRole == 'seller_staff';
 
-    // Syarat: akun terdaftar di Shop Sphere dan memiliki shopUid valid.
     final isShopRegistered =
         hasShopSphereNode ||
         explicitShopUid != null ||
         hasShopSphereFlag ||
-        (userMap != null && (bindings.shopId != null || hasShopRole));
+        resolvedShopId != null;
 
     final resolvedShopUid =
         explicitShopUid ?? (isShopRegistered ? uid : null);
 
-    // Syarat: sedang login menggunakan akun Shop Sphere (UID FirebaseAuth cocok
-    // dengan shopUid atau sudah ter-bind di MatrixSessionAuth).
-    final activeSessionShopUid = readNonEmpty(matrixSessionAuth.shopUid);
+    final activeSessionShopUid = _readNonEmpty(matrixSessionAuth.shopUid);
     final matchesSessionShopUid =
         activeSessionShopUid == null ||
         activeSessionShopUid == uid ||
@@ -390,70 +615,104 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         resolvedShopUid != null &&
         matchesSessionShopUid;
 
-    if (!isShopRegistered || !isLoggedInWithShopSphere) {
+    // Syarat wajib Seller Sphere:
+    // 1. UID harus terdaftar sebagai seller dan memiliki shopId valid.
+    //    Jika tidak memiliki shopId, tetapkan sebagai tamu (guest).
+    if (!isShopRegistered || !isLoggedInWithShopSphere || resolvedShopId == null) {
       return SellerRoleSession(
         uid: uid,
+        shopUid: resolvedShopUid,
         email: bindings.email ?? authEmail,
-        role: SellerAccessRole.unregistered,
-        isShopRegistered: false,
-        isLoggedInWithShopSphere: false,
+        role: SellerAccessRole.guest,
+        salesAccountId: resolvedSalesAccountId,
+        isShopRegistered: isShopRegistered,
+        isLoggedInWithShopSphere: isLoggedInWithShopSphere,
+        isMatrixStaff:
+            bindings.hasMatrixAccess ||
+            uidAccessMap?['matrixActive'] == true,
         deniedReason:
-            'Akun ini belum terdaftar di Shop Sphere atau belum memiliki shopUid. '
-            'Silakan daftar dan login menggunakan akun Shop Sphere terlebih dahulu.',
+            'Akun UID ($uid) belum terdaftar sebagai seller. '
+            'Anda akan ditetapkan sebagai tamu untuk melihat aplikasi kami.',
       );
     }
 
-    final sellerMap = userMap?['sellerStaff'] is Map
+    // 2. shopId wajib sudah mendapat approval / verifikasi dari Matrix Sphere.
+    final approval = _evaluateMatrixShopApproval(
+      shopId: resolvedShopId,
+      latestApprovalMap: latestApprovalMap,
+      sellerMap: sellerMap,
+      sellerSphereShopMap: sellerSphereShopMap,
+      matrixShopApprovalMap: matrixShopApprovalMap,
+    );
+
+    if (!approval.isApproved) {
+      return SellerRoleSession(
+        uid: uid,
+        shopUid: resolvedShopUid,
+        email: bindings.email ?? authEmail,
+        role: SellerAccessRole.guest,
+        shopId: resolvedShopId,
+        salesAccountId: resolvedSalesAccountId,
+        isShopRegistered: true,
+        isLoggedInWithShopSphere: true,
+        isShopApprovedByMatrix: false,
+        shopApprovalStatus: approval.status,
+        approvedByUid: approval.approvedByUid,
+        approvedAt: approval.approvedAt,
+        isMatrixStaff:
+            bindings.hasMatrixAccess ||
+            uidAccessMap?['matrixActive'] == true,
+        deniedReason:
+            'Toko ($resolvedShopId) belum mendapat approval dari Matrix Sphere '
+            '(status: ${approval.status}). Anda akan ditetapkan sebagai tamu '
+            'untuk melihat aplikasi kami.',
+      );
+    }
+
+    final sellerInfoMap = userMap?['sellerStaff'] is Map
         ? Map<String, dynamic>.from(userMap!['sellerStaff'] as Map)
         : userMap?['sellerCompany'] is Map
         ? Map<String, dynamic>.from(userMap!['sellerCompany'] as Map)
         : const <String, dynamic>{};
 
     final companyName =
-        readNonEmpty(sellerMap['companyName']) ??
-        readNonEmpty(sellerMap['name']) ??
-        readNonEmpty(userMap?['sellerCompanyName']);
+        _readNonEmpty(sellerInfoMap['companyName']) ??
+        _readNonEmpty(sellerInfoMap['name']) ??
+        _readNonEmpty(userMap?['sellerCompanyName']);
 
     final isSeller =
+        resolvedShopId.isNotEmpty ||
         rawRole == 'seller_staff' ||
         rawRole == 'seller' ||
+        rawRoles['isSeller'] == true ||
         userMap?['isSellerStaff'] == true ||
-        bindings.shopId != null ||
-        bindings.sellerEmployeeId != null ||
-        companyName != null;
+        bindings.sellerEmployeeId != null;
 
-    if (isSeller) {
-      return SellerRoleSession(
-        uid: uid,
-        shopUid: resolvedShopUid,
-        email: bindings.email ?? authEmail,
-        role: SellerAccessRole.sellerStaff,
-        shopId: bindings.shopId,
-        sellerEmployeeId: bindings.sellerEmployeeId,
-        isShopRegistered: true,
-        isLoggedInWithShopSphere: true,
-        isMatrixStaff: bindings.hasMatrixAccess,
-        sellerCompanyName: companyName,
-        sellerRoleLabel:
-            readNonEmpty(sellerMap['roleLabel']) ??
-            readNonEmpty(userMap?['sellerRoleLabel']) ??
-            'Seller',
-        sellerStoreCode:
-            readNonEmpty(sellerMap['storeCode']) ??
-            readNonEmpty(userMap?['sellerStoreCode']),
-      );
-    }
-
-    // User sudah terdaftar & login dengan akun Shop Sphere (punya shopUid),
-    // sehingga tetap diizinkan masuk ke Seller Sphere (mis. untuk membuka/kelola toko).
     return SellerRoleSession(
       uid: uid,
       shopUid: resolvedShopUid,
       email: bindings.email ?? authEmail,
-      role: SellerAccessRole.buyer,
+      role: isSeller ? SellerAccessRole.sellerStaff : SellerAccessRole.buyer,
+      shopId: resolvedShopId,
+      salesAccountId: resolvedSalesAccountId,
+      sellerEmployeeId: bindings.sellerEmployeeId,
       isShopRegistered: true,
       isLoggedInWithShopSphere: true,
-      isMatrixStaff: bindings.hasMatrixAccess,
+      isShopApprovedByMatrix: true,
+      shopApprovalStatus: approval.status,
+      approvedByUid: approval.approvedByUid,
+      approvedAt: approval.approvedAt,
+      isMatrixStaff:
+          bindings.hasMatrixAccess ||
+          uidAccessMap?['matrixActive'] == true,
+      sellerCompanyName: companyName,
+      sellerRoleLabel:
+          _readNonEmpty(sellerInfoMap['roleLabel']) ??
+          _readNonEmpty(userMap?['sellerRoleLabel']) ??
+          'Seller',
+      sellerStoreCode:
+          _readNonEmpty(sellerInfoMap['storeCode']) ??
+          _readNonEmpty(userMap?['sellerStoreCode']),
     );
   }
 }
