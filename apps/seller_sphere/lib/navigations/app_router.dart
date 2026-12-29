@@ -14,8 +14,7 @@ import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:matrix_sphere/navigations/telemetry_observer.dart';
-import 'package:matrix_sphere/presentations/auth/login/login_screen.dart'
-    show LoginAccessResult;
+import 'package:matrix_sphere/navigations/app_extractor.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
@@ -121,12 +120,20 @@ final GoRouter appRouter = GoRouter(
         final allowed =
             await SellerRoleGuard.instance.checkCanAccessSeller(user.uid);
         if (!allowed) {
+          final session = SellerRoleGuard.instance.session;
+          final missingShopId = !session.hasValidShopId;
+          if (missingShopId) {
+            SellerRoleGuard.instance.clearSession();
+          }
           return LoginAccessResult.deny(
-            SellerRoleGuard.instance.session.deniedReason ??
-                'Akun UID (${user.uid}) belum terdaftar sebagai seller. '
-                    'Anda akan ditetapkan sebagai tamu untuk melihat aplikasi kami.',
-            signOutOnReject: false,
+            missingShopId
+                ? 'Anda belum memiliki toko.'
+                : (session.deniedReason ??
+                    'Toko Anda belum mendapat approval dari Matrix Sphere.'),
+            signOutOnReject: missingShopId,
             redirectToRoute: AppRoutes.home,
+            actionLabel: missingShopId ? 'Daftar Toko' : null,
+            actionRoute: missingShopId ? AppRoutes.shopRegistration : null,
           );
         }
         return const LoginAccessResult.allow();

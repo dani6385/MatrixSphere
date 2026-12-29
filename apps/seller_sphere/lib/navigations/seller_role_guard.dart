@@ -629,9 +629,7 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         isMatrixStaff:
             bindings.hasMatrixAccess ||
             uidAccessMap?['matrixActive'] == true,
-        deniedReason:
-            'Akun UID ($uid) belum terdaftar sebagai seller. '
-            'Anda akan ditetapkan sebagai tamu untuk melihat aplikasi kami.',
+        deniedReason: 'Anda belum memiliki toko.',
       );
     }
 

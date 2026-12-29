@@ -1,5 +1,12 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:seller_sphere/navigations/seller_role_guard.dart';
+import 'package:shared_services/shared_services.dart';
 
 import 'data/home_data.dart';
 import 'widgets/home_appbar.dart';
@@ -22,12 +29,75 @@ class _HomeScreenState extends State<HomeScreen> {
   String _stockFilter = 'all'; // 'all' | 'low' | 'out'
   String _searchQuery = '';
   final bool _showSearchBar = false;
+  String? _lastPromptedNoShopUid;
+  bool _isForcingLogout = false;
 
   @override
   void initState() {
     super.initState();
     _products = List<SellerProduct>.from(HomeData.initialProducts);
     _notifications = List<SellerNotificationItem>.from(HomeData.notifications);
+    SellerRoleGuard.instance.addListener(_checkMissingShopIdPrompt);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkMissingShopIdPrompt();
+    });
+  }
+
+  @override
+  void dispose() {
+    SellerRoleGuard.instance.removeListener(_checkMissingShopIdPrompt);
+    super.dispose();
+  }
+
+  void _checkMissingShopIdPrompt() {
+    if (!mounted || _isForcingLogout) return;
+    final guard = SellerRoleGuard.instance;
+    final session = guard.session;
+
+    if (!session.isAuthenticated || guard.isSyncing || session.hasValidShopId) {
+      if (!session.isAuthenticated || session.hasValidShopId) {
+        _lastPromptedNoShopUid = null;
+      }
+      return;
+    }
+
+    final uid = session.uid?.trim() ?? '';
+    if (uid.isEmpty || _lastPromptedNoShopUid == uid) return;
+    _lastPromptedNoShopUid = uid;
+    _isForcingLogout = true;
+
+    unawaited(_forceLogoutNoShop());
+  }
+
+  Future<void> _forceLogoutNoShop() async {
+    final messenger = mounted ? ScaffoldMessenger.maybeOf(context) : null;
+    final router = mounted ? GoRouter.of(context) : null;
+
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    matrixSessionAuth.signOutSession();
+    SellerRoleGuard.instance.clearSession();
+
+    if (mounted) {
+      setState(() => _isForcingLogout = false);
+    } else {
+      _isForcingLogout = false;
+    }
+
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Anda belum memiliki toko.'),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: 'Daftar Toko',
+            onPressed: () => router?.push(AppRoutes.shopRegistration),
+          ),
+        ),
+      );
+    router?.go(AppRoutes.home);
   }
 
   int get _unreadCount => _notifications.where((item) => item.isUnread).length;

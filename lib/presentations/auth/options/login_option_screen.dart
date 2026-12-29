@@ -172,10 +172,31 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
           }
           final message = guardResult.rejectMessage ??
               'Akses $_resolvedPortalLabel ditolak.';
-          _showMessage(message);
+          final actionLabel = guardResult.actionLabel?.trim();
+          final actionRoute = guardResult.actionRoute?.trim();
           final redirectRoute = guardResult.redirectToRoute?.trim();
-          if (mounted && redirectRoute != null && redirectRoute.isNotEmpty) {
-            context.go(redirectRoute);
+          if (mounted) {
+            final router = GoRouter.of(context);
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(message),
+                  duration: const Duration(seconds: 6),
+                  action: (actionLabel != null &&
+                          actionLabel.isNotEmpty &&
+                          actionRoute != null &&
+                          actionRoute.isNotEmpty)
+                      ? SnackBarAction(
+                          label: actionLabel,
+                          onPressed: () => router.push(actionRoute),
+                        )
+                      : null,
+                ),
+              );
+            if (redirectRoute != null && redirectRoute.isNotEmpty) {
+              context.go(redirectRoute);
+            }
           }
           return;
         }

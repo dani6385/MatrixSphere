@@ -18,17 +18,23 @@ class LoginAccessResult {
   final String? rejectMessage;
   final bool signOutOnReject;
   final String? redirectToRoute;
+  final String? actionLabel;
+  final String? actionRoute;
 
   const LoginAccessResult.allow()
       : isAllowed = true,
         rejectMessage = null,
         signOutOnReject = false,
-        redirectToRoute = null;
+        redirectToRoute = null,
+        actionLabel = null,
+        actionRoute = null;
 
   const LoginAccessResult.deny(
     this.rejectMessage, {
     this.signOutOnReject = true,
     this.redirectToRoute,
+    this.actionLabel,
+    this.actionRoute,
   }) : isAllowed = false;
 }
 
@@ -161,13 +167,25 @@ class _LoginScreenState extends State<LoginScreen> {
               'Akses ditolak: akun Anda belum memenuhi syarat akses $_resolvedPortalLabel.';
           final redirectRoute = guardResult.redirectToRoute?.trim();
           if (redirectRoute != null && redirectRoute.isNotEmpty) {
+            final router = GoRouter.of(context);
+            final actionLabel = guardResult.actionLabel?.trim();
+            final actionRoute = guardResult.actionRoute?.trim();
             setState(() => _isLoading = false);
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(
                 SnackBar(
                   content: Text(message),
-                  duration: const Duration(seconds: 5),
+                  duration: const Duration(seconds: 6),
+                  action: (actionLabel != null &&
+                          actionLabel.isNotEmpty &&
+                          actionRoute != null &&
+                          actionRoute.isNotEmpty)
+                      ? SnackBarAction(
+                          label: actionLabel,
+                          onPressed: () => router.push(actionRoute),
+                        )
+                      : null,
                 ),
               );
             context.go(redirectRoute);
