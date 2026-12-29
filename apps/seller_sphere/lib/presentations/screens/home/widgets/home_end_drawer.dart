@@ -6,13 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
-import 'package:seller_sphere/presentations/screens/home/data/home_data.dart';
 import 'package:shared_services/shared_services.dart';
 
 class HomeEndDrawer extends StatefulWidget {
-  final List<SellerNotificationItem> notifications;
-  final VoidCallback onMarkAllRead;
-  final ValueChanged<String> onQuickFilterStock;
   final VoidCallback? onOpenUserProfile;
   final VoidCallback? onLogin;
   final Future<void> Function()? onLogout;
@@ -24,9 +20,6 @@ class HomeEndDrawer extends StatefulWidget {
 
   const HomeEndDrawer({
     super.key,
-    required this.notifications,
-    required this.onMarkAllRead,
-    required this.onQuickFilterStock,
     this.onOpenUserProfile,
     this.onLogin,
     this.onLogout,
@@ -261,13 +254,20 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                 statusColor = Colors.amberAccent;
               }
 
+              final isShopApproved =
+                  isLoggedIn &&
+                  (session.canAccessSellerSphere ||
+                      (session.isShopRegistered &&
+                          session.hasValidShopId &&
+                          session.isShopApprovedByMatrix));
+
+              final showShopRegistration = !isShopApproved;
+
               final showShopRegSubtitle =
                   isLoggedIn &&
                       session.hasValidShopId &&
                       !session.isShopApprovedByMatrix
                   ? 'Toko ${session.shopId} menunggu approval Divisi 9'
-                  : (isLoggedIn && session.canAccessSellerSphere)
-                  ? 'Kelola / ajukan toko tambahan Seller Sphere'
                   : 'Daftar toko baru untuk akses penuh Seller Sphere';
 
               return Column(
@@ -285,124 +285,28 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                     statusColor: statusColor,
                   ),
 
-                  // Bagian Aksi Akun & Shop Registration
-                  ListTile(
-                    leading: Icon(
-                      Icons.add_business_outlined,
-                      color: colorScheme.primary,
+                  // Bagian Aksi Akun & Shop Registration (disembunyikan jika sudah terdaftar & disetujui)
+                  if (showShopRegistration) ...[
+                    ListTile(
+                      leading: Icon(
+                        Icons.add_business_outlined,
+                        color: colorScheme.primary,
+                      ),
+                      title: const Text(
+                        'Shop Registration',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        showShopRegSubtitle,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _handleOpenShopRegistration(context),
                     ),
-                    title: const Text(
-                      'Shop Registration',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      showShopRegSubtitle,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _handleOpenShopRegistration(context),
-                  ),
-                  const Divider(height: 1),
+                    const Divider(height: 1),
+                  ],
 
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Notifikasi & Aksi Cepat',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              TextButton(
-                                onPressed: widget.onMarkAllRead,
-                                child: const Text('Tandai dibaca'),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Divider(height: 1),
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              ActionChip(
-                                label: const Text('Semua Stok'),
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  widget.onQuickFilterStock('all');
-                                },
-                              ),
-                              ActionChip(
-                                avatar: const Icon(
-                                  Icons.warning_amber_rounded,
-                                  size: 16,
-                                ),
-                                label: const Text('Stok Menipis'),
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  widget.onQuickFilterStock('low');
-                                },
-                              ),
-                              ActionChip(
-                                avatar: const Icon(
-                                  Icons.block_rounded,
-                                  size: 16,
-                                ),
-                                label: const Text('Habis'),
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  widget.onQuickFilterStock('out');
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Divider(height: 1),
-                        Expanded(
-                          child: ListView.separated(
-                            padding: EdgeInsets.zero,
-                            itemCount: widget.notifications.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final item = widget.notifications[index];
-                              return ListTile(
-                                tileColor: item.isUnread
-                                    ? colorScheme.primaryContainer.withValues(
-                                        alpha: 0.25,
-                                      )
-                                    : null,
-                                leading: Icon(
-                                  item.isUnread
-                                      ? Icons.mark_email_unread_outlined
-                                      : Icons.drafts_outlined,
-                                ),
-                                title: Text(
-                                  item.title,
-                                  style: TextStyle(
-                                    fontWeight: item.isUnread
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${item.subtitle}\n${item.timeAgo}',
-                                ),
-                                isThreeLine: true,
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const Spacer(),
 
                   // Footer Tombol Login / Logout
                   const Divider(height: 1),

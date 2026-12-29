@@ -19,6 +19,7 @@ dependencies:
   logger: any
   mobile_scanner: any
   package_info_plus: any
+  qr_flutter: any
   shared_preferences: any
 
 dev_dependencies:

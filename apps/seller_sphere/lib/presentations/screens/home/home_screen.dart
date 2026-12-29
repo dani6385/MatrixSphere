@@ -26,7 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late List<SellerNotificationItem> _notifications;
 
   String _selectedCategory = 'Semua';
-  String _stockFilter = 'all'; // 'all' | 'low' | 'out'
+  final String _stockFilter = 'all'; // 'all' | 'low' | 'out'
   String _searchQuery = '';
   final bool _showSearchBar = false;
   String? _lastPromptedNoShopUid;
@@ -114,22 +114,6 @@ class _HomeScreenState extends State<HomeScreen> {
           return true;
       }
     }).toList();
-  }
-
-  void _markAllNotificationsRead() {
-    setState(() {
-      _notifications = _notifications
-          .map(
-            (n) => SellerNotificationItem(
-              id: n.id,
-              title: n.title,
-              subtitle: n.subtitle,
-              timeAgo: n.timeAgo,
-              isUnread: false,
-            ),
-          )
-          .toList();
-    });
   }
 
   void _toggleProductActive(SellerProduct product, bool isActive) {
@@ -309,12 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       endDrawerEnableOpenDragGesture: false,
       endDrawer: HomeEndDrawer(
-        notifications: _notifications,
         onOpenUserProfile: () => AppNavigation.pushToUserProfile(context),
-        onMarkAllRead: _markAllNotificationsRead,
-        onQuickFilterStock: (mode) {
-          setState(() => _stockFilter = mode);
-        },
       ),
       body: HomeBody(
         products: _visibleProducts,

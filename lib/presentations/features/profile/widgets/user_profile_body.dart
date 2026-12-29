@@ -45,6 +45,7 @@ class UserProfileBody extends StatelessWidget {
   final TextEditingController bioController;
   final VoidCallback onPickPhoto;
   final VoidCallback onPickBanner;
+  final VoidCallback? onShowQr;
   final Future<void> Function() onRefresh;
 
   const UserProfileBody({
@@ -65,6 +66,7 @@ class UserProfileBody extends StatelessWidget {
     required this.bioController,
     required this.onPickPhoto,
     required this.onPickBanner,
+    this.onShowQr,
     required this.onRefresh,
   });
 
@@ -283,8 +285,20 @@ class UserProfileBody extends StatelessWidget {
                     canEditPersonal: canEditPersonal,
                     canEditOrganization: canEditOrganization,
                   )
-                else
+                else ...[
                   _ReadOnlyProfileSection(profile: profile),
+                  if (onShowQr != null) ...[
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: onShowQr,
+                        icon: const Icon(Icons.qr_code_2_rounded),
+                        label: const Text('Tampilkan QR UID Saya'),
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),

@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/profile_appbar.dart';
 import 'widgets/user_profile_body.dart';
@@ -51,6 +52,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   bool _isUploadingBanner = false;
   bool _canEditPersonal = true;
   bool _canEditOrganization = false;
+  String? _primaryShopId;
+  String? _employeeId;
   String? _errorMessage;
 
   @override
@@ -149,9 +152,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         canEditOrganization: isAdminOrOwner,
       );
 
+      final loadedShopId =
+          (accessMap['primaryShopId'] ?? userMap['primaryShopId'])
+              ?.toString()
+              .trim();
+      final loadedEmpId = accessMap['matrixEmployeeId']?.toString().trim();
+
       if (!mounted) return;
       setState(() {
         _profile = loaded;
+        _primaryShopId =
+            (loadedShopId != null && loadedShopId.isNotEmpty)
+                ? loadedShopId
+                : null;
+        _employeeId =
+            (loadedEmpId != null && loadedEmpId.isNotEmpty)
+                ? loadedEmpId
+                : null;
         _canEditPersonal = loaded.canEditPersonal;
         _canEditOrganization = loaded.canEditOrganization;
         _isLoading = false;
@@ -164,6 +181,30 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _errorMessage = 'Gagal memuat profil: $e';
       });
     }
+  }
+
+  void _showMyQrDialog() {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final payload = buildUserQrPayload(
+      uid: user.uid,
+      employeeId: _employeeId,
+      shopId: _primaryShopId,
+      name: _profile.displayName.trim().isNotEmpty
+          ? _profile.displayName.trim()
+          : user.displayName,
+    );
+    unawaited(
+      QrCodeCard.showQrDialog(
+        context,
+        data: payload,
+        title: 'QR UID Saya',
+        subtitle: 'Tunjukkan QR ini untuk dipindai admin Seller / Matrix '
+            'atau saat transaksi.',
+        copyValue: user.uid,
+        copyLabel: 'Salin UID',
+      ),
+    );
   }
 
   Future<void> _toggleEditOrSave() async {
@@ -453,6 +494,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               bioController: _bioController,
               onPickPhoto: () => unawaited(_promptImageUrl(isBanner: false)),
               onPickBanner: () => unawaited(_promptImageUrl(isBanner: true)),
+              onShowQr: _auth.currentUser != null ? _showMyQrDialog : null,
               onRefresh: _loadProfile,
             ),
     );

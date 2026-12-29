@@ -33,6 +33,7 @@ export 'widgets/side_menu.dart';
 export 'widgets/logout_confirmation.dart';
 export 'widgets/barcode_scan_page.dart';
 export 'widgets/qr_scan_page.dart';
+export 'widgets/qr_code_card.dart';
 export 'widgets/pulsing_login_button.dart';
 export 'widgets/app_version_text.dart';
 export 'src/widgets/img_asset_fallback.dart';

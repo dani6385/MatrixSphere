@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -508,35 +507,16 @@ class _TransactionBodyState extends State<TransactionBody>
     );
     if (!mounted || raw == null || raw.trim().isEmpty) return;
 
-    String uid = raw.trim();
-    String? name;
-    try {
-      final decoded = jsonDecode(uid);
-      if (decoded is Map) {
-        uid = (decoded['uid'] ??
-                decoded['buyerId'] ??
-                decoded['shopUid'] ??
-                '')
-            .toString()
-            .trim();
-        final rawName = decoded['name'] ?? decoded['displayName'];
-        if (rawName != null && rawName.toString().trim().isNotEmpty) {
-          name = rawName.toString().trim();
-        }
-      }
-    } catch (_) {
-      // Gunakan string polos sebagai UID.
-    }
-
-    if (uid.isEmpty) {
+    final parsed = parseUserQrPayload(raw);
+    if (parsed == null) {
       _showSnack('QR UID pembeli tidak valid.', isError: true);
       return;
     }
 
     setState(() {
-      _buyerUidCtrl.text = uid;
-      if (name != null && _buyerNameCtrl.text.trim().isEmpty) {
-        _buyerNameCtrl.text = name;
+      _buyerUidCtrl.text = parsed.uid;
+      if (parsed.name != null && _buyerNameCtrl.text.trim().isEmpty) {
+        _buyerNameCtrl.text = parsed.name!;
       }
     });
     _showSnack('UID pembeli berhasil dipindai.');

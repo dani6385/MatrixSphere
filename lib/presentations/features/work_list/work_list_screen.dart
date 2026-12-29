@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_extractor.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/work_list_appbar.dart';
 import 'widgets/work_list_body.dart';
@@ -239,33 +239,6 @@ class _WorkListScreenState extends State<WorkListScreen> {
     }
   }
 
-  Map<String, String> _parseQrPayload(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return const <String, String>{};
-
-    try {
-      final decoded = jsonDecode(trimmed);
-      if (decoded is Map) {
-        return <String, String>{
-          'uid': (decoded['uid'] ?? '').toString().trim(),
-          'employeeId': (decoded['employeeId'] ?? decoded['empId'] ?? '')
-              .toString()
-              .trim(),
-          'shopId': (decoded['shopId'] ?? decoded['shop_id'] ?? '')
-              .toString()
-              .trim(),
-          'name': (decoded['name'] ?? decoded['displayName'] ?? '')
-              .toString()
-              .trim(),
-        };
-      }
-    } catch (_) {
-      // Bukan JSON: perlakukan langsung sebagai UID.
-    }
-
-    return <String, String>{'uid': trimmed};
-  }
-
   Future<void> _handleScanQrAddWorker() async {
     final canAdd = _policy.canApproveSeller || _policy.canEditMatrixMembership;
     if (!canAdd) {
@@ -280,23 +253,26 @@ class _WorkListScreenState extends State<WorkListScreen> {
     if (widget.onScanQr != null) {
       rawPayload = await widget.onScanQr!(context);
     } else {
-      rawPayload = await _showQrFallbackDialog();
+      rawPayload = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => const QrScanPage()),
+      );
+      rawPayload ??= await _showQrFallbackDialog();
     }
 
     if (rawPayload == null || rawPayload.trim().isEmpty || !mounted) return;
 
-    final parsed = _parseQrPayload(rawPayload);
-    final uid = parsed['uid'] ?? '';
+    final parsed = parseUserQrPayload(rawPayload);
+    final uid = parsed?.uid ?? '';
     if (uid.isEmpty) {
       _showSnackBar('QR tidak memuat UID pekerja yang valid.', isError: true);
       return;
     }
 
-    final shopId = (parsed['shopId']?.isNotEmpty ?? false)
-        ? parsed['shopId']!
+    final shopId = (parsed?.shopId?.isNotEmpty ?? false)
+        ? parsed!.shopId!
         : (widget.defaultShopId ?? '').trim();
-    final empId = parsed['employeeId'] ?? '';
-    final name = parsed['name'] ?? '';
+    final empId = parsed?.employeeId ?? '';
+    final name = parsed?.name ?? '';
 
     setState(() => _isBusy = true);
     try {
