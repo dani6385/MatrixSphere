@@ -14,6 +14,8 @@ import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:matrix_sphere/navigations/telemetry_observer.dart';
+import 'package:matrix_sphere/presentations/auth/login/login_screen.dart'
+    show LoginAccessResult;
 import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
@@ -30,36 +32,25 @@ final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
+    ClientRoleGuard.instance,
   ]),
   observers: <NavigatorObserver>[TelemetryObserver()],
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
     final String rawPath = state.uri.path;
-    final bool isAuthRoute =
-        location == AppRoutes.login ||
-        location == AppRoutes.loginOption ||
-        location == AppRoutes.userRegistration;
+    final bool isLoggedIn = currentUser != null;
+    final ClientRoleSession guardSession = ClientRoleGuard.instance.session;
 
     logger.i(
-      '--- Client REDIRECT --- LoggedIn: ${currentUser != null} | '
+      '--- Client REDIRECT --- LoggedIn: $isLoggedIn | '
+      'HasShopUid: ${guardSession.hasValidShopUid} | '
+      'CanAccessClient: ${guardSession.canAccessClientConnect} | '
       'TrackingId: ${DeviceTracker.instance.cachedInstallId ?? 'pending'} | '
       'Location: $location | Path: $rawPath',
     );
 
-    // Jika sudah login dan membuka halaman login/opsi login, arahkan ke Home.
-    if (currentUser != null &&
-        (location == AppRoutes.login || location == AppRoutes.loginOption)) {
-      return AppRoutes.home;
-    }
-
-    // Jika belum login, izinkan masuk ke rute auth (karena dipicu dari endDrawer),
-    // namun jika ada guard lain yang mencoba mengarahkan rute non-auth ke loginOption,
-    // biarkan tetap ke Home untuk alur guest.
-    if (isAuthRoute) {
-      return null;
-    }
-
+    // Seluruh pengecekan login akun UID / Shop Sphere dipusatkan di ClientRoleGuard.
     return ClientRoleGuard.instance.redirect(context, state);
   },
   errorBuilder: (BuildContext context, GoRouterState state) {
@@ -118,6 +109,25 @@ final GoRouter appRouter = GoRouter(
       rootNavigatorKey: rootNavigatorKey,
       appSource: MatrixAppSource.clientConnect,
       portalLabel: 'Client Connect',
+      loginNotes: const [
+        'Akun Terdaftar Client Connect:',
+        '• Wajib login menggunakan akun UID / akun Shop Sphere yang terdaftar',
+        '• Atau pilih lanjut ke Home sebagai tamu untuk melihat aplikasi',
+      ],
+      onValidateAccess: (user) async {
+        final allowed =
+            await ClientRoleGuard.instance.checkCanAccessClient(user.uid);
+        if (!allowed) {
+          return LoginAccessResult.deny(
+            ClientRoleGuard.instance.session.deniedReason ??
+                'Akun UID (${user.uid}) belum terdaftar sebagai akun Shop Sphere. '
+                    'Anda akan ditetapkan sebagai tamu untuk melihat aplikasi kami.',
+            signOutOnReject: false,
+            redirectToRoute: AppRoutes.home,
+          );
+        }
+        return const LoginAccessResult.allow();
+      },
     ),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {

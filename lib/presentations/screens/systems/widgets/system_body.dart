@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
 
+import 'shop_approval_detail_screen.dart';
+
 class SystemCaseItem {
   final String id;
   final String title;
@@ -384,6 +386,20 @@ class _SystemBodyState extends State<SystemBody> {
         _rtdbError = 'Gagal memuat antrean approval RTDB: $e';
       });
     }
+  }
+
+  Future<void> _openShopDetail(_ShopApprovalRecord record) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ShopApprovalDetailScreen(
+          shopId: record.shopId,
+          initialShopName: record.shopName,
+          initialOwnerUid: record.ownerUid,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _loadApprovalsFromRtdb(silent: true);
   }
 
   Future<void> _handleRtdbApprovalDecision(
@@ -829,104 +845,110 @@ class _SystemBodyState extends State<SystemBody> {
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 10),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Chip(
-                              label: Text(item.module),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            if (item.badgeText != null) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  item.badgeText!,
-                                  style: TextStyle(
-                                    color: color,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => unawaited(_openShopDetail(record)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Chip(
+                                label: Text(item.module),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              if (item.badgeText != null) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: color.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    item.badgeText!,
+                                    style: TextStyle(
+                                      color: color,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
+                              ],
+                              const Spacer(),
+                              Text(
+                                item.status,
+                                style: TextStyle(
+                                  color: color,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.chevron_right, size: 18),
                             ],
-                            const Spacer(),
-                            Text(
-                              item.status,
-                              style: TextStyle(
-                                color: color,
-                                fontWeight: FontWeight.bold,
-                              ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(item.subtitle),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.timestamp,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
+                          if (record.isPending) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: (_canApproveShops && !isBusy)
+                                      ? () => _handleRtdbApprovalDecision(
+                                            record,
+                                            false,
+                                          )
+                                      : null,
+                                  icon: const Icon(Icons.close, size: 18),
+                                  label: const Text('Tolak'),
+                                ),
+                                const SizedBox(width: 8),
+                                ElevatedButton.icon(
+                                  onPressed: (_canApproveShops && !isBusy)
+                                      ? () => _handleRtdbApprovalDecision(
+                                            record,
+                                            true,
+                                          )
+                                      : null,
+                                  icon: isBusy
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.check, size: 18),
+                                  label: const Text('Setujui'),
+                                ),
+                              ],
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          item.title,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(item.subtitle),
-                        const SizedBox(height: 6),
-                        Text(
-                          item.timestamp,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
-                        ),
-                        if (record.isPending) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: (_canApproveShops && !isBusy)
-                                    ? () => _handleRtdbApprovalDecision(
-                                          record,
-                                          false,
-                                        )
-                                    : null,
-                                icon: const Icon(Icons.close, size: 18),
-                                label: const Text('Tolak'),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton.icon(
-                                onPressed: (_canApproveShops && !isBusy)
-                                    ? () => _handleRtdbApprovalDecision(
-                                          record,
-                                          true,
-                                        )
-                                    : null,
-                                icon: isBusy
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Icon(Icons.check, size: 18),
-                                label: const Text('Setujui'),
-                              ),
-                            ],
-                          ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 );

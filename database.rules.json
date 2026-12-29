@@ -4,6 +4,7 @@
     ".write": false,
     "approvals": {
       "shops": {
+        ".read": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('matrix').child('investigasi').child(auth.uid).child('active').val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
         "$shopId": {
           ".read": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('matrix').child('investigasi').child(auth.uid).child('active').val() === true)",
           "latestApproval": {
@@ -88,6 +89,7 @@
         "verified",
         "active"
       ],
+      ".read": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
       "$shopId": {
         "company_profile": {
           ".read": true,
@@ -206,6 +208,7 @@
         ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
       },
       "shops": {
+        ".read": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin' || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
         "$shopId": {
           ".read": "auth != null && (root.child('seller_sphere/shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('seller_sphere/shops').child($shopId).child('workers').child(auth.uid).exists() || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
           ".write": "auth != null && (root.child('seller_sphere/shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)"
