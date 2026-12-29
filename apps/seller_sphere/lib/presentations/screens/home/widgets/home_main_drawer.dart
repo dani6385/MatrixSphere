@@ -1,6 +1,13 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/presentations/features/company/company_profile_screen.dart';
+import 'package:seller_sphere/navigations/seller_role_guard.dart';
+import 'package:shared_services/shared_services.dart';
 
 class SellerCompanyInfo {
   final String companyName;
@@ -18,7 +25,7 @@ class SellerCompanyInfo {
   });
 }
 
-class HomeMainDrawer extends StatelessWidget {
+class HomeMainDrawer extends StatefulWidget {
   final String? currentUid;
   final SellerCompanyInfo? sellerCompany;
   final String appVersion;
@@ -36,149 +43,311 @@ class HomeMainDrawer extends StatelessWidget {
     this.onLogout,
   });
 
-  bool get _isSellerStaff =>
-      currentUid != null && currentUid!.isNotEmpty && sellerCompany != null;
+  @override
+  State<HomeMainDrawer> createState() => _HomeMainDrawerState();
+}
+
+class _HomeMainDrawerState extends State<HomeMainDrawer> {
+  static const String _matrixCompanyPath = 'matrix/company_profile';
+
+  Map<String, dynamic>? _matrixCompanyProfile;
+  Map<String, dynamic>? _sellerCompanyProfile;
+  String? _loadedSellerShopId;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadCompanyProfiles());
+    SellerRoleGuard.instance.addListener(_handleGuardChanged);
+  }
+
+  @override
+  void dispose() {
+    SellerRoleGuard.instance.removeListener(_handleGuardChanged);
+    super.dispose();
+  }
+
+  void _handleGuardChanged() {
+    if (!mounted) return;
+    final shopId = SellerRoleGuard.instance.session.shopId?.trim();
+    if (shopId != _loadedSellerShopId) {
+      unawaited(_loadCompanyProfiles());
+    }
+  }
+
+  Future<Map<String, dynamic>?> _safeGetMap(String path) async {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      return await rtdbService.getMap(path);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadCompanyProfiles() async {
+    final session = SellerRoleGuard.instance.session;
+    final shopId = session.canAccessSellerSphere
+        ? session.shopId?.trim()
+        : null;
+
+    final matrixProfile = await _safeGetMap(_matrixCompanyPath);
+    Map<String, dynamic>? sellerProfile;
+    if (shopId != null && shopId.isNotEmpty) {
+      sellerProfile = await _safeGetMap('seller/$shopId/company_profile');
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _matrixCompanyProfile = matrixProfile;
+      _sellerCompanyProfile = sellerProfile;
+      _loadedSellerShopId = shopId;
+    });
+  }
+
+  String? _readNonEmpty(Object? raw) {
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
+  SellerCompanyInfo _buildMatrixDefaultInfo() {
+    return SellerCompanyInfo(
+      companyName:
+          _readNonEmpty(_matrixCompanyProfile?['name']) ?? 'Matrix Sphere',
+      roleLabel:
+          _readNonEmpty(_matrixCompanyProfile?['industry']) ??
+          'Official Company Profile',
+      logoUrl:
+          _readNonEmpty(_matrixCompanyProfile?['logoUrl']) ??
+          _readNonEmpty(_matrixCompanyProfile?['logoPhotoUrl']),
+      bannerUrl: _readNonEmpty(_matrixCompanyProfile?['bannerUrl']),
+    );
+  }
+
+  SellerCompanyInfo? _resolveSellerInfo(SellerRoleSession session) {
+    if (widget.sellerCompany != null &&
+        widget.currentUid != null &&
+        widget.currentUid!.isNotEmpty) {
+      return widget.sellerCompany;
+    }
+
+    if (!session.canAccessSellerSphere || !session.hasValidShopId) {
+      return null;
+    }
+
+    final shopId = session.shopId!;
+    return SellerCompanyInfo(
+      companyName:
+          _readNonEmpty(_sellerCompanyProfile?['name']) ??
+          _readNonEmpty(_sellerCompanyProfile?['companyName']) ??
+          _readNonEmpty(session.sellerCompanyName) ??
+          'Toko $shopId',
+      roleLabel: _readNonEmpty(session.sellerRoleLabel) ?? 'Seller',
+      storeCode: _readNonEmpty(session.sellerStoreCode) ?? shopId,
+      logoUrl:
+          _readNonEmpty(_sellerCompanyProfile?['logoUrl']) ??
+          _readNonEmpty(session.brandLogoUrl),
+      bannerUrl:
+          _readNonEmpty(_sellerCompanyProfile?['bannerUrl']) ??
+          _readNonEmpty(session.brandBannerUrl),
+    );
+  }
 
   void _closeAndRun(BuildContext context, VoidCallback action) {
     Navigator.of(context).pop();
     action();
   }
 
-  void _openCompanyProfile(BuildContext context) {
-    _closeAndRun(context, () {
-      if (onOpenCompanyProfile != null) {
-        onOpenCompanyProfile!();
-      } else {
-        AppNavigation.pushToCompanyProfile(context);
-      }
-    });
+  void _openCompanyProfile(
+    BuildContext context, {
+    required bool isSellerStaff,
+    required SellerRoleSession session,
+  }) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+
+    if (widget.onOpenCompanyProfile != null) {
+      widget.onOpenCompanyProfile!();
+      return;
+    }
+
+    // Jika berstatus guest / belum menjadi seller resmi,
+    // default selalu diarahkan ke profil perusahaan Matrix Sphere.
+    if (!isSellerStaff || !session.hasValidShopId) {
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const CompanyProfileScreen(
+            companyPath: _matrixCompanyPath,
+            appSource: MatrixAppSource.matrixSphere,
+            canEdit: false,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final shopId = session.shopId!;
+    navigator.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CompanyProfileScreen(
+          companyPath: 'seller/$shopId/company_profile',
+          shopId: shopId,
+          appSource: MatrixAppSource.sellerSphere,
+          canEdit: session.isSellerStaff,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      child: Column(
-        children: [
-          _CompanyDrawerHeader(
-            isSellerStaff: _isSellerStaff,
-            sellerCompany: sellerCompany,
-            onProfileTap: () => _openCompanyProfile(context),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                _SectionTitle(
-                  title: _isSellerStaff ? 'Perusahaan Seller' : 'Matrix Sphere',
+      child: ListenableBuilder(
+        listenable: SellerRoleGuard.instance,
+        builder: (context, _) {
+          final session = SellerRoleGuard.instance.session;
+          final resolvedSeller = _resolveSellerInfo(session);
+          final isSellerStaff = resolvedSeller != null;
+          final displayCompany = resolvedSeller ?? _buildMatrixDefaultInfo();
+
+          return Column(
+            children: [
+              _CompanyDrawerHeader(
+                isSellerStaff: isSellerStaff,
+                companyInfo: displayCompany,
+                onProfileTap: () => _openCompanyProfile(
+                  context,
+                  isSellerStaff: isSellerStaff,
+                  session: session,
                 ),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.apartment_rounded),
-                  title: Text(
-                    _isSellerStaff
-                        ? 'Profil Company Seller'
-                        : 'Profil Matrix Sphere',
-                  ),
-                  subtitle: Text(
-                    _isSellerStaff
-                        ? sellerCompany!.companyName
-                        : 'Ekosistem & identitas resmi',
-                  ),
-                  onTap: () => _openCompanyProfile(context),
-                ),
-                if (_isSellerStaff)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.store_mall_directory_outlined),
-                    title: const Text('Akses Portal Seller Sphere'),
-                    trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                    onTap: () => _closeAndRun(context, () {
-                      if (onOpenSellerSphere != null) {
-                        onOpenSellerSphere!();
-                      } else {
-                        context.push('/seller-portal');
-                      }
-                    }),
-                  )
-                else ...[
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.hub_outlined),
-                    title: const Text('Ekosistem Aplikasi'),
-                    onTap: () => _closeAndRun(
-                      context,
-                      () => context.push('/company/ecosystem'),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  children: [
+                    _SectionTitle(
+                      title: isSellerStaff
+                          ? 'Perusahaan Seller'
+                          : 'Matrix Sphere (Default)',
                     ),
-                  ),
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.add_business_outlined),
-                    title: const Text('Gabung Jadi Seller'),
-                    onTap: () => _closeAndRun(
-                      context,
-                      () => context.push('/seller/register'),
-                    ),
-                  ),
-                ],
-                const Divider(height: 20, indent: 16, endIndent: 16),
-                const _SectionTitle(title: 'Legal & Kanal Resmi'),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.verified_user_outlined),
-                  title: const Text('Keamanan & Kebijakan'),
-                  onTap: () => _closeAndRun(
-                    context,
-                    () => AppNavigation.pushToAbout(context),
-                  ),
-                ),
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.campaign_outlined),
-                  title: const Text('Kanal Resmi & Pengumuman'),
-                  onTap: () => _closeAndRun(
-                    context,
-                    () => context.push('/company/channels'),
-                  ),
-                ),
-                const Divider(height: 20, indent: 16, endIndent: 16),
-                Builder(
-                  builder: (drawerContext) => ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.menu_open_rounded),
-                    title: const Text('Menu Akun & Pesanan'),
-                    subtitle: const Text('Buka panel kanan (End Drawer)'),
-                    onTap: () {
-                      Navigator.of(drawerContext).pop();
-                      Scaffold.of(drawerContext).openEndDrawer();
-                    },
-                  ),
-                ),
-                if (onLogout != null) ...[
-                  const Divider(height: 20, indent: 16, endIndent: 16),
-                  ListTile(
-                    dense: true,
-                    leading: Icon(
-                      Icons.logout_rounded,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    title: Text(
-                      'Keluar Akun',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                        fontWeight: FontWeight.w600,
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.apartment_rounded),
+                      title: Text(
+                        isSellerStaff
+                            ? 'Profil Company Seller'
+                            : 'Profil Matrix Sphere',
+                      ),
+                      subtitle: Text(
+                        isSellerStaff
+                            ? displayCompany.companyName
+                            : '${displayCompany.companyName} • Default Guest',
+                      ),
+                      onTap: () => _openCompanyProfile(
+                        context,
+                        isSellerStaff: isSellerStaff,
+                        session: session,
                       ),
                     ),
-                    onTap: () => _closeAndRun(context, onLogout!),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          _MainDrawerFooter(
-            appVersion: appVersion,
-            modeLabel: _isSellerStaff ? 'Seller Staff Context' : 'Buyer App',
-          ),
-        ],
+                    if (isSellerStaff)
+                      ListTile(
+                        dense: true,
+                        leading:
+                            const Icon(Icons.store_mall_directory_outlined),
+                        title: const Text('Akses Portal Seller Sphere'),
+                        trailing:
+                            const Icon(Icons.open_in_new_rounded, size: 18),
+                        onTap: () => _closeAndRun(context, () {
+                          if (widget.onOpenSellerSphere != null) {
+                            widget.onOpenSellerSphere!();
+                          } else {
+                            context.push('/seller-portal');
+                          }
+                        }),
+                      )
+                    else ...[
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.hub_outlined),
+                        title: const Text('Ekosistem Aplikasi'),
+                        onTap: () => _closeAndRun(
+                          context,
+                          () => context.push('/company/ecosystem'),
+                        ),
+                      ),
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.add_business_outlined),
+                        title: const Text('Gabung Jadi Seller'),
+                        onTap: () => _closeAndRun(
+                          context,
+                          () => context.push(AppRoutes.shopRegistration),
+                        ),
+                      ),
+                    ],
+                    const Divider(height: 20, indent: 16, endIndent: 16),
+                    const _SectionTitle(title: 'Legal & Kanal Resmi'),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.verified_user_outlined),
+                      title: const Text('Keamanan & Kebijakan'),
+                      onTap: () => _closeAndRun(
+                        context,
+                        () => AppNavigation.pushToAbout(context),
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.campaign_outlined),
+                      title: const Text('Kanal Resmi & Pengumuman'),
+                      onTap: () => _closeAndRun(
+                        context,
+                        () => context.push('/company/channels'),
+                      ),
+                    ),
+                    const Divider(height: 20, indent: 16, endIndent: 16),
+                    Builder(
+                      builder: (drawerContext) => ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.menu_open_rounded),
+                        title: const Text('Menu Akun & Pesanan'),
+                        subtitle: const Text('Buka panel kanan (End Drawer)'),
+                        onTap: () {
+                          Navigator.of(drawerContext).pop();
+                          Scaffold.of(drawerContext).openEndDrawer();
+                        },
+                      ),
+                    ),
+                    if (isSellerStaff && widget.onLogout != null) ...[
+                      const Divider(height: 20, indent: 16, endIndent: 16),
+                      ListTile(
+                        dense: true,
+                        leading: Icon(
+                          Icons.logout_rounded,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        title: Text(
+                          'Keluar Akun',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onTap: () => _closeAndRun(context, widget.onLogout!),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              _MainDrawerFooter(
+                appVersion: widget.appVersion,
+                modeLabel: isSellerStaff
+                    ? 'Seller Staff Context'
+                    : 'Guest • Matrix Sphere',
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -187,27 +356,25 @@ class HomeMainDrawer extends StatelessWidget {
 class _CompanyDrawerHeader extends StatelessWidget {
   const _CompanyDrawerHeader({
     required this.isSellerStaff,
-    required this.sellerCompany,
+    required this.companyInfo,
     required this.onProfileTap,
   });
 
   final bool isSellerStaff;
-  final SellerCompanyInfo? sellerCompany;
+  final SellerCompanyInfo companyInfo;
   final VoidCallback onProfileTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final title = isSellerStaff ? sellerCompany!.companyName : 'Matrix Sphere';
-    final badge = isSellerStaff
-        ? (sellerCompany!.storeCode != null
-              ? '${sellerCompany!.roleLabel} • ${sellerCompany!.storeCode}'
-              : sellerCompany!.roleLabel)
-        : 'Official Company Profile';
+    final title = companyInfo.companyName;
+    final badge = companyInfo.storeCode != null
+        ? '${companyInfo.roleLabel} • ${companyInfo.storeCode}'
+        : companyInfo.roleLabel;
 
-    final bannerUrl = isSellerStaff ? sellerCompany!.bannerUrl?.trim() : null;
-    final logoUrl = isSellerStaff ? sellerCompany!.logoUrl?.trim() : null;
+    final bannerUrl = companyInfo.bannerUrl?.trim();
+    final logoUrl = companyInfo.logoUrl?.trim();
     final hasBanner = bannerUrl != null && bannerUrl.isNotEmpty;
     final hasLogo = logoUrl != null && logoUrl.isNotEmpty;
 

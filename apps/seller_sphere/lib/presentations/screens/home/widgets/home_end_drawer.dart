@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +9,7 @@ import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:seller_sphere/presentations/screens/home/data/home_data.dart';
 import 'package:shared_services/shared_services.dart';
 
-class HomeEndDrawer extends StatelessWidget {
+class HomeEndDrawer extends StatefulWidget {
   final List<SellerNotificationItem> notifications;
   final VoidCallback onMarkAllRead;
   final ValueChanged<String> onQuickFilterStock;
@@ -35,6 +37,14 @@ class HomeEndDrawer extends StatelessWidget {
     this.userPhotoUrl,
   });
 
+  @override
+  State<HomeEndDrawer> createState() => _HomeEndDrawerState();
+}
+
+class _HomeEndDrawerState extends State<HomeEndDrawer> {
+  String? _autoSignedOutUid;
+  bool _isAutoSigningOut = false;
+
   bool _isPlaceholder(String? value, String fallback) {
     final trimmed = value?.trim() ?? '';
     return trimmed.isEmpty ||
@@ -42,19 +52,60 @@ class HomeEndDrawer extends StatelessWidget {
         trimmed.contains('https://.../');
   }
 
+  void _triggerAutoLogoutIfMissingShopId(User user) {
+    final uid = user.uid.trim();
+    if (_isAutoSigningOut || _autoSignedOutUid == uid) return;
+    _isAutoSigningOut = true;
+    _autoSignedOutUid = uid;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_performAutoLogout());
+    });
+  }
+
+  Future<void> _performAutoLogout() async {
+    final messenger = mounted ? ScaffoldMessenger.maybeOf(context) : null;
+    final router = mounted ? GoRouter.of(context) : null;
+
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    matrixSessionAuth.signOutSession();
+    SellerRoleGuard.instance.clearSession();
+
+    if (mounted) {
+      setState(() => _isAutoSigningOut = false);
+    } else {
+      _isAutoSigningOut = false;
+    }
+
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Anda belum memiliki toko.'),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: 'Daftar Toko',
+            onPressed: () => router?.push(AppRoutes.shopRegistration),
+          ),
+        ),
+      );
+  }
+
   void _handleOpenUserProfile(BuildContext context, bool isLoggedIn) {
     final router = GoRouter.of(context);
     Navigator.pop(context);
     if (!isLoggedIn) {
-      if (onLogin != null) {
-        onLogin!();
+      if (widget.onLogin != null) {
+        widget.onLogin!();
       } else {
         router.push(AppRoutes.loginOption);
       }
       return;
     }
-    if (onOpenUserProfile != null) {
-      onOpenUserProfile!();
+    if (widget.onOpenUserProfile != null) {
+      widget.onOpenUserProfile!();
     } else {
       AppNavigation.pushToUserProfile(context);
     }
@@ -63,8 +114,8 @@ class HomeEndDrawer extends StatelessWidget {
   void _handleLogin(BuildContext context) {
     final router = GoRouter.of(context);
     Navigator.pop(context);
-    if (onLogin != null) {
-      onLogin!();
+    if (widget.onLogin != null) {
+      widget.onLogin!();
     } else {
       router.push(AppRoutes.loginOption);
     }
@@ -73,8 +124,8 @@ class HomeEndDrawer extends StatelessWidget {
   void _handleOpenShopRegistration(BuildContext context) {
     final router = GoRouter.of(context);
     Navigator.pop(context);
-    if (onOpenShopRegistration != null) {
-      onOpenShopRegistration!();
+    if (widget.onOpenShopRegistration != null) {
+      widget.onOpenShopRegistration!();
     } else {
       router.push(AppRoutes.shopRegistration);
     }
@@ -108,8 +159,8 @@ class HomeEndDrawer extends StatelessWidget {
     Navigator.pop(context);
 
     try {
-      if (onLogout != null) {
-        await onLogout!();
+      if (widget.onLogout != null) {
+        await widget.onLogout!();
       } else {
         await FirebaseAuth.instance.signOut();
         matrixSessionAuth.signOutSession();
@@ -140,36 +191,60 @@ class HomeEndDrawer extends StatelessWidget {
         initialData: FirebaseAuth.instance.currentUser,
         builder: (context, authSnapshot) {
           final user = authSnapshot.data;
-          final isLoggedIn = user != null;
+          if (user == null) {
+            _autoSignedOutUid = null;
+          }
 
           return ListenableBuilder(
             listenable: SellerRoleGuard.instance,
             builder: (context, _) {
-              final session = SellerRoleGuard.instance.session;
+              final guard = SellerRoleGuard.instance;
+              final session = guard.session;
+
+              // Jika UID sudah selesai diverifikasi RTDB namun belum memiliki
+              // shopId, segera logout otomatis dan tampilkan kembali sebagai
+              // tamu (tombol kembali menjadi Login).
+              final missingShopId =
+                  user != null &&
+                  !guard.isSyncing &&
+                  guard.syncedUid == user.uid.trim() &&
+                  !session.hasValidShopId;
+
+              if (missingShopId) {
+                _triggerAutoLogoutIfMissingShopId(user);
+              }
+
+              final isLoggedIn = user != null && !missingShopId;
 
               final displayName = isLoggedIn
                   ? (user.displayName?.trim().isNotEmpty == true
                         ? user.displayName!.trim()
-                        : (!_isPlaceholder(userName, 'Nama User')
-                              ? userName
+                        : (!_isPlaceholder(widget.userName, 'Nama User')
+                              ? widget.userName
                               : (user.email?.split('@').first ?? 'Pengguna')))
                   : 'Tamu Seller Sphere';
 
               final displayEmail = isLoggedIn
                   ? (user.email?.trim().isNotEmpty == true
                         ? user.email!.trim()
-                        : (!_isPlaceholder(userEmail, 'user@sellersphere.id')
-                              ? userEmail
+                        : (!_isPlaceholder(
+                                widget.userEmail,
+                                'user@sellersphere.id',
+                              )
+                              ? widget.userEmail
                               : 'UID: ${user.uid}'))
                   : 'Belum login • Masuk akun Shop Sphere';
 
               final resolvedPhotoUrl =
-                  user?.photoURL?.trim().isNotEmpty == true
-                  ? user!.photoURL!.trim()
-                  : (!_isPlaceholder(userPhotoUrl, '') ? userPhotoUrl : null);
+                  isLoggedIn && user.photoURL?.trim().isNotEmpty == true
+                  ? user.photoURL!.trim()
+                  : (isLoggedIn && !_isPlaceholder(widget.userPhotoUrl, '')
+                        ? widget.userPhotoUrl
+                        : null);
 
-              final resolvedBannerUrl = !_isPlaceholder(userBannerUrl, '')
-                  ? userBannerUrl
+              final resolvedBannerUrl =
+                  !_isPlaceholder(widget.userBannerUrl, '')
+                  ? widget.userBannerUrl
                   : null;
 
               final String statusLabel;
@@ -185,14 +260,16 @@ class HomeEndDrawer extends StatelessWidget {
                 statusLabel = 'Pending Approval • ${session.shopId}';
                 statusColor = Colors.orangeAccent;
               } else {
-                statusLabel = 'Belum Daftar Toko';
+                statusLabel = 'Memeriksa Toko...';
                 statusColor = Colors.amberAccent;
               }
 
-              final showShopRegSubtitle = session.hasValidShopId &&
+              final showShopRegSubtitle =
+                  isLoggedIn &&
+                      session.hasValidShopId &&
                       !session.isShopApprovedByMatrix
                   ? 'Toko ${session.shopId} menunggu approval Divisi 9'
-                  : session.canAccessSellerSphere
+                  : (isLoggedIn && session.canAccessSellerSphere)
                   ? 'Kelola / ajukan toko tambahan Seller Sphere'
                   : 'Daftar toko baru untuk akses penuh Seller Sphere';
 
@@ -245,7 +322,7 @@ class HomeEndDrawer extends StatelessWidget {
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                               TextButton(
-                                onPressed: onMarkAllRead,
+                                onPressed: widget.onMarkAllRead,
                                 child: const Text('Tandai dibaca'),
                               ),
                             ],
@@ -262,7 +339,7 @@ class HomeEndDrawer extends StatelessWidget {
                                 label: const Text('Semua Stok'),
                                 onPressed: () {
                                   Navigator.pop(context);
-                                  onQuickFilterStock('all');
+                                  widget.onQuickFilterStock('all');
                                 },
                               ),
                               ActionChip(
@@ -273,7 +350,7 @@ class HomeEndDrawer extends StatelessWidget {
                                 label: const Text('Stok Menipis'),
                                 onPressed: () {
                                   Navigator.pop(context);
-                                  onQuickFilterStock('low');
+                                  widget.onQuickFilterStock('low');
                                 },
                               ),
                               ActionChip(
@@ -284,7 +361,7 @@ class HomeEndDrawer extends StatelessWidget {
                                 label: const Text('Habis'),
                                 onPressed: () {
                                   Navigator.pop(context);
-                                  onQuickFilterStock('out');
+                                  widget.onQuickFilterStock('out');
                                 },
                               ),
                             ],
@@ -294,11 +371,11 @@ class HomeEndDrawer extends StatelessWidget {
                         Expanded(
                           child: ListView.separated(
                             padding: EdgeInsets.zero,
-                            itemCount: notifications.length,
+                            itemCount: widget.notifications.length,
                             separatorBuilder: (_, _) =>
                                 const Divider(height: 1),
                             itemBuilder: (context, index) {
-                              final item = notifications[index];
+                              final item = widget.notifications[index];
                               return ListTile(
                                 tileColor: item.isUnread
                                     ? colorScheme.primaryContainer.withValues(

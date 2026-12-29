@@ -304,14 +304,8 @@ class _HomeScreenState extends State<HomeScreen> {
         onOpenNotifications: () => AppNavigation.pushToNotification(context),
       ),
       drawerEnableOpenDragGesture: false,
-      drawer: HomeMainDrawer(
-        currentUid: '',
-        onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
-        onLogout: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sesi Seller Sphere ditutup.')),
-          );
-        },
+      drawer: const HomeMainDrawer(
+        currentUid: null,
       ),
       endDrawerEnableOpenDragGesture: false,
       endDrawer: HomeEndDrawer(
