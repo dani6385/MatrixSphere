@@ -166,6 +166,36 @@ class _AttendanceBodyState extends State<AttendanceBody> {
       if (photo != null && widget.onSubmitAction != null) {
         await widget.onSubmitAction!(actionType, photo);
       }
+    } on StateError catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(e.message),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+    } on CameraException catch (e) {
+      if (!context.mounted) return;
+      final code = e.code.toLowerCase();
+      final msg = code.contains('notfound')
+          ? 'Kamera tidak ditemukan pada perangkat ini. Pastikan webcam aktif dan diizinkan.'
+          : code.contains('denied')
+          ? 'Izin kamera belum diberikan. Izinkan akses kamera di pengaturan browser/perangkat.'
+          : 'Gagal membuka kamera: ${e.description ?? e.code}';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(msg), duration: const Duration(seconds: 5)),
+        );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Kamera tidak dapat dibuka: $e')),
+        );
     } finally {
       if (widget.onReleaseCamera != null) {
         await widget.onReleaseCamera!.call(controller);

@@ -133,23 +133,75 @@ class AttendanceScreenState extends State<AttendanceScreen>
     await _cameraGuard.enqueueDispose(controller);
   }
 
+  String _mapCameraErrorMessage(CameraException e) {
+    final code = e.code.toLowerCase();
+    if (code.contains('notfound')) {
+      return 'Kamera tidak ditemukan pada perangkat ini. '
+          'Pastikan webcam terpasang dan tidak sedang dipakai aplikasi lain.';
+    }
+    if (code.contains('accessdenied') || code.contains('denied')) {
+      return 'Izin penggunaan kamera belum diberikan. '
+          'Aktifkan izin kamera pada pengaturan browser atau perangkat Anda.';
+    }
+    if (code.contains('restricted')) {
+      return 'Akses kamera dibatasi oleh perangkat atau kebijakan browser.';
+    }
+    return 'Gagal membuka kamera: ${e.description ?? e.code}';
+  }
+
   Future<CameraController?> _handleRequestCamera() async {
-    final cameras = await availableCameras();
-    if (cameras.isEmpty) return null;
+    CameraController? controller;
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        throw StateError(
+          'Kamera tidak ditemukan pada perangkat ini. '
+          'Pastikan webcam terpasang dan izin kamera aktif.',
+        );
+      }
 
-    final frontCamera = cameras.firstWhere(
-      (cam) => cam.lensDirection == CameraLensDirection.front,
-      orElse: () => cameras.first,
-    );
+      final frontCamera = cameras.firstWhere(
+        (cam) => cam.lensDirection == CameraLensDirection.front,
+        orElse: () => cameras.first,
+      );
 
-    final controller = CameraController(
-      frontCamera,
-      ResolutionPreset.medium,
-      enableAudio: false,
-    );
+      controller = CameraController(
+        frontCamera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
 
-    await controller.initialize();
-    return controller;
+      await controller.initialize();
+      return controller;
+    } on CameraException catch (e, st) {
+      await _cameraGuard.disposeSafely(controller);
+      unawaited(
+        UnifiedService.instance
+            .recordLog(
+              app: _appSource,
+              level: TelemetryLogLevel.warning,
+              message: 'Kamera gagal diakses di AttendanceScreen: ${e.code}',
+              error: e,
+              stackTrace: st,
+            )
+            .catchError((_) {}),
+      );
+      throw StateError(_mapCameraErrorMessage(e));
+    } catch (e, st) {
+      await _cameraGuard.disposeSafely(controller);
+      unawaited(
+        UnifiedService.instance
+            .recordLog(
+              app: _appSource,
+              level: TelemetryLogLevel.warning,
+              message: 'Gagal menyiapkan kamera di AttendanceScreen: $e',
+              error: e,
+              stackTrace: st,
+            )
+            .catchError((_) {}),
+      );
+      rethrow;
+    }
   }
 
   Future<void> refreshLocation() async {
@@ -220,6 +272,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
     CameraLensDirection preferredLens = CameraLensDirection.front,
     ResolutionPreset resolution = ResolutionPreset.medium,
   }) async {
+    CameraController? controller;
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) return null;
@@ -229,7 +282,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
         orElse: () => cameras.first,
       );
 
-      final controller = CameraController(
+      controller = CameraController(
         selected,
         resolution,
         enableAudio: false,
@@ -237,11 +290,13 @@ class AttendanceScreenState extends State<AttendanceScreen>
       await controller.initialize();
       return controller;
     } on CameraException catch (e) {
+      await _cameraGuard.disposeSafely(controller);
       if (kDebugMode) {
         debugPrint('[CAMERA] ${e.code}: ${e.description}');
       }
       return null;
     } catch (_) {
+      await _cameraGuard.disposeSafely(controller);
       return null;
     }
   }
