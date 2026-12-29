@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -8,22 +9,18 @@ import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:seller_sphere/presentations/features/product/data/product_data.dart';
 import 'package:seller_sphere/presentations/screens/transaction/data/transaction_data.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
-class _OfflineCartLine {
+class _PurchasedItemLine {
   final SellerProductItem product;
   final int quantity;
 
-  const _OfflineCartLine({
+  const _PurchasedItemLine({
     required this.product,
     required this.quantity,
   });
 
   int get subtotal => product.price * quantity;
-
-  _OfflineCartLine copyWith({int? quantity}) => _OfflineCartLine(
-        product: product,
-        quantity: quantity ?? this.quantity,
-      );
 }
 
 class _SellerOrderRecord {
@@ -54,6 +51,13 @@ class _SellerOrderRecord {
   });
 
   bool get needsPreparation => status == 'pending' || status == 'preparing';
+
+  int get totalQuantity => items.fold<int>(0, (sum, item) {
+        final raw = item['quantity'];
+        if (raw is int) return sum + raw;
+        if (raw is num) return sum + raw.toInt();
+        return sum + (int.tryParse('$raw') ?? 1);
+      });
 
   factory _SellerOrderRecord.fromRtdbMap({
     required String orderId,
@@ -132,18 +136,18 @@ class _TransactionBodyState extends State<TransactionBody>
   final TextEditingController _buyerUidCtrl = TextEditingController();
   final TextEditingController _buyerNameCtrl = TextEditingController();
   final TextEditingController _noteCtrl = TextEditingController();
-  final TextEditingController _productSearchCtrl = TextEditingController();
 
-  final Map<String, _OfflineCartLine> _cart = <String, _OfflineCartLine>{};
+  final Map<String, _PurchasedItemLine> _purchasedItems =
+      <String, _PurchasedItemLine>{};
   List<SellerProductItem> _products = const <SellerProductItem>[];
   List<_SellerOrderRecord> _orders = const <_SellerOrderRecord>[];
 
   String _paymentMethod = 'Tunai';
   String _orderStatusFilter = 'semua';
-  String _productSearchQuery = '';
   bool _isLoadingProducts = false;
   bool _isLoadingOrders = false;
   bool _isSubmittingOrder = false;
+  bool _isResolvingScan = false;
   String? _updatingOrderId;
   String? _activeShopId;
   String? _errorMessage;
@@ -157,6 +161,14 @@ class _TransactionBodyState extends State<TransactionBody>
         _activeShopId != null &&
         _activeShopId!.isNotEmpty;
   }
+
+  int get _totalKinds => _purchasedItems.length;
+
+  int get _totalQuantity =>
+      _purchasedItems.values.fold<int>(0, (sum, line) => sum + line.quantity);
+
+  int get _totalAmount =>
+      _purchasedItems.values.fold<int>(0, (sum, line) => sum + line.subtotal);
 
   @override
   void initState() {
@@ -175,7 +187,6 @@ class _TransactionBodyState extends State<TransactionBody>
     _buyerUidCtrl.dispose();
     _buyerNameCtrl.dispose();
     _noteCtrl.dispose();
-    _productSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -253,14 +264,14 @@ class _TransactionBodyState extends State<TransactionBody>
     setState(() {
       _products = items;
       _isLoadingProducts = false;
-      // Sinkronkan referensi produk & batas stok pada keranjang.
-      for (final key in _cart.keys.toList()) {
+      // Sinkronkan referensi produk & batas stok pada daftar barang.
+      for (final key in _purchasedItems.keys.toList()) {
         final found = items.where((p) => p.id == key).firstOrNull;
         if (found == null || found.stock <= 0) {
-          _cart.remove(key);
+          _purchasedItems.remove(key);
         } else {
-          final currentQty = _cart[key]!.quantity;
-          _cart[key] = _OfflineCartLine(
+          final currentQty = _purchasedItems[key]!.quantity;
+          _purchasedItems[key] = _PurchasedItemLine(
             product: found,
             quantity: currentQty.clamp(1, found.stock),
           );
@@ -327,69 +338,267 @@ class _TransactionBodyState extends State<TransactionBody>
     await widget.onRefresh?.call();
   }
 
-  void _changeCartQty(SellerProductItem product, int delta) {
+  Future<void> _scanProductQr() async {
     if (!_canOperateSeller) {
       _showSnack(
-        'Login sebagai seller terverifikasi untuk membuat transaksi offline.',
+        'Login sebagai seller terverifikasi untuk memindai barang.',
         isError: true,
       );
       return;
     }
-    if (product.stock <= 0 && delta > 0) {
-      _showSnack('Stok "${product.name}" habis.', isError: true);
+    if (_isSubmittingOrder || _isResolvingScan) return;
+
+    final raw = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const QrScanPage()),
+    );
+    if (!mounted || raw == null || raw.trim().isEmpty) return;
+    await _addProductFromQrPayload(raw);
+  }
+
+  Future<void> _showManualQrInputDialog() async {
+    if (!_canOperateSeller) {
+      _showSnack(
+        'Login sebagai seller terverifikasi untuk menambah barang.',
+        isError: true,
+      );
+      return;
+    }
+    if (_isSubmittingOrder || _isResolvingScan) return;
+
+    final controller = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Input Kode QR / SKU Barang'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          onSubmitted: (value) =>
+              Navigator.of(dialogContext).pop(value.trim()),
+          decoration: InputDecoration(
+            labelText: 'ID Produk / SKU / Payload QR',
+            hintText: _activeShopId != null
+                ? '${_activeShopId!}:PRD_01'
+                : 'PRD_01',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Tambah'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (!mounted || raw == null || raw.trim().isEmpty) return;
+    await _addProductFromQrPayload(raw);
+  }
+
+  Future<void> _addProductFromQrPayload(String rawPayload) async {
+    final shopId = _activeShopId;
+    if (shopId == null) return;
+
+    final payload = parseScannedProductQr(rawPayload);
+    if (payload == null) {
+      _showSnack('Format QR barang tidak valid.', isError: true);
+      return;
+    }
+
+    final scannedShopId = (payload.shopId ?? '').trim();
+    if (scannedShopId.isNotEmpty && scannedShopId != shopId) {
+      _showSnack(
+        'QR ini milik toko "$scannedShopId", bukan toko aktif "$shopId".',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => _isResolvingScan = true);
+
+    try {
+      final code = payload.productId;
+      final codeLower = code.toLowerCase();
+
+      SellerProductItem? product =
+          _products.where((p) => p.id == code).firstOrNull ??
+              _products
+                  .where(
+                    (p) =>
+                        p.id.toLowerCase() == codeLower ||
+                        p.sku.toLowerCase() == codeLower,
+                  )
+                  .firstOrNull;
+
+      if (product == null) {
+        final remote = await rtdbService.getProduct(
+          shopId: shopId,
+          productId: code,
+        );
+        if (remote != null) {
+          product = SellerProductItem.fromRtdbMap(
+            id: code,
+            fallbackShopId: shopId,
+            map: remote,
+          );
+        }
+      }
+
+      if (!mounted) return;
+
+      if (product == null) {
+        _showSnack(
+          'Barang "$code" tidak ditemukan di toko $shopId.',
+          isError: true,
+        );
+        return;
+      }
+
+      if (product.isDraft) {
+        _showSnack(
+          'Barang "${product.name}" masih berstatus draft.',
+          isError: true,
+        );
+        return;
+      }
+
+      if (product.stock <= 0) {
+        _showSnack('Stok "${product.name}" habis.', isError: true);
+        return;
+      }
+
+      final existing = _purchasedItems[product.id];
+      final nextQty = (existing?.quantity ?? 0) + 1;
+      if (nextQty > product.stock) {
+        _showSnack(
+          'Maksimal stok tersedia untuk "${product.name}": ${product.stock}.',
+          isError: true,
+        );
+        return;
+      }
+
+      setState(() {
+        _purchasedItems[product!.id] = _PurchasedItemLine(
+          product: product,
+          quantity: nextQty,
+        );
+      });
+
+      _showSnack(
+        '${product.name} ditambahkan ($nextQty pcs • Total $_totalQuantity barang).',
+      );
+    } catch (e) {
+      _showSnack('Gagal mencari barang dari QR: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _isResolvingScan = false);
+    }
+  }
+
+  Future<void> _scanBuyerUidQr() async {
+    if (!_canOperateSeller || _isSubmittingOrder) return;
+    final raw = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const QrScanPage()),
+    );
+    if (!mounted || raw == null || raw.trim().isEmpty) return;
+
+    String uid = raw.trim();
+    String? name;
+    try {
+      final decoded = jsonDecode(uid);
+      if (decoded is Map) {
+        uid = (decoded['uid'] ??
+                decoded['buyerId'] ??
+                decoded['shopUid'] ??
+                '')
+            .toString()
+            .trim();
+        final rawName = decoded['name'] ?? decoded['displayName'];
+        if (rawName != null && rawName.toString().trim().isNotEmpty) {
+          name = rawName.toString().trim();
+        }
+      }
+    } catch (_) {
+      // Gunakan string polos sebagai UID.
+    }
+
+    if (uid.isEmpty) {
+      _showSnack('QR UID pembeli tidak valid.', isError: true);
       return;
     }
 
     setState(() {
-      final existing = _cart[product.id];
-      final nextQty = (existing?.quantity ?? 0) + delta;
-      if (nextQty <= 0) {
-        _cart.remove(product.id);
-      } else if (nextQty > product.stock) {
-        _showSnack('Maksimal stok tersedia: ${product.stock}.');
-      } else {
-        _cart[product.id] = _OfflineCartLine(product: product, quantity: nextQty);
+      _buyerUidCtrl.text = uid;
+      if (name != null && _buyerNameCtrl.text.trim().isEmpty) {
+        _buyerNameCtrl.text = name;
       }
     });
+    _showSnack('UID pembeli berhasil dipindai.');
   }
 
-  int get _cartTotal =>
-      _cart.values.fold<int>(0, (sum, line) => sum + line.subtotal);
-
-  int get _cartItemCount =>
-      _cart.values.fold<int>(0, (sum, line) => sum + line.quantity);
-
-  Future<void> _submitOfflineOrder() async {
-    final shopId = _activeShopId;
-    if (!_canOperateSeller || shopId == null) {
+  void _changeItemQty(SellerProductItem product, int delta) {
+    if (!_canOperateSeller) {
       _showSnack(
-        'Hanya seller terverifikasi yang dapat membuat pesanan offline.',
+        'Login sebagai seller terverifikasi untuk mengubah daftar barang.',
         isError: true,
       );
       return;
     }
-    if (_cart.isEmpty) {
-      _showSnack('Pilih minimal 1 produk terlebih dahulu.');
+
+    setState(() {
+      final existing = _purchasedItems[product.id];
+      final nextQty = (existing?.quantity ?? 0) + delta;
+      if (nextQty <= 0) {
+        _purchasedItems.remove(product.id);
+      } else if (nextQty > product.stock) {
+        _showSnack('Maksimal stok tersedia: ${product.stock}.');
+      } else {
+        _purchasedItems[product.id] = _PurchasedItemLine(
+          product: product,
+          quantity: nextQty,
+        );
+      }
+    });
+  }
+
+  Future<void> _submitOrder() async {
+    final shopId = _activeShopId;
+    if (!_canOperateSeller || shopId == null) {
+      _showSnack(
+        'Hanya seller terverifikasi yang dapat menyimpan transaksi.',
+        isError: true,
+      );
       return;
     }
-    if (_isSubmittingOrder) return;
-
-    setState(() => _isSubmittingOrder = true);
+    if (_purchasedItems.isEmpty) {
+      _showSnack('Scan minimal 1 barang terlebih dahulu.', isError: true);
+      return;
+    }
 
     final buyerUid = _buyerUidCtrl.text.trim();
     if (buyerUid.isEmpty) {
       _showSnack('Buyer UID wajib diisi.', isError: true);
       return;
     }
+
+    if (_isSubmittingOrder) return;
+    setState(() => _isSubmittingOrder = true);
+
     final buyerName = _buyerNameCtrl.text.trim().isEmpty
-        ? 'UID Buyer'
+        ? 'Pembeli'
         : _buyerNameCtrl.text.trim();
     final note = _noteCtrl.text.trim();
     final actorUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
     final orderId = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
 
     final itemsMap = <String, Object?>{
-      for (final line in _cart.values)
+      for (final line in _purchasedItems.values)
         line.product.id: <String, Object?>{
           'productId': line.product.id,
           'sku': line.product.sku,
@@ -408,11 +617,12 @@ class _TransactionBodyState extends State<TransactionBody>
         'shopId': shopId,
         'buyerId': buyerUid,
         'buyerName': buyerName,
-        'channel': 'offline_pos',
+        'channel': 'direct',
         'paymentMethod': _paymentMethod,
         'status': 'preparing',
         'items': itemsMap,
-        'totalAmount': _cartTotal,
+        'totalQuantity': _totalQuantity,
+        'totalAmount': _totalAmount,
         if (note.isNotEmpty) 'note': note,
         if (actorUid.isNotEmpty) 'createdByUid': actorUid,
         'createdAt': ServerValue.timestamp,
@@ -420,7 +630,7 @@ class _TransactionBodyState extends State<TransactionBody>
       });
 
       // 2. Kurangi stok & tambah terjual pada masing-masing produk.
-      for (final line in _cart.values) {
+      for (final line in _purchasedItems.values) {
         final nextStock = (line.product.stock - line.quantity).clamp(0, 999999);
         final nextSold = line.product.sold + line.quantity;
         await rtdbService.updateProduct(
@@ -437,16 +647,16 @@ class _TransactionBodyState extends State<TransactionBody>
 
       if (!mounted) return;
       setState(() {
-        _cart.clear();
+        _purchasedItems.clear();
         _noteCtrl.clear();
         _isSubmittingOrder = false;
       });
-      _showSnack('Pesanan offline $orderId berhasil dibuat & masuk antrean Order.');
+      _showSnack('Transaksi $orderId berhasil disimpan & masuk antrean Order.');
       _tabController.animateTo(1);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmittingOrder = false);
-      _showSnack('Gagal membuat pesanan offline: $e', isError: true);
+      _showSnack('Gagal menyimpan transaksi: $e', isError: true);
     }
   }
 
@@ -466,7 +676,9 @@ class _TransactionBodyState extends State<TransactionBody>
         'updatedAt': ServerValue.timestamp,
         if (actorUid.isNotEmpty) 'updatedByUid': actorUid,
       });
-      _showSnack('Status ${order.orderId} diperbarui ke ${_orderStatusMeta(nextStatus).$1}.');
+      _showSnack(
+        'Status ${order.orderId} diperbarui ke ${_orderStatusMeta(nextStatus).$1}.',
+      );
     } catch (e) {
       _showSnack('Gagal memperbarui status order: $e', isError: true);
     } finally {
@@ -519,9 +731,9 @@ class _TransactionBodyState extends State<TransactionBody>
             controller: _tabController,
             tabs: [
               Tab(
-                icon: const Icon(Icons.point_of_sale_outlined),
-                text: _cartItemCount > 0
-                    ? 'Transaksi ($_cartItemCount)'
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                text: _totalQuantity > 0
+                    ? 'Transaksi ($_totalQuantity)'
                     : 'Transaksi',
               ),
               Tab(
@@ -537,7 +749,7 @@ class _TransactionBodyState extends State<TransactionBody>
           child: TabBarView(
             controller: _tabController,
             children: [
-              _buildOfflineTransactionTab(context),
+              _buildTransactionTab(context),
               _buildOrderTab(context),
             ],
           ),
@@ -572,9 +784,9 @@ class _TransactionBodyState extends State<TransactionBody>
             Expanded(
               child: Text(
                 _canOperateSeller
-                    ? 'Kasir Offline aktif • Toko: $_activeShopId'
+                    ? 'Kasir aktif • Toko: $_activeShopId'
                     : 'Mode lihat saja — login sebagai seller terverifikasi '
-                      'untuk mencatat transaksi offline & memproses order.',
+                      'untuk mencatat transaksi & memproses order.',
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
             ),
@@ -584,22 +796,49 @@ class _TransactionBodyState extends State<TransactionBody>
     );
   }
 
-  Widget _buildOfflineTransactionTab(BuildContext context) {
+  Widget _buildSummaryMetric(
+    BuildContext context, {
+    required String label,
+    required String value,
+    Color? valueColor,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: valueColor ?? scheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTransactionTab(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final q = (_productSearchQuery.trim().isNotEmpty
-            ? _productSearchQuery
-            : widget.searchQuery)
-        .trim()
-        .toLowerCase();
-
-    final visibleProducts = _products.where((p) {
-      if (p.isDraft) return false;
-      if (q.isEmpty) return true;
-      return p.name.toLowerCase().contains(q) ||
-          p.sku.toLowerCase().contains(q) ||
-          p.category.toLowerCase().contains(q);
-    }).toList();
+    final lines = _purchasedItems.values.toList();
+    final q = widget.searchQuery.trim().toLowerCase();
+    final visibleLines = q.isEmpty
+        ? lines
+        : lines.where((line) {
+            return line.product.name.toLowerCase().contains(q) ||
+                line.product.sku.toLowerCase().contains(q) ||
+                line.product.category.toLowerCase().contains(q);
+          }).toList();
 
     return RefreshIndicator(
       onRefresh: _refreshAll,
@@ -616,7 +855,7 @@ class _TransactionBodyState extends State<TransactionBody>
           ],
           const SizedBox(height: 12),
 
-          // Identitas Pembeli Offline (Buyer UID)
+          // Identitas Pembeli
           Card(
             elevation: 0.5,
             child: Padding(
@@ -625,7 +864,7 @@ class _TransactionBodyState extends State<TransactionBody>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Data Pembeli Offline',
+                    'Data Pembeli',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -634,11 +873,18 @@ class _TransactionBodyState extends State<TransactionBody>
                   TextField(
                     controller: _buyerUidCtrl,
                     enabled: _canOperateSeller && !_isSubmittingOrder,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Buyer UID *',
-                      hintText: 'Masukkan UID Shop Sphere pembeli',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
+                      hintText: 'Masukkan atau scan QR UID pembeli',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      suffixIcon: IconButton(
+                        tooltip: 'Scan QR UID Pembeli',
+                        onPressed: (_canOperateSeller && !_isSubmittingOrder)
+                            ? _scanBuyerUidQr
+                            : null,
+                        icon: const Icon(Icons.qr_code_scanner_rounded),
+                      ),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -659,72 +905,277 @@ class _TransactionBodyState extends State<TransactionBody>
           ),
           const SizedBox(height: 12),
 
-          // Pencarian Produk
-          TextField(
-            controller: _productSearchCtrl,
-            onChanged: (v) => setState(() => _productSearchQuery = v),
-            decoration: const InputDecoration(
-              hintText: 'Cari produk / SKU / Voucher WiFi...',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
+          // Aksi Tambah Barang via Scan QR
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: (_canOperateSeller &&
+                          !_isSubmittingOrder &&
+                          !_isResolvingScan)
+                      ? _scanProductQr
+                      : null,
+                  icon: _isResolvingScan
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.qr_code_scanner_rounded),
+                  label: Text(
+                    _isResolvingScan
+                        ? 'Memproses QR...'
+                        : 'Scan QR Tambah Barang',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: 'Input Kode / SKU',
+                onPressed: (_canOperateSeller &&
+                        !_isSubmittingOrder &&
+                        !_isResolvingScan)
+                    ? _showManualQrInputDialog
+                    : null,
+                icon: const Icon(Icons.keyboard_outlined),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
 
-          // Ringkasan Keranjang Offline (tampil saat ada item)
-          if (_cart.isNotEmpty) ...[
+          // Ringkasan Total Barang Dibeli
+          Card(
+            elevation: 0,
+            color: scheme.primaryContainer.withValues(alpha: 0.45),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: scheme.primary.withValues(alpha: 0.3)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  _buildSummaryMetric(
+                    context,
+                    label: 'Jenis Barang',
+                    value: '$_totalKinds jenis',
+                  ),
+                  _buildSummaryMetric(
+                    context,
+                    label: 'Jumlah Dibeli',
+                    value: '$_totalQuantity pcs',
+                  ),
+                  _buildSummaryMetric(
+                    context,
+                    label: 'Total Harga',
+                    value: ProductData.formatRupiah(_totalAmount),
+                    valueColor: scheme.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Header Daftar Barang Dibeli
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Daftar Barang Dibeli',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (_purchasedItems.isNotEmpty)
+                TextButton.icon(
+                  onPressed: _isSubmittingOrder
+                      ? null
+                      : () => setState(() => _purchasedItems.clear()),
+                  icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                  label: const Text('Kosongkan'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+
+          if (_isLoadingProducts && _purchasedItems.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (lines.isEmpty)
             Card(
               elevation: 0,
-              color: scheme.primaryContainer.withValues(alpha: 0.45),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: scheme.primary.withValues(alpha: 0.3)),
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 28,
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.qr_code_2_rounded,
+                      size: 48,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Belum ada barang yang ditambahkan.',
+                      style: theme.textTheme.titleSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Ketuk "Scan QR Tambah Barang" untuk memasukkan barang '
+                      'ke daftar pembelian.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
+            )
+          else if (visibleLines.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: Text('Barang tidak cocok dengan kata kunci pencarian.'),
+              ),
+            )
+          else
+            ...visibleLines.map((line) {
+              final product = line.product;
+              return Card(
+                elevation: 0.5,
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor:
+                                scheme.primary.withValues(alpha: 0.12),
+                            child: Icon(
+                              product.isMikrotikVoucher
+                                  ? Icons.confirmation_number_outlined
+                                  : Icons.inventory_2_outlined,
+                              color: scheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  product.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  '${ProductData.formatRupiah(product.price)}/pcs'
+                                  '${product.sku.isNotEmpty ? ' • SKU: ${product.sku}' : ''}'
+                                  ' • Stok: ${product.stock}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Hapus barang',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _isSubmittingOrder
+                                ? null
+                                : () => setState(
+                                      () => _purchasedItems.remove(product.id),
+                                    ),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: scheme.error,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: _isSubmittingOrder
+                                    ? null
+                                    : () => _changeItemQty(product, -1),
+                                icon: const Icon(Icons.remove_circle_outline),
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 6),
+                                child: Text(
+                                  '${line.quantity} pcs',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: (!_isSubmittingOrder &&
+                                        line.quantity < product.stock)
+                                    ? () => _changeItemQty(product, 1)
+                                    : null,
+                                icon: const Icon(Icons.add_circle_outline),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            ProductData.formatRupiah(line.subtotal),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+
+          if (_purchasedItems.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              elevation: 0.5,
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Keranjang Offline ($_cartItemCount item)',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _isSubmittingOrder
-                              ? null
-                              : () => setState(() => _cart.clear()),
-                          child: const Text('Kosongkan'),
-                        ),
-                      ],
-                    ),
-                    ..._cart.values.map(
-                      (line) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${line.quantity}× ${line.product.name}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Text(
-                              ProductData.formatRupiah(line.subtotal),
-                              style: const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
+                    Text(
+                      'Metode Pembayaran',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const Divider(height: 16),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       children: ['Tunai', 'Transfer', 'QRIS'].map((method) {
@@ -751,12 +1202,12 @@ class _TransactionBodyState extends State<TransactionBody>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Total Bayar',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        Text(
+                          'Total ($_totalQuantity barang)',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         Text(
-                          ProductData.formatRupiah(_cartTotal),
+                          ProductData.formatRupiah(_totalAmount),
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -767,8 +1218,7 @@ class _TransactionBodyState extends State<TransactionBody>
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
-                      onPressed:
-                          _isSubmittingOrder ? null : _submitOfflineOrder,
+                      onPressed: _isSubmittingOrder ? null : _submitOrder,
                       icon: _isSubmittingOrder
                           ? const SizedBox(
                               width: 18,
@@ -778,119 +1228,15 @@ class _TransactionBodyState extends State<TransactionBody>
                           : const Icon(Icons.check_circle_outline),
                       label: Text(
                         _isSubmittingOrder
-                            ? 'Membuat Pesanan...'
-                            : 'Buat Pesanan Offline',
+                            ? 'Menyimpan Transaksi...'
+                            : 'Simpan Transaksi',
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
           ],
-
-          Text(
-            'Pilih Produk untuk Dibeli Offline',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          if (_isLoadingProducts)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (visibleProducts.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: Text('Belum ada produk tersedia pada toko ini.'),
-              ),
-            )
-          else
-            ...visibleProducts.map((product) {
-              final qtyInCart = _cart[product.id]?.quantity ?? 0;
-              return Card(
-                elevation: 0.5,
-                margin: const EdgeInsets.only(bottom: 8),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                        child: Icon(
-                          product.isMikrotikVoucher
-                              ? Icons.confirmation_number_outlined
-                              : Icons.inventory_2_outlined,
-                          color: scheme.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              product.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              '${ProductData.formatRupiah(product.price)} • '
-                              'Stok: ${product.stock}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: product.isOutOfStock
-                                    ? scheme.error
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (qtyInCart > 0)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _changeCartQty(product, -1),
-                              icon: const Icon(Icons.remove_circle_outline),
-                            ),
-                            Text(
-                              '$qtyInCart',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              onPressed: qtyInCart < product.stock
-                                  ? () => _changeCartQty(product, 1)
-                                  : null,
-                              icon: const Icon(Icons.add_circle_outline),
-                            ),
-                          ],
-                        )
-                      else
-                        FilledButton.tonalIcon(
-                          onPressed: (_canOperateSeller && !product.isOutOfStock)
-                              ? () => _changeCartQty(product, 1)
-                              : null,
-                          icon: const Icon(Icons.add_shopping_cart, size: 16),
-                          label: const Text('Tambah'),
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            }),
         ],
       ),
     );
@@ -961,7 +1307,7 @@ class _TransactionBodyState extends State<TransactionBody>
             ...filteredOrders.map((order) {
               final (statusLabel, statusColor) = _orderStatusMeta(order.status);
               final isBusy = _updatingOrderId == order.orderId;
-              final isOffline = order.channel.contains('offline');
+              final isOnline = order.channel.toLowerCase() == 'online';
 
               return Card(
                 elevation: 0.5,
@@ -975,7 +1321,7 @@ class _TransactionBodyState extends State<TransactionBody>
                         children: [
                           Chip(
                             label: Text(
-                              isOffline ? 'Offline' : 'Online',
+                              isOnline ? 'Online' : 'Langsung',
                               style: const TextStyle(fontSize: 11),
                             ),
                             visualDensity: VisualDensity.compact,
@@ -1009,7 +1355,8 @@ class _TransactionBodyState extends State<TransactionBody>
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       Text(
-                        '${order.paymentMethod} • ${_formatOrderTime(order.createdAtMs)}',
+                        '${order.paymentMethod} • ${order.totalQuantity} barang • '
+                        '${_formatOrderTime(order.createdAtMs)}',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: scheme.onSurfaceVariant,
