@@ -16,7 +16,6 @@ class LoginOptionScreen extends StatefulWidget {
   final String successRoute;
   final String? helpText;
   final String? activeSessionHint;
-  final bool? allowGuestToHome;
   final Future<LoginAccessResult> Function(User user)? onValidateAccess;
 
   const LoginOptionScreen({
@@ -26,7 +25,6 @@ class LoginOptionScreen extends StatefulWidget {
     this.successRoute = AppRoutes.home,
     this.helpText,
     this.activeSessionHint,
-    this.allowGuestToHome,
     this.onValidateAccess,
   });
 
@@ -42,11 +40,6 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
           ? widget.portalLabel!.trim()
           : widget.appSource.label;
 
-  /// Semua proyek selain Matrix Sphere diizinkan masuk ke Home sebagai tamu.
-  bool get _canContinueAsGuest =>
-      widget.allowGuestToHome ??
-      (widget.appSource != MatrixAppSource.matrixSphere);
-
   String get _resolvedHelpText {
     if (widget.helpText != null && widget.helpText!.trim().isNotEmpty) {
       return widget.helpText!.trim();
@@ -56,8 +49,7 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
           'memerlukan binding matrixEmployeeId yang aktif.';
     }
     return 'Masuk menggunakan akun Shop Sphere (shopUid) yang terdaftar untuk '
-        'mengakses fitur lengkap $_resolvedPortalLabel, atau lanjut ke Home '
-        'terlebih dahulu sebagai tamu.';
+        'mengakses $_resolvedPortalLabel.';
   }
 
   String get _resolvedSessionHint {
@@ -256,8 +248,6 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         showBiometric: true,
         isBiometricAvailable: true,
         onSelectOption: (option) => _handleOption(context, option),
-        onContinueAsGuest:
-            _canContinueAsGuest ? () => context.go(widget.successRoute) : null,
         onForgotPassword: () => context.push(AppRoutes.resetPassword),
       ),
     );

@@ -112,7 +112,7 @@ String? consumeShopRejectMessage() {
 }
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.home,
+  initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([

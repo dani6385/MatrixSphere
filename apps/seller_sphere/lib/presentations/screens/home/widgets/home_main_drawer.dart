@@ -243,8 +243,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
       return;
     }
 
-    // Jika berstatus guest / belum menjadi seller resmi,
-    // default selalu diarahkan ke profil perusahaan Matrix Sphere.
+    // Jika belum menjadi seller resmi, tampilkan profil perusahaan Matrix Sphere.
     if (!isSellerStaff || !session.hasValidShopId) {
       navigator.push<void>(
         MaterialPageRoute<void>(
@@ -313,7 +312,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                       subtitle: Text(
                         isSellerStaff
                             ? displayCompany.companyName
-                            : '${displayCompany.companyName} • Default Guest',
+                            : displayCompany.companyName,
                       ),
                       onTap: () => _openCompanyProfile(
                         context,
@@ -415,7 +414,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                 appVersion: widget.appVersion,
                 modeLabel: isSellerStaff
                     ? 'Seller Staff Context'
-                    : 'Guest • Matrix Sphere',
+                    : 'Matrix Sphere',
               ),
             ],
           );

@@ -172,7 +172,13 @@ class AppNavigation {
   static Future<T?> pushToSimulation<T>(BuildContext context) {
     return context.push<T>(AppRoutes.simulation);
   }
-
+static Future<T?> pushToFinancial<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.financial);
+  }
+  static Future<T?> pushToLiveStreaming<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.financial);
+  }
+  
   // ===========================================================================
   // 4. HALAMAN UTAMA & CABANG SHELL (SHOP SPHERE)
   // ===========================================================================

@@ -27,7 +27,7 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.home,
+  initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
@@ -112,7 +112,6 @@ final GoRouter appRouter = GoRouter(
       loginNotes: const [
         'Akun Terdaftar Client Connect:',
         '• Wajib login menggunakan akun UID / akun Shop Sphere yang terdaftar',
-        '• Atau pilih lanjut ke Home sebagai tamu untuk melihat aplikasi',
       ],
       onValidateAccess: (user) async {
         final allowed =
@@ -121,9 +120,8 @@ final GoRouter appRouter = GoRouter(
           return LoginAccessResult.deny(
             ClientRoleGuard.instance.session.deniedReason ??
                 'Akun UID (${user.uid}) belum terdaftar sebagai akun Shop Sphere. '
-                    'Anda akan ditetapkan sebagai tamu untuk melihat aplikasi kami.',
-            signOutOnReject: false,
-            redirectToRoute: AppRoutes.home,
+                    'Silakan daftar atau gunakan akun Shop Sphere yang terdaftar.',
+            signOutOnReject: true,
           );
         }
         return const LoginAccessResult.allow();

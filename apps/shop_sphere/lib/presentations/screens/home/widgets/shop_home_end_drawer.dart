@@ -163,7 +163,7 @@ class ShopEndDrawer extends StatelessWidget {
               : (user!.displayName?.trim().isNotEmpty == true
                     ? user.displayName!
                     : (user.email ?? user.phoneNumber ?? 'Pengguna')))
-        : 'Tamu';
+        : 'Belum Login';
 
     final String subtitleText = isLoggedIn
         ? (user!.email ??

@@ -27,7 +27,7 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.home,
+  initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
@@ -113,8 +113,8 @@ final GoRouter appRouter = GoRouter(
       shopRegisterRoute: AppRoutes.shopRegistration,
       loginNotes: const [
         'Akun Terdaftar Seller Sphere:',
-        '• Login menggunakan akun Shop Sphere yang sudah terdaftar',
-        '• Pastikan akun memiliki shopId aktif sebagai seller',
+        '• Wajib login menggunakan akun Shop Sphere yang sudah terdaftar',
+        '• Wajib memiliki shopId aktif yang sudah disetujui Matrix Sphere',
       ],
       onValidateAccess: (user) async {
         final allowed =
@@ -122,16 +122,13 @@ final GoRouter appRouter = GoRouter(
         if (!allowed) {
           final session = SellerRoleGuard.instance.session;
           final missingShopId = !session.hasValidShopId;
-          if (missingShopId) {
-            SellerRoleGuard.instance.clearSession();
-          }
+          SellerRoleGuard.instance.clearSession();
           return LoginAccessResult.deny(
             missingShopId
-                ? 'Anda belum memiliki toko.'
+                ? 'Anda belum memiliki toko. Segera lakukan pendaftaran toko.'
                 : (session.deniedReason ??
                     'Toko Anda belum mendapat approval dari Matrix Sphere.'),
-            signOutOnReject: missingShopId,
-            redirectToRoute: AppRoutes.home,
+            signOutOnReject: true,
             actionLabel: missingShopId ? 'Daftar Toko' : null,
             actionRoute: missingShopId ? AppRoutes.shopRegistration : null,
           );

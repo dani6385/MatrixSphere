@@ -7,7 +7,7 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 /// Konteks peran pengguna di Seller Sphere.
-enum SellerAccessRole { guest, unregistered, buyer, sellerStaff }
+enum SellerAccessRole { unauthenticated, unregistered, sellerStaff }
 
 /// Snapshot sesi & status kepemilikan akun Shop Sphere (`shopUid`)
 /// untuk mengizinkan akses ke Seller Sphere.
@@ -15,7 +15,7 @@ class SellerRoleSession {
   const SellerRoleSession({
     this.uid,
     this.shopUid,
-    this.role = SellerAccessRole.guest,
+    this.role = SellerAccessRole.unauthenticated,
     this.shopId,
     this.salesAccountId,
     this.sellerEmployeeId,
@@ -104,8 +104,8 @@ class SellerRoleGuard extends ChangeNotifier {
   bool bypassAuthForHome = false;
 
   /// Rute tujuan bila user belum login / belum memiliki `shopUid` seller
-  /// atau belum di-approval Matrix Sphere (diarahkan ke Home sebagai tamu).
-  String unregisteredRedirectPath = AppRoutes.home;
+  /// atau belum mendapat approval Matrix Sphere.
+  String unregisteredRedirectPath = AppRoutes.loginOption;
 
   bool _matchesPrefix(String path, Set<String> routes) {
     for (final route in routes) {
@@ -116,18 +116,10 @@ class SellerRoleGuard extends ChangeNotifier {
     return false;
   }
 
-  /// Rute yang boleh diakses sebelum login / sebagai tamu.
-  /// Seluruh tab shell utama (`home`, `liveStreaming`, `summary`, `monitor`,
-  /// `attendance`) dibuka agar tombol bottom navbar tidak memantul ke Home;
-  /// fitur/rute seller terlindungi (`sellerOnlyPaths`) tetap mewajibkan login
-  /// akun Shop Sphere + `shopId` valid yang sudah di-approval Matrix Sphere.
+  /// Rute yang boleh diakses tanpa login / sebelum lolos verifikasi seller.
+  /// Seluruh layar utama Seller Sphere wajib login akun Shop Sphere,
+  /// memiliki `shopId` valid, dan sudah mendapat approval Matrix Sphere.
   static const Set<String> publicPaths = <String>{
-    AppRoutes.home,
-    AppRoutes.product,
-    AppRoutes.liveStreaming,
-    AppRoutes.summary,
-    AppRoutes.monitor,
-    AppRoutes.attendance,
     AppRoutes.loginOption,
     AppRoutes.login,
     AppRoutes.userRegistration,
@@ -162,7 +154,8 @@ class SellerRoleGuard extends ChangeNotifier {
     _pendingSyncUid = null;
     _isSyncing = false;
 
-    if (!_session.isAuthenticated && _session.role == SellerAccessRole.guest) {
+    if (!_session.isAuthenticated &&
+        _session.role == SellerAccessRole.unauthenticated) {
       return;
     }
 
@@ -224,13 +217,12 @@ class SellerRoleGuard extends ChangeNotifier {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String currentUid = currentUser?.uid.trim() ?? '';
 
-    // 1. Jika belum login, arahkan rute non-publik ke Home terlebih dahulu
-    //    (rute auth seperti /login-option, /login, /shop-registration tetap bisa dibuka).
+    // 1. Wajib login: arahkan langsung ke halaman Login Option.
     if (currentUid.isEmpty) {
       if (_session.isAuthenticated) {
         clearSession();
       }
-      return isPublic ? null : AppRoutes.home;
+      return isPublic ? null : AppRoutes.loginOption;
     }
 
     // 2. Pastikan sesi guard sudah disinkronkan dari RTDB untuk UID aktif.
@@ -623,20 +615,20 @@ extension SellerRoleGuardSync on SellerRoleGuard {
 
     // Syarat wajib Seller Sphere:
     // 1. UID harus terdaftar sebagai seller dan memiliki shopId valid.
-    //    Jika tidak memiliki shopId, tetapkan sebagai tamu (guest).
     if (!isShopRegistered || !isLoggedInWithShopSphere || resolvedShopId == null) {
       return SellerRoleSession(
         uid: uid,
         shopUid: resolvedShopUid,
         email: bindings.email ?? authEmail,
-        role: SellerAccessRole.guest,
+        role: SellerAccessRole.unregistered,
         salesAccountId: resolvedSalesAccountId,
         isShopRegistered: isShopRegistered,
         isLoggedInWithShopSphere: isLoggedInWithShopSphere,
         isMatrixStaff:
             bindings.hasMatrixAccess ||
             uidAccessMap?['matrixActive'] == true,
-        deniedReason: 'Anda belum memiliki toko.',
+        deniedReason:
+            'Anda belum memiliki toko. Segera lakukan pendaftaran toko.',
       );
     }
 
@@ -654,7 +646,7 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         uid: uid,
         shopUid: resolvedShopUid,
         email: bindings.email ?? authEmail,
-        role: SellerAccessRole.guest,
+        role: SellerAccessRole.unregistered,
         shopId: resolvedShopId,
         salesAccountId: resolvedSalesAccountId,
         isShopRegistered: true,
@@ -668,8 +660,7 @@ extension SellerRoleGuardSync on SellerRoleGuard {
             uidAccessMap?['matrixActive'] == true,
         deniedReason:
             'Toko ($resolvedShopId) belum mendapat approval dari Matrix Sphere '
-            '(status: ${approval.status}). Anda akan ditetapkan sebagai tamu '
-            'untuk melihat aplikasi kami.',
+            '(status: ${approval.status}).',
       );
     }
 
@@ -696,7 +687,9 @@ extension SellerRoleGuardSync on SellerRoleGuard {
       uid: uid,
       shopUid: resolvedShopUid,
       email: bindings.email ?? authEmail,
-      role: isSeller ? SellerAccessRole.sellerStaff : SellerAccessRole.buyer,
+      role: isSeller
+          ? SellerAccessRole.sellerStaff
+          : SellerAccessRole.unregistered,
       shopId: resolvedShopId,
       salesAccountId: resolvedSalesAccountId,
       sellerEmployeeId: bindings.sellerEmployeeId,

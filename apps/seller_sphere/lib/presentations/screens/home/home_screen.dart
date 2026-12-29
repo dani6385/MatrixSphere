@@ -97,7 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
-    router?.go(AppRoutes.home);
+    router?.go(AppRoutes.loginOption);
   }
 
   int get _unreadCount => _notifications.where((item) => item.isUnread).length;

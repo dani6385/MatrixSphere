@@ -137,7 +137,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       builder: (ctx) => AlertDialog(
         title: const Text('Keluar Akun?'),
         content: const Text(
-          'Anda akan keluar dari sesi Seller Sphere dan kembali ke mode tamu.',
+          'Anda akan keluar dari sesi Seller Sphere dan kembali ke halaman login.',
         ),
         actions: [
           TextButton(
@@ -169,11 +169,9 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('Berhasil logout. Anda sekarang dalam mode tamu.'),
-          ),
+          const SnackBar(content: Text('Berhasil logout.')),
         );
-      router.go(AppRoutes.home);
+      router.go(AppRoutes.loginOption);
     } catch (e) {
       messenger
         ?..hideCurrentSnackBar()
@@ -202,8 +200,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
               final session = guard.session;
 
               // Jika UID sudah selesai diverifikasi RTDB namun belum memiliki
-              // shopId, segera logout otomatis dan tampilkan kembali sebagai
-              // tamu (tombol kembali menjadi Login).
+              // shopId, segera logout otomatis dan kembali ke Login.
               final missingShopId =
                   user != null &&
                   !guard.isSyncing &&
@@ -222,7 +219,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                         : (!_isPlaceholder(widget.userName, 'Nama User')
                               ? widget.userName
                               : (user.email?.split('@').first ?? 'Pengguna')))
-                  : 'Tamu Seller Sphere';
+                  : 'Seller Sphere';
 
               final displayEmail = isLoggedIn
                   ? (user.email?.trim().isNotEmpty == true
@@ -250,7 +247,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
               final String statusLabel;
               final Color statusColor;
               if (!isLoggedIn) {
-                statusLabel = 'Mode Tamu';
+                statusLabel = 'Belum Login';
                 statusColor = Colors.amberAccent;
               } else if (session.canAccessSellerSphere) {
                 statusLabel = 'Seller • ${session.shopId}';

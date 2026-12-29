@@ -12,8 +12,6 @@ class LoginOptionBody extends StatelessWidget {
   final bool isBiometricAvailable;
   final ValueChanged<LoginOptionType>? onSelectOption;
   final VoidCallback? onForgotPassword;
-  final VoidCallback? onContinueAsGuest;
-  final String guestButtonLabel;
   final LoginOptionType? selectedOption;
 
   const LoginOptionBody({
@@ -26,8 +24,6 @@ class LoginOptionBody extends StatelessWidget {
     this.isBiometricAvailable = true,
     this.onSelectOption,
     this.onForgotPassword,
-    this.onContinueAsGuest,
-    this.guestButtonLabel = 'Lanjut ke Home sebagai Tamu',
     this.selectedOption,
   });
 
@@ -155,22 +151,6 @@ class LoginOptionBody extends StatelessWidget {
           ],
 
           const SizedBox(height: 20),
-
-          // Tombol lanjut sebagai tamu (khusus proyek selain Matrix Sphere)
-          if (onContinueAsGuest != null) ...[
-            OutlinedButton.icon(
-              onPressed: isLoading ? null : onContinueAsGuest,
-              icon: const Icon(Icons.explore_outlined),
-              label: Text(guestButtonLabel),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
 
           // Tautan Lupa Kata Sandi
           if (onForgotPassword != null)

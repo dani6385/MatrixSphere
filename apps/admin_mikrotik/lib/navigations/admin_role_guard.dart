@@ -1,16 +1,17 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 /// Konteks peran pengguna di Admin Sphere.
-enum AdminAccessRole { guest, buyer, sellerStaff }
+enum AdminAccessRole { unauthenticated, buyer, sellerStaff }
 
 /// Snapshot sesi & info perusahaan seller (diisi dari unifiedService / auth state).
 class AdminRoleSession {
   const AdminRoleSession({
     this.uid,
-    this.role = AdminAccessRole.guest,
+    this.role = AdminAccessRole.unauthenticated,
     this.shopId,
     this.isMatrixStaff = false,
     this.sellerCompanyName,
@@ -48,7 +49,7 @@ class AdminRoleGuard extends ChangeNotifier {
   AdminRoleSession _session = const AdminRoleSession();
 
   AdminRoleSession get session => _session;
-  bool bypassAuthForHome = true;
+  bool bypassAuthForHome = false;
   bool _matchesPrefix(String path, Set<String> routes) {
     for (final route in routes) {
       if (path == route || path.startsWith('$route/')) {
@@ -60,7 +61,6 @@ class AdminRoleGuard extends ChangeNotifier {
 
   /// Rute yang boleh diakses tanpa login.
   static const Set<String> publicPaths = <String>{
-    AppRoutes.home,
     AppRoutes.loginOption,
     AppRoutes.login,
     AppRoutes.userRegistration,
@@ -80,7 +80,8 @@ class AdminRoleGuard extends ChangeNotifier {
   }
 
   void clearSession() {
-    if (!_session.isAuthenticated && _session.role == AdminAccessRole.guest) {
+    if (!_session.isAuthenticated &&
+        _session.role == AdminAccessRole.unauthenticated) {
       return;
     }
     _session = const AdminRoleSession();
@@ -106,8 +107,12 @@ class AdminRoleGuard extends ChangeNotifier {
     final path = state.uri.path;
     final isPublic = _matchesPrefix(path, publicPaths);
     final isSellerRoute = _matchesPrefix(path, sellerOnlyPaths);
+    final currentUser = FirebaseAuth.instance.currentUser;
 
-    if (!_session.isAuthenticated) {
+    if (currentUser == null) {
+      if (_session.isAuthenticated) {
+        clearSession();
+      }
       return isPublic ? null : AppRoutes.loginOption;
     }
 

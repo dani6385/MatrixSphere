@@ -25,40 +25,24 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final Set<String> _loggedMissingRoutes = <String>{};
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.home,
+  initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
+    AdminRoleGuard.instance,
   ]),
   observers: <NavigatorObserver>[TelemetryObserver()],
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String location = state.matchedLocation;
     final String rawPath = state.uri.path;
-    final bool isAuthRoute =
-        location == AppRoutes.login ||
-        location == AppRoutes.loginOption ||
-        location == AppRoutes.userRegistration;
 
     logger.i(
       '--- Admin REDIRECT --- LoggedIn: ${currentUser != null} | '
       'TrackingId: ${DeviceTracker.instance.cachedInstallId ?? 'pending'} | '
       'Location: $location | Path: $rawPath',
     );
-
-    // Jika sudah login dan membuka halaman login/opsi login, arahkan ke Home.
-    if (currentUser != null &&
-        (location == AppRoutes.login || location == AppRoutes.loginOption)) {
-      return AppRoutes.home;
-    }
-
-    // Jika belum login, izinkan masuk ke rute auth (karena dipicu dari endDrawer),
-    // namun jika ada guard lain yang mencoba mengarahkan rute non-auth ke loginOption,
-    // biarkan tetap ke Home untuk alur guest.
-    if (isAuthRoute) {
-      return null;
-    }
 
     return AdminRoleGuard.instance.redirect(context, state);
   },

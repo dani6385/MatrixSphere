@@ -7,7 +7,7 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 /// Konteks peran pengguna di Client Connect.
-enum ClientAccessRole { guest, buyer, sellerStaff }
+enum ClientAccessRole { unauthenticated, buyer, sellerStaff }
 
 /// Snapshot sesi & status kepemilikan akun Shop Sphere (`shopUid`)
 /// untuk mengakses fitur terproteksi di Client Connect.
@@ -15,7 +15,7 @@ class ClientRoleSession {
   const ClientRoleSession({
     this.uid,
     this.shopUid,
-    this.role = ClientAccessRole.guest,
+    this.role = ClientAccessRole.unauthenticated,
     this.shopId,
     this.email,
     this.isShopRegistered = false,
@@ -67,9 +67,8 @@ class ClientRoleSession {
 
 /// Provider sesi aktif & guard akses GoRouter untuk Client Connect.
 ///
-/// Tamu tetap dapat melihat halaman Home (`AppRoutes.home`), sedangkan fitur
-/// & rute terproteksi mewajibkan login dengan akun UID / akun Shop Sphere
-/// (`shopUid`) yang terdaftar dan aktif.
+/// Seluruh akses fitur & rute aplikasi mewajibkan login dengan akun UID /
+/// akun Shop Sphere (`shopUid`) yang terdaftar dan aktif.
 class ClientRoleGuard extends ChangeNotifier {
   ClientRoleGuard._();
 
@@ -84,7 +83,7 @@ class ClientRoleGuard extends ChangeNotifier {
   bool get isSyncing => _isSyncing;
   String? get syncedUid => _syncedUid;
 
-  /// Guard aktif secara default (Home tetap publik untuk tamu).
+  /// Guard aktif secara default (wajib login menggunakan akun Shop Sphere).
   bool bypassAuthForHome = false;
 
   /// Rute tujuan bila user belum login / belum memiliki akun Shop Sphere.
@@ -99,9 +98,8 @@ class ClientRoleGuard extends ChangeNotifier {
     return false;
   }
 
-  /// Rute yang boleh diakses sebagai tamu sebelum login.
+  /// Rute publik yang boleh diakses sebelum login.
   static const Set<String> publicPaths = <String>{
-    AppRoutes.home,
     AppRoutes.loginOption,
     AppRoutes.login,
     AppRoutes.userRegistration,
@@ -128,7 +126,8 @@ class ClientRoleGuard extends ChangeNotifier {
     _pendingSyncUid = null;
     _isSyncing = false;
 
-    if (!_session.isAuthenticated && _session.role == ClientAccessRole.guest) {
+    if (!_session.isAuthenticated &&
+        _session.role == ClientAccessRole.unauthenticated) {
       return;
     }
 
@@ -184,7 +183,7 @@ class ClientRoleGuard extends ChangeNotifier {
     final User? currentUser = FirebaseAuth.instance.currentUser;
     final String currentUid = currentUser?.uid.trim() ?? '';
 
-    // 1. Belum login: tamu boleh ke Home & auth, selain itu ke loginOption.
+    // 1. Belum login: hanya boleh akses rute publik/auth, selain itu ke loginOption.
     if (currentUid.isEmpty) {
       if (_session.isAuthenticated) {
         clearSession();
@@ -289,7 +288,7 @@ extension ClientRoleGuardSync on ClientRoleGuard {
         uid: cleanUid,
         next: ClientRoleSession(
           uid: cleanUid,
-          role: ClientAccessRole.guest,
+          role: ClientAccessRole.unauthenticated,
           deniedReason: 'Gagal memverifikasi akun Shop Sphere: $e',
         ),
       );
@@ -345,10 +344,10 @@ extension ClientRoleGuardSync on ClientRoleGuard {
       return ClientRoleSession(
         uid: uid,
         email: bindings.email ?? authEmail,
-        role: ClientAccessRole.guest,
+        role: ClientAccessRole.unauthenticated,
         deniedReason:
             'Akun UID ($uid) sedang dinonaktifkan atau diblokir. '
-            'Anda akan ditetapkan sebagai tamu untuk melihat aplikasi kami.',
+            'Silakan hubungi administrator.',
       );
     }
 
@@ -397,10 +396,10 @@ extension ClientRoleGuardSync on ClientRoleGuard {
       return ClientRoleSession(
         uid: uid,
         email: bindings.email ?? authEmail,
-        role: ClientAccessRole.guest,
+        role: ClientAccessRole.unauthenticated,
         deniedReason:
             'Akun UID ($uid) belum terdaftar sebagai akun Shop Sphere. '
-            'Anda akan ditetapkan sebagai tamu untuk melihat aplikasi kami.',
+            'Silakan daftar atau gunakan akun Shop Sphere yang terdaftar.',
       );
     }
 

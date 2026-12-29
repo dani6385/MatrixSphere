@@ -93,8 +93,8 @@ class _SellerOrderRecord {
     return _SellerOrderRecord(
       orderId: readStr(map['orderId'], fallback: orderId),
       shopId: readStr(map['shopId'], fallback: fallbackShopId),
-      buyerId: readStr(map['buyerId'], fallback: 'guest-offline'),
-      buyerName: readStr(map['buyerName'], fallback: 'Pembeli Offline'),
+      buyerId: readStr(map['buyerId'], fallback: '-'),
+      buyerName: readStr(map['buyerName'], fallback: 'Pembeli'),
       channel: readStr(map['channel'], fallback: 'online'),
       paymentMethod: readStr(map['paymentMethod'], fallback: 'Tunai'),
       status: readStr(map['status'], fallback: 'pending').toLowerCase(),
@@ -376,11 +376,13 @@ class _TransactionBodyState extends State<TransactionBody>
 
     setState(() => _isSubmittingOrder = true);
 
-    final buyerUid = _buyerUidCtrl.text.trim().isEmpty
-        ? 'guest-offline'
-        : _buyerUidCtrl.text.trim();
+    final buyerUid = _buyerUidCtrl.text.trim();
+    if (buyerUid.isEmpty) {
+      _showSnack('Buyer UID wajib diisi.', isError: true);
+      return;
+    }
     final buyerName = _buyerNameCtrl.text.trim().isEmpty
-        ? (buyerUid == 'guest-offline' ? 'Pembeli Offline' : 'UID Buyer')
+        ? 'UID Buyer'
         : _buyerNameCtrl.text.trim();
     final note = _noteCtrl.text.trim();
     final actorUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
@@ -629,34 +631,16 @@ class _TransactionBodyState extends State<TransactionBody>
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _buyerUidCtrl,
-                          enabled: _canOperateSeller && !_isSubmittingOrder,
-                          decoration: const InputDecoration(
-                            labelText: 'Buyer UID',
-                            hintText: 'UID Shop Sphere / guest-offline',
-                            prefixIcon: Icon(Icons.person_outline),
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        onPressed: (_canOperateSeller && !_isSubmittingOrder)
-                            ? () => setState(() {
-                                _buyerUidCtrl.text = 'guest-offline';
-                                if (_buyerNameCtrl.text.trim().isEmpty) {
-                                  _buyerNameCtrl.text = 'Pembeli Offline';
-                                }
-                              })
-                            : null,
-                        child: const Text('Tamu'),
-                      ),
-                    ],
+                  TextField(
+                    controller: _buyerUidCtrl,
+                    enabled: _canOperateSeller && !_isSubmittingOrder,
+                    decoration: const InputDecoration(
+                      labelText: 'Buyer UID *',
+                      hintText: 'Masukkan UID Shop Sphere pembeli',
+                      prefixIcon: Icon(Icons.person_outline),
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextField(

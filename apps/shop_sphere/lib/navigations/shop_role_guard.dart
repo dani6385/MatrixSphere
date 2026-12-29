@@ -4,13 +4,13 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 /// Konteks peran pengguna di Shop Sphere.
-enum ShopAccessRole { guest, buyer, sellerStaff }
+enum ShopAccessRole { unauthenticated, buyer, sellerStaff }
 
 /// Snapshot sesi & info perusahaan seller (diisi dari unifiedService / auth state).
 class ShopRoleSession {
   const ShopRoleSession({
     this.uid,
-    this.role = ShopAccessRole.guest,
+    this.role = ShopAccessRole.unauthenticated,
     this.shopId,
     this.isMatrixStaff = false,
     this.sellerCompanyName,
@@ -48,7 +48,7 @@ class ShopRoleGuard extends ChangeNotifier {
   ShopRoleSession _session = const ShopRoleSession();
 
   ShopRoleSession get session => _session;
-  bool bypassAuthForHome = true;
+  bool bypassAuthForHome = false;
   bool _matchesPrefix(String path, Set<String> routes) {
     for (final route in routes) {
       if (path == route || path.startsWith('$route/')) {
@@ -60,7 +60,6 @@ class ShopRoleGuard extends ChangeNotifier {
 
   /// Rute yang boleh diakses tanpa login.
   static const Set<String> publicPaths = <String>{
-    AppRoutes.home,
     AppRoutes.loginOption,
     AppRoutes.login,
     AppRoutes.userRegistration,
@@ -80,7 +79,8 @@ class ShopRoleGuard extends ChangeNotifier {
   }
 
   void clearSession() {
-    if (!_session.isAuthenticated && _session.role == ShopAccessRole.guest) {
+    if (!_session.isAuthenticated &&
+        _session.role == ShopAccessRole.unauthenticated) {
       return;
     }
     _session = const ShopRoleSession();

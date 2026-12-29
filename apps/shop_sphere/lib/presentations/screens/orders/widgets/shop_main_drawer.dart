@@ -57,7 +57,7 @@ class OrderMainDrawer extends StatelessWidget {
                 ),
               ),
               accountEmail: Text(
-                userEmail ?? (shopUid != null ? 'UID: $shopUid' : 'Mode Tamu'),
+                userEmail ?? (shopUid != null ? 'UID: $shopUid' : 'Belum Login'),
                 style: TextStyle(color: theme.colorScheme.onPrimaryContainer),
               ),
             ),

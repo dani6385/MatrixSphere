@@ -407,7 +407,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
         });
       } catch (_) {}
 
-      // 5. Segarkan sesi SellerRoleGuard (tetap tamu sampai disetujui Divisi 9)
+      // 5. Segarkan sesi SellerRoleGuard (menunggu approval Divisi 9)
       await SellerRoleGuard.instance.syncFromUid(user.uid);
 
       if (!mounted) return;
@@ -428,7 +428,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       if (widget.onSuccess != null) {
         widget.onSuccess!();
       } else {
-        context.go(AppRoutes.home);
+        context.go(AppRoutes.loginOption);
       }
     } catch (e) {
       if (!mounted) return;
