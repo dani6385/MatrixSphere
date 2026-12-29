@@ -50,12 +50,14 @@ void main() {
         // 4. Sinkronkan AdminRoleGuard saat auth berubah (dengan guard try/catch)
         FirebaseAuth.instance.authStateChanges().listen((User? user) {
           unawaited(
-            AdminRoleGuard.instance.syncFromUid(user?.uid).then<void>(
-              (_) {},
-              onError: (Object e, StackTrace st) {
-                debugPrint('AdminRoleGuard.syncFromUid gagal: $e\n$st');
-              },
-            ),
+            AdminRoleGuard.instance
+                .syncFromUid(user?.uid)
+                .then<void>(
+                  (_) {},
+                  onError: (Object e, StackTrace st) {
+                    debugPrint('AdminRoleGuard.syncFromUid gagal: $e\n$st');
+                  },
+                ),
           );
         });
       }
@@ -110,24 +112,10 @@ class AdminMikrotik extends StatelessWidget {
     return MaterialApp.router(
       title: 'Admin Mikrotik',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: Colors.blue,
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: Colors.blue,
-        brightness: Brightness.dark,
-      ),
-      themeMode: ThemeMode.light,
+      theme: ThemeData.light(),
+      darkTheme: ThemeData.dark(),
+      themeMode: ThemeMode.system,
       routerConfig: appRouter,
-      builder: (context, child) {
-        return ColoredBox(
-          color: Theme.of(context).colorScheme.surface,
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
     );
   }
 }

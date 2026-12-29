@@ -109,24 +109,10 @@ class ShopSphere extends StatelessWidget {
     return MaterialApp.router(
       title: 'Shop Sphere',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: Colors.blue,
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: Colors.blue,
-        brightness: Brightness.dark,
-      ),
-      themeMode: ThemeMode.light,
+      theme: ThemeData.light(),
+      darkTheme: ThemeData.dark(),
+      themeMode: ThemeMode.system,
       routerConfig: appRouter,
-      builder: (context, child) {
-        return ColoredBox(
-          color: Theme.of(context).colorScheme.surface,
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
     );
   }
 }
