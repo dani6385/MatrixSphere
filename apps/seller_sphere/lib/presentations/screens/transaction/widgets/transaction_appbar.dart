@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'transaction_data.dart';
+import 'package:seller_sphere/presentations/screens/transaction/data/transaction_data.dart';
+
 
 class TransactionAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;

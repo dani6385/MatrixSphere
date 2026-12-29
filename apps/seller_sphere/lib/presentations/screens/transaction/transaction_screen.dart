@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 
 import 'widgets/transaction_appbar.dart';
 import 'widgets/transaction_body.dart';
-import 'widgets/transaction_data.dart';
+import 'data/transaction_data.dart';
 import 'widgets/transaction_end_drawer.dart';
 import 'widgets/transaction_main_drawer.dart';
 
@@ -205,6 +206,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
         activeFilter: _typeFilter,
         onSelectFilter: (next) => setState(() => _typeFilter = next),
         onNavigateHome: () => context.go(AppRoutes.home),
+        onNavigateProduct: () => AppNavigation.pushToProduct(context),
         onNavigateFinancial: () => context.go(AppRoutes.monitor),
         onNavigateManagement: () => context.push('/management'),
         onNavigateStreaming: () => context.go(AppRoutes.liveStreaming),

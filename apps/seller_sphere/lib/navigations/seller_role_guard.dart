@@ -123,6 +123,7 @@ class SellerRoleGuard extends ChangeNotifier {
   /// akun Shop Sphere + `shopId` valid yang sudah di-approval Matrix Sphere.
   static const Set<String> publicPaths = <String>{
     AppRoutes.home,
+    AppRoutes.product,
     AppRoutes.liveStreaming,
     AppRoutes.summary,
     AppRoutes.monitor,

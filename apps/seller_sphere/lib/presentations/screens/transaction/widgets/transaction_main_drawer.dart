@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
-import 'transaction_data.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:seller_sphere/presentations/screens/transaction/data/transaction_data.dart';
+
 
 class TransactionMainDrawer extends StatelessWidget {
   final TransactionCompanyDrawer company;
   final TransactionType? activeFilter;
   final ValueChanged<TransactionType?>? onSelectFilter;
   final VoidCallback? onNavigateHome;
+  final VoidCallback? onNavigateProduct;
   final VoidCallback? onNavigateFinancial;
   final VoidCallback? onNavigateManagement;
   final VoidCallback? onNavigateStreaming;
@@ -18,6 +21,7 @@ class TransactionMainDrawer extends StatelessWidget {
     this.activeFilter,
     this.onSelectFilter,
     this.onNavigateHome,
+    this.onNavigateProduct,
     this.onNavigateFinancial,
     this.onNavigateManagement,
     this.onNavigateStreaming,
@@ -193,6 +197,19 @@ class TransactionMainDrawer extends StatelessWidget {
                       onNavigateHome!();
                     },
                   ),
+                ListTile(
+                  leading: const Icon(Icons.inventory_2_outlined),
+                  title: const Text('Produk Toko'),
+                  subtitle: const Text('Katalog & stok produk seller'),
+                  onTap: () {
+                    if (onNavigateProduct != null) {
+                      Navigator.pop(context);
+                      onNavigateProduct!();
+                    } else {
+                      AppNavigation.pushToProduct(context);
+                    }
+                  },
+                ),
                 if (onNavigateFinancial != null)
                   ListTile(
                     leading: const Icon(Icons.account_balance_wallet_outlined),

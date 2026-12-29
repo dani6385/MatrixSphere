@@ -8,4 +8,5 @@ export 'package:seller_sphere/presentations/screens/transaction/transaction_scre
 export 'package:seller_sphere/presentations/screens/financial/financial_screen.dart';
 export 'package:seller_sphere/presentations/screens/streaming/live_streaming_screen.dart';
 // features
+export 'package:seller_sphere/presentations/features/product/product_screen.dart';
 export 'package:seller_sphere/presentations/features/simulations/simulation_screen.dart';
