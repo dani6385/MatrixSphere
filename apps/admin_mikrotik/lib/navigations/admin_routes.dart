@@ -62,6 +62,12 @@ List<RouteBase> adminRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const SecretScreen(),
     ),
+    GoRoute(
+      path: AppRoutes.mikrotikConfig,
+      name: 'mikrotikConfig',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const MikrotikConfigScreen(),
+    ),
   ];
 }
 

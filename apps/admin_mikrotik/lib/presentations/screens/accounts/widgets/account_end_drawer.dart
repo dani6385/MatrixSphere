@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class AccountEndDrawer extends StatelessWidget {
   final String accountName;
@@ -21,7 +22,6 @@ class AccountEndDrawer extends StatelessWidget {
     this.onRotateApiKey,
     this.onLogout,
   });
-
 
   @override
   Widget build(BuildContext context) {
@@ -72,11 +72,15 @@ class AccountEndDrawer extends StatelessWidget {
                               height: 60,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: Colors.white, width: 2),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
                                 color: colorScheme.surfaceContainerHighest,
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: accountPhotoUrl != null &&
+                              child:
+                                  accountPhotoUrl != null &&
                                       accountPhotoUrl!.isNotEmpty
                                   ? Image.network(
                                       accountPhotoUrl!,
@@ -111,7 +115,9 @@ class AccountEndDrawer extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.85),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
                                       fontSize: 11,
                                     ),
                                   ),
@@ -122,7 +128,9 @@ class AccountEndDrawer extends StatelessWidget {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.teal.withValues(alpha: 0.35),
+                                      color: Colors.teal.withValues(
+                                        alpha: 0.35,
+                                      ),
                                       borderRadius: BorderRadius.circular(999),
                                       border: Border.all(
                                         color: Colors.tealAccent,
@@ -159,15 +167,18 @@ class AccountEndDrawer extends StatelessWidget {
                   title: Text('Token & Sesi'),
                   subtitle: Text('Firebase RTDB + Crashlytics linked'),
                 ),
-ListTile(
-  leading: const Icon(Icons.router_outlined),
-  title: const Text('MikroTik Config'),
-  subtitle: const Text('IP, port API, hotspot & kredensial router'),
-  onTap: () {
-    Navigator.pop(context);
-    onOpenMikrotikConfig?.call();
-  },
-),
+                ListTile(
+                  leading: const Icon(Icons.router_outlined),
+                  title: const Text('MikroTik Config'),
+                  subtitle: const Text(
+                    'IP, port API, hotspot & kredensial router',
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    onOpenMikrotikConfig?.call();
+                    AppNavigation.pushToMikrotikConfig(context);
+                  },
+                ),
 
                 ListTile(
                   leading: const Icon(Icons.sync_lock),

@@ -318,7 +318,7 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.nat);
   }
-static Future<T?> pushToMikrotiConfig<T extends Object?>(
+static Future<T?> pushToMikrotikConfig<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {

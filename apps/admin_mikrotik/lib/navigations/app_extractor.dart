@@ -16,7 +16,6 @@ export 'package:admin_mikrotik/presentations/features/ppoe/pppoe_screen.dart';
 export 'package:admin_mikrotik/presentations/features/secrets/secrets_screen.dart';
 export 'package:admin_mikrotik/presentations/features/bridges/bridge_screen.dart';
 export 'package:admin_mikrotik/presentations/features/interfaces/interface_screen.dart';
-/*export 'package:admin_mikrotik/presentations/features/history/attendance/_screenhistory_attendance.dart'
-    hide HomeScreen;
-export 'package:admin_mikrotik/presentations/features/settings/setting_screen.dart'
+export 'package:admin_mikrotik/presentations/features/configuration/mikrotik_config_screen.dart';
+/*export 'package:admin_mikrotik/presentations/features/settings/setting_screen.dart'
     hide HomeScreen;*/
