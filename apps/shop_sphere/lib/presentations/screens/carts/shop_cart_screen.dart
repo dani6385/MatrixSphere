@@ -4,7 +4,8 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
+//import 'package:go_router/go_router.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shop_sphere/services/shop_cart_repository.dart';
 
@@ -459,7 +460,7 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
     matrixSessionAuth.signOutSession();
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
-    context.go('/login-option');
+    AppNavigation.pushLoginOption(context);
   }
 
   @override
@@ -481,9 +482,9 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
         userEmail: user?.email ?? matrixSessionAuth.activeUserEmail,
         shopUid: matrixSessionAuth.shopUid ?? user?.uid,
         shopId: matrixSessionAuth.shopId,
-        onGoHome: () => context.go('/'),
-        onGoOrders: () => context.push('/orders'),
-        onGoAccount: () => context.push('/account'),
+        onGoHome: () => AppNavigation.goToHome(context),
+        onGoOrders: () => AppNavigation.pushToOrders(context),
+        onGoAccount: () => AppNavigation.pushToUserProfile(context),
         onLogout: _handleLogout,
       ),
       endDrawer: ShopCartEndDrawer(
@@ -514,7 +515,7 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
         onToggleSelectAll: _toggleSelectAll,
         onQuantityChanged: _updateQuantity,
         onRemoveItem: _removeItem,
-        onBrowseCatalog: () => context.go('/'),
+        onBrowseCatalog: () => AppNavigation.goToHome(context),
         onCheckout: _handleCheckout,
       ),
     );
