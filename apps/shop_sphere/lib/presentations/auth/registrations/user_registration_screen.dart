@@ -123,7 +123,33 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  Future<void> _handleRegistration() async {
+  Future<void> _recordRegistrationError(
+    Object error,
+    StackTrace stackTrace,
+    String message, {
+    required String eventName,
+  }) async {
+    debugPrint('[REGISTRATION_ERROR] $message: $error\n$stackTrace');
+    _logEvent(eventName, <String, Object?>{'error': error.toString()});
+    try {
+      await _unifiedService.recordLog(
+        app: widget.appSource,
+        level: TelemetryLogLevel.error,
+        message: message,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      await _unifiedService.recordCrash(
+        app: widget.appSource,
+        error: error,
+        stackTrace: stackTrace,
+        reason: 'RegistrationScreen._handleRegistration',
+        fatal: false,
+      );
+    } catch (_) {}
+  }
+
+  Future<bool> _handleRegistration() async {
     final fullName = _nameController.text.trim();
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
@@ -140,17 +166,26 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       );
     }
 
-    await _bindUserTelemetry(user.uid);
     try {
+      // Pastikan token Auth segar sudah terpasang sebelum menulis ke RTDB.
+      await user.getIdToken(true);
+      await _bindUserTelemetry(user.uid);
       await user.updateDisplayName(fullName);
       await _syncUserProfileToRtdb(
         user,
         displayName: fullName,
         phoneNumber: phone,
       );
-    } catch (_) {
-      // Hapus user Auth yang baru dibuat jika penulisan profil RTDB gagal
-      // agar tidak meninggalkan akun Auth tanpa node users/$uid.
+    } catch (e, st) {
+      // Catat telemetri SEBELUM user.delete() agar auth != null masih terpenuhi.
+      await _recordRegistrationError(
+        e,
+        st,
+        'Registrasi RTDB gagal untuk UID ${user.uid}',
+        eventName: '${widget.appSource.key}_registration_rtdb_error',
+      );
+
+      // Hapus user Auth yang baru dibuat agar tidak meninggalkan akun yatim.
       try {
         await user.delete();
       } catch (_) {
@@ -158,7 +193,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           await FirebaseAuth.instance.signOut();
         } catch (_) {}
       }
-      rethrow;
+
+      if (mounted) {
+        _showSnackBar('Gagal mendaftarkan akun: $e', isError: true);
+      }
+      return false;
     }
 
     _logEvent('${widget.appSource.key}_registration_success', <String, Object?>{
@@ -175,7 +214,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           .catchError((_) {}),
     );
 
-    if (!mounted) return;
+    if (!mounted) return true;
     _showSnackBar('Akun Shop Sphere berhasil dibuat.');
 
     if (widget.onRegistrationSuccess != null) {
@@ -185,6 +224,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     } else {
       AppNavigation.pushToLogin(context);
     }
+    return true;
   }
 
   void _handleBackToLogin() {
