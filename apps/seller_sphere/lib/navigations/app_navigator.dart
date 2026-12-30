@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/global_scafold.dart';
+import 'package:shared_core/shared_core.dart';
 
 import 'bottom_navbar.dart';
 

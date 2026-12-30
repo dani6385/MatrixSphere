@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_core/shared_core.dart';
 //import 'package:shared_ui/shared_ui.dart';
-import 'global_scafold.dart';
 import 'bottom_navbar.dart';
 
 /// Widget cangkang (shell) navigasi utama aplikasi Matrix Sphere.

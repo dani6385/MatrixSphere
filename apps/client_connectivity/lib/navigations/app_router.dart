@@ -11,11 +11,10 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
-import 'package:matrix_sphere/navigations/refresh_stream.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
 import 'package:matrix_sphere/navigations/telemetry_observer.dart';
-import 'package:matrix_sphere/presentations/auth/login/login_screen.dart'
-    show LoginAccessResult;
+import 'package:matrix_sphere/presentations/auth/login/login_screen.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';

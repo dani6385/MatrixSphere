@@ -5,17 +5,17 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'package:matrix_sphere/navigations/app_navigator.dart';
-import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'package:matrix_sphere/navigations/auth_routes.dart';
-import 'package:matrix_sphere/navigations/context_navigation.dart';
-import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
-import 'package:matrix_sphere/navigations/matrix_routes.dart';
-import 'package:matrix_sphere/navigations/refresh_stream.dart';
-import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
-import 'package:matrix_sphere/presentations/auth/login/login_screen.dart'
-    show LoginAccessResult;
+import 'package:matrix_sphere/presentations/auth/login/login_screen.dart';
+
+import 'app_navigator.dart';
+import 'app_routes.dart';
+import 'auth_routes.dart';
+import 'context_navigation.dart';
+import 'fullscreen_routes.dart';
+import 'matrix_routes.dart';
+import 'shell_route.dart';
 import 'app_branches.dart';
 import 'matrix_role_guard.dart';
 import 'telemetry_observer.dart';
