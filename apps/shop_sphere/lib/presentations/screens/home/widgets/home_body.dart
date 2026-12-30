@@ -6,8 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_services/shared_services.dart';
 
-import 'package:shop_sphere/navigations/app_extractor.dart';
-
 class ShopBody extends StatefulWidget {
   final ValueChanged<String>? onOpenSearch;
 
@@ -24,11 +22,9 @@ class _ShopBodyState extends State<ShopBody> {
   static const double _maxRadiusKm = 5.0;
 
   late final Stream<List<Map<String, dynamic>>> _shopsStream;
-  final TextEditingController _searchController = TextEditingController();
 
   Position? _currentPosition;
   String? _locationStatus;
-  bool _loadingLocation = true;
   String? _lastReportedErrorKey;
 
   int _selectedSectionIndex = 0; // 0: Toko Terdekat (Grid), 1: Semua Toko (Grid)
@@ -53,34 +49,9 @@ class _ShopBodyState extends State<ShopBody> {
     unawaited(_initLocation());
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _navigateToSearchingScreen([String? submittedQuery]) {
-    final query = (submittedQuery ?? _searchController.text).trim();
-    if (query.isEmpty) return;
-
-    FocusScope.of(context).unfocus();
-
-    if (widget.onOpenSearch != null) {
-      widget.onOpenSearch!(query);
-      return;
-    }
-
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SearchingScreen(initialQuery: query),
-      ),
-    );
-  }
-
   Future<void> _initLocation() async {
     if (!mounted) return;
     setState(() {
-      _loadingLocation = true;
       _locationStatus = null;
     });
 
@@ -89,7 +60,6 @@ class _ShopBodyState extends State<ShopBody> {
       if (!serviceEnabled) {
         if (!mounted) return;
         setState(() {
-          _loadingLocation = false;
           _locationStatus = 'Layanan lokasi (GPS) nonaktif.';
         });
         return;
@@ -104,7 +74,6 @@ class _ShopBodyState extends State<ShopBody> {
           permission == LocationPermission.deniedForever) {
         if (!mounted) return;
         setState(() {
-          _loadingLocation = false;
           _locationStatus = 'Izin lokasi belum diberikan.';
         });
         return;
@@ -119,7 +88,6 @@ class _ShopBodyState extends State<ShopBody> {
       if (!mounted) return;
       setState(() {
         _currentPosition = position;
-        _loadingLocation = false;
         _locationStatus = null;
       });
     } catch (e, stack) {
@@ -135,7 +103,6 @@ class _ShopBodyState extends State<ShopBody> {
       );
       if (!mounted) return;
       setState(() {
-        _loadingLocation = false;
         _locationStatus = 'Gagal mendeteksi lokasi: $e';
       });
     }
@@ -501,121 +468,9 @@ class _ShopBodyState extends State<ShopBody> {
         return SafeArea(
           child: CustomScrollView(
             slivers: [
-              // Header Home Screen + Kolom Pencarian ke Searching Screen
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Home Shop Sphere',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      if (_loadingLocation)
-                        const Row(
-                          children: [
-                            SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Mengecek lokasi anda...',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        )
-                      else if (_currentPosition != null)
-                        Text(
-                          'Lokasi anda: ${userLat!.toStringAsFixed(5)}, '
-                          '${userLng!.toStringAsFixed(5)} • Radius ${_maxRadiusKm.toStringAsFixed(0)} km',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        )
-                      else
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _locationStatus ?? 'Lokasi belum tersedia.',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.error,
-                                ),
-                              ),
-                            ),
-                            TextButton.icon(
-                              onPressed: () => unawaited(_initLocation()),
-                              icon: const Icon(Icons.my_location, size: 16),
-                              label: const Text('Cek Lokasi'),
-                            ),
-                          ],
-                        ),
-                      const SizedBox(height: 12),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _searchController,
-                        builder: (context, value, _) {
-                          final hasText = value.text.trim().isNotEmpty;
-                          return TextField(
-                            controller: _searchController,
-                            textInputAction: TextInputAction.search,
-                            onSubmitted: (text) =>
-                                _navigateToSearchingScreen(text),
-                            decoration: InputDecoration(
-                              hintText: 'Ketik kata kunci lalu cari...',
-                              prefixIcon: const Icon(Icons.search_rounded),
-                              suffixIcon: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (hasText)
-                                    IconButton(
-                                      onPressed: () =>
-                                          _searchController.clear(),
-                                      icon: const Icon(Icons.close_rounded),
-                                      tooltip: 'Hapus',
-                                    ),
-                                  IconButton(
-                                    onPressed: hasText
-                                        ? () => _navigateToSearchingScreen()
-                                        : null,
-                                    icon: Icon(
-                                      Icons.arrow_forward_rounded,
-                                      color: hasText
-                                          ? colorScheme.primary
-                                          : theme.disabledColor,
-                                    ),
-                                    tooltip: 'Buka Searching Screen',
-                                  ),
-                                ],
-                              ),
-                              filled: true,
-                              fillColor: colorScheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.45),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
               // Bagian Rekomendasi Toko Pilihan (Horizontal)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 sliver: SliverToBoxAdapter(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

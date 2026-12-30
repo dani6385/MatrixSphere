@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
 class HomeEndFilterResult {
@@ -28,6 +30,7 @@ class HomeEndDrawer extends StatefulWidget {
   final String usersPath;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpensettings;
+  final VoidCallback? onLogout;
 
   const HomeEndDrawer({
     super.key,
@@ -42,6 +45,7 @@ class HomeEndDrawer extends StatefulWidget {
     this.usersPath = 'users',
     this.onOpenProfile,
     this.onOpensettings,
+    this.onLogout,
   });
 
   @override
@@ -120,6 +124,51 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       return;
     }
     unawaited(AppNavigation.pushToSettings<void>(context));
+  }
+
+  Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari Akun'),
+        content: const Text('Apakah Anda yakin ingin keluar dari Shop Sphere?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+
+    if (widget.onLogout != null) {
+      widget.onLogout!();
+      return;
+    }
+
+    try {
+      matrixSessionAuth.signOutSession();
+      await FirebaseAuth.instance.signOut();
+      router.go(AppRoutes.loginOption);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gagal keluar dari akun: $e')),
+      );
+    }
   }
 
   @override
@@ -373,6 +422,19 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                           ),
                         ),
                       ],
+                    ),
+                    const Divider(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: colorScheme.error,
+                          side: BorderSide(color: colorScheme.error),
+                        ),
+                        onPressed: () => unawaited(_handleLogout()),
+                        icon: const Icon(Icons.logout_rounded),
+                        label: const Text('Keluar'),
+                      ),
                     ),
                   ],
                 ),

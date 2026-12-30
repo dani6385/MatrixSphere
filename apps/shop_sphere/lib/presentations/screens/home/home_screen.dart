@@ -16,7 +16,7 @@ class _ShopHomeScreenState extends State<ShopHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      appBar: ShopAppBar(),
+      appBar: HomeAppBar(),
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
       drawer: HomeMainDrawer(),

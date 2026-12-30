@@ -191,6 +191,13 @@ class AppNavigation {
     return context.push<T>(AppRoutes.transaction);
   }
 
+  static Future<T?> pushToSearching<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.searching);
+  }
+
   static Future<T?> pushToWallet<T extends Object?>(
     BuildContext context, {
     String? targetUid,
