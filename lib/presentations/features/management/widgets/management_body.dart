@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'management_data.dart';
+import '../data/management_data.dart';
 import 'management_form.dart';
 import 'management_roles.dart';
 
@@ -17,9 +17,12 @@ class ManagementBody extends StatelessWidget {
   final TextEditingController noteController;
   final Future<void> Function() onRefresh;
   final ValueChanged<MatrixManagementRole> onRoleChanged;
+  final ValueChanged<bool> onMatrixActiveChanged;
   final ValueChanged<SellerApprovalStatus> onStatusChanged;
   final VoidCallback onAddShopId;
   final ValueChanged<String> onRemoveShopId;
+  final ValueChanged<int> onToggleMatrixDivision;
+  final void Function(String shopId, int division) onToggleSellerDivision;
   final VoidCallback onApproveSeller;
   final VoidCallback onRejectSeller;
   final VoidCallback onRevokeSeller;
@@ -39,9 +42,12 @@ class ManagementBody extends StatelessWidget {
     required this.noteController,
     required this.onRefresh,
     required this.onRoleChanged,
+    required this.onMatrixActiveChanged,
     required this.onStatusChanged,
     required this.onAddShopId,
     required this.onRemoveShopId,
+    required this.onToggleMatrixDivision,
+    required this.onToggleSellerDivision,
     required this.onApproveSeller,
     required this.onRejectSeller,
     required this.onRevokeSeller,
@@ -154,9 +160,12 @@ class ManagementBody extends StatelessWidget {
             matrixEmployeeIdController: matrixEmployeeIdController,
             noteController: noteController,
             onRoleChanged: onRoleChanged,
+            onMatrixActiveChanged: onMatrixActiveChanged,
             onStatusChanged: onStatusChanged,
             onAddShopId: onAddShopId,
             onRemoveShopId: onRemoveShopId,
+            onToggleMatrixDivision: onToggleMatrixDivision,
+            onToggleSellerDivision: onToggleSellerDivision,
             onApproveSeller: onApproveSeller,
             onRejectSeller: onRejectSeller,
             onRevokeSeller: onRevokeSeller,

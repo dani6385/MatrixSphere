@@ -1,4 +1,6 @@
-import 'management_roles.dart';
+import 'package:shared_services/shared_services.dart';
+
+import '../widgets/management_roles.dart';
 
 class ManagedUserRecord {
   final String uid;
@@ -10,6 +12,8 @@ class ManagedUserRecord {
   final String? appKey;
   final SellerApprovalStatus sellerStatus;
   final List<String> sellerShopIds;
+  final Set<int> matrixDivisions;
+  final Map<String, Set<int>> sellerDivisionsByShop;
   final String? note;
   final String? updatedAt;
 
@@ -23,6 +27,8 @@ class ManagedUserRecord {
     this.appKey,
     this.sellerStatus = SellerApprovalStatus.pending,
     this.sellerShopIds = const <String>[],
+    this.matrixDivisions = const <int>{},
+    this.sellerDivisionsByShop = const <String, Set<int>>{},
     this.note,
     this.updatedAt,
   });
@@ -48,6 +54,8 @@ class ManagedUserRecord {
     String? appKey,
     SellerApprovalStatus? sellerStatus,
     List<String>? sellerShopIds,
+    Set<int>? matrixDivisions,
+    Map<String, Set<int>>? sellerDivisionsByShop,
     String? note,
     String? updatedAt,
   }) {
@@ -61,6 +69,9 @@ class ManagedUserRecord {
       appKey: appKey ?? this.appKey,
       sellerStatus: sellerStatus ?? this.sellerStatus,
       sellerShopIds: sellerShopIds ?? this.sellerShopIds,
+      matrixDivisions: matrixDivisions ?? this.matrixDivisions,
+      sellerDivisionsByShop:
+          sellerDivisionsByShop ?? this.sellerDivisionsByShop,
       note: note ?? this.note,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -93,6 +104,32 @@ class ManagedUserRecord {
             .toString()
             .trim();
 
+    final matrixDivs = parseDivisionIds(access['divisions']);
+    final sellerDivsByShop = <String, Set<int>>{};
+    final rawSellerDivs = access['sellerDivisions'];
+    if (rawSellerDivs is Map) {
+      final hasNestedShopMap = rawSellerDivs.values.any(
+        (value) => value is List || value is Map,
+      );
+      if (hasNestedShopMap) {
+        for (final entry in rawSellerDivs.entries) {
+          final shopKey = entry.key.toString().trim();
+          if (shopKey.isEmpty) continue;
+          sellerDivsByShop[shopKey] = parseDivisionIds(entry.value);
+        }
+      } else if (shopIds.isNotEmpty) {
+        final flat = parseDivisionIds(rawSellerDivs);
+        if (flat.isNotEmpty) {
+          sellerDivsByShop[shopIds.first] = flat;
+        }
+      }
+    } else if (rawSellerDivs is List && shopIds.isNotEmpty) {
+      final flat = parseDivisionIds(rawSellerDivs);
+      if (flat.isNotEmpty) {
+        sellerDivsByShop[shopIds.first] = flat;
+      }
+    }
+
     return ManagedUserRecord(
       uid: uid,
       email: (access['email'] ?? emp['email'] ?? '').toString().trim(),
@@ -101,7 +138,7 @@ class ManagedUserRecord {
               .toString()
               .trim(),
       matrixEmployeeId: empIdRaw.isEmpty ? null : empIdRaw,
-      matrixActive: emp['active'] == true,
+      matrixActive: emp['active'] == true || access['matrixActive'] == true,
       matrixRole: MatrixManagementRole.fromRaw(
         (emp['role'] ?? access['matrixRole'])?.toString(),
       ),
@@ -110,20 +147,37 @@ class ManagedUserRecord {
         (access['sellerApprovalStatus'] ?? access['sellerStatus'])?.toString(),
       ),
       sellerShopIds: shopIds,
+      matrixDivisions: matrixDivs,
+      sellerDivisionsByShop: sellerDivsByShop,
       note: (access['approvalNote'] ?? access['note'])?.toString().trim(),
       updatedAt: (access['updatedAt'] ?? emp['updatedAt'])?.toString().trim(),
     );
   }
 
-  Map<String, dynamic> toUidAccessPatch() {
+  Map<String, dynamic> toUidAccessPatch({
+    bool includeMatrixDivisions = true,
+    bool includeSellerDivisions = true,
+  }) {
     final shopsMap = <String, bool>{
       for (final shopId in sellerShopIds) shopId: true,
     };
+    final sortedMatrix = matrixDivisions.toList()..sort();
+    final sellerDivisionsMap = <String, List<int>>{
+      for (final shopId in sellerShopIds)
+        if ((sellerDivisionsByShop[shopId] ?? const <int>{}).isNotEmpty)
+          shopId: (sellerDivisionsByShop[shopId]!.toList()..sort()),
+    };
+
     return <String, dynamic>{
       if (matrixEmployeeId != null) 'matrixEmployeeId': matrixEmployeeId,
       'matrixRole': matrixRole.key,
       'sellerApprovalStatus': sellerStatus.key,
       'sellerShops': shopsMap,
+      if (includeMatrixDivisions) ...{
+        'matrixActive': matrixActive,
+        'divisions': sortedMatrix,
+      },
+      if (includeSellerDivisions) 'sellerDivisions': sellerDivisionsMap,
       if (note != null && note!.isNotEmpty) 'approvalNote': note,
       'updatedAt': DateTime.now().toIso8601String(),
     };

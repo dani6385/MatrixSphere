@@ -126,11 +126,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _ => const <String>[],
       };
 
-      final isAdminOrOwner =
-          divisionsList.contains('20') ||
-          divisionsList.contains('19') ||
-          accessMap['matrixRole'] == 'matrix_admin';
-
       final loaded = UserProfileData(
         displayName:
             (userMap['displayName'] ??
@@ -149,7 +144,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         photoUrl: (userMap['photoUrl'] ?? user.photoURL)?.toString(),
         bannerUrl: userMap['bannerUrl']?.toString(),
         canEditPersonal: true,
-        canEditOrganization: isAdminOrOwner,
+        // Profil pribadi TIDAK boleh mengubah data pekerja (role/divisi).
+        // Seluruh perubahan akses pekerja hanya dilakukan lewat WorkList / Management.
+        canEditOrganization: false,
       );
 
       final loadedShopId =
@@ -170,7 +167,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 ? loadedEmpId
                 : null;
         _canEditPersonal = loaded.canEditPersonal;
-        _canEditOrganization = loaded.canEditOrganization;
+        _canEditOrganization = false;
         _isLoading = false;
       });
       _syncControllers(loaded);
@@ -225,9 +222,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       final newPhone = _phoneController.text.trim();
       final newBio = _bioController.text.trim();
       final newEmail = _emailController.text.trim();
-      final newRole = _roleController.text.trim();
-      final newDivision = _divisionController.text.trim();
 
+      // Hanya field pribadi yang boleh diubah dari UserProfile.
+      // Field pekerja (role, division, divisions, matrixRole, dll.) dikunci
+      // dan hanya dapat dikelola dari WorkListScreen / ManagementScreen.
       final updates = <String, Object?>{
         'updatedAt': ServerValue.timestamp,
         if (_canEditPersonal) ...{
@@ -235,10 +233,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           'phone': newPhone,
           'bio': newBio,
           if (newEmail.isNotEmpty) 'email': newEmail,
-        },
-        if (_canEditOrganization) ...{
-          if (newRole.isNotEmpty) 'role': newRole,
-          if (newDivision.isNotEmpty) 'division': newDivision,
         },
       };
 
@@ -262,18 +256,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         email: _canEditPersonal && newEmail.isNotEmpty
             ? newEmail
             : _profile.email,
-        role: _canEditOrganization && newRole.isNotEmpty
-            ? newRole
-            : _profile.role,
-        division: _canEditOrganization && newDivision.isNotEmpty
-            ? newDivision
-            : _profile.division,
+        role: _profile.role,
+        division: _profile.division,
         phone: _canEditPersonal ? newPhone : _profile.phone,
         bio: _canEditPersonal ? newBio : _profile.bio,
         photoUrl: _profile.photoUrl,
         bannerUrl: _profile.bannerUrl,
         canEditPersonal: _canEditPersonal,
-        canEditOrganization: _canEditOrganization,
+        canEditOrganization: false,
       );
 
       if (!mounted) return;

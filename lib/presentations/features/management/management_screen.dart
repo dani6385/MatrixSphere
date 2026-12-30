@@ -1,26 +1,28 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'widgets/management_appbar.dart';
 import 'widgets/management_body.dart';
-import 'widgets/management_data.dart';
+import 'data/management_data.dart';
 import 'widgets/management_roles.dart';
 
 class ManagementScreen extends StatefulWidget {
   final String? initialTargetUid;
   final String? initialShopId;
-  final MatrixManagementRole actorRole;
+  final MatrixManagementRole? actorRole;
   final MatrixAppSource appSource;
 
   const ManagementScreen({
     super.key,
     this.initialTargetUid,
     this.initialShopId,
-    this.actorRole = MatrixManagementRole.admin,
+    this.actorRole,
     this.appSource = MatrixAppSource.matrixSphere,
   });
 
@@ -47,7 +49,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _policy = ManagementRolePolicy.fromRole(widget.actorRole);
+    _policy = ManagementRolePolicy.fromRole(
+      widget.actorRole ?? MatrixManagementRole.viewer,
+    );
 
     final initialUid = (widget.initialTargetUid ?? '').trim();
     final initialShop = (widget.initialShopId ?? '').trim();
@@ -63,6 +67,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
     );
 
     _unifiedService.setCurrentRoute('/user-management');
+    if (widget.actorRole == null) {
+      unawaited(_resolveCurrentActorPolicy());
+    }
     unawaited(
       _unifiedService
           .logScreenView(
@@ -94,6 +101,48 @@ class _ManagementScreenState extends State<ManagementScreen> {
     _matrixEmployeeIdController.dispose();
     _noteController.dispose();
     super.dispose();
+  }
+
+  Future<void> _resolveCurrentActorPolicy() async {
+    final currentUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    if (currentUid.isEmpty) return;
+
+    try {
+      final accessMap = await rtdbService.getMap('uid_access/$currentUid');
+      final isActive = accessMap?['matrixActive'] == true;
+      final rawRole = (accessMap?['matrixRole'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      final divisions = parseDivisionIds(accessMap?['divisions']);
+      final hasMinDivs = divisions.length >= minRequiredDivisionsPerUid;
+
+      MatrixManagementRole resolvedRole = MatrixManagementRole.viewer;
+      if (isActive &&
+          (rawRole == 'super_admin' ||
+              (hasMinDivs && divisions.contains(DivisionAccess.superAdmin)))) {
+        resolvedRole = MatrixManagementRole.superAdmin;
+      } else if (isActive &&
+          (rawRole == 'matrix_admin' ||
+              rawRole == 'admin' ||
+              (hasMinDivs &&
+                  divisions.contains(DivisionAccess.userManagement)))) {
+        resolvedRole = MatrixManagementRole.admin;
+      } else if (isActive &&
+          hasMinDivs &&
+          divisions.contains(DivisionAccess.approval)) {
+        resolvedRole = MatrixManagementRole.operationsAdmin;
+      } else if (isActive && rawRole.isNotEmpty) {
+        resolvedRole = MatrixManagementRole.fromRaw(rawRole);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _policy = ManagementRolePolicy.fromRole(resolvedRole);
+      });
+    } catch (_) {
+      // Fail-closed: biarkan kebijakan viewer bila gagal membaca uid_access.
+    }
   }
 
   void _syncControllers(ManagedUserRecord data) {
@@ -230,8 +279,50 @@ class _ManagementScreenState extends State<ManagementScreen> {
   void _removeShopId(String shopId) {
     final nextShops =
         _record.sellerShopIds.where((id) => id != shopId).toList();
+    final nextDivsByShop =
+        Map<String, Set<int>>.from(_record.sellerDivisionsByShop)
+          ..remove(shopId);
     setState(() {
-      _record = _record.copyWith(sellerShopIds: nextShops);
+      _record = _record.copyWith(
+        sellerShopIds: nextShops,
+        sellerDivisionsByShop: nextDivsByShop,
+      );
+    });
+  }
+
+  void _toggleMatrixActive(bool value) {
+    if (!_policy.canEditMatrixMembership) return;
+    setState(() {
+      _record = _record.copyWith(matrixActive: value);
+    });
+  }
+
+  void _toggleMatrixDivision(int division) {
+    if (!_policy.canEditMatrixMembership) return;
+    final next = Set<int>.from(_record.matrixDivisions);
+    if (!next.add(division)) {
+      next.remove(division);
+    }
+    setState(() {
+      _record = _record.copyWith(matrixDivisions: next);
+    });
+  }
+
+  void _toggleSellerDivision(String shopId, int division) {
+    if (!_policy.canApproveSeller) return;
+    final nextByShop =
+        Map<String, Set<int>>.from(_record.sellerDivisionsByShop);
+    final current = Set<int>.from(nextByShop[shopId] ?? const <int>{});
+    if (!current.add(division)) {
+      current.remove(division);
+    }
+    if (current.isEmpty) {
+      nextByShop.remove(shopId);
+    } else {
+      nextByShop[shopId] = current;
+    }
+    setState(() {
+      _record = _record.copyWith(sellerDivisionsByShop: nextByShop);
     });
   }
 
@@ -266,7 +357,13 @@ class _ManagementScreenState extends State<ManagementScreen> {
     });
 
     try {
-      await rtdbService.updateData('uid_access/$uid', updated.toUidAccessPatch());
+      await rtdbService.updateData(
+        'uid_access/$uid',
+        updated.toUidAccessPatch(
+          includeMatrixDivisions: _policy.canEditMatrixMembership,
+          includeSellerDivisions: _policy.canApproveSeller,
+        ),
+      );
 
       await rtdbService.updateData('seller_approvals/$uid', <String, Object?>{
         'uid': uid,
@@ -282,6 +379,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
           !updated.looksLikeSellerEmployeeId) {
         await rtdbService.updateData('matrix/employees/$empIdRaw', <String, Object?>{
           'role': updated.matrixRole.key,
+          'active': updated.matrixActive,
           'updatedAt': DateTime.now().toIso8601String(),
         });
       }
@@ -311,7 +409,13 @@ class _ManagementScreenState extends State<ManagementScreen> {
                 changes: <String, dynamic>{
                   'sellerStatus': status.key,
                   'matrixRole': updated.matrixRole.key,
+                  'matrixActive': updated.matrixActive,
                   'sellerShops': nextShops,
+                  'matrixDivisions': updated.matrixDivisions.toList()..sort(),
+                  'sellerDivisions': <String, List<int>>{
+                    for (final entry in updated.sellerDivisionsByShop.entries)
+                      entry.key: (entry.value.toList()..sort()),
+                  },
                 },
               ),
             )
@@ -440,11 +544,14 @@ class _ManagementScreenState extends State<ManagementScreen> {
         onRoleChanged: (role) => setState(() {
           _record = _record.copyWith(matrixRole: role);
         }),
+        onMatrixActiveChanged: _toggleMatrixActive,
         onStatusChanged: (status) => setState(() {
           _record = _record.copyWith(sellerStatus: status);
         }),
         onAddShopId: _addShopId,
         onRemoveShopId: _removeShopId,
+        onToggleMatrixDivision: _toggleMatrixDivision,
+        onToggleSellerDivision: _toggleSellerDivision,
         onApproveSeller: () => unawaited(
           _applyDecision(
             status: SellerApprovalStatus.approved,

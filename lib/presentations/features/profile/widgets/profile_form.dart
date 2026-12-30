@@ -31,8 +31,9 @@ class ProfileForm extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final canEditName = enabled && canEditPersonal;
-    final canEditRole = enabled && canEditOrganization;
-    final canEditDivision = enabled && canEditOrganization;
+    // Role & Divisi tidak pernah boleh diedit dari profil pribadi (read-only).
+    const canEditRole = false;
+    const canEditDivision = false;
     final canEditEmail = enabled && canEditPersonal;
     final canEditPhone = enabled && canEditPersonal;
     final canEditBio = enabled && canEditPersonal;
@@ -135,6 +136,13 @@ class ProfileForm extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Role & divisi dikelola khusus melalui halaman Work List / Management.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 12),
           TextFormField(

@@ -322,10 +322,31 @@
           ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
         },
         "role": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
         },
         "roles": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+        },
+        "division": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+        },
+        "divisions": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+        },
+        "matrixRole": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+        },
+        "matrixActive": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+        },
+        "sellerRole": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+        },
+        "isSellerStaff": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+        },
+        "isMatrixMember": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
         },
         "status": {
           ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
