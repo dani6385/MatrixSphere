@@ -1,7 +1,6 @@
 // matrixsphere/lib/navigations/fullscreen_routes.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_extractor.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'app_extractor.dart';
 
@@ -25,7 +24,7 @@ List<RouteBase> shopRoutes({
       path: AppRoutes.verifyEmail,
       name: 'Pencarian',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => VerificationScreen(targetContact: '',),
+      builder: (context, state) => VerificationScreen(targetContact: ''),
     ),
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
@@ -34,13 +33,7 @@ List<RouteBase> shopRoutes({
       path: AppRoutes.searching,
       name: 'Pencarian',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => SearchingScreen(initialQuery: '',),
-    ),
-    GoRoute(
-      path: AppRoutes.userProfile,
-      name: 'userProfile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const UserProfileScreen(),
+      builder: (context, state) => SearchingScreen(initialQuery: ''),
     ),
     /*GoRoute(
       path: AppRoutes.editUserProfile,
@@ -51,19 +44,8 @@ List<RouteBase> shopRoutes({
 
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
+    //    (`userProfile`, `chats`, dan `notifications` sudah ada di `fullScreenRoutes`)
     // =========================================================================
-    GoRoute(
-      path: AppRoutes.chats,
-      name: 'Messages',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ChatScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.notifications,
-      name: 'Notifications',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const NotificationScreen(),
-    ),
     /*GoRoute(
       path: AppRoutes.settings,
       name: 'Setting',

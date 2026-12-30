@@ -133,7 +133,7 @@ class AppNavigation {
     BuildContext context, {
     String? targetUid,
   }) {
-    return context.push<T>(AppRoutes.attendance);
+    return context.push<T>(AppRoutes.attendanceHistory);
   }
 
   static void openAttendanceHistory(BuildContext context) {
@@ -172,13 +172,15 @@ class AppNavigation {
   static Future<T?> pushToSimulation<T>(BuildContext context) {
     return context.push<T>(AppRoutes.simulation);
   }
-static Future<T?> pushToFinancial<T>(BuildContext context) {
+
+  static Future<T?> pushToFinancial<T>(BuildContext context) {
     return context.push<T>(AppRoutes.financial);
   }
+
   static Future<T?> pushToLiveStreaming<T>(BuildContext context) {
-    return context.push<T>(AppRoutes.financial);
+    return context.push<T>(AppRoutes.liveStreaming);
   }
-  
+
   // ===========================================================================
   // 4. HALAMAN UTAMA & CABANG SHELL (SHOP SPHERE)
   // ===========================================================================
@@ -324,7 +326,8 @@ static Future<T?> pushToFinancial<T>(BuildContext context) {
   }) {
     return context.push<T>(AppRoutes.nat);
   }
-static Future<T?> pushToMikrotikConfig<T extends Object?>(
+
+  static Future<T?> pushToMikrotikConfig<T extends Object?>(
     BuildContext context, {
     String? targetUid,
   }) {

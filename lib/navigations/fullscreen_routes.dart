@@ -12,11 +12,11 @@ List<RouteBase> fullScreenRoutes({
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)
     // =========================================================================
     GoRoute(
-  path: AppRoutes.userProfile,
-  name: 'userProfile',
-  parentNavigatorKey: rootNavigatorKey,
-  builder: (context, state) => UserProfileScreen(),
-),
+      path: AppRoutes.userProfile,
+      name: 'userProfile',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => UserProfileScreen(),
+    ),
 
     GoRoute(
       path: AppRoutes.companyProfile,
@@ -53,7 +53,7 @@ List<RouteBase> fullScreenRoutes({
     ),
     GoRoute(
       path: AppRoutes.managementUser,
-      name: 'Pusat BAntusa',
+      name: 'managementUser',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const WorkListScreen(),
     ),
