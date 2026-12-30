@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 //import 'package:go_router/go_router.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 import 'package:shop_sphere/services/shop_cart_repository.dart';
 
 import 'widgets/shop_appbar.dart';
@@ -168,8 +169,8 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
       return;
     }
 
-    final rawPayload = await _showQrScanOrInputDialog(
-      activeShopId: activeShopId,
+    final rawPayload = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const QrScanPage()),
     );
     if (rawPayload == null || rawPayload.trim().isEmpty || !mounted) return;
 
@@ -206,13 +207,34 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
       shopId: activeShopId,
       productId: parsed.productId,
     );
-    if (scannedShopId.isEmpty && productMap == null) {
+    if (productMap == null || productMap.isEmpty) {
       _showCartSnackBar(
         'Produk "${parsed.productId}" tidak ditemukan di toko $activeShopId.',
         isError: true,
       );
       return;
     }
+
+    // Harga selalu mengikuti ketetapan resmi dari RTDB milik shopId aktif
+    // (tidak boleh dioverride oleh harga di dalam payload QR).
+    final rawOfficialPrice = productMap['price'];
+    final officialPrice = rawOfficialPrice is int
+        ? rawOfficialPrice
+        : rawOfficialPrice is num
+        ? rawOfficialPrice.toInt()
+        : int.tryParse(rawOfficialPrice?.toString() ?? '') ?? 0;
+
+    if (officialPrice <= 0) {
+      _showCartSnackBar(
+        'Harga resmi produk "${parsed.productId}" belum ditetapkan oleh toko $activeShopId.',
+        isError: true,
+      );
+      return;
+    }
+
+    final resolvedName = (productMap['name'] ?? '').toString().trim().isNotEmpty
+        ? productMap['name'].toString().trim()
+        : (parsed.name?.isNotEmpty == true ? parsed.name! : parsed.productId);
 
     if (!mounted) return;
 
@@ -224,6 +246,8 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
       if (existingIndex >= 0) {
         final current = _items[existingIndex];
         final updated = current.copyWith(
+          name: resolvedName,
+          price: officialPrice,
           quantity: current.quantity + 1,
           selected: true,
         );
@@ -231,20 +255,12 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
         next[existingIndex] = updated;
         _items = next;
       } else {
-        final resolvedName = (parsed.name?.isNotEmpty == true)
-            ? parsed.name!
-            : (productMap?['name'] ?? parsed.productId).toString();
-        final rawPrice = parsed.price ?? productMap?['price'];
-        final resolvedPrice = rawPrice is int
-            ? rawPrice
-            : int.tryParse(rawPrice?.toString() ?? '') ?? 0;
-
         _items = <ShopCartItem>[
           ..._items,
           ShopCartItem(
             id: parsed.productId,
             name: resolvedName,
-            price: resolvedPrice,
+            price: officialPrice,
             quantity: 1,
             selected: true,
           ),
@@ -261,58 +277,15 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
             params: <String, Object?>{
               'shop_id': activeShopId,
               'product_id': parsed.productId,
+              'official_price': officialPrice,
             },
           )
           .catchError((_) {}),
     );
 
     _showCartSnackBar(
-      'Produk "${parsed.productId}" ditambahkan ke keranjang ($activeShopId).',
+      'Produk "$resolvedName" (Rp $officialPrice) ditambahkan ke keranjang ($activeShopId).',
     );
-  }
-
-  Future<String?> _showQrScanOrInputDialog({
-    required String activeShopId,
-  }) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Scan QR Produk'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Toko aktif: $activeShopId',
-              style: Theme.of(dialogContext).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'Payload QR / JSON / shopId:productId',
-                hintText: '{"shopId":"$activeShopId","productId":"PRD_01"}',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Tambah'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    return result;
   }
 
   void _showCartSnackBar(String message, {bool isError = false}) {
@@ -488,6 +461,7 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
         onLogout: _handleLogout,
       ),
       endDrawer: ShopCartEndDrawer(
+        shopId: matrixSessionAuth.shopId,
         initialNote: _sellerNote,
         initialVoucher: _voucherCode,
         selectedCourier: _selectedCourier,

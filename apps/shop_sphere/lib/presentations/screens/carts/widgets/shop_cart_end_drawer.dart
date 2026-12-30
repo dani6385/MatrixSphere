@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 class ShopCartEndDrawer extends StatefulWidget {
+  final String? shopId;
   final String initialNote;
   final String initialVoucher;
   final String selectedCourier;
@@ -12,6 +13,7 @@ class ShopCartEndDrawer extends StatefulWidget {
 
   const ShopCartEndDrawer({
     super.key,
+    this.shopId,
     this.initialNote = '',
     this.initialVoucher = '',
     this.selectedCourier = 'Reguler',
@@ -52,6 +54,9 @@ class _ShopCartEndDrawerState extends State<ShopCartEndDrawer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final activeShopId = (widget.shopId ?? '').trim();
+    final hasActiveShop = activeShopId.isNotEmpty;
 
     return Drawer(
       child: SafeArea(
@@ -72,13 +77,29 @@ class _ShopCartEndDrawerState extends State<ShopCartEndDrawer> {
             ),
             if (widget.onScanQr != null) ...[
               const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  widget.onScanQr?.call();
-                },
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Scan QR Produk Toko'),
+              if (hasActiveShop)
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onScanQr?.call();
+                  },
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  label: Text('Scan Produk ($activeShopId)'),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: null,
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  label: const Text('Scan Kamera Produk'),
+                ),
+              const SizedBox(height: 6),
+              Text(
+                hasActiveShop
+                    ? 'Kamera akan membaca QR/barcode produk dengan harga resmi dari toko $activeShopId.'
+                    : 'Masuk ke toko penjual (shopId) terlebih dahulu untuk mengaktifkan kamera scan.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
             const SizedBox(height: 16),
