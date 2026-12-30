@@ -211,7 +211,9 @@ final GoRouter appRouter = GoRouter(
         : state.matchedLocation;
     final bool isRegistrationRoute =
         location == AppRoutes.userRegistration ||
+        location == '/guest-user' ||
         state.matchedLocation == AppRoutes.userRegistration ||
+        state.matchedLocation == '/guest-user' ||
         _isShopRegistrationInProgress;
     final bool isAuthRoute =
         location == AppRoutes.login ||
