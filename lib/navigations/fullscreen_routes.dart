@@ -24,7 +24,17 @@ List<RouteBase> fullScreenRoutes({
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => CompanyProfileScreen(appSource: appSource),
+      builder: (context, state) {
+        final shopId = (state.uri.queryParameters['shopId'] ??
+                matrixSessionAuth.shopId ??
+                '')
+            .trim();
+        return CompanyProfileScreen(
+          appSource: appSource,
+          shopId: shopId.isNotEmpty ? shopId : null,
+          isMatrixWorker: appSource == MatrixAppSource.matrixSphere,
+        );
+      },
     ),
     GoRoute(
       path: AppRoutes.attendanceHistory,

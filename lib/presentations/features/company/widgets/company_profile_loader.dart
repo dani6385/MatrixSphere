@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_services/shared_services.dart';
 
 class CompanyProfileData {
@@ -75,10 +76,53 @@ class CompanyProfileData {
 class CompanyProfileLoader {
   const CompanyProfileLoader._();
 
+  static Future<String?> resolveVerifiedSellerShopId({
+    String? shopId,
+    String? uid,
+  }) async {
+    String candidateShopId = (shopId ?? matrixSessionAuth.shopId ?? '').trim();
+
+    if (candidateShopId.isEmpty) {
+      final resolvedUid =
+          (uid ?? FirebaseAuth.instance.currentUser?.uid ?? '').trim();
+      if (resolvedUid.isEmpty) return null;
+
+      try {
+        final accessMap = await rtdbService.getMap('uid_access/$resolvedUid');
+        candidateShopId = (accessMap?['primaryShopId'] ?? '').toString().trim();
+      } catch (_) {}
+
+      if (candidateShopId.isEmpty) {
+        try {
+          final userMap = await rtdbService.getMap('users/$resolvedUid');
+          candidateShopId = (userMap?['primaryShopId'] ?? '').toString().trim();
+        } catch (_) {}
+      }
+    }
+
+    if (candidateShopId.isEmpty) return null;
+
+    try {
+      final shopMap = await rtdbService.getMap('shopId/$candidateShopId');
+      if (shopMap == null || shopMap.isEmpty) return null;
+
+      final status = (shopMap['status'] ?? '').toString().trim().toLowerCase();
+      final isVerified =
+          shopMap['verified'] == true &&
+          shopMap['active'] != false &&
+          (status.isEmpty || status == 'active' || status == 'approved');
+
+      return isVerified ? candidateShopId : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static List<String> buildCandidatePaths({
     String? shopId,
     bool isMatrixWorker = false,
     String? customPath,
+    bool isVerifiedSeller = true,
   }) {
     final paths = <String>[];
     final cleanCustom = (customPath ?? '').trim();
@@ -86,18 +130,18 @@ class CompanyProfileLoader {
 
     if (cleanCustom.isNotEmpty) paths.add(cleanCustom);
 
-    if (cleanShopId.isNotEmpty && !isMatrixWorker) {
+    if (cleanShopId.isNotEmpty && !isMatrixWorker && isVerifiedSeller) {
       paths.add('shopId/$cleanShopId/company_profile');
       paths.add('matrix/company_profile');
     } else {
       paths.add('matrix/company_profile');
-      if (cleanShopId.isNotEmpty) {
+      if (cleanShopId.isNotEmpty && isVerifiedSeller) {
         paths.add('shopId/$cleanShopId/company_profile');
       }
     }
 
     // Fallback ke node yang sudah ada di RTDB export
-    paths.add('attendance');
+    paths.add('attendance_config/matrix');
     paths.add('company_profile');
     return paths.toSet().toList();
   }
@@ -106,11 +150,27 @@ class CompanyProfileLoader {
     String? shopId,
     bool isMatrixWorker = false,
     String? customPath,
+    bool? isVerifiedSeller,
   }) async {
+    final cleanCustom = (customPath ?? '').trim();
+    final String? verifiedShopId;
+    final bool resolvedVerified;
+    if (isVerifiedSeller != null) {
+      resolvedVerified = isVerifiedSeller;
+      verifiedShopId = isVerifiedSeller ? shopId : null;
+    } else if (!isMatrixWorker && cleanCustom.isEmpty) {
+      verifiedShopId = await resolveVerifiedSellerShopId(shopId: shopId);
+      resolvedVerified = verifiedShopId != null;
+    } else {
+      verifiedShopId = shopId;
+      resolvedVerified = false;
+    }
+
     final paths = buildCandidatePaths(
-      shopId: shopId,
+      shopId: verifiedShopId ?? shopId,
       isMatrixWorker: isMatrixWorker,
       customPath: customPath,
+      isVerifiedSeller: resolvedVerified,
     );
 
     for (final path in paths) {
@@ -135,7 +195,7 @@ class CompanyProfileLoader {
           tagline: (raw['tagline'] ?? raw['subtitle'] ?? '').toString().trim(),
           address: (raw['address'] ?? '').toString().trim(),
           email: (raw['email'] ?? '').toString().trim(),
-          phone: (raw['phone'] ?? '').toString().trim(),
+          phone: (raw['phone'] ?? raw['phoneNumber'] ?? '').toString().trim(),
           logoUrl: (raw['logoPhotoUrl'] ?? raw['logoUrl'] ?? raw['photoUrl'])
               ?.toString()
               .trim(),

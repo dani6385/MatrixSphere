@@ -156,7 +156,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   }
 
   String _resolveWritablePath(String candidatePath) {
-    if (candidatePath == 'attendance') {
+    if (candidatePath == 'attendance_config/matrix' ||
+        candidatePath == 'attendance') {
       final shopId = (widget.shopId ?? matrixSessionAuth.shopId ?? '').trim();
       if (shopId.isNotEmpty && !widget.isMatrixWorker) {
         return 'shopId/$shopId/company_profile';
@@ -177,16 +178,26 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
           ? null
           : widget.companyPath;
 
+      final verifiedShopId = (!widget.isMatrixWorker && customPath == null)
+          ? await CompanyProfileLoader.resolveVerifiedSellerShopId(
+              shopId: widget.shopId,
+            )
+          : null;
+      final isVerifiedSeller = verifiedShopId != null;
+      final effectiveShopId = verifiedShopId ?? widget.shopId;
+
       final candidatePaths = CompanyProfileLoader.buildCandidatePaths(
-        shopId: widget.shopId,
+        shopId: effectiveShopId,
         isMatrixWorker: widget.isMatrixWorker,
         customPath: customPath,
+        isVerifiedSeller: isVerifiedSeller,
       );
 
       final loaderData = await CompanyProfileLoader.load(
-        shopId: widget.shopId,
+        shopId: effectiveShopId,
         isMatrixWorker: widget.isMatrixWorker,
         customPath: customPath,
+        isVerifiedSeller: isVerifiedSeller,
       );
 
       Map<dynamic, dynamic>? raw;
