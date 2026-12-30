@@ -197,8 +197,7 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
       final baseResults = await Future.wait<Object?>([
         getUserDivisions(uid: actorUid),
         hasDivisionAccess(DivisionAccess.approval, uid: actorUid),
-        _safeGetMap('seller/$shopId'),
-        _safeGetMap('seller_sphere/shops/$shopId'),
+        _safeGetMap('shopId/$shopId'),
         _safeGetMap('approvals/shops/$shopId/latestApproval'),
         _safeGetMap('approvals/shops/$shopId/history'),
         _safeGetMap('products/$shopId'),
@@ -207,17 +206,19 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
       final divisions = baseResults[0] as Set<int>;
       final canApprove = baseResults[1] as bool;
       final sellerMap = baseResults[2] as Map<String, dynamic>?;
-      final sphereMap = baseResults[3] as Map<String, dynamic>?;
-      final latestApprovalMap = baseResults[4] as Map<String, dynamic>?;
-      final historyRaw = baseResults[5] as Map<String, dynamic>?;
-      final productsMap = baseResults[6] as Map<String, dynamic>?;
+      final sphereMap = sellerMap;
+      final latestApprovalMap = baseResults[3] as Map<String, dynamic>?;
+      final historyRaw = baseResults[4] as Map<String, dynamic>?;
+      final productsMap = baseResults[5] as Map<String, dynamic>?;
 
       final ownerUid =
           _readNonEmpty(sellerMap?['ownerId']) ??
           _readNonEmpty(sellerMap?['ownerUid']) ??
           _readNonEmpty(sphereMap?['ownerUid']) ??
           _readNonEmpty(widget.initialOwnerUid);
-      final salesAccountId = _readNonEmpty(sellerMap?['salesAccountId']);
+      final embeddedSalesAccount = sellerMap?['sales_accounts'] is Map
+          ? Map<String, dynamic>.from(sellerMap!['sales_accounts'] as Map)
+          : null;
       final approverUid =
           _readNonEmpty(latestApprovalMap?['approvedByUid']) ??
           _readNonEmpty(sellerMap?['verifiedBy']) ??
@@ -225,9 +226,6 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
 
       final extraResults = await Future.wait<Map<String, dynamic>?>([
         ownerUid != null ? _safeGetMap('users/$ownerUid') : Future.value(null),
-        salesAccountId != null
-            ? _safeGetMap('sales_accounts/$salesAccountId')
-            : Future.value(null),
         approverUid != null
             ? _safeGetMap('users/$approverUid')
             : Future.value(null),
@@ -260,9 +258,9 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
         _sphereShopMap = sphereMap;
         _latestApprovalMap = latestApprovalMap;
         _ownerUserMap = extraResults[0];
-        _salesAccountMap = extraResults[1];
-        _approverUserMap = extraResults[2];
-        _approverAccessMap = extraResults[3];
+        _salesAccountMap = embeddedSalesAccount;
+        _approverUserMap = extraResults[1];
+        _approverAccessMap = extraResults[2];
         _approvalHistory = historyList;
         _productCount = productsMap?.length ?? 0;
         _isLoading = false;
@@ -352,7 +350,7 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
 
     try {
       try {
-        await rtdbService.updateData('seller/${widget.shopId}', {
+        await rtdbService.updateData('shopId/${widget.shopId}', {
           'verified': approved,
           'active': approved,
           'status': shopStatus,
@@ -363,21 +361,46 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
         succeededWrites++;
       } catch (_) {}
 
-      try {
-        await rtdbService.updateData('seller_sphere/shops/${widget.shopId}', {
-          'verified': approved,
-          'status': shopStatus,
-          'verifiedAt': nowIso,
-          'verifiedBy': actorUid,
-          if (note.isNotEmpty) 'approvalNote': note,
-        });
-        succeededWrites++;
-      } catch (_) {}
+      if (_salesAccountMap != null || _resolvedSalesAccountId != null) {
+        try {
+          await rtdbService.updateData(
+            'shopId/${widget.shopId}/sales_accounts',
+            {
+              if (_resolvedSalesAccountId != null)
+                'accountId': _resolvedSalesAccountId,
+              if (ownerUid != null && ownerUid.isNotEmpty) 'ownerUid': ownerUid,
+              'status': shopStatus,
+              'active': approved,
+              'verified': approved,
+              'canUploadVoucherSales': approved,
+              'updatedAt': nowIso,
+              if (ownerUid != null && ownerUid.isNotEmpty)
+                'members/$ownerUid': {
+                  'active': approved,
+                  'verified': approved,
+                  'canUploadVoucherSales': approved,
+                },
+            },
+          );
+        } catch (_) {}
+      }
+
+      final submittedByUid =
+          _readNonEmpty(_latestApprovalMap?['submittedByUid']) ??
+          ownerUid ??
+          '';
+      final submittedAt =
+          _readNonEmpty(_latestApprovalMap?['submittedAt']) ??
+          _readNonEmpty(_sellerMap?['createdAt']) ??
+          nowIso;
 
       if (ownerUid != null && ownerUid.isNotEmpty) {
         try {
-          await rtdbService.updateData('matrix_shop_approvals/$ownerUid', {
+          await rtdbService.updateData('approvals/users/$ownerUid', {
             'shopId': widget.shopId,
+            'ownerUid': ownerUid,
+            if (submittedByUid.isNotEmpty) 'submittedByUid': submittedByUid,
+            'submittedAt': submittedAt,
             'status': statusWord,
             'approved': approved,
             'verified': approved,
@@ -406,6 +429,9 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
           'approvals/shops/${widget.shopId}/history/$approvalId',
           {
             'shopId': widget.shopId,
+            if (ownerUid != null && ownerUid.isNotEmpty) 'ownerUid': ownerUid,
+            if (submittedByUid.isNotEmpty) 'submittedByUid': submittedByUid,
+            'submittedAt': submittedAt,
             'approvedByUid': actorUid,
             'approvedAt': ServerValue.timestamp,
             'status': statusWord,
@@ -419,10 +445,14 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
           'approvals/shops/${widget.shopId}/latestApproval',
           {
             'shopId': widget.shopId,
+            if (ownerUid != null && ownerUid.isNotEmpty) 'ownerUid': ownerUid,
+            if (submittedByUid.isNotEmpty) 'submittedByUid': submittedByUid,
+            'submittedAt': submittedAt,
             'approvedByUid': actorUid,
             'approvedAt': nowIso,
             'status': statusWord,
             'approved': approved,
+            'verified': approved,
             if (note.isNotEmpty) 'note': note,
           },
         );

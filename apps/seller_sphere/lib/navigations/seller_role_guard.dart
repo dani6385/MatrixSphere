@@ -332,14 +332,13 @@ extension SellerRoleGuardSync on SellerRoleGuard {
       if (candidateShopId != null) {
         final approvalResults = await Future.wait<Map<String, dynamic>?>([
           safeGetMap('approvals/shops/$candidateShopId/latestApproval'),
-          safeGetMap('seller/$candidateShopId'),
-          safeGetMap('seller_sphere/shops/$candidateShopId'),
-          safeGetMap('matrix_shop_approvals/$cleanUid'),
+          safeGetMap('shopId/$candidateShopId'),
+          safeGetMap('approvals/users/$cleanUid'),
         ]);
         latestApprovalNode = approvalResults[0];
         sellerNode = approvalResults[1];
-        sellerSphereShopNode = approvalResults[2];
-        matrixShopApprovalNode = approvalResults[3];
+        sellerSphereShopNode = approvalResults[1];
+        matrixShopApprovalNode = approvalResults[2];
       }
 
       final currentUser = FirebaseAuth.instance.currentUser;
@@ -514,9 +513,8 @@ extension SellerRoleGuardSync on SellerRoleGuard {
 
     // 2. Cek bukti approval / verifikasi resmi dari Matrix Sphere:
     //    - `approvals/shops/{shopId}/latestApproval` (status approved/verified/active)
-    //    - `seller/{shopId}.verified == true`
-    //    - `seller_sphere/shops/{shopId}.verified == true`
-    //    - `matrix_shop_approvals/{uid}` (approved/verified == true atau status disetujui)
+    //    - `shopId/{shopId}.verified == true`
+    //    - `approvals/users/{uid}` (approved/verified == true atau status disetujui)
     final approvedByLatestNode =
         latestApprovalMap != null &&
         ((latestStatus != null && approvedStatuses.contains(latestStatus)) ||

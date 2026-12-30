@@ -156,10 +156,10 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   }
 
   String _resolveWritablePath(String candidatePath) {
-    if (candidatePath == 'attendance_config/matrix') {
+    if (candidatePath == 'attendance') {
       final shopId = (widget.shopId ?? matrixSessionAuth.shopId ?? '').trim();
       if (shopId.isNotEmpty && !widget.isMatrixWorker) {
-        return 'seller/$shopId/company_profile';
+        return 'shopId/$shopId/company_profile';
       }
       return 'matrix/company_profile';
     }

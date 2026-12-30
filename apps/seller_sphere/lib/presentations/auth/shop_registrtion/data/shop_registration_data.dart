@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 /// Data master & payload pendaftaran toko Seller Sphere.
 ///
 /// Seluruh field diselaraskan dengan skema Firebase RTDB pada:
-/// - `seller/{shopId}`
-/// - `seller_sphere/shops/{shopId}`
+/// - `shopId/{shopId}`
 /// - `uid_access/{ownerUid}/ownedShops/{shopId}`
 /// sehingga langsung terbaca oleh `SystemBody` (Divisi 9 Approval Toko),
 /// `ShopApprovalDetailScreen`, dan `SellerRoleGuard`.
@@ -38,9 +37,12 @@ class ShopRegistrationPayload {
 
   String get salesAccountId => 'SALES_$shopId';
 
-  /// Payload untuk node `seller/{shopId}`.
+  /// Payload gabungan untuk node `shopId/{shopId}`.
   /// `verified` selalu `false` dan `status` selalu `'pending'` agar hanya
   /// Divisi 9 (Approval Toko) Matrix Sphere yang dapat menyetujuinya.
+  Map<String, Object?> toShopMap() => toSellerMap();
+
+  /// Payload untuk node `shopId/{shopId}` (alias kompatibilitas).
   Map<String, Object?> toSellerMap() {
     return <String, Object?>{
       'shopId': shopId,
@@ -54,6 +56,23 @@ class ShopRegistrationPayload {
       'city': city,
       if (tagline.isNotEmpty) 'tagline': tagline,
       if (requestVoucherSalesAccount) 'salesAccountId': salesAccountId,
+      if (requestVoucherSalesAccount)
+        'sales_accounts': <String, Object?>{
+          'accountId': salesAccountId,
+          'ownerUid': ownerUid,
+          'status': 'pending',
+          'active': false,
+          'verified': false,
+          'canUploadVoucherSales': false,
+          'updatedAt': submittedAtIso,
+          'members': <String, Object?>{
+            ownerUid: <String, Object?>{
+              'active': false,
+              'verified': false,
+              'canUploadVoucherSales': false,
+            },
+          },
+        },
       'status': 'pending',
       'verified': false,
       'active': false,
@@ -71,7 +90,7 @@ class ShopRegistrationPayload {
     };
   }
 
-  /// Payload untuk node `seller_sphere/shops/{shopId}`.
+  /// Deprecated: gunakan [toShopMap] karena data kini terpusat di `shopId/{shopId}`.
   Map<String, Object?> toSellerSphereShopMap() {
     return <String, Object?>{
       'shopId': shopId,

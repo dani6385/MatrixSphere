@@ -139,7 +139,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         division: divisionsList.isNotEmpty
             ? 'Divisi: ${divisionsList.join(', ')}'
             : (userMap['division'] ?? '-').toString(),
-        phone: (userMap['phone'] ?? user.phoneNumber ?? '').toString(),
+        phone: (userMap['phone'] ?? userMap['phoneNumber'] ?? user.phoneNumber ?? '').toString(),
         bio: (userMap['bio'] ?? '').toString(),
         photoUrl: (userMap['photoUrl'] ?? user.photoURL)?.toString(),
         bannerUrl: userMap['bannerUrl']?.toString(),
@@ -230,7 +230,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         'updatedAt': ServerValue.timestamp,
         if (_canEditPersonal) ...{
           'displayName': newName,
-          'phone': newPhone,
+          'phoneNumber': newPhone,
           'bio': newBio,
           if (newEmail.isNotEmpty) 'email': newEmail,
         },

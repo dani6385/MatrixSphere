@@ -84,11 +84,11 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _markAllRead() async {
     if (_myUid == 'guest_user') return;
     try {
-      final chats = await rtdbService.getMap('user_chats/$_myUid');
+      final chats = await rtdbService.getMap('chats/user_chats/$_myUid');
       if (chats == null || chats.isEmpty) return;
       for (final chatId in chats.keys) {
         await rtdbService.updateData(
-          'user_chats/$_myUid/$chatId',
+          'chats/user_chats/$_myUid/$chatId',
           <String, dynamic>{'unreadCount': 0},
         );
       }

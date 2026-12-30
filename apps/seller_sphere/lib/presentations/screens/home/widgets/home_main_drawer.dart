@@ -127,7 +127,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     if (shopId != null && shopId.isNotEmpty) {
       sellerProfile = await _loadFirstAvailableMap(
         [
-          'seller/$shopId/company_profile',
+          'shopId/$shopId/company_profile',
           _matrixCompanyPath,
           'company_profile',
         ],
@@ -262,7 +262,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CompanyProfileScreen(
-          companyPath: 'seller/$shopId/company_profile',
+          companyPath: 'shopId/$shopId/company_profile',
           shopId: shopId,
           appSource: MatrixAppSource.sellerSphere,
           canEdit: session.isSellerStaff,

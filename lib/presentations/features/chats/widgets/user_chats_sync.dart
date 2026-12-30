@@ -24,7 +24,7 @@ class UserChatsSync {
         : 'Obrolan';
     final service = db ?? rtdbService;
 
-    await service.updateData('user_chats/$myUid/$chatId', <String, dynamic>{
+    await service.updateData('chats/user_chats/$myUid/$chatId', <String, dynamic>{
       'peerId': peerUid,
       'peerName': peerTitle,
       'lastMessage': cleanText,
@@ -32,7 +32,7 @@ class UserChatsSync {
     });
 
     if (peerUid.isNotEmpty) {
-      await service.updateData('user_chats/$peerUid/$chatId', <String, dynamic>{
+      await service.updateData('chats/user_chats/$peerUid/$chatId', <String, dynamic>{
         'peerId': myUid,
         'peerName': myName,
         'lastMessage': cleanText,

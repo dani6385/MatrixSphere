@@ -245,22 +245,12 @@ extension ClientRoleGuardSync on ClientRoleGuard {
     _setSyncing(value: true, pendingUid: cleanUid);
 
     try {
-      Future<Map<String, dynamic>?> safeGetMap(String path) async {
-        try {
-          return await rtdbService.getMap(path);
-        } catch (_) {
-          return null;
-        }
-      }
-
       final profile = await UnifiedService.instance.readUserByShopUid(cleanUid);
-      final shopSphereNode = await safeGetMap('shop_sphere/$cleanUid');
       final currentUser = FirebaseAuth.instance.currentUser;
 
       final session = _mapToSession(
         uid: cleanUid,
         userMap: profile,
-        shopSphereMap: shopSphereNode,
         authEmail: currentUser?.email,
       );
 
@@ -304,7 +294,6 @@ extension ClientRoleGuardSync on ClientRoleGuard {
   ClientRoleSession _mapToSession({
     required String uid,
     required Map<String, dynamic>? userMap,
-    required Map<String, dynamic>? shopSphereMap,
     String? authEmail,
   }) {
     const blockedStatuses = <String>{
@@ -313,6 +302,19 @@ extension ClientRoleGuardSync on ClientRoleGuard {
       'revoked',
       'inactive',
       'banned',
+    };
+    const allowedShopRoles = <String>{
+      'pembeli',
+      'buyer',
+      'customer',
+      'member',
+      'user',
+      'shop',
+      'seller',
+      'merchant',
+      'shop_owner',
+      'shop_admin',
+      'admin',
     };
 
     final bindings = ShopSphereBindings.fromMap(
@@ -333,12 +335,10 @@ extension ClientRoleGuardSync on ClientRoleGuard {
         : const <String, dynamic>{};
 
     final userStatus = _readNonEmpty(userMap?['status'])?.toLowerCase();
-    final sphereStatus = _readNonEmpty(shopSphereMap?['status'])?.toLowerCase();
     final isBlocked =
         userMap?['isMatrixBlocked'] == true ||
         userMap?['isActive'] == false ||
-        (userStatus != null && blockedStatuses.contains(userStatus)) ||
-        (sphereStatus != null && blockedStatuses.contains(sphereStatus));
+        (userStatus != null && blockedStatuses.contains(userStatus));
 
     if (isBlocked) {
       return ClientRoleSession(
@@ -351,20 +351,26 @@ extension ClientRoleGuardSync on ClientRoleGuard {
       );
     }
 
+    final rawRole = (userMap?['role'] ?? userMap?['userRole'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
     final explicitShopUid =
         _readNonEmpty(rawBindings['shopUid']) ??
         _readNonEmpty(userMap?['shopUid']) ??
-        _readNonEmpty(shopSphereMap?['shopUid']) ??
         _readNonEmpty(rawShopSphereInUser['shopUid']);
 
-    final hasShopSphereNode =
-        shopSphereMap != null && shopSphereMap.isNotEmpty;
     final hasShopSphereFlag =
+        userStatus == 'buyer' ||
+        rawRoles['isBuyer'] == true ||
         userMap?['hasShopAccount'] == true ||
         userMap?['isShopMember'] == true ||
         userMap?['isShopRegistered'] == true ||
         userMap?['shopSphereRegistered'] == true ||
         rawRoles['isShopMember'] == true ||
+        rawRoles['isSeller'] == true ||
+        allowedShopRoles.contains(rawRole) ||
         rawShopSphereInUser.isNotEmpty;
 
     final resolvedShopId =
@@ -373,7 +379,6 @@ extension ClientRoleGuardSync on ClientRoleGuard {
         _readNonEmpty(userMap?['shopId']);
 
     final isShopRegistered =
-        hasShopSphereNode ||
         explicitShopUid != null ||
         hasShopSphereFlag ||
         resolvedShopId != null;
@@ -402,11 +407,6 @@ extension ClientRoleGuardSync on ClientRoleGuard {
             'Silakan daftar atau gunakan akun Shop Sphere yang terdaftar.',
       );
     }
-
-    final rawRole = (userMap?['role'] ?? userMap?['userRole'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
 
     final sellerMap = userMap?['sellerStaff'] is Map
         ? Map<String, dynamic>.from(userMap!['sellerStaff'] as Map)

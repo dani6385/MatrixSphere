@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -14,8 +15,13 @@ import 'widgets/attendance_submission_service.dart';
 
 class AttendanceScreen extends StatefulWidget {
   final String? shopId;
+  final MatrixAppSource appSource;
 
-  const AttendanceScreen({super.key, this.shopId});
+  const AttendanceScreen({
+    super.key,
+    this.shopId,
+    this.appSource = MatrixAppSource.matrixSphere,
+  });
 
   @override
   State<AttendanceScreen> createState() => AttendanceScreenState();
@@ -34,8 +40,135 @@ class AttendanceScreenState extends State<AttendanceScreen>
   bool _isInRange = false;
   double _distanceToOffice = 0.0;
   bool _isProcessing = false;
+  AttendanceDrawerCompany? _drawerCompany;
+  AttendanceDrawerUser? _drawerUser;
 
-  MatrixAppSource get _appSource => MatrixAppSource.matrixSphere;
+  MatrixAppSource get _appSource => widget.appSource;
+  String get _activeShopId => (widget.shopId ?? '').trim();
+  bool get _isSellerScope =>
+      _appSource == MatrixAppSource.sellerSphere || _activeShopId.isNotEmpty;
+  String get _attendanceScopeKey =>
+      _activeShopId.isNotEmpty ? 'shops/$_activeShopId' : 'matrix';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_loadDrawerContext());
+  }
+
+  @override
+  void didUpdateWidget(covariant AttendanceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.shopId != widget.shopId ||
+        oldWidget.appSource != widget.appSource) {
+      unawaited(_loadDrawerContext());
+    }
+  }
+
+  String? _readNonEmpty(Object? raw) {
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
+  Future<Map<String, dynamic>?> _safeGetMap(String path) async {
+    try {
+      return await rtdbService.getMap(path);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadDrawerContext() async {
+    final activeShopId = _activeShopId;
+    final isSeller = _isSellerScope;
+    final currentUser = FirebaseAuth.instance.currentUser;
+
+    Map<String, dynamic>? companyMap;
+    if (isSeller && activeShopId.isNotEmpty) {
+      companyMap =
+          await _safeGetMap('shopId/$activeShopId/company_profile') ??
+          await _safeGetMap('shopId/$activeShopId');
+    } else {
+      companyMap =
+          await _safeGetMap('matrix/company_profile') ??
+          await _safeGetMap('company_profile');
+    }
+
+    Map<String, dynamic>? userMap;
+    Map<String, dynamic>? accessMap;
+    if (currentUser != null) {
+      final results = await Future.wait<Map<String, dynamic>?>([
+        _safeGetMap('users/${currentUser.uid}'),
+        _safeGetMap('uid_access/${currentUser.uid}'),
+      ]);
+      userMap = results[0];
+      accessMap = results[1];
+    }
+
+    final fallbackCompanyName = isSeller
+        ? (activeShopId.isNotEmpty ? activeShopId : 'Seller Sphere')
+        : 'Matrix Sphere';
+    final company = AttendanceDrawerCompany(
+      name:
+          _readNonEmpty(companyMap?['name']) ??
+          _readNonEmpty(companyMap?['companyName']) ??
+          fallbackCompanyName,
+      taglineOrAddress:
+          _readNonEmpty(companyMap?['tagline']) ??
+          _readNonEmpty(companyMap?['industry']) ??
+          _readNonEmpty(companyMap?['address']),
+      bannerUrl:
+          _readNonEmpty(companyMap?['bannerUrl']) ??
+          _readNonEmpty(companyMap?['banner_url']),
+      logoUrl:
+          _readNonEmpty(companyMap?['logoUrl']) ??
+          _readNonEmpty(companyMap?['logo_url']),
+    );
+
+    final userName =
+        _readNonEmpty(userMap?['displayName']) ??
+        _readNonEmpty(userMap?['name']) ??
+        _readNonEmpty(currentUser?.displayName) ??
+        _readNonEmpty(currentUser?.email) ??
+        'Pengguna';
+    final roleLabel = isSeller
+        ? (_readNonEmpty(userMap?['sellerRole']) ??
+              _readNonEmpty(userMap?['role']) ??
+              'Seller')
+        : (_readNonEmpty(accessMap?['matrixRole']) ??
+              _readNonEmpty(userMap?['role']) ??
+              'Matrix');
+    final email =
+        _readNonEmpty(userMap?['email']) ?? _readNonEmpty(currentUser?.email);
+    final roleOrEmail = [
+      if (roleLabel.isNotEmpty) roleLabel,
+      if (email != null && email.isNotEmpty) email,
+    ].join(' • ');
+    final user = AttendanceDrawerUser(
+      name: userName,
+      roleOrEmail: roleOrEmail.isEmpty ? null : roleOrEmail,
+      avatarUrl:
+          _readNonEmpty(userMap?['photoUrl']) ??
+          _readNonEmpty(userMap?['photoURL']) ??
+          _readNonEmpty(userMap?['avatarUrl']) ??
+          _readNonEmpty(currentUser?.photoURL),
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _drawerCompany = company;
+      _drawerUser = user;
+    });
+  }
+
+  Future<void> _handleLogout() async {
+    matrixSessionAuth.signOutSession();
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    AppNavigation.goToLogin(context);
+  }
 
   @override
   void dispose() {
@@ -205,67 +338,79 @@ class AttendanceScreenState extends State<AttendanceScreen>
   }
 
   Future<void> refreshLocation() async {
-    final activeShopId = (widget.shopId ?? '').trim();
+    final activeShopId = _activeShopId;
     if (!mounted) return;
     setState(() => _isLoadingLocation = true);
 
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      throw StateError('Layanan lokasi (GPS) perangkat tidak aktif.');
-    }
-
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      throw StateError('Izin akses lokasi tidak diberikan.');
-    }
-
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-    );
-
-    double? targetLat;
-    double? targetLng;
-    double allowedRadiusMeters = 100.0;
-
-    final configPath = activeShopId.isNotEmpty
-        ? 'shops/$activeShopId'
-        : 'attendance_config/matrix';
-    final configMap = await rtdbService.getMap(configPath);
-    if (configMap != null) {
-      final rawLat = configMap['latitude'] ?? configMap['lat'];
-      final rawLng = configMap['longitude'] ?? configMap['lng'];
-      final rawRadius = configMap['radiusMeters'] ?? configMap['radius'];
-
-      if (rawLat is num) targetLat = rawLat.toDouble();
-      if (rawLng is num) targetLng = rawLng.toDouble();
-      if (rawRadius is num && rawRadius > 0) {
-        allowedRadiusMeters = rawRadius.toDouble();
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw StateError('Layanan lokasi (GPS) perangkat tidak aktif.');
       }
-    }
 
-    double distanceMeters = 0.0;
-    bool inRange = true;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw StateError('Izin akses lokasi tidak diberikan.');
+      }
 
-    if (targetLat != null && targetLng != null) {
-      distanceMeters = Geolocator.distanceBetween(
-        position.latitude,
-        position.longitude,
-        targetLat,
-        targetLng,
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       );
-      inRange = distanceMeters <= allowedRadiusMeters;
-    }
 
-    if (!mounted) return;
-    setState(() {
-      _isLoadingLocation = false;
-      _distanceToOffice = distanceMeters;
-      _isInRange = inRange;
-    });
+      double? targetLat;
+      double? targetLng;
+      double allowedRadiusMeters = 100.0;
+
+      Map<String, dynamic>? configMap;
+      if (activeShopId.isNotEmpty) {
+        configMap = await rtdbService.getMap(
+          'shopId/$activeShopId/attendance_config',
+        );
+        configMap ??= await rtdbService.getMap('shopId/$activeShopId');
+      } else {
+        configMap = await rtdbService.getMap('attendance_config/matrix');
+      }
+
+      if (configMap != null) {
+        final rawLat = configMap['latitude'] ?? configMap['lat'];
+        final rawLng = configMap['longitude'] ?? configMap['lng'];
+        final rawRadius = configMap['radiusMeters'] ?? configMap['radius'];
+
+        if (rawLat is num) targetLat = rawLat.toDouble();
+        if (rawLng is num) targetLng = rawLng.toDouble();
+        if (rawRadius is num && rawRadius > 0) {
+          allowedRadiusMeters = rawRadius.toDouble();
+        }
+      }
+
+      double distanceMeters = 0.0;
+      bool inRange = true;
+
+      if (targetLat != null && targetLng != null) {
+        distanceMeters = Geolocator.distanceBetween(
+          position.latitude,
+          position.longitude,
+          targetLat,
+          targetLng,
+        );
+        inRange = distanceMeters <= allowedRadiusMeters;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isLoadingLocation = false;
+        _distanceToOffice = distanceMeters;
+        _isInRange = inRange;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingLocation = false);
+      rethrow;
+    }
   }
 
   Future<CameraController?> tryCreateCameraController({
@@ -306,14 +451,17 @@ class AttendanceScreenState extends State<AttendanceScreen>
     final uid = (record['employeeId'] ?? '').toString().trim();
     if (uid.isEmpty) return;
 
-    final activeShopId = (widget.shopId ?? '').trim();
-    final scopeKey = activeShopId.isNotEmpty ? 'shop_$activeShopId' : 'matrix';
+    final activeShopId = _activeShopId;
+    if (_appSource == MatrixAppSource.sellerSphere && activeShopId.isEmpty) {
+      throw StateError('Shop ID aktif belum tersedia untuk absensi Seller.');
+    }
+
     final now = DateTime.now();
     final dateKey =
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
     await rtdbService.setAttendanceRecord(
-      scopeKey: scopeKey,
+      scopeKey: _attendanceScopeKey,
       uid: uid,
       dateKey: dateKey,
       attendanceData: Map<String, Object?>.from(record),
@@ -326,17 +474,43 @@ class AttendanceScreenState extends State<AttendanceScreen>
     XFile? capturedPhoto,
   ) async {
     if (_isProcessing) return;
-    setState(() => _isProcessing = true);
+    if (_appSource == MatrixAppSource.sellerSphere && _activeShopId.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Shop ID aktif tidak ditemukan untuk absensi Seller.'),
+        ),
+      );
+      return;
+    }
 
-    await _submissionService.submitAttendance(
-      appSource: _appSource,
-      screenName: _screenName,
-      shopId: widget.shopId,
-      cameraController: _cameraController,
-      isCameraInitialized: _isCameraInitialized,
-      isInRange: _isInRange,
-      distanceToOffice: _distanceToOffice,
-    );
+    setState(() => _isProcessing = true);
+    try {
+      final result = await _submissionService.submitAttendance(
+        appSource: _appSource,
+        screenName: _screenName,
+        shopId: _activeShopId.isNotEmpty ? _activeShopId : null,
+        cameraController: _cameraController,
+        isCameraInitialized: _isCameraInitialized,
+        isInRange: _isInRange,
+        distanceToOffice: _distanceToOffice,
+      );
+
+      final record = result.record == null
+          ? null
+          : <String, Object?>{
+              ...result.record!,
+              'actionType': actionType.name,
+              if (capturedPhoto != null &&
+                  !result.record!.containsKey('localPhotoPath'))
+                'localPhotoPath': capturedPhoto.path,
+            };
+      await _handleAttendanceSubmitted(record);
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
   }
 
   void _handleSelectRoute(AttendanceDrawerRoute route) {
@@ -344,35 +518,56 @@ class AttendanceScreenState extends State<AttendanceScreen>
       case AttendanceDrawerRoute.companyProfile:
         AppNavigation.pushToCompanyProfile(context);
         break;
-      case AttendanceDrawerRoute.attendanceHome:
       case AttendanceDrawerRoute.attendanceHistory:
-      case AttendanceDrawerRoute.leaveRequest:
+        AppNavigation.pushToAttendanceHistory(context);
+        break;
       case AttendanceDrawerRoute.settings:
+        AppNavigation.openSettings(context);
+        break;
+      case AttendanceDrawerRoute.attendanceHome:
+      case AttendanceDrawerRoute.leaveRequest:
         break;
     }
+  }
+
+  AttendanceDrawerCompany get _resolvedCompany {
+    if (_drawerCompany != null) return _drawerCompany!;
+    return AttendanceDrawerCompany(
+      name: _isSellerScope
+          ? (_activeShopId.isNotEmpty ? _activeShopId : 'Seller Sphere')
+          : 'Matrix Sphere',
+    );
+  }
+
+  AttendanceDrawerUser get _resolvedUser {
+    if (_drawerUser != null) return _drawerUser!;
+    final currentUser = FirebaseAuth.instance.currentUser;
+    return AttendanceDrawerUser(
+      name:
+          _readNonEmpty(currentUser?.displayName) ??
+          _readNonEmpty(currentUser?.email) ??
+          'Pengguna',
+      roleOrEmail: _readNonEmpty(currentUser?.email),
+      avatarUrl: _readNonEmpty(currentUser?.photoURL),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AttendanceAppBar(onRefreshLocation: () {}),
+      appBar: AttendanceAppBar(
+        onRefreshLocation: () {
+          unawaited(refreshLocation().catchError((_) {}));
+        },
+      ),
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
       drawer: AttendanceMainDrawer(
-        activeRoute: AttendanceDrawerRoute.attendanceHistory,
-        appVersion: '1.0.0',
-        company: const AttendanceDrawerCompany(
-          name: 'PT Matrix Sphere',
-          taglineOrAddress: 'Operasional & Lapangan',
-          bannerUrl: 'https://example.com/company-banner.jpg',
-        ),
-        user: const AttendanceDrawerUser(
-          name: 'Budi Santoso',
-          roleOrEmail: 'Teknisi • budi@contoh.co.id',
-          avatarUrl: 'https://example.com/avatar.jpg',
-        ),
+        activeRoute: AttendanceDrawerRoute.attendanceHome,
+        company: _resolvedCompany,
+        user: _resolvedUser,
         onSelectRoute: _handleSelectRoute,
-        onLogout: () {},
+        onLogout: () => unawaited(_handleLogout()),
       ),
       endDrawer: AttendanceEndDrawer(),
       body: AttendanceBody(
@@ -389,6 +584,12 @@ class AttendanceScreenState extends State<AttendanceScreen>
         onLookupEmployee: (code) async {
           final trimmed = code.trim();
           if (trimmed.isEmpty) return null;
+          if (_isSellerScope && _activeShopId.isNotEmpty) {
+            final emp = await rtdbService.getMap(
+              'shopId/$_activeShopId/employees/$trimmed',
+            );
+            if (emp != null) return emp;
+          }
           return rtdbService.getMap('users/$trimmed');
         },
         onAttendanceSubmitted: _handleAttendanceSubmitted,

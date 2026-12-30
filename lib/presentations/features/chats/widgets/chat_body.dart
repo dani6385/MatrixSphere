@@ -54,7 +54,7 @@ class _ChatBodyState extends State<ChatBody> {
                 : 'Pengguna'));
 
     _chatsStream = rtdbService.watchList<Map<String, dynamic>>(
-      'user_chats/$_myUid',
+      'chats/user_chats/$_myUid',
       fromMap: (json, key) => <String, dynamic>{
         ...Map<String, dynamic>.from(json),
         'chatId': key,
@@ -121,7 +121,7 @@ class _ChatBodyState extends State<ChatBody> {
     if (_myUid != 'guest_user') {
       unawaited(
         rtdbService
-            .updateData('user_chats/$_myUid/$chatId', {'unreadCount': 0})
+            .updateData('chats/user_chats/$_myUid/$chatId', {'unreadCount': 0})
             .catchError((_) {}),
       );
     }

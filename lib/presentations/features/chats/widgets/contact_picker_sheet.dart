@@ -49,7 +49,7 @@ Future<void> openShopOrderChat(
   String effectiveWorkerName = assignedWorkerName?.trim() ?? '';
 
   try {
-    final existing = await rtdbService.getMap('chats/$chatId');
+    final existing = await rtdbService.getMap('chats/rooms/$chatId');
     final existingWorkerUid =
         (existing?['assignedWorkerUid'] ?? '').toString().trim();
     final existingWorkerName =
@@ -77,16 +77,16 @@ Future<void> openShopOrderChat(
         myUid == effectiveWorkerUid;
 
     if (canWriteRoomMeta) {
-      await rtdbService.updateData('chats/$chatId', metadata);
+      await rtdbService.updateData('chats/rooms/$chatId', metadata);
       await rtdbService.updateData(
-        'chats/$chatId/participants',
+        'chats/rooms/$chatId/participants',
         <String, dynamic>{
           cleanBuyerUid: true,
           if (effectiveWorkerUid.isNotEmpty) effectiveWorkerUid: true,
         },
       );
       await rtdbService.updateData(
-        'shop_chats/$cleanShopId/$chatId',
+        'chats/shop_chats/$cleanShopId/$chatId',
         <String, dynamic>{
           'chatId': chatId,
           ...metadata,
@@ -179,11 +179,11 @@ Future<void> openDirectChat(
   final nowMs = DateTime.now().millisecondsSinceEpoch;
 
   try {
-    await rtdbService.updateData('chats/$chatId/participants', <String, dynamic>{
+    await rtdbService.updateData('chats/rooms/$chatId/participants', <String, dynamic>{
       myUid: true,
       targetUid: true,
     });
-    await rtdbService.updateData('user_chats/$myUid/$chatId', <String, dynamic>{
+    await rtdbService.updateData('chats/user_chats/$myUid/$chatId', <String, dynamic>{
       'peerId': targetUid,
       'peerName': resolvedName,
       'lastMessage': '',

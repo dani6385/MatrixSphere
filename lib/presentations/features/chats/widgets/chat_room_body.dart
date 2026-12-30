@@ -69,7 +69,7 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
               : 'Pengguna'));
 
     _chatRoomStream = rtdbService.watchList<Map<String, dynamic>>(
-      'chats/${widget.chatId}/messages',
+      'chats/rooms/${widget.chatId}/messages',
       fromMap: (json, key) => <String, dynamic>{
         ...Map<String, dynamic>.from(json),
         'messageId': key,
@@ -186,7 +186,7 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
 
     try {
       await rtdbService.updateData(
-        'chats/${widget.chatId}/messages/$messageId',
+        'chats/rooms/${widget.chatId}/messages/$messageId',
         payload,
       );
 
@@ -208,20 +208,20 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
         'unreadCount': 0,
       };
       await rtdbService.updateData(
-        'user_chats/$_myUid/${widget.chatId}',
+        'chats/user_chats/$_myUid/${widget.chatId}',
         mySummary,
       );
 
       final peerId = (widget.peerId ?? '').trim();
       if (peerId.isNotEmpty && peerId != _myUid) {
         final existingPeerChat = await rtdbService.getMap(
-          'user_chats/$peerId/${widget.chatId}',
+          'chats/user_chats/$peerId/${widget.chatId}',
         );
         final prevUnread = existingPeerChat?['unreadCount'];
         final nextUnread = (prevUnread is num ? prevUnread.toInt() : 0) + 1;
 
         await rtdbService.updateData(
-          'user_chats/$peerId/${widget.chatId}',
+          'chats/user_chats/$peerId/${widget.chatId}',
           <String, dynamic>{
             'chatType': widget.chatType,
             if (_isShopOrderChat) 'shopId': shopId,
@@ -246,7 +246,7 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
 
       if (_isShopOrderChat) {
         await rtdbService.updateData(
-          'shop_chats/$shopId/${widget.chatId}',
+          'chats/shop_chats/$shopId/${widget.chatId}',
           <String, dynamic>{
             'chatId': widget.chatId,
             'shopId': shopId,

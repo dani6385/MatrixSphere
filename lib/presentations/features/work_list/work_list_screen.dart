@@ -174,7 +174,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
       final shopId = (widget.defaultShopId ?? '').trim();
       if (shopId.isNotEmpty) {
         final sellerEmployees = await rtdbService.getMap(
-          'seller/$shopId/employees',
+          'shopId/$shopId/employees',
         );
         if (sellerEmployees != null) {
           for (final entry in sellerEmployees.entries) {
@@ -289,7 +289,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
       if (shopId.isNotEmpty) {
         final workerKey = empId.isNotEmpty ? empId : uid;
         await rtdbService.updateData(
-          'seller/$shopId/employees/$workerKey',
+          'shopId/$shopId/employees/$workerKey',
           <String, Object?>{
             'uid': uid,
             if (name.isNotEmpty) 'name': name,

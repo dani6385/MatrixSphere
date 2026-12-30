@@ -127,7 +127,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
           (ownedShops is Map && ownedShops.values.any((v) => v == true)) ||
           (primaryShopId.isNotEmpty &&
               (await rtdbService
-                      .getMap('seller/$primaryShopId')
+                      .getMap('shopId/$primaryShopId')
                       .catchError((_) => null))?['ownerId'] ==
                   currentUid);
 

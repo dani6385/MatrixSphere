@@ -350,14 +350,14 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       final email = _emailCtrl.text.trim();
 
       // Cek bentrok Shop ID bila sudah terdaftar.
-      Map<String, dynamic>? existingSeller;
+      Map<String, dynamic>? existingShop;
       try {
-        existingSeller = await rtdbService.getMap('seller/$shopId');
+        existingShop = await rtdbService.getMap('shopId/$shopId');
       } catch (_) {
-        existingSeller = null;
+        existingShop = null;
       }
 
-      if (existingSeller != null && existingSeller.isNotEmpty) {
+      if (existingShop != null && existingShop.isNotEmpty) {
         if (!mounted) return;
         setState(() {
           _isSubmitting = false;
@@ -381,14 +381,34 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
         submittedAtIso: submittedAtIso,
       );
 
-      // 1. Buat node toko pending di seller/{shopId} (status: pending, verified: false)
-      await rtdbService.setData('seller/$shopId', payload.toSellerMap());
+      // 1. Buat node toko pending terpusat di shopId/{shopId} (status: pending, verified: false)
+      await rtdbService.setData('shopId/$shopId', payload.toShopMap());
 
-      // 2. Buat node pending di seller_sphere/shops/{shopId}
-      await rtdbService.setData(
-        'seller_sphere/shops/$shopId',
-        payload.toSellerSphereShopMap(),
-      );
+      // 2. Catat pengajuan awal di approvals/shops/{shopId} dan approvals/users/{uid}
+      final submissionId = 'sub_${DateTime.now().millisecondsSinceEpoch}';
+      final submissionPayload = <String, Object?>{
+        'shopId': shopId,
+        'ownerUid': user.uid,
+        'submittedByUid': user.uid,
+        'submittedAt': payload.submittedAtIso,
+        'status': 'pending',
+        'approved': false,
+        'verified': false,
+      };
+      try {
+        await rtdbService.setData(
+          'approvals/shops/$shopId/latestApproval',
+          submissionPayload,
+        );
+        await rtdbService.setData(
+          'approvals/shops/$shopId/history/$submissionId',
+          submissionPayload,
+        );
+        await rtdbService.setData(
+          'approvals/users/${user.uid}',
+          submissionPayload,
+        );
+      } catch (_) {}
 
       // 3. Kaitkan ownedShops milik owner (opsional bila rules mengizinkan)
       try {

@@ -30,7 +30,20 @@ List<RouteBase> fullScreenRoutes({
       path: AppRoutes.attendanceHistory,
       name: 'Attendance History',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const HistoryAttendanceScreen(),
+      builder: (context, state) {
+        final shopId = (state.uri.queryParameters['shopId'] ??
+                matrixSessionAuth.shopId ??
+                '')
+            .trim();
+        final isSeller = appSource == MatrixAppSource.sellerSphere;
+        final attendancePath = (isSeller && shopId.isNotEmpty)
+            ? 'attendance/shops/$shopId'
+            : 'attendance/matrix';
+        return HistoryAttendanceScreen(
+          appSource: appSource,
+          attendancePath: attendancePath,
+        );
+      },
     ),
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH

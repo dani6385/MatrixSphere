@@ -62,12 +62,12 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     }
 
     if (normalizedShopId.isNotEmpty && !widget.isMatrixWorker) {
-      paths.add('seller/$normalizedShopId/company_profile');
+      paths.add('shopId/$normalizedShopId/company_profile');
       paths.add('matrix/company_profile');
     } else if (widget.isMatrixWorker) {
       paths.add('matrix/company_profile');
       if (normalizedShopId.isNotEmpty) {
-        paths.add('seller/$normalizedShopId/company_profile');
+        paths.add('shopId/$normalizedShopId/company_profile');
       }
     } else {
       paths.add('matrix/company_profile');

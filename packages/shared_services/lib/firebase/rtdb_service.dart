@@ -37,7 +37,7 @@ class RtdbService {
       currentUid: true,
       if (peerId != null && peerId.trim().isNotEmpty) peerId.trim(): true,
     };
-    return updateData('chats/$chatId/participants', updates);
+    return updateData('chats/rooms/$chatId/participants', updates);
   }
 
   Future<String> sendChatMessage(
@@ -46,7 +46,7 @@ class RtdbService {
     required String senderName,
     required String text,
   }) {
-    return pushData('chats/$chatId/messages', <String, Object?>{
+    return pushData('chats/rooms/$chatId/messages', <String, Object?>{
       'senderId': senderId,
       'senderName': senderName,
       'text': text,
@@ -259,7 +259,7 @@ class RtdbService {
     String dateKey,
     Map<String, Object?> attendanceData,
   ) =>
-      setData('attendance/matrix/$uid/$dateKey', attendanceData);
+      setData('attendance/$uid/$dateKey', attendanceData);
 
   static String productsPath(String shopId) => 'products/$shopId';
 
@@ -367,7 +367,7 @@ class RtdbService {
   }
 
   /// Menyimpan absensi secara terpadu di bawah `attendance/$scopeKey/$uid/$dateKey`
-  /// Contoh `scopeKey`: `'matrix'` atau `'shop_$shopId'` (atau `'$shopId'`).
+  /// Contoh `scopeKey`: `'matrix'` atau `'shops/$shopId'`.
   Future<void> setAttendanceRecord({
     required String scopeKey,
     required String uid,

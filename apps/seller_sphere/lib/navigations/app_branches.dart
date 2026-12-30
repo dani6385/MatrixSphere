@@ -1,8 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/presentations/screens/attendance/attendance_screen.dart';
+import 'package:shared_services/shared_services.dart';
 
 import 'app_extractor.dart';
+import 'seller_role_guard.dart';
 
 
 final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
@@ -56,7 +59,16 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
       GoRoute(
         path: AppRoutes.attendance,
         name: 'attendance',
-        builder: (context, state) => const AttendanceScreen(),
+        builder: (context, state) => ListenableBuilder(
+          listenable: SellerRoleGuard.instance,
+          builder: (context, _) {
+            final shopId = SellerRoleGuard.instance.session.shopId?.trim();
+            return AttendanceScreen(
+              appSource: MatrixAppSource.sellerSphere,
+              shopId: (shopId != null && shopId.isNotEmpty) ? shopId : null,
+            );
+          },
+        ),
       ),
     ],
   ),

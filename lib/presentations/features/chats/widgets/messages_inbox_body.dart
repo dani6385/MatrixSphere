@@ -38,7 +38,7 @@ class _MessagesInboxBodyState extends State<MessagesInboxBody> {
                 : 'Pengguna'));
 
     _inboxStream = rtdbService.watchList<Map<String, dynamic>>(
-      'user_chats/$_myUid',
+      'chats/user_chats/$_myUid',
       fromMap: (json, key) => <String, dynamic>{...json, 'chatId': key},
     );
   }

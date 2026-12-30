@@ -118,7 +118,7 @@ Set<int> resolveSellerDivisionsFromMaps({
     collected.addAll(parseDivisionIds(rawSellerDivisions));
   }
 
-  // 4. Cek divisi spesifik pekerja pada `seller/$shopId/employees/*`.
+  // 4. Cek divisi spesifik pekerja pada `shopId/$shopId/employees/*`.
   final employees = sellerMap?['employees'];
   if (employees is Map) {
     for (final entry in employees.entries) {
@@ -181,25 +181,19 @@ class DivisionAccessService {
       cleanShopId = (uidAccess?['primaryShopId'] ?? '').toString().trim();
     }
 
-    Map<String, dynamic>? sellerMap;
-    Map<String, dynamic>? sellerSphereShopMap;
+    Map<String, dynamic>? shopMap;
     if (cleanShopId.isNotEmpty) {
-      final results = await Future.wait<Map<String, dynamic>?>([
-        database.getMap('seller/$cleanShopId').catchError((_) => null),
-        database
-            .getMap('seller_sphere/shops/$cleanShopId')
-            .catchError((_) => null),
-      ]);
-      sellerMap = results[0];
-      sellerSphereShopMap = results[1];
+      shopMap = await database
+          .getMap('shopId/$cleanShopId')
+          .catchError((_) => null);
     }
 
     return resolveSellerDivisionsFromMaps(
       uid: targetUid,
       shopId: cleanShopId.isEmpty ? null : cleanShopId,
       uidAccessMap: uidAccess,
-      sellerMap: sellerMap,
-      sellerSphereShopMap: sellerSphereShopMap,
+      sellerMap: shopMap,
+      sellerSphereShopMap: shopMap,
     );
   }
 

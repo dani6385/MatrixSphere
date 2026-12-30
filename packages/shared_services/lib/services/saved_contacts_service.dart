@@ -59,7 +59,7 @@ class SavedContact {
 }
 
 /// Penyimpanan kontak lokal (SharedPreferences) per akun aktif,
-/// dapat digabungkan dengan riwayat chat (`user_chats/$ownerUid`) dan riwayat order.
+/// dapat digabungkan dengan riwayat chat (`chats/user_chats/$ownerUid`) dan riwayat order.
 class SavedContactsService {
   SavedContactsService._();
 
@@ -181,7 +181,7 @@ class SavedContactsService {
 
     if (includeChatHistory && ownerUid.trim().isNotEmpty) {
       try {
-        final chatMap = await rtdbService.getMap('user_chats/$ownerUid');
+        final chatMap = await rtdbService.getMap('chats/user_chats/$ownerUid');
         if (chatMap != null) {
           for (final raw in chatMap.values) {
             if (raw is! Map) continue;

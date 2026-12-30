@@ -179,15 +179,11 @@ class _SystemBodyState extends State<SystemBody> {
     // Dengarkan perubahan real-time agar antrean approval selalu up-to-date.
     try {
       _sellerSub = FirebaseDatabase.instance
-          .ref('seller')
+          .ref('shopId')
           .onValue
           .listen((_) => unawaited(_loadApprovalsFromRtdb(silent: true)),
               onError: (_) {});
-      _sphereSub = FirebaseDatabase.instance
-          .ref('seller_sphere/shops')
-          .onValue
-          .listen((_) => unawaited(_loadApprovalsFromRtdb(silent: true)),
-              onError: (_) {});
+      _sphereSub = null;
     } catch (_) {
       // Abaikan bila listener real-time tidak didukung / belum diizinkan.
     }
@@ -242,14 +238,13 @@ class _SystemBodyState extends State<SystemBody> {
 
     try {
       final results = await Future.wait<Map<String, dynamic>?>([
-        _safeGetMap('seller'),
-        _safeGetMap('seller_sphere/shops'),
+        _safeGetMap('shopId'),
         _safeGetMap('approvals/shops'),
       ]);
 
       final sellerRoot = results[0] ?? const <String, dynamic>{};
-      final sphereRoot = results[1] ?? const <String, dynamic>{};
-      final approvalsRoot = results[2] ?? const <String, dynamic>{};
+      final sphereRoot = sellerRoot;
+      final approvalsRoot = results[1] ?? const <String, dynamic>{};
 
       final shopIds = <String>{
         ...sellerRoot.keys,
@@ -452,44 +447,50 @@ class _SystemBodyState extends State<SystemBody> {
     int succeededWrites = 0;
 
     try {
-      // 1. Update status verifikasi di seller/{shopId}
-      if (record.hasSellerNode || !record.hasSphereNode) {
-        try {
-          await rtdbService.updateData('seller/${record.shopId}', {
-            'verified': approved,
-            'active': approved,
-            'status': shopStatus,
-            'verifiedAt': nowIso,
-            'verifiedBy': actorUid,
-            if (note.isNotEmpty) 'approvalNote': note,
-          });
-          succeededWrites++;
-        } catch (_) {}
-      }
+      // 1. Update status verifikasi di shopId/{shopId}
+      try {
+        await rtdbService.updateData('shopId/${record.shopId}', {
+          'verified': approved,
+          'active': approved,
+          'status': shopStatus,
+          'verifiedAt': nowIso,
+          'verifiedBy': actorUid,
+          if (note.isNotEmpty) 'approvalNote': note,
+        });
+        succeededWrites++;
+      } catch (_) {}
 
-      // 2. Update status verifikasi di seller_sphere/shops/{shopId}
-      if (record.hasSphereNode || !record.hasSellerNode) {
+      if (record.salesAccountId != null && record.salesAccountId!.isNotEmpty) {
         try {
+          final owner = record.ownerUid;
           await rtdbService.updateData(
-            'seller_sphere/shops/${record.shopId}',
+            'shopId/${record.shopId}/sales_accounts',
             {
-              'verified': approved,
+              'accountId': record.salesAccountId,
+              if (owner != null && owner.isNotEmpty) 'ownerUid': owner,
               'status': shopStatus,
-              'verifiedAt': nowIso,
-              'verifiedBy': actorUid,
-              if (note.isNotEmpty) 'approvalNote': note,
+              'active': approved,
+              'verified': approved,
+              'canUploadVoucherSales': approved,
+              'updatedAt': nowIso,
+              if (owner != null && owner.isNotEmpty)
+                'members/$owner': {
+                  'active': approved,
+                  'verified': approved,
+                  'canUploadVoucherSales': approved,
+                },
             },
           );
-          succeededWrites++;
         } catch (_) {}
       }
 
-      // 3. Sinkronkan matrix_shop_approvals & uid_access milik owner bila tercatat
+      // 3. Sinkronkan approvals/users & uid_access milik owner bila tercatat
       final ownerUid = record.ownerUid;
       if (ownerUid != null && ownerUid.isNotEmpty) {
         try {
-          await rtdbService.updateData('matrix_shop_approvals/$ownerUid', {
+          await rtdbService.updateData('approvals/users/$ownerUid', {
             'shopId': record.shopId,
+            'ownerUid': ownerUid,
             'status': statusWord,
             'approved': approved,
             'verified': approved,
