@@ -35,6 +35,18 @@ List<RouteBase> shopRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => SearchingScreen(initialQuery: ''),
     ),
+    GoRoute(
+      path: AppRoutes.explore,
+      name: 'shop_explore',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ShopExploreScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.account,
+      name: 'shop_account',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const AccountScreen(),
+    ),
     /*GoRoute(
       path: AppRoutes.editUserProfile,
       name: 'editProfile',

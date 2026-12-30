@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 //import 'package:shared_ui/shared_ui.dart';
 
-import 'bottom_navbar.dart';
+import 'shop_bottom_navbar.dart';
 
 /// Widget cangkang (shell) navigasi utama aplikasi Matrix Sphere.
 /// Membungkus `StatefulNavigationShell` dari GoRouter dengan `Scaffold`
@@ -67,7 +67,7 @@ class _AppNavigatorState extends State<AppNavigator> {
       */
 
       // Bilah navigasi bawah utama
-      bottomNavigationBar: BottomNavBar(
+      bottomNavigationBar: ShopBottomNavbar(
         navigationShell: widget.navigationShell,
         currentIndex: currentIndex,
         onTap: _onItemTapped,
