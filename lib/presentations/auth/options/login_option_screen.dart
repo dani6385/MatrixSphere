@@ -16,6 +16,8 @@ class LoginOptionScreen extends StatefulWidget {
   final String successRoute;
   final String? helpText;
   final String? activeSessionHint;
+  final String? forgotPasswordRoute;
+  final String? userRegisterRoute;
   final Future<LoginAccessResult> Function(User user)? onValidateAccess;
 
   const LoginOptionScreen({
@@ -25,6 +27,8 @@ class LoginOptionScreen extends StatefulWidget {
     this.successRoute = AppRoutes.home,
     this.helpText,
     this.activeSessionHint,
+    this.forgotPasswordRoute,
+    this.userRegisterRoute,
     this.onValidateAccess,
   });
 
@@ -223,6 +227,16 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isShopSphere = widget.appSource == MatrixAppSource.shopSphere;
+    final String? resolvedForgotRoute =
+        (widget.forgotPasswordRoute?.trim().isNotEmpty == true)
+            ? widget.forgotPasswordRoute!.trim()
+            : (isShopSphere ? AppRoutes.forgotPassword : null);
+    final String? resolvedRegisterRoute =
+        (widget.userRegisterRoute?.trim().isNotEmpty == true)
+            ? widget.userRegisterRoute!.trim()
+            : (isShopSphere ? AppRoutes.userRegistration : null);
+
     return Scaffold(
       appBar: LoginOptionAppBar(
         onHelp: () {
@@ -248,7 +262,12 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         showBiometric: true,
         isBiometricAvailable: true,
         onSelectOption: (option) => _handleOption(context, option),
-        onForgotPassword: () => context.push(AppRoutes.resetPassword),
+        onForgotPassword: resolvedForgotRoute != null
+            ? () => context.push(resolvedForgotRoute)
+            : null,
+        onRegister: resolvedRegisterRoute != null
+            ? () => context.push(resolvedRegisterRoute)
+            : null,
       ),
     );
   }

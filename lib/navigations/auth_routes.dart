@@ -35,6 +35,8 @@ List<RouteBase> authRoutes({
         successRoute: successRoute,
         helpText: loginOptionHelpText,
         activeSessionHint: activeSessionHint,
+        forgotPasswordRoute: forgotPasswordRoute,
+        userRegisterRoute: userRegisterRoute,
         onValidateAccess: onValidateAccess,
       ),
     ),

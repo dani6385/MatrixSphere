@@ -12,6 +12,7 @@ class LoginOptionBody extends StatelessWidget {
   final bool isBiometricAvailable;
   final ValueChanged<LoginOptionType>? onSelectOption;
   final VoidCallback? onForgotPassword;
+  final VoidCallback? onRegister;
   final LoginOptionType? selectedOption;
 
   const LoginOptionBody({
@@ -24,6 +25,7 @@ class LoginOptionBody extends StatelessWidget {
     this.isBiometricAvailable = true,
     this.onSelectOption,
     this.onForgotPassword,
+    this.onRegister,
     this.selectedOption,
   });
 
@@ -159,6 +161,16 @@ class LoginOptionBody extends StatelessWidget {
                 onPressed: isLoading ? null : onForgotPassword,
                 icon: const Icon(Icons.lock_reset, size: 18),
                 label: const Text('Lupa kata sandi? Reset di sini'),
+              ),
+            ),
+
+          // Tautan Registrasi Akun Baru
+          if (onRegister != null)
+            Center(
+              child: TextButton.icon(
+                onPressed: isLoading ? null : onRegister,
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                label: const Text('Belum punya akun? Daftar di sini'),
               ),
             ),
 
