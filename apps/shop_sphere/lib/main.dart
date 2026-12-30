@@ -51,7 +51,7 @@ void main() {
         FirebaseAuth.instance.authStateChanges().listen((User? user) {
           unawaited(
             ShopRoleGuard.instance
-                .syncFromUid(user?.uid, bypassAuth: true)
+                .syncFromUid(user?.uid, bypassAuth: false)
                 .catchError((Object e, StackTrace st) {
                   debugPrint('ShopRoleGuard.syncFromUid gagal: $e\n$st');
                 }),

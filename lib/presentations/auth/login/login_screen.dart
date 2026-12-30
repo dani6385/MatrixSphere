@@ -56,6 +56,14 @@ class LoginScreen extends StatefulWidget {
   /// Firebase Auth berhasil. Jika `null`, login langsung dilanjutkan.
   final Future<LoginAccessResult> Function(User user)? onValidateAccess;
 
+  /// Callback opsional untuk mengambil (dan menghapus) pesan penolakan akses
+  /// dari router/role guard agar ditampilkan pada layar login.
+  final String? Function()? consumeRejectMessage;
+
+  /// Listenable opsional yang memberi tahu layar login saat ada pesan
+  /// penolakan akses baru ketika layar login sudah ter-mount.
+  final Listenable? rejectMessageListenable;
+
   const LoginScreen({
     super.key,
     this.appSource = MatrixAppSource.matrixSphere,
@@ -71,6 +79,8 @@ class LoginScreen extends StatefulWidget {
     this.shopRegisterRoute,
     this.loginNotes,
     this.onValidateAccess,
+    this.consumeRejectMessage,
+    this.rejectMessageListenable,
   });
 
   @override
@@ -97,6 +107,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    widget.rejectMessageListenable?.addListener(_schedulePullRejectMessage);
+    _schedulePullRejectMessage();
     _unifiedService.setCurrentRoute(AppRoutes.login);
     unawaited(
       _unifiedService.logScreenView(
@@ -106,6 +118,38 @@ class _LoginScreenState extends State<LoginScreen> {
         screenClass: 'LoginScreen',
       ),
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rejectMessageListenable != widget.rejectMessageListenable) {
+      oldWidget.rejectMessageListenable?.removeListener(
+        _schedulePullRejectMessage,
+      );
+      widget.rejectMessageListenable?.addListener(_schedulePullRejectMessage);
+      _schedulePullRejectMessage();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.rejectMessageListenable?.removeListener(_schedulePullRejectMessage);
+    super.dispose();
+  }
+
+  void _schedulePullRejectMessage() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pullRejectMessage());
+  }
+
+  void _pullRejectMessage() {
+    if (!mounted) return;
+    final msg = widget.consumeRejectMessage?.call()?.trim();
+    if (msg == null || msg.isEmpty) return;
+    setState(() {
+      _isLoading = false;
+      _errorMessage = msg;
+    });
   }
 
   String _mapFirebaseAuthError(FirebaseAuthException e) {

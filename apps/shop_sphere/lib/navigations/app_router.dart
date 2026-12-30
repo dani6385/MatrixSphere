@@ -33,16 +33,18 @@ class _ShopAccessNotifier extends ChangeNotifier {
   bool isCheckingFor(String uid) => _isChecking && _checkedUid == uid;
   String? get rejectMessage => _rejectMessage;
 
-  void reset() {
+  void reset({bool clearRejectMessage = false}) {
     final hadState =
         _checkedUid != null ||
         _isAllowed != null ||
         _isChecking ||
-        _rejectMessage != null;
+        (clearRejectMessage && _rejectMessage != null);
     _checkedUid = null;
     _isAllowed = null;
     _isChecking = false;
-    _rejectMessage = null;
+    if (clearRejectMessage) {
+      _rejectMessage = null;
+    }
     if (hadState) notifyListeners();
   }
 
@@ -133,11 +135,14 @@ class _ShopAccessNotifier extends ChangeNotifier {
         }
       }
 
-      if (!allowed) {
-        logger.w('Akses toko ditolak untuk $targetUid: $_rejectMessage');
-      }
       if (_checkedUid != targetUid) return;
       _isAllowed = allowed;
+
+      if (!allowed) {
+        logger.w('Akses toko ditolak untuk $targetUid: $_rejectMessage');
+        notifyListeners();
+        await _signOutRejectedSession();
+      }
     } catch (e, stack) {
       if (_checkedUid != targetUid) return;
       logger.e(
@@ -145,12 +150,29 @@ class _ShopAccessNotifier extends ChangeNotifier {
         error: e,
         stackTrace: stack,
       );
+      _rejectMessage =
+          'Gagal memverifikasi akses akun. Silakan coba masuk kembali.';
       _isAllowed = false;
+      notifyListeners();
+      await _signOutRejectedSession();
     } finally {
       if (_checkedUid == targetUid) {
         _isChecking = false;
       }
       notifyListeners();
+    }
+  }
+
+  Future<void> _signOutRejectedSession() async {
+    try {
+      matrixSessionAuth.signOutSession();
+      await FirebaseAuth.instance.signOut();
+    } catch (e, stack) {
+      logger.e(
+        'Gagal keluar dari sesi yang ditolak: $e',
+        error: e,
+        stackTrace: stack,
+      );
     }
   }
 }
@@ -189,6 +211,10 @@ final GoRouter appRouter = GoRouter(
       return isAuthRoute ? null : AppRoutes.login;
     }
 
+    if (location == AppRoutes.userRegistration) {
+      return null;
+    }
+
     final String uid = currentUser.uid;
     final bool? allowed = _shopAccessNotifier.allowanceFor(uid);
     logger.i('ShopAccess for $uid -> allowed: $allowed');
@@ -201,10 +227,7 @@ final GoRouter appRouter = GoRouter(
     }
 
     if (!allowed) {
-      if (location != AppRoutes.userRegistration) {
-        return AppRoutes.userRegistration;
-      }
-      return null;
+      return isAuthRoute ? null : AppRoutes.login;
     }
 
     if (isAuthRoute) {
@@ -266,6 +289,8 @@ final GoRouter appRouter = GoRouter(
       rootNavigatorKey: rootNavigatorKey,
       appSource: MatrixAppSource.shopSphere,
       portalLabel: 'Shop Sphere',
+      consumeRejectMessage: consumeShopRejectMessage,
+      rejectMessageListenable: _shopAccessNotifier,
     ),
     shellRoute(
       shellBuilder: (context, state, navigationShell) {

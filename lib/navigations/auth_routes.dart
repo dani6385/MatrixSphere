@@ -21,6 +21,8 @@ List<RouteBase> authRoutes({
   String? userRegisterRoute,
   String? shopRegisterRoute,
   bool? lockPortalSelection,
+  String? Function()? consumeRejectMessage,
+  Listenable? rejectMessageListenable,
 }) {
   return <RouteBase>[
     GoRoute(
@@ -50,6 +52,8 @@ List<RouteBase> authRoutes({
         forgotPasswordRoute: forgotPasswordRoute,
         userRegisterRoute: userRegisterRoute,
         shopRegisterRoute: shopRegisterRoute,
+        consumeRejectMessage: consumeRejectMessage,
+        rejectMessageListenable: rejectMessageListenable,
       ),
     ),
   ];
