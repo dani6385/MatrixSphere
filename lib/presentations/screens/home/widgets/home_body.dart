@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/presentations/helpers/crash_free_calculator.dart';
 
+import 'package:matrix_sphere/presentations/screens/home/data/home_data.dart';
+
 class HomeQuickStatItem {
   final String label;
   final String value;
@@ -106,20 +108,20 @@ class _CrashFreeStatCard extends StatelessWidget {
 class HomeBody extends StatelessWidget {
   final bool showMetricsSummary;
   final String selectedCategory;
-  final List<HomeQuickStatItem> quickStats;
+  final List<HomeQuickStatItem>? quickStats;
   final CrashFreeMetrics? crashFreeMetrics;
-  final List<HomeModuleCardItem> modules;
-  final List<String> recentActivities;
+  final List<HomeModuleCardItem>? modules;
+  final List<String>? recentActivities;
   final Future<void> Function() onRefresh;
-  final dynamic onCrashFreeTap;
+  final VoidCallback? onCrashFreeTap;
 
   const HomeBody({
     super.key,
-    required this.showMetricsSummary,
-    required this.selectedCategory,
-    required this.quickStats,
-    required this.modules,
-    required this.recentActivities,
+    this.showMetricsSummary = true,
+    this.selectedCategory = HomeData.defaultCategory,
+    this.quickStats,
+    this.modules,
+    this.recentActivities,
     required this.onRefresh,
     this.crashFreeMetrics,
     this.onCrashFreeTap,
@@ -129,6 +131,16 @@ class HomeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+
+    final resolvedActivities = recentActivities ?? HomeData.recentActivities;
+    final resolvedModules =
+        modules ?? HomeData.filteredModules(context, selectedCategory);
+    final baseQuickStats = quickStats ?? HomeData.quickStats;
+    final resolvedQuickStats = crashFreeMetrics != null
+        ? baseQuickStats
+            .where((stat) => stat.label.toLowerCase() != 'crash-free')
+            .toList()
+        : baseQuickStats;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -151,7 +163,7 @@ class HomeBody extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
-              children: recentActivities.map((activity) {
+              children: resolvedActivities.map((activity) {
                 return ListTile(
                   dense: true,
                   leading: Icon(
@@ -167,7 +179,7 @@ class HomeBody extends StatelessWidget {
           if (showMetricsSummary) ...[
             Row(
               children: [
-                ...quickStats.map((stat) {
+                ...resolvedQuickStats.map((stat) {
                   return Expanded(
                     child: Card(
                       elevation: 0,
@@ -247,7 +259,7 @@ class HomeBody extends StatelessWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: modules.length,
+            itemCount: resolvedModules.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               mainAxisSpacing: 12,
@@ -255,7 +267,7 @@ class HomeBody extends StatelessWidget {
               childAspectRatio: 1.18,
             ),
             itemBuilder: (context, index) {
-              final item = modules[index];
+              final item = resolvedModules[index];
               return Card(
                 elevation: 0,
                 clipBehavior: Clip.antiAlias,

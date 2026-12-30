@@ -2,24 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
 
-enum HomeNavSection {
-  home,
-  systems,
-  analytics,
-  transactions,
-  attendance,
-  chating,
-  notifications,
-  profile,
-  companyProfile,
-  workList,
-}
-
 class HomeMainDrawer extends StatefulWidget {
-  final HomeNavSection activeSection;
-  final ValueChanged<HomeNavSection> onSelectSection;
   final VoidCallback? onLogout;
   final VoidCallback? onOpenCompanyProfile;
 
@@ -36,8 +22,6 @@ class HomeMainDrawer extends StatefulWidget {
 
   const HomeMainDrawer({
     super.key,
-    this.activeSection = HomeNavSection.home,
-    this.onSelectSection = _defaultSelectSection,
     this.onLogout,
     this.onOpenCompanyProfile,
     this.companyName,
@@ -50,8 +34,6 @@ class HomeMainDrawer extends StatefulWidget {
     this.onOpenManagement,
     this.showManagementMenu = true,
   });
-
-  static void _defaultSelectSection(HomeNavSection _) {}
 
   @override
   State<HomeMainDrawer> createState() => _HomeMainDrawerState();
@@ -175,16 +157,19 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     AppNavigation.pushToCompanyProfile(context);
   }
 
+  void _closeAndRun(BuildContext context, VoidCallback action) {
+    Navigator.of(context).pop();
+    action();
+  }
+
   void _handleOpenManagement(BuildContext context) {
-    final navigator = Navigator.of(context);
-    navigator.pop();
-
-    if (widget.onOpenManagement != null) {
-      widget.onOpenManagement!();
-      return;
-    }
-
-    unawaited(AppNavigation.pushToManagementUser<void>(context));
+    _closeAndRun(context, () {
+      if (widget.onOpenManagement != null) {
+        widget.onOpenManagement!();
+        return;
+      }
+      unawaited(AppNavigation.pushToManagementUser<void>(context));
+    });
   }
 
   @override
@@ -326,68 +311,89 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
-                  if (widget.showManagementMenu)
-                    _buildTile(
-                      context: context,
-                      section: HomeNavSection.workList,
-                      icon: Icons.manage_accounts_rounded,
-                      label: 'Management & Approval',
-                      onTap: () => _handleOpenManagement(context),
+                  const _SectionTitle(title: 'Perusahaan Matrix Sphere'),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.apartment_rounded),
+                    title: const Text('Profil Perusahaan'),
+                    subtitle: Text(
+                      companyName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.home,
-                    icon: Icons.home_rounded,
-                    label: 'Home',
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                    onTap: () => _handleOpenCompanyProfile(context),
                   ),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.systems,
-                    icon: Icons.admin_panel_settings_rounded,
-                    label: 'Systems',
+                  if (widget.showManagementMenu) ...[
+                    FutureBuilder<bool>(
+                      future: Future.wait<bool>([
+                        hasDivisionAccess(DivisionAccess.userManagement),
+                        hasDivisionAccess(DivisionAccess.approval),
+                      ]).then((results) => results.any((ok) => ok)),
+                      builder: (context, snapshot) {
+                        final canManage = snapshot.data ?? false;
+                        if (!canManage) return const SizedBox.shrink();
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.badge_outlined),
+                              title: const Text('Daftar Pekerja & Management'),
+                              subtitle: const Text(
+                                'Scan QR tambah pekerja & daftar staf',
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                              ),
+                              onTap: () => _handleOpenManagement(context),
+                            ),
+                            ListTile(
+                              dense: true,
+                              leading:
+                                  const Icon(Icons.manage_accounts_outlined),
+                              title: const Text('Kelola Akses & Role (UID)'),
+                              subtitle: const Text(
+                                'Atur divisi, seller & hak akses pengguna',
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                              ),
+                              onTap: () => _closeAndRun(
+                                context,
+                                () => AppNavigation.pushToManagement(context),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                  const Divider(height: 20, indent: 16, endIndent: 16),
+                  const _SectionTitle(title: 'Operasional'),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.history_rounded),
+                    title: const Text('Riwayat Kehadiran'),
+                    subtitle: const Text('Lihat rekap absensi'),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                    onTap: () => _closeAndRun(
+                      context,
+                      () => AppNavigation.pushToAttendanceHistory(context),
+                    ),
                   ),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.analytics,
-                    icon: Icons.bar_chart_rounded,
-                    label: 'Analytics & Summary',
-                  ),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.transactions,
-                    icon: Icons.monitor_heart_outlined,
-                    label: 'Monitor & Transactions',
-                  ),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.attendance,
-                    icon: Icons.fingerprint_rounded,
-                    label: 'Attendance',
-                  ),
-                  const Divider(height: 20),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.chating,
-                    icon: Icons.chat_bubble_outline_rounded,
-                    label: 'chating',
-                  ),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.notifications,
-                    icon: Icons.notifications_none_rounded,
-                    label: 'Notifications',
-                  ),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.profile,
-                    icon: Icons.person_outline_rounded,
-                    label: 'User Profile',
-                  ),
-                  _buildTile(
-                    context: context,
-                    section: HomeNavSection.companyProfile,
-                    icon: Icons.apartment_rounded,
-                    label: 'Company Profile',
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.settings_outlined),
+                    title: const Text('Pengaturan Aplikasi'),
+                    subtitle: const Text('Tema, notifikasi & preferensi'),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                    onTap: () => _closeAndRun(
+                      context,
+                      () => AppNavigation.pushToSettings(context),
+                    ),
                   ),
                 ],
               ),
@@ -418,25 +424,27 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
   Widget _logoFallback(ColorScheme colorScheme) {
     return Icon(Icons.hub_rounded, color: colorScheme.primary, size: 28);
   }
+}
 
-  Widget _buildTile({
-    required BuildContext context,
-    required HomeNavSection section,
-    required IconData icon,
-    required String label,
-    VoidCallback? onTap,
-  }) {
-    final isSelected = widget.activeSection == section;
-    return ListTile(
-      selected: isSelected,
-      leading: Icon(icon),
-      title: Text(label),
-      onTap:
-          onTap ??
-          () {
-            Navigator.of(context).pop();
-            widget.onSelectSection(section);
-          },
+class _SectionTitle extends StatelessWidget {
+  final String title;
+
+  const _SectionTitle({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Text(
+        title.toUpperCase(),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.7,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 }
