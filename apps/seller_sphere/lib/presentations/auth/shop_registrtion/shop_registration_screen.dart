@@ -119,7 +119,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       User? user = FirebaseAuth.instance.currentUser;
 
       // Bila belum login, autentikasi menggunakan Email & Password akun Shop Sphere
-      // agar rules RTDB mengizinkan pembacaan `shop_sphere/$uid` dan `users/$uid`.
+      // agar rules RTDB mengizinkan pembacaan `users/$uid`.
       if (user == null) {
         final email = _emailCtrl.text.trim();
         final password = _passwordCtrl.text;
@@ -172,19 +172,39 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
         return;
       }
 
-      // Cek apakah UID benar-benar terdaftar di node `shop_sphere/$uid` atau `users/$uid`.
-      final sphereNode = await _safeGetMap('shop_sphere/$enteredUid');
+      // Cek apakah UID benar-benar terdaftar di node terpusat `users/$uid`.
       final userNode = await _safeGetMap('users/$enteredUid');
       final rawRoles = userNode?['roles'] is Map
           ? Map<String, dynamic>.from(userNode!['roles'] as Map)
           : const <String, dynamic>{};
+      final userStatus = (userNode?['status'] ?? '').toString().trim().toLowerCase();
+      final userRole = (userNode?['role'] ?? userNode?['userRole'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      const allowedShopRoles = <String>{
+        'pembeli',
+        'buyer',
+        'customer',
+        'member',
+        'user',
+        'shop',
+        'seller',
+        'merchant',
+        'shop_owner',
+        'shop_admin',
+        'admin',
+      };
 
       final isRegisteredInShopSphere =
-          (sphereNode != null && sphereNode.isNotEmpty) ||
+          userStatus == 'buyer' ||
+          rawRoles['isBuyer'] == true ||
           userNode?['hasShopAccount'] == true ||
           userNode?['isShopMember'] == true ||
           userNode?['isShopRegistered'] == true ||
-          rawRoles['isShopMember'] == true;
+          rawRoles['isShopMember'] == true ||
+          rawRoles['isSeller'] == true ||
+          allowedShopRoles.contains(userRole);
 
       if (!isRegisteredInShopSphere) {
         if (!mounted) return;
@@ -201,16 +221,12 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       }
 
       final displayName =
-          (sphereNode?['displayName'] ??
-                  userNode?['displayName'] ??
+          (userNode?['displayName'] ??
                   user.displayName ??
                   'Pengguna Shop Sphere')
               .toString()
               .trim();
-      final email =
-          (sphereNode?['email'] ?? userNode?['email'] ?? user.email ?? '')
-              .toString()
-              .trim();
+      final email = (userNode?['email'] ?? user.email ?? '').toString().trim();
       final phone = (userNode?['phoneNumber'] ?? '').toString().trim();
 
       if (!mounted) return;

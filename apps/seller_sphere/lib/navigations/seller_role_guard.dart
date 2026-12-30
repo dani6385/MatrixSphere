@@ -317,7 +317,6 @@ extension SellerRoleGuardSync on SellerRoleGuard {
 
       final profile = await UnifiedService.instance.readUserByShopUid(cleanUid);
       final uidAccessNode = await safeGetMap('uid_access/$cleanUid');
-      final shopSphereNode = await safeGetMap('shop_sphere/$cleanUid');
 
       final candidateShopId = _resolveShopId(
         userMap: profile,
@@ -346,7 +345,6 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         uid: cleanUid,
         userMap: profile,
         uidAccessMap: uidAccessNode,
-        shopSphereMap: shopSphereNode,
         latestApprovalMap: latestApprovalNode,
         sellerMap: sellerNode,
         sellerSphereShopMap: sellerSphereShopNode,
@@ -561,13 +559,26 @@ extension SellerRoleGuardSync on SellerRoleGuard {
     required String uid,
     required Map<String, dynamic>? userMap,
     required Map<String, dynamic>? uidAccessMap,
-    required Map<String, dynamic>? shopSphereMap,
     required Map<String, dynamic>? latestApprovalMap,
     required Map<String, dynamic>? sellerMap,
     required Map<String, dynamic>? sellerSphereShopMap,
     required Map<String, dynamic>? matrixShopApprovalMap,
     String? authEmail,
   }) {
+    const allowedShopRoles = <String>{
+      'pembeli',
+      'buyer',
+      'customer',
+      'member',
+      'user',
+      'shop',
+      'seller',
+      'merchant',
+      'shop_owner',
+      'shop_admin',
+      'admin',
+    };
+
     final bindings = ShopSphereBindings.fromMap(
       shopUid: uid,
       userMap: userMap,
@@ -589,7 +600,6 @@ extension SellerRoleGuardSync on SellerRoleGuard {
     final explicitShopUid =
         _readNonEmpty(rawBindings['shopUid']) ??
         _readNonEmpty(userMap?['shopUid']) ??
-        _readNonEmpty(shopSphereMap?['shopUid']) ??
         _readNonEmpty(rawShopSphereInUser['shopUid']);
 
     final resolvedShopId = _resolveShopId(
@@ -601,23 +611,25 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         _readNonEmpty(uidAccessMap?['salesAccountId']) ??
         _readNonEmpty(userMap?['salesAccountId']);
 
+    final userStatus = _readNonEmpty(userMap?['status'])?.toLowerCase();
     final rawRole = (userMap?['role'] ?? userMap?['userRole'] ?? '')
         .toString()
         .trim()
         .toLowerCase();
 
-    final hasShopSphereNode =
-        shopSphereMap != null && shopSphereMap.isNotEmpty;
     final hasShopSphereFlag =
+        userStatus == 'buyer' ||
+        rawRoles['isBuyer'] == true ||
         userMap?['hasShopAccount'] == true ||
         userMap?['isShopMember'] == true ||
         userMap?['isShopRegistered'] == true ||
         userMap?['shopSphereRegistered'] == true ||
         rawRoles['isShopMember'] == true ||
+        rawRoles['isSeller'] == true ||
+        allowedShopRoles.contains(rawRole) ||
         rawShopSphereInUser.isNotEmpty;
 
     final isShopRegistered =
-        hasShopSphereNode ||
         explicitShopUid != null ||
         hasShopSphereFlag ||
         resolvedShopId != null;
