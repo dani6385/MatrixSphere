@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:shared_services/shared_services.dart';
 
 import 'widgets/transaction_appbar.dart';
 import 'widgets/transaction_body.dart';
@@ -17,6 +20,7 @@ class TransactionScreen extends StatefulWidget {
 }
 
 class _TransactionScreenState extends State<TransactionScreen> {
+  final UnifiedService _unifiedService = UnifiedService.instance;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
 
@@ -50,6 +54,17 @@ class _TransactionScreenState extends State<TransactionScreen> {
   @override
   void initState() {
     super.initState();
+    _unifiedService.setCurrentRoute(AppRoutes.transaction);
+    unawaited(
+      _unifiedService
+          .logScreenView(
+            appKey: MatrixAppSource.sellerSphere.key,
+            appLabel: MatrixAppSource.sellerSphere.label,
+            screenName: 'transaction_screen',
+            screenClass: 'TransactionScreen',
+          )
+          .catchError((_) {}),
+    );
     final now = DateTime.now();
     _items = [
       TransactionItem(
@@ -127,8 +142,27 @@ class _TransactionScreenState extends State<TransactionScreen> {
     if (_isSyncing) return;
     setState(() => _isSyncing = true);
     try {
-      // Ganti dengan stream/fetch RTDB (orders/$shopId / matrix_cashflow)
       await Future<void>.delayed(const Duration(milliseconds: 550));
+      unawaited(
+        _unifiedService
+            .logEvent(
+              appKey: MatrixAppSource.sellerSphere.key,
+              appLabel: MatrixAppSource.sellerSphere.label,
+              eventName: 'transaction_refreshed',
+            )
+            .catchError((_) {}),
+      );
+    } catch (e, st) {
+      unawaited(
+        _unifiedService
+            .logError(
+              app: MatrixAppSource.sellerSphere,
+              message: 'Gagal menyegarkan TransactionScreen',
+              error: e,
+              stackTrace: st,
+            )
+            .catchError((_) {}),
+      );
     } finally {
       if (mounted) {
         setState(() => _isSyncing = false);
@@ -137,6 +171,21 @@ class _TransactionScreenState extends State<TransactionScreen> {
   }
 
   void _showTransactionSheet(TransactionItem item) {
+    unawaited(
+      _unifiedService
+          .logEvent(
+            appKey: MatrixAppSource.sellerSphere.key,
+            appLabel: MatrixAppSource.sellerSphere.label,
+            eventName: 'transaction_detail_viewed',
+            params: <String, Object?>{
+              'transaction_id': item.id,
+              'reference_code': item.referenceCode,
+              'type': item.type.name,
+              'status': item.status.name,
+            },
+          )
+          .catchError((_) {}),
+    );
     final scheme = Theme.of(context).colorScheme;
     final isIncome = item.type == TransactionType.income;
     final amountColor =

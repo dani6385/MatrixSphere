@@ -4,6 +4,160 @@ import 'package:shared_ui/shared_ui.dart';
 
 import 'chat_room_body.dart';
 
+/// Membuat ID ruang chat terpisah antara user↔user (`min_max`) dan
+/// pembeli↔toko (`shop_{shopId}_buyer_{buyerUid}`).
+String buildShopOrderChatId({
+  required String shopId,
+  required String buyerUid,
+}) {
+  String sanitize(String raw) =>
+      raw.trim().replaceAll(RegExp(r'[.#$\[\]/\s]+'), '_');
+  return 'shop_${sanitize(shopId)}_buyer_${sanitize(buyerUid)}';
+}
+
+/// Membuka ruang chat toko (`shop_order`) dalam satu ruang untuk
+/// `shopId` + `buyerUid`, mencatat pekerja pengambil order (`assignedWorkerUid`),
+/// serta mengaktifkan mode pantau (read-only) untuk admin seller / pekerja lain.
+Future<void> openShopOrderChat(
+  BuildContext context, {
+  required String currentUserId,
+  required String currentUserName,
+  required String shopId,
+  required String buyerUid,
+  String? buyerName,
+  String? orderId,
+  String? assignedWorkerUid,
+  String? assignedWorkerName,
+}) async {
+  final myUid = currentUserId.trim();
+  final cleanShopId = shopId.trim();
+  final cleanBuyerUid = buyerUid.trim();
+  if (myUid.isEmpty || cleanShopId.isEmpty || cleanBuyerUid.isEmpty) return;
+
+  final resolvedBuyerName =
+      (buyerName != null && buyerName.trim().isNotEmpty)
+          ? buyerName.trim()
+          : 'Pembeli';
+  final cleanOrderId = orderId?.trim() ?? '';
+  final chatId = buildShopOrderChatId(
+    shopId: cleanShopId,
+    buyerUid: cleanBuyerUid,
+  );
+  final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+  String effectiveWorkerUid = assignedWorkerUid?.trim() ?? '';
+  String effectiveWorkerName = assignedWorkerName?.trim() ?? '';
+
+  try {
+    final existing = await rtdbService.getMap('chats/$chatId');
+    final existingWorkerUid =
+        (existing?['assignedWorkerUid'] ?? '').toString().trim();
+    final existingWorkerName =
+        (existing?['assignedWorkerName'] ?? '').toString().trim();
+
+    if (effectiveWorkerUid.isEmpty && existingWorkerUid.isNotEmpty) {
+      effectiveWorkerUid = existingWorkerUid;
+      effectiveWorkerName = existingWorkerName;
+    }
+
+    final metadata = <String, dynamic>{
+      'chatType': 'shop_order',
+      'shopId': cleanShopId,
+      'buyerUid': cleanBuyerUid,
+      'buyerName': resolvedBuyerName,
+      if (cleanOrderId.isNotEmpty) 'orderId': cleanOrderId,
+      if (effectiveWorkerUid.isNotEmpty) 'assignedWorkerUid': effectiveWorkerUid,
+      if (effectiveWorkerName.isNotEmpty)
+        'assignedWorkerName': effectiveWorkerName,
+      'updatedAt': nowMs,
+    };
+
+    final canWriteRoomMeta = existing == null ||
+        myUid == cleanBuyerUid ||
+        myUid == effectiveWorkerUid;
+
+    if (canWriteRoomMeta) {
+      await rtdbService.updateData('chats/$chatId', metadata);
+      await rtdbService.updateData(
+        'chats/$chatId/participants',
+        <String, dynamic>{
+          cleanBuyerUid: true,
+          if (effectiveWorkerUid.isNotEmpty) effectiveWorkerUid: true,
+        },
+      );
+      await rtdbService.updateData(
+        'shop_chats/$cleanShopId/$chatId',
+        <String, dynamic>{
+          'chatId': chatId,
+          ...metadata,
+        },
+      );
+    }
+  } catch (_) {
+    // Tetap lanjut buka dalam mode pantau bila baca/tulis metadata terbatas.
+  }
+
+  final isBuyer = myUid == cleanBuyerUid;
+  final isAssignedWorker =
+      effectiveWorkerUid.isNotEmpty && myUid == effectiveWorkerUid;
+  final isReadOnly = !isBuyer && !isAssignedWorker;
+  final peerId = isBuyer ? effectiveWorkerUid : cleanBuyerUid;
+  final peerTitle = isBuyer
+      ? (effectiveWorkerName.isNotEmpty
+          ? '$effectiveWorkerName ($cleanShopId)'
+          : cleanShopId)
+      : '$resolvedBuyerName • $cleanShopId';
+
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: const Color(0xFF0B141A),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF0B141A),
+          foregroundColor: Colors.white,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                peerTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16),
+              ),
+              Text(
+                isReadOnly
+                    ? 'Mode Pantau Admin Seller'
+                    : (cleanOrderId.isNotEmpty ? cleanOrderId : cleanShopId),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFFAEBAC1),
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: ChatRoomBody(
+          chatId: chatId,
+          peerId: peerId,
+          peerName: peerTitle,
+          currentUserId: myUid,
+          currentUserName: currentUserName,
+          chatType: 'shop_order',
+          shopId: cleanShopId,
+          orderId: cleanOrderId.isNotEmpty ? cleanOrderId : null,
+          buyerUid: cleanBuyerUid,
+          assignedWorkerUid:
+              effectiveWorkerUid.isNotEmpty ? effectiveWorkerUid : null,
+          assignedWorkerName:
+              effectiveWorkerName.isNotEmpty ? effectiveWorkerName : null,
+          readOnly: isReadOnly,
+        ),
+      ),
+    ),
+  );
+}
+
 /// Membuat/memperbarui node ruang chat 1-on-1 lalu membuka [ChatRoomBody].
 Future<void> openDirectChat(
   BuildContext context, {

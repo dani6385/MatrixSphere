@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:seller_sphere/navigations/division_access.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -37,7 +38,8 @@ class _ProductScreenState extends State<ProductScreen> {
     final session = SellerRoleGuard.instance.session;
     return session.canAccessSellerSphere &&
         _activeShopId != null &&
-        _activeShopId!.isNotEmpty;
+        _activeShopId!.isNotEmpty &&
+        session.hasDivision(SellerDivisionAccess.productManage);
   }
 
   @override

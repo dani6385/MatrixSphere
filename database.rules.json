@@ -31,23 +31,37 @@
     },
     "chats": {
       "$chatId": {
-        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || (data.child('chatType').val() === 'shop_order' && (root.child('seller').child(data.child('shopId').val()).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child(data.child('shopId').val()).exists())) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
         ".write": "auth != null && (!data.exists() || data.child('participants').child(auth.uid).val() === true || newData.child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
         "participants": {
           "$uid": {
-            ".read": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-            ".write": "auth != null && (auth.uid === $uid || root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
+            ".read": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || (root.child('chats').child($chatId).child('chatType').val() === 'shop_order' && (root.child('seller').child(root.child('chats').child($chatId).child('shopId').val()).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child(root.child('chats').child($chatId).child('shopId').val()).exists())) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+            ".write": "auth != null && (auth.uid === $uid || root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || (newData.exists() && root.child('chats').child($chatId).child('chatType').val() === 'shop_order' && (root.child('chats').child($chatId).child('assignedWorkerUid').val() === auth.uid || root.child('chats').child($chatId).child('buyerUid').val() === auth.uid)) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
           }
         },
         "messages": {
           ".indexOn": [
             "createdAt"
           ],
-          ".read": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
-          ".write": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+          ".read": "auth != null && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || (root.child('chats').child($chatId).child('chatType').val() === 'shop_order' && (root.child('seller').child(root.child('chats').child($chatId).child('shopId').val()).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child(root.child('chats').child($chatId).child('shopId').val()).exists())) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+          ".write": "auth != null && ((root.child('chats').child($chatId).child('chatType').val() === 'shop_order' && (root.child('chats').child($chatId).child('buyerUid').val() === auth.uid || root.child('chats').child($chatId).child('assignedWorkerUid').val() === auth.uid)) || (root.child('chats').child($chatId).child('chatType').val() !== 'shop_order' && (root.child('chats').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)))",
           "$messageId": {
             ".validate": "newData.child('senderId').val() === auth.uid && newData.child('createdAt').isNumber()"
           }
+        }
+      }
+    },
+    "shop_chats": {
+      "$shopId": {
+        ".indexOn": [
+          "updatedAt",
+          "assignedWorkerUid",
+          "buyerUid"
+        ],
+        ".read": "auth != null && (root.child('seller').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).exists() || root.child('uid_access').child(auth.uid).child('sellerShops').child($shopId).exists() || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+        "$chatId": {
+          ".read": "auth != null && (data.child('buyerUid').val() === auth.uid || data.child('assignedWorkerUid').val() === auth.uid || root.child('seller').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).exists() || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+          ".write": "auth != null && ((!data.exists() && (newData.child('buyerUid').val() === auth.uid || newData.child('assignedWorkerUid').val() === auth.uid)) || data.child('buyerUid').val() === auth.uid || data.child('assignedWorkerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
         }
       }
     },

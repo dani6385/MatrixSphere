@@ -1,6 +1,10 @@
-// D:/matrixsphere/lib/navigations/matrix_division_access.dart
-import 'package:firebase_auth/firebase_auth.dart';
+// D:/matrixsphere/lib/navigations/division_access.dart
 import 'package:shared_services/shared_services.dart';
+
+export 'package:shared_services/auth/division_access_core.dart'
+    show DivisionAccessService, DivisionScope, parseDivisionIds;
+
+typedef MatrixDivisionAccess = DivisionAccess;
 
 class DivisionAccess {
   static const int basic = 1;
@@ -73,57 +77,31 @@ class DivisionAccess {
   static String labelOf(int division) => labels[division] ?? 'Divisi $division';
 }
 
-/// Ambil daftar divisi aktif (1–20) milik user saat ini.
-const int minRequiredDivisionsPerUid = 3;
+/// Minimal divisi aktif (1–20) milik user Matrix.
+const int minRequiredDivisionsPerUid = defaultMinRequiredDivisionsPerUid;
 
-/// Membaca daftar divisi (1–20) yang benar-benar dimiliki UID dari RTDB.
-/// Tidak lagi otomatis mengisi 1..20 hanya karena `matrix_admin` atau `divisionLevel`.
-Future<Set<int>> getUserDivisions({String? uid, RtdbService? db}) async {
-  final targetUid = (uid ?? FirebaseAuth.instance.currentUser?.uid ?? '')
-      .trim();
-  if (targetUid.isEmpty) return const <int>{};
-
-  final database = db ?? rtdbService;
-  final access = await database.getMap('uid_access/$targetUid');
-  if (access == null || access['matrixActive'] != true) return const <int>{};
-
-  final result = <int>{};
-
-  final rawList = access['divisions'];
-  if (rawList is List) {
-    for (final item in rawList) {
-      final parsed = int.tryParse('$item');
-      if (parsed != null && parsed >= 1 && parsed <= 20) {
-        result.add(parsed);
-      }
-    }
-  } else if (rawList is Map) {
-    for (final entry in rawList.entries) {
-      if (entry.value != true) continue;
-      final parsed = int.tryParse(entry.key.toString());
-      if (parsed != null && parsed >= 1 && parsed <= 20) {
-        result.add(parsed);
-      }
-    }
-  }
-
-  return result;
+/// Membaca daftar divisi (1–20) Matrix milik UID dari RTDB (`matrixActive == true`).
+Future<Set<int>> getUserDivisions({String? uid, RtdbService? db}) {
+  return DivisionAccessService.getDivisions(
+    scope: DivisionScope.matrix,
+    uid: uid,
+    db: db,
+  );
 }
 
-/// Cek akses divisi dengan aturan:
+/// Cek akses divisi Matrix dengan aturan:
 /// 1. UID harus memiliki minimal 3 divisi unik.
-/// 2. Divisi yang diminta harus ada di set divisi UID (termasuk jika meminta 19 atau 20).
+/// 2. Divisi yang diminta harus ada di set divisi UID (termasuk 19 atau 20).
 Future<bool> hasDivisionAccess(
   int requiredDivision, {
   String? uid,
   RtdbService? db,
-}) async {
-  if (requiredDivision < 1 || requiredDivision > 20) return false;
-
-  final divisions = await getUserDivisions(uid: uid, db: db);
-  if (divisions.length < minRequiredDivisionsPerUid) {
-    return false;
-  }
-
-  return divisions.contains(requiredDivision);
+}) {
+  return DivisionAccessService.hasAccess(
+    scope: DivisionScope.matrix,
+    requiredDivision: requiredDivision,
+    uid: uid,
+    minRequired: minRequiredDivisionsPerUid,
+    db: db,
+  );
 }

@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
+import 'division_access.dart';
+
 /// Konteks peran pengguna di Seller Sphere.
 enum SellerAccessRole { unauthenticated, unregistered, sellerStaff }
 
@@ -32,6 +34,7 @@ class SellerRoleSession {
     this.sellerStoreCode,
     this.brandLogoUrl,
     this.brandBannerUrl,
+    this.divisions = const <int>{},
     this.deniedReason,
   });
 
@@ -54,6 +57,7 @@ class SellerRoleSession {
   final String? sellerStoreCode;
   final String? brandLogoUrl;
   final String? brandBannerUrl;
+  final Set<int> divisions;
   final String? deniedReason;
 
   bool get isAuthenticated => uid != null && uid!.trim().isNotEmpty;
@@ -63,6 +67,22 @@ class SellerRoleSession {
 
   bool get hasValidShopId =>
       shopId != null && shopId!.trim().isNotEmpty;
+
+  /// Cek cepat sinkron apakah sesi aktif memiliki akses [division].
+  bool hasDivision(int division) {
+    if (!canAccessSellerSphere) return false;
+    if (divisions.contains(SellerDivisionAccess.owner) ||
+        divisions.contains(SellerDivisionAccess.superAdmin) ||
+        divisions.contains(SellerDivisionAccess.manager)) {
+      return true;
+    }
+    if (divisions.length < minRequiredSellerDivisionsPerUid) return false;
+    return divisions.contains(division);
+  }
+
+  /// Cek apakah sesi aktif memiliki salah satu dari [required].
+  bool hasAnyDivision(Iterable<int> required) =>
+      required.any((division) => hasDivision(division));
 
   /// Syarat utama masuk sebagai Seller di Seller Sphere:
   /// 1. Sudah login (FirebaseAuth / akun Shop Sphere)
@@ -99,6 +119,9 @@ class SellerRoleGuard extends ChangeNotifier {
   SellerRoleSession get session => _session;
   bool get isSyncing => _isSyncing;
   String? get syncedUid => _syncedUid;
+
+  /// Cek sinkron divisi Seller Sphere pada sesi aktif.
+  bool hasDivision(int division) => _session.hasDivision(division);
 
   /// Nonaktif secara default agar guard `shopUid` + login Shop Sphere aktif.
   bool bypassAuthForHome = false;
@@ -203,6 +226,8 @@ class SellerRoleGuard extends ChangeNotifier {
         a.sellerStoreCode == b.sellerStoreCode &&
         a.brandLogoUrl == b.brandLogoUrl &&
         a.brandBannerUrl == b.brandBannerUrl &&
+        a.divisions.length == b.divisions.length &&
+        a.divisions.containsAll(b.divisions) &&
         a.deniedReason == b.deniedReason;
   }
 
@@ -683,6 +708,14 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         userMap?['isSellerStaff'] == true ||
         bindings.sellerEmployeeId != null;
 
+    final resolvedDivisions = resolveSellerDivisionsFromMaps(
+      uid: uid,
+      shopId: resolvedShopId,
+      uidAccessMap: uidAccessMap,
+      sellerMap: sellerMap,
+      sellerSphereShopMap: sellerSphereShopMap,
+    );
+
     return SellerRoleSession(
       uid: uid,
       shopUid: resolvedShopUid,
@@ -710,6 +743,7 @@ extension SellerRoleGuardSync on SellerRoleGuard {
       sellerStoreCode:
           _readNonEmpty(sellerInfoMap['storeCode']) ??
           _readNonEmpty(userMap?['sellerStoreCode']),
+      divisions: resolvedDivisions,
     );
   }
 }

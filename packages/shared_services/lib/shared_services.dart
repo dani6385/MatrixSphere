@@ -1,6 +1,7 @@
 
 export 'package:shared_services/core/camera_lifecycle_guard.dart';
 export 'package:shared_services/core/qr_payload.dart';
+export 'package:shared_services/auth/division_access_core.dart';
 export 'package:shared_services/auth/matrix_session_auth.dart';
 export 'package:shared_services/firebase/device_info_helper.dart';
 export 'package:shared_services/firebase/rtdb_service.dart';

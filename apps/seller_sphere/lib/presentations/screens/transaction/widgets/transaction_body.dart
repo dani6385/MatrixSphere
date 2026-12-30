@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/presentations/features/chats/widgets/contact_picker_sheet.dart';
+import 'package:seller_sphere/navigations/division_access.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:seller_sphere/presentations/features/product/data/product_data.dart';
 import 'package:seller_sphere/presentations/screens/transaction/data/transaction_data.dart';
@@ -32,6 +33,8 @@ class _SellerOrderRecord {
   final String paymentMethod;
   final String status; // pending | preparing | ready | completed | cancelled
   final String note;
+  final String assignedWorkerUid;
+  final String assignedWorkerName;
   final int totalAmount;
   final int createdAtMs;
   final List<Map<String, dynamic>> items;
@@ -45,6 +48,8 @@ class _SellerOrderRecord {
     required this.paymentMethod,
     required this.status,
     required this.note,
+    this.assignedWorkerUid = '',
+    this.assignedWorkerName = '',
     required this.totalAmount,
     required this.createdAtMs,
     required this.items,
@@ -103,6 +108,8 @@ class _SellerOrderRecord {
       paymentMethod: readStr(map['paymentMethod'], fallback: 'Tunai'),
       status: readStr(map['status'], fallback: 'pending').toLowerCase(),
       note: readStr(map['note']),
+      assignedWorkerUid: readStr(map['assignedWorkerUid']),
+      assignedWorkerName: readStr(map['assignedWorkerName']),
       totalAmount: parseInt(map['totalAmount']),
       createdAtMs: parseInt(map['createdAt']),
       items: parsedItems,
@@ -132,6 +139,7 @@ class TransactionBody extends StatefulWidget {
 
 class _TransactionBodyState extends State<TransactionBody>
     with SingleTickerProviderStateMixin {
+  final UnifiedService _unifiedService = UnifiedService.instance;
   late final TabController _tabController;
   final TextEditingController _buyerUidCtrl = TextEditingController();
   final TextEditingController _buyerNameCtrl = TextEditingController();
@@ -161,6 +169,18 @@ class _TransactionBodyState extends State<TransactionBody>
         _activeShopId != null &&
         _activeShopId!.isNotEmpty;
   }
+
+  bool get _canOperatePos =>
+      _canOperateSeller &&
+      SellerRoleGuard.instance.hasDivision(SellerDivisionAccess.posTransaction);
+
+  bool get _canHandleOrders =>
+      _canOperateSeller &&
+      SellerRoleGuard.instance.hasDivision(SellerDivisionAccess.orderHandle);
+
+  bool get _canQuickAddProduct =>
+      _canOperateSeller &&
+      SellerRoleGuard.instance.hasDivision(SellerDivisionAccess.productManage);
 
   int get _totalKinds => _purchasedItems.length;
 
@@ -327,7 +347,18 @@ class _TransactionBodyState extends State<TransactionBody>
       ]);
       _applyProductsValue(results[0], shopId);
       _applyOrdersValue(results[1], shopId);
-    } catch (e) {
+    } catch (e, st) {
+      unawaited(
+        _unifiedService
+            .logError(
+              app: MatrixAppSource.sellerSphere,
+              message: 'Gagal memuat data RTDB pada TransactionBody',
+              error: e,
+              stackTrace: st,
+              extra: <String, dynamic>{'shopId': shopId},
+            )
+            .catchError((_) {}),
+      );
       if (!mounted) return;
       setState(() {
         _isLoadingProducts = false;
@@ -414,6 +445,20 @@ class _TransactionBodyState extends State<TransactionBody>
 
     final scannedShopId = (payload.shopId ?? '').trim();
     if (scannedShopId.isNotEmpty && scannedShopId != shopId) {
+      unawaited(
+        _unifiedService
+            .logEvent(
+              appKey: MatrixAppSource.sellerSphere.key,
+              appLabel: MatrixAppSource.sellerSphere.label,
+              eventName: 'transaction_qr_shop_mismatch',
+              params: <String, Object?>{
+                'active_shop_id': shopId,
+                'scanned_shop_id': scannedShopId,
+                'product_id': payload.productId,
+              },
+            )
+            .catchError((_) {}),
+      );
       _showSnack(
         'QR ini milik toko "$scannedShopId", bukan toko aktif "$shopId".',
         isError: true,
@@ -454,10 +499,41 @@ class _TransactionBodyState extends State<TransactionBody>
       if (!mounted) return;
 
       if (product == null) {
-        _showSnack(
-          'Barang "$code" tidak ditemukan di toko $shopId.',
-          isError: true,
+        unawaited(
+          _unifiedService
+              .logEvent(
+                appKey: MatrixAppSource.sellerSphere.key,
+                appLabel: MatrixAppSource.sellerSphere.label,
+                eventName: 'transaction_product_not_found',
+                params: <String, Object?>{
+                  'shop_id': shopId,
+                  'sku': code,
+                },
+              )
+              .catchError((_) {}),
         );
+
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Produk dengan SKU "$code" belum tersedia di toko $shopId.',
+              ),
+              backgroundColor: Theme.of(context).colorScheme.error,
+              duration: const Duration(seconds: 6),
+              action: SnackBarAction(
+                label: 'Tambah Produk',
+                textColor: Colors.white,
+                onPressed: () => unawaited(
+                  _showQuickAddProductDialog(
+                    sku: code,
+                    payload: payload,
+                  ),
+                ),
+              ),
+            ),
+          );
         return;
       }
 
@@ -491,13 +567,291 @@ class _TransactionBodyState extends State<TransactionBody>
         );
       });
 
+      unawaited(
+        _unifiedService
+            .logEvent(
+              appKey: MatrixAppSource.sellerSphere.key,
+              appLabel: MatrixAppSource.sellerSphere.label,
+              eventName: 'transaction_item_scanned',
+              params: <String, Object?>{
+                'shop_id': shopId,
+                'product_id': product.id,
+                'qty': nextQty,
+                'total_qty': _totalQuantity,
+              },
+            )
+            .catchError((_) {}),
+      );
+
       _showSnack(
         '${product.name} ditambahkan ($nextQty pcs • Total $_totalQuantity barang).',
       );
-    } catch (e) {
+    } catch (e, st) {
+      unawaited(
+        _unifiedService
+            .logError(
+              app: MatrixAppSource.sellerSphere,
+              message: 'Gagal mencari barang dari QR pada TransactionBody',
+              error: e,
+              stackTrace: st,
+              extra: <String, dynamic>{'shopId': shopId},
+            )
+            .catchError((_) {}),
+      );
       _showSnack('Gagal mencari barang dari QR: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isResolvingScan = false);
+    }
+  }
+
+  Future<void> _showQuickAddProductDialog({
+    required String sku,
+    required ScannedProductQr payload,
+  }) async {
+    final shopId = _activeShopId;
+    if (!_canQuickAddProduct || shopId == null || !mounted) {
+      if (mounted && _canOperateSeller) {
+        _showSnack(
+          'Akses ditolak: memerlukan '
+          '${SellerDivisionAccess.labelOf(SellerDivisionAccess.productManage)}.',
+          isError: true,
+        );
+      }
+      return;
+    }
+
+    final categories = ProductData.categories
+        .where((c) => c != 'Semua')
+        .toList();
+    final formKey = GlobalKey<FormState>();
+    final skuCtrl = TextEditingController(text: sku.trim());
+    final nameCtrl = TextEditingController(text: payload.name?.trim() ?? '');
+    final priceCtrl = TextEditingController(
+      text: payload.price != null ? '${payload.price}' : '',
+    );
+    final stockCtrl = TextEditingController(text: '10');
+    String selectedCategory = categories.contains('Elektronik')
+        ? 'Elektronik'
+        : categories.first;
+
+    final newProduct = await showDialog<SellerProductItem>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Tambah Produk Baru'),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: skuCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'SKU / Kode Produk *',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'SKU wajib diisi' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: nameCtrl,
+                    autofocus: nameCtrl.text.trim().isEmpty,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Produk *',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Nama produk wajib diisi'
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedCategory,
+                    decoration: const InputDecoration(
+                      labelText: 'Kategori',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: categories
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => selectedCategory = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: priceCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Harga (Rp) *',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          validator: (v) {
+                            final parsed = int.tryParse((v ?? '').trim());
+                            if (parsed == null || parsed < 0) {
+                              return 'Harga tidak valid';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: stockCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Stok *',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          validator: (v) {
+                            final parsed = int.tryParse((v ?? '').trim());
+                            if (parsed == null || parsed < 1) {
+                              return 'Min. 1';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!(formKey.currentState?.validate() ?? false)) return;
+                final cleanSku = skuCtrl.text.trim();
+                final safeKey = cleanSku
+                    .replaceAll(RegExp(r'[.#$\[\]/\s]+'), '_')
+                    .replaceAll(RegExp(r'^_+|_+$'), '');
+                final productId = safeKey.isNotEmpty
+                    ? safeKey
+                    : 'PRD-${DateTime.now().millisecondsSinceEpoch}';
+                final isVoucher = selectedCategory == 'Voucher WiFi';
+
+                Navigator.of(dialogContext).pop(
+                  SellerProductItem(
+                    id: productId,
+                    shopId: shopId,
+                    sku: cleanSku,
+                    name: nameCtrl.text.trim(),
+                    category: selectedCategory,
+                    price: int.parse(priceCtrl.text.trim()),
+                    stock: int.parse(stockCtrl.text.trim()),
+                    isActive: true,
+                    isDraft: false,
+                    imageUrl: payload.imageUrl,
+                    productType: isVoucher ? 'mikrotik_voucher' : 'general',
+                  ),
+                );
+              },
+              child: const Text('Simpan & Tambah'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    skuCtrl.dispose();
+    nameCtrl.dispose();
+    priceCtrl.dispose();
+    stockCtrl.dispose();
+
+    if (newProduct == null || !mounted) return;
+
+    try {
+      await rtdbService.setProduct(
+        shopId: shopId,
+        productId: newProduct.id,
+        productData: newProduct.toRtdbMap(isNew: true),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        final nextProducts = <SellerProductItem>[
+          ..._products.where((p) => p.id != newProduct.id),
+          newProduct,
+        ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        _products = nextProducts;
+        _purchasedItems[newProduct.id] = _PurchasedItemLine(
+          product: newProduct,
+          quantity: 1,
+        );
+      });
+
+      unawaited(
+        _unifiedService
+            .logEdit(
+              app: MatrixAppSource.sellerSphere,
+              entity: 'products',
+              targetId: newProduct.id,
+              summary:
+                  'Tambah produk baru via transaksi (${newProduct.sku})',
+              changes: <String, dynamic>{
+                'shopId': shopId,
+                'sku': newProduct.sku,
+                'name': newProduct.name,
+                'category': newProduct.category,
+                'price': newProduct.price,
+                'stock': newProduct.stock,
+              },
+            )
+            .catchError((_) {}),
+      );
+      unawaited(
+        _unifiedService
+            .logEvent(
+              appKey: MatrixAppSource.sellerSphere.key,
+              appLabel: MatrixAppSource.sellerSphere.label,
+              eventName: 'transaction_quick_product_created',
+              params: <String, Object?>{
+                'shop_id': shopId,
+                'product_id': newProduct.id,
+                'sku': newProduct.sku,
+              },
+            )
+            .catchError((_) {}),
+      );
+
+      _showSnack(
+        'Produk "${newProduct.name}" (${newProduct.sku}) disimpan & '
+        'ditambahkan ke daftar pembelian.',
+      );
+    } catch (e, st) {
+      unawaited(
+        _unifiedService
+            .logError(
+              app: MatrixAppSource.sellerSphere,
+              message: 'Gagal menambah produk dari SKU transaksi',
+              error: e,
+              stackTrace: st,
+              extra: <String, dynamic>{
+                'shopId': shopId,
+                'sku': newProduct.sku,
+              },
+            )
+            .catchError((_) {}),
+      );
+      _showSnack('Gagal menambahkan produk: $e', isError: true);
     }
   }
 
@@ -577,19 +931,69 @@ class _TransactionBodyState extends State<TransactionBody>
         updatedAt: DateTime.now().millisecondsSinceEpoch,
       ),
     );
+    unawaited(
+      _unifiedService
+          .logEvent(
+            appKey: MatrixAppSource.sellerSphere.key,
+            appLabel: MatrixAppSource.sellerSphere.label,
+            eventName: 'transaction_contact_saved',
+            params: <String, Object?>{
+              'shop_id': _activeShopId ?? '-',
+              'contact_uid': uid,
+            },
+          )
+          .catchError((_) {}),
+    );
     _showSnack('Kontak "$uid" disimpan agar bisa dipakai ulang.');
   }
 
-  Future<void> _openChatWithBuyer(String uid, String? name) async {
+  Future<void> _openChatWithBuyer(
+    String uid,
+    String? name, {
+    String? orderId,
+    String? assignedWorkerUid,
+    String? assignedWorkerName,
+  }) async {
     final ownerUid = _currentActorUid;
     final targetUid = uid.trim();
     if (ownerUid.isEmpty) {
       _showSnack('Silakan login terlebih dahulu.', isError: true);
       return;
     }
-    if (targetUid.isEmpty) {
+    if (targetUid.isEmpty || targetUid == '-') {
       _showSnack('Isi atau pilih Buyer UID terlebih dahulu untuk chat.',
           isError: true);
+      return;
+    }
+    final shopId = _activeShopId?.trim() ?? '';
+    unawaited(
+      _unifiedService
+          .logEvent(
+            appKey: MatrixAppSource.sellerSphere.key,
+            appLabel: MatrixAppSource.sellerSphere.label,
+            eventName: 'transaction_chat_opened',
+            params: <String, Object?>{
+              'shop_id': shopId.isNotEmpty ? shopId : '-',
+              'order_id': orderId ?? '-',
+              'peer_uid': targetUid,
+              'chat_type': shopId.isNotEmpty ? 'shop_order' : 'direct',
+            },
+          )
+          .catchError((_) {}),
+    );
+    if (shopId.isNotEmpty) {
+      await openShopOrderChat(
+        context,
+        currentUserId: ownerUid,
+        currentUserName: _currentActorName,
+        shopId: shopId,
+        buyerUid: targetUid,
+        buyerName:
+            (name != null && name.trim().isNotEmpty) ? name.trim() : null,
+        orderId: orderId,
+        assignedWorkerUid: assignedWorkerUid ?? ownerUid,
+        assignedWorkerName: assignedWorkerName ?? _currentActorName,
+      );
       return;
     }
     await openDirectChat(
@@ -620,6 +1024,19 @@ class _TransactionBodyState extends State<TransactionBody>
         _buyerNameCtrl.text = parsed.name!;
       }
     });
+    unawaited(
+      _unifiedService
+          .logEvent(
+            appKey: MatrixAppSource.sellerSphere.key,
+            appLabel: MatrixAppSource.sellerSphere.label,
+            eventName: 'transaction_buyer_qr_scanned',
+            params: <String, Object?>{
+              'shop_id': _activeShopId ?? '-',
+              'buyer_uid': parsed.uid,
+            },
+          )
+          .catchError((_) {}),
+    );
     _showSnack('UID pembeli berhasil dipindai.');
   }
 
@@ -650,9 +1067,12 @@ class _TransactionBodyState extends State<TransactionBody>
 
   Future<void> _submitOrder() async {
     final shopId = _activeShopId;
-    if (!_canOperateSeller || shopId == null) {
+    if (!_canOperatePos || shopId == null) {
       _showSnack(
-        'Hanya seller terverifikasi yang dapat menyimpan transaksi.',
+        !_canOperateSeller
+            ? 'Hanya seller terverifikasi yang dapat menyimpan transaksi.'
+            : 'Akses ditolak: memerlukan '
+                '${SellerDivisionAccess.labelOf(SellerDivisionAccess.posTransaction)}.',
         isError: true,
       );
       return;
@@ -705,7 +1125,11 @@ class _TransactionBodyState extends State<TransactionBody>
         'totalQuantity': _totalQuantity,
         'totalAmount': _totalAmount,
         if (note.isNotEmpty) 'note': note,
-        if (actorUid.isNotEmpty) 'createdByUid': actorUid,
+        if (actorUid.isNotEmpty) ...{
+          'createdByUid': actorUid,
+          'assignedWorkerUid': actorUid,
+          'assignedWorkerName': _currentActorName,
+        },
         'createdAt': ServerValue.timestamp,
         'updatedAt': ServerValue.timestamp,
       });
@@ -740,6 +1164,47 @@ class _TransactionBodyState extends State<TransactionBody>
         );
       }
 
+      final createdTotalQty = _totalQuantity;
+      final createdTotalAmount = _totalAmount;
+      final createdItemKinds = _totalKinds;
+
+      unawaited(
+        _unifiedService
+            .logEdit(
+              app: MatrixAppSource.sellerSphere,
+              entity: 'orders',
+              targetId: orderId,
+              summary: 'Buat transaksi langsung $orderId ($createdTotalQty barang)',
+              changes: <String, dynamic>{
+                'shopId': shopId,
+                'buyerId': buyerUid,
+                'channel': 'direct',
+                'paymentMethod': _paymentMethod,
+                'itemKinds': createdItemKinds,
+                'totalQuantity': createdTotalQty,
+                'totalAmount': createdTotalAmount,
+              },
+            )
+            .catchError((_) {}),
+      );
+      unawaited(
+        _unifiedService
+            .logEvent(
+              appKey: MatrixAppSource.sellerSphere.key,
+              appLabel: MatrixAppSource.sellerSphere.label,
+              eventName: 'transaction_order_created',
+              params: <String, Object?>{
+                'shop_id': shopId,
+                'order_id': orderId,
+                'buyer_uid': buyerUid,
+                'payment_method': _paymentMethod,
+                'total_qty': createdTotalQty,
+                'total_amount': createdTotalAmount,
+              },
+            )
+            .catchError((_) {}),
+      );
+
       if (!mounted) return;
       setState(() {
         _purchasedItems.clear();
@@ -748,7 +1213,22 @@ class _TransactionBodyState extends State<TransactionBody>
       });
       _showSnack('Transaksi $orderId berhasil disimpan & masuk antrean Order.');
       _tabController.animateTo(1);
-    } catch (e) {
+    } catch (e, st) {
+      unawaited(
+        _unifiedService
+            .logError(
+              app: MatrixAppSource.sellerSphere,
+              message: 'Gagal menyimpan transaksi pada TransactionBody',
+              error: e,
+              stackTrace: st,
+              extra: <String, dynamic>{
+                'shopId': shopId,
+                'orderId': orderId,
+                'buyerUid': buyerUid,
+              },
+            )
+            .catchError((_) {}),
+      );
       if (!mounted) return;
       setState(() => _isSubmittingOrder = false);
       _showSnack('Gagal menyimpan transaksi: $e', isError: true);
@@ -760,21 +1240,82 @@ class _TransactionBodyState extends State<TransactionBody>
     String nextStatus,
   ) async {
     final shopId = _activeShopId;
-    if (!_canOperateSeller || shopId == null || _updatingOrderId != null) return;
+    if (!_canHandleOrders || shopId == null || _updatingOrderId != null) {
+      if (_canOperateSeller && !_canHandleOrders && _updatingOrderId == null) {
+        _showSnack(
+          'Akses ditolak: memerlukan '
+          '${SellerDivisionAccess.labelOf(SellerDivisionAccess.orderHandle)}.',
+          isError: true,
+        );
+      }
+      return;
+    }
 
     setState(() => _updatingOrderId = order.orderId);
     final actorUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
 
     try {
-      await rtdbService.updateData('orders/$shopId/${order.orderId}', {
+      final updates = <String, Object?>{
         'status': nextStatus,
         'updatedAt': ServerValue.timestamp,
         if (actorUid.isNotEmpty) 'updatedByUid': actorUid,
-      });
+      };
+      if (nextStatus == 'preparing' &&
+          order.assignedWorkerUid.isEmpty &&
+          actorUid.isNotEmpty) {
+        updates['assignedWorkerUid'] = actorUid;
+        updates['assignedWorkerName'] = _currentActorName;
+      }
+      await rtdbService.updateData('orders/$shopId/${order.orderId}', updates);
+      unawaited(
+        _unifiedService
+            .logEdit(
+              app: MatrixAppSource.sellerSphere,
+              entity: 'orders',
+              targetId: order.orderId,
+              summary: 'Ubah status order ${order.orderId} ke $nextStatus',
+              changes: <String, dynamic>{
+                'shopId': shopId,
+                'previousStatus': order.status,
+                'status': nextStatus,
+              },
+            )
+            .catchError((_) {}),
+      );
+      unawaited(
+        _unifiedService
+            .logEvent(
+              appKey: MatrixAppSource.sellerSphere.key,
+              appLabel: MatrixAppSource.sellerSphere.label,
+              eventName: 'transaction_order_status_updated',
+              params: <String, Object?>{
+                'shop_id': shopId,
+                'order_id': order.orderId,
+                'from_status': order.status,
+                'to_status': nextStatus,
+              },
+            )
+            .catchError((_) {}),
+      );
       _showSnack(
         'Status ${order.orderId} diperbarui ke ${_orderStatusMeta(nextStatus).$1}.',
       );
-    } catch (e) {
+    } catch (e, st) {
+      unawaited(
+        _unifiedService
+            .logError(
+              app: MatrixAppSource.sellerSphere,
+              message: 'Gagal memperbarui status order pada TransactionBody',
+              error: e,
+              stackTrace: st,
+              extra: <String, dynamic>{
+                'shopId': shopId,
+                'orderId': order.orderId,
+                'nextStatus': nextStatus,
+              },
+            )
+            .catchError((_) {}),
+      );
       _showSnack('Gagal memperbarui status order: $e', isError: true);
     } finally {
       if (mounted) setState(() => _updatingOrderId = null);
@@ -1497,6 +2038,19 @@ class _TransactionBodyState extends State<TransactionBody>
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
+                      if (order.assignedWorkerUid.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            'Diambil oleh: '
+                            '${order.assignedWorkerName.isNotEmpty ? order.assignedWorkerName : order.assignedWorkerUid}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
                       const Divider(height: 14),
                       ...order.items.map((item) {
                         final qty = item['quantity'] ?? 1;
@@ -1520,8 +2074,11 @@ class _TransactionBodyState extends State<TransactionBody>
                         ),
                       ],
                       const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
                           Text(
                             ProductData.formatRupiah(order.totalAmount),
@@ -1531,12 +2088,51 @@ class _TransactionBodyState extends State<TransactionBody>
                               color: scheme.primary,
                             ),
                           ),
-                          if (_canOperateSeller &&
-                              order.status != 'completed' &&
-                              order.status != 'cancelled')
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (order.buyerId.isNotEmpty &&
+                                  order.buyerId != '-')
+                                Builder(
+                                  builder: (context) {
+                                    final isAssignedToMe =
+                                        order.assignedWorkerUid ==
+                                            _currentActorUid;
+                                    final hasOtherWorker =
+                                        order.assignedWorkerUid.isNotEmpty &&
+                                            !isAssignedToMe;
+                                    return IconButton.outlined(
+                                      tooltip: hasOtherWorker
+                                          ? 'Pantau Chat'
+                                          : 'Chat Pembeli',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => unawaited(
+                                        _openChatWithBuyer(
+                                          order.buyerId,
+                                          order.buyerName,
+                                          orderId: order.orderId,
+                                          assignedWorkerUid:
+                                              order.assignedWorkerUid.isNotEmpty
+                                                  ? order.assignedWorkerUid
+                                                  : null,
+                                          assignedWorkerName:
+                                              order.assignedWorkerName.isNotEmpty
+                                                  ? order.assignedWorkerName
+                                                  : null,
+                                        ),
+                                      ),
+                                      icon: Icon(
+                                        hasOtherWorker
+                                            ? Icons.visibility_outlined
+                                            : Icons.chat_bubble_outline_rounded,
+                                        size: 18,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              if (_canOperateSeller &&
+                                  order.status != 'completed' &&
+                                  order.status != 'cancelled') ...[
                                 if (order.needsPreparation)
                                   TextButton(
                                     onPressed: isBusy
@@ -1572,7 +2168,8 @@ class _TransactionBodyState extends State<TransactionBody>
                                   ),
                                 ),
                               ],
-                            ),
+                            ],
+                          ),
                         ],
                       ),
                     ],

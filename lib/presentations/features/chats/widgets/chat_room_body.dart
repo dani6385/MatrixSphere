@@ -11,6 +11,17 @@ class ChatRoomBody extends StatefulWidget {
   final String? currentUserId;
   final String? currentUserName;
 
+  /// `'direct'` (user↔user) atau `'shop_order'` (pembeli↔pekerja toko dalam 1 ruang).
+  final String chatType;
+  final String? shopId;
+  final String? orderId;
+  final String? buyerUid;
+  final String? assignedWorkerUid;
+  final String? assignedWorkerName;
+
+  /// Jika `true`, ruang chat hanya dapat dipantau (read-only).
+  final bool readOnly;
+
   const ChatRoomBody({
     super.key,
     required this.chatId,
@@ -18,6 +29,13 @@ class ChatRoomBody extends StatefulWidget {
     this.peerName,
     this.currentUserId,
     this.currentUserName,
+    this.chatType = 'direct',
+    this.shopId,
+    this.orderId,
+    this.buyerUid,
+    this.assignedWorkerUid,
+    this.assignedWorkerName,
+    this.readOnly = false,
   });
 
   @override
@@ -94,9 +112,52 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
     });
   }
 
+  bool get _isShopOrderChat =>
+      widget.chatType == 'shop_order' &&
+      (widget.shopId?.trim().isNotEmpty == true);
+
+  bool get _isAssignedWorker {
+    final workerUid = widget.assignedWorkerUid?.trim() ?? '';
+    return workerUid.isNotEmpty && _myUid == workerUid;
+  }
+
+  bool get _isBuyer {
+    final buyerUid = widget.buyerUid?.trim() ?? '';
+    return buyerUid.isNotEmpty && _myUid == buyerUid;
+  }
+
+  bool get _canSendMessage {
+    if (widget.readOnly) return false;
+    if (_isShopOrderChat) {
+      return _isBuyer || _isAssignedWorker;
+    }
+    return true;
+  }
+
+  String get _senderRole {
+    if (_isShopOrderChat) {
+      if (_isBuyer) return 'buyer';
+      if (_isAssignedWorker) return 'worker';
+    }
+    return 'user';
+  }
+
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
     if (text.isEmpty || _isSending) return;
+
+    if (!_canSendMessage) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mode pantau: hanya pembeli dan pekerja pengambil order '
+            'yang dapat mengirim pesan.',
+          ),
+        ),
+      );
+      return;
+    }
 
     if (_myUid == 'guest_user') {
       if (!mounted) return;
@@ -109,10 +170,15 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
     setState(() => _isSending = true);
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final messageId = 'msg_${nowMs}_$_myUid';
+    final shopId = widget.shopId?.trim() ?? '';
+    final orderId = widget.orderId?.trim() ?? '';
 
     final payload = <String, dynamic>{
       'senderId': _myUid,
       'senderName': _myName,
+      'senderRole': _senderRole,
+      if (_isShopOrderChat) 'shopId': shopId,
+      if (_isShopOrderChat && orderId.isNotEmpty) 'orderId': orderId,
       'text': text,
       'createdAt': nowMs,
       'type': 'text',
@@ -125,6 +191,13 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
       );
 
       final mySummary = <String, dynamic>{
+        'chatType': widget.chatType,
+        if (_isShopOrderChat) 'shopId': shopId,
+        if (_isShopOrderChat && orderId.isNotEmpty) 'orderId': orderId,
+        if (_isShopOrderChat && (widget.assignedWorkerUid?.isNotEmpty == true))
+          'assignedWorkerUid': widget.assignedWorkerUid!.trim(),
+        if (_isShopOrderChat && (widget.assignedWorkerName?.isNotEmpty == true))
+          'assignedWorkerName': widget.assignedWorkerName!.trim(),
         'peerId': widget.peerId ?? '',
         'peerName': (widget.peerName?.trim().isNotEmpty == true)
             ? widget.peerName!.trim()
@@ -150,12 +223,44 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
         await rtdbService.updateData(
           'user_chats/$peerId/${widget.chatId}',
           <String, dynamic>{
+            'chatType': widget.chatType,
+            if (_isShopOrderChat) 'shopId': shopId,
+            if (_isShopOrderChat && orderId.isNotEmpty) 'orderId': orderId,
+            if (_isShopOrderChat &&
+                (widget.assignedWorkerUid?.isNotEmpty == true))
+              'assignedWorkerUid': widget.assignedWorkerUid!.trim(),
+            if (_isShopOrderChat &&
+                (widget.assignedWorkerName?.isNotEmpty == true))
+              'assignedWorkerName': widget.assignedWorkerName!.trim(),
             'peerId': _myUid,
-            'peerName': _myName,
+            'peerName': _isShopOrderChat && _isAssignedWorker
+                ? '$_myName ($shopId)'
+                : _myName,
             'lastSenderName': _myName,
             'lastMessage': text,
             'updatedAt': nowMs,
             'unreadCount': nextUnread,
+          },
+        );
+      }
+
+      if (_isShopOrderChat) {
+        await rtdbService.updateData(
+          'shop_chats/$shopId/${widget.chatId}',
+          <String, dynamic>{
+            'chatId': widget.chatId,
+            'shopId': shopId,
+            if (orderId.isNotEmpty) 'orderId': orderId,
+            if (widget.buyerUid?.trim().isNotEmpty == true)
+              'buyerUid': widget.buyerUid!.trim(),
+            if (widget.assignedWorkerUid?.trim().isNotEmpty == true)
+              'assignedWorkerUid': widget.assignedWorkerUid!.trim(),
+            if (widget.assignedWorkerName?.trim().isNotEmpty == true)
+              'assignedWorkerName': widget.assignedWorkerName!.trim(),
+            'lastSenderName': _myName,
+            'lastSenderRole': _senderRole,
+            'lastMessage': text,
+            'updatedAt': nowMs,
           },
         );
       }
@@ -181,6 +286,44 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
       color: const Color(0xFF0B141A),
       child: Column(
         children: [
+          if (_isShopOrderChat)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              color: const Color(0xFF1F2C34),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'Toko: ${widget.shopId}',
+                    style: const TextStyle(
+                      color: Color(0xFF53BDEB),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (widget.orderId?.trim().isNotEmpty == true)
+                    Text(
+                      '• Order: ${widget.orderId}',
+                      style: const TextStyle(
+                        color: Color(0xFFAEBAC1),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  if (widget.assignedWorkerName?.trim().isNotEmpty == true)
+                    Text(
+                      '• Pekerja: ${widget.assignedWorkerName}',
+                      style: const TextStyle(
+                        color: Color(0xFF25D366),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           Expanded(
             child: StreamBuilder<List<Map<String, dynamic>>>(
               stream: _chatRoomStream,
@@ -235,6 +378,18 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
                     final isMine = senderId == _myUid;
                     final senderName =
                         msg['senderName']?.toString().trim() ?? '';
+                    final senderRole =
+                        msg['senderRole']?.toString().trim().toLowerCase() ?? '';
+                    final roleLabel = switch (senderRole) {
+                      'worker' => 'Pekerja',
+                      'buyer' => 'Pembeli',
+                      _ => '',
+                    };
+                    final headerText = roleLabel.isNotEmpty
+                        ? (senderName.isNotEmpty
+                            ? '$senderName ($roleLabel)'
+                            : roleLabel)
+                        : senderName;
                     final text = msg['text']?.toString() ?? '';
                     final timeText = _formatClock(
                       _parseTimestamp(msg['createdAt']),
@@ -267,9 +422,10 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
                               : CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (!isMine && senderName.isNotEmpty) ...[
+                            if ((!isMine || _isShopOrderChat) &&
+                                headerText.isNotEmpty) ...[
                               Text(
-                                senderName,
+                                headerText,
                                 style: const TextStyle(
                                   color: Color(0xFF53BDEB),
                                   fontSize: 12,
@@ -317,11 +473,40 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
             ),
           ),
 
-          // Input bar bawah
-          Container(
-            color: const Color(0xFF0B141A),
-            padding: EdgeInsets.fromLTRB(10, 6, 10, bottomInset + 10),
-            child: Row(
+          // Input bar bawah (atau banner read-only saat mode pantau admin seller)
+          if (!_canSendMessage)
+            Container(
+              width: double.infinity,
+              color: const Color(0xFF1F2C34),
+              padding: EdgeInsets.fromLTRB(14, 12, 14, bottomInset + 12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.visibility_outlined,
+                    size: 18,
+                    color: Color(0xFFAEBAC1),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      widget.assignedWorkerName?.trim().isNotEmpty == true
+                          ? 'Mode Pantau — hanya pembeli dan pekerja '
+                              '"${widget.assignedWorkerName}" yang dapat mengirim pesan.'
+                          : 'Mode Pantau — belum ada pekerja yang mengambil order ini.',
+                      style: const TextStyle(
+                        color: Color(0xFFAEBAC1),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
+              color: const Color(0xFF0B141A),
+              padding: EdgeInsets.fromLTRB(10, 6, 10, bottomInset + 10),
+              child: Row(
               children: [
                 Expanded(
                   child: TextField(
