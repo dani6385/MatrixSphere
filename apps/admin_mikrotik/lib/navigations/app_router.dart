@@ -40,7 +40,6 @@ final GoRouter appRouter = GoRouter(
 
     logger.i(
       '--- Admin REDIRECT --- LoggedIn: ${currentUser != null} | '
-      'TrackingId: ${DeviceTracker.instance.cachedInstallId ?? 'pending'} | '
       'Location: $location | Path: $rawPath',
     );
 

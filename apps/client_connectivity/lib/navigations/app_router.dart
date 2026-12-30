@@ -46,7 +46,6 @@ final GoRouter appRouter = GoRouter(
       '--- Client REDIRECT --- LoggedIn: $isLoggedIn | '
       'HasShopUid: ${guardSession.hasValidShopUid} | '
       'CanAccessClient: ${guardSession.canAccessClientConnect} | '
-      'TrackingId: ${DeviceTracker.instance.cachedInstallId ?? 'pending'} | '
       'Location: $location | Path: $rawPath',
     );
 
