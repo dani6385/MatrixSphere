@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
-import 'package:shop_sphere/navigations/app_router.dart'
-    show setShopRegistrationInProgress;
 
 import 'data/registration_data.dart';
 import 'widgets/registration_appbar.dart';
@@ -157,7 +155,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
 
-    setShopRegistrationInProgress(true);
     User? createdUser;
 
     try {
@@ -234,9 +231,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         _showSnackBar('Gagal mendaftarkan akun: $e', isError: true);
       }
       return false;
-    } finally {
-      setShopRegistrationInProgress(false);
-    }
+    } finally {}
   }
 
   void _handleBackToLogin() {
@@ -301,10 +296,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         isError: true,
       );
     } catch (e, st) {
-      _logEvent(
-        '${widget.appSource.key}_registration_error',
-        <String, Object?>{'error': e.toString()},
-      );
+      _logEvent('${widget.appSource.key}_registration_error', <String, Object?>{
+        'error': e.toString(),
+      });
       unawaited(
         _unifiedService
             .recordLog(
