@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shop_sphere/navigations/app_router.dart'
+    show setShopRegistrationInProgress;
 
 import 'data/registration_data.dart';
 import 'widgets/registration_appbar.dart';
@@ -155,18 +157,22 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
 
-    final credential = await FirebaseAuth.instance
-        .createUserWithEmailAndPassword(email: email, password: password);
-
-    final user = credential.user;
-    if (user == null) {
-      throw FirebaseAuthException(
-        code: 'null-user',
-        message: 'Gagal membuat akun pengguna.',
-      );
-    }
+    setShopRegistrationInProgress(true);
+    User? createdUser;
 
     try {
+      final credential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email, password: password);
+
+      final user = credential.user;
+      if (user == null) {
+        throw FirebaseAuthException(
+          code: 'null-user',
+          message: 'Gagal membuat akun pengguna.',
+        );
+      }
+      createdUser = user;
+
       // Pastikan token Auth segar sudah terpasang sebelum menulis ke RTDB.
       await user.getIdToken(true);
       await _bindUserTelemetry(user.uid);
@@ -176,18 +182,48 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         displayName: fullName,
         phoneNumber: phone,
       );
+
+      _logEvent(
+        '${widget.appSource.key}_registration_success',
+        <String, Object?>{'uid': user.uid, 'has_phone': phone.isNotEmpty},
+      );
+      unawaited(
+        _unifiedService
+            .recordLog(
+              app: widget.appSource,
+              level: TelemetryLogLevel.info,
+              message: 'Registrasi akun Shop Sphere berhasil (${user.uid})',
+            )
+            .catchError((_) {}),
+      );
+
+      if (!mounted) return true;
+      _showSnackBar('Akun Shop Sphere berhasil dibuat.');
+
+      if (widget.onRegistrationSuccess != null) {
+        widget.onRegistrationSuccess!();
+      } else if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      } else {
+        AppNavigation.pushToLogin(context);
+      }
+      return true;
     } catch (e, st) {
+      if (createdUser == null) {
+        rethrow;
+      }
+
       // Catat telemetri SEBELUM user.delete() agar auth != null masih terpenuhi.
       await _recordRegistrationError(
         e,
         st,
-        'Registrasi RTDB gagal untuk UID ${user.uid}',
+        'Registrasi RTDB gagal untuk UID ${createdUser.uid}',
         eventName: '${widget.appSource.key}_registration_rtdb_error',
       );
 
       // Hapus user Auth yang baru dibuat agar tidak meninggalkan akun yatim.
       try {
-        await user.delete();
+        await createdUser.delete();
       } catch (_) {
         try {
           await FirebaseAuth.instance.signOut();
@@ -198,33 +234,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         _showSnackBar('Gagal mendaftarkan akun: $e', isError: true);
       }
       return false;
+    } finally {
+      setShopRegistrationInProgress(false);
     }
-
-    _logEvent('${widget.appSource.key}_registration_success', <String, Object?>{
-      'uid': user.uid,
-      'has_phone': phone.isNotEmpty,
-    });
-    unawaited(
-      _unifiedService
-          .recordLog(
-            app: widget.appSource,
-            level: TelemetryLogLevel.info,
-            message: 'Registrasi akun Shop Sphere berhasil (${user.uid})',
-          )
-          .catchError((_) {}),
-    );
-
-    if (!mounted) return true;
-    _showSnackBar('Akun Shop Sphere berhasil dibuat.');
-
-    if (widget.onRegistrationSuccess != null) {
-      widget.onRegistrationSuccess!();
-    } else if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop(true);
-    } else {
-      AppNavigation.pushToLogin(context);
-    }
-    return true;
   }
 
   void _handleBackToLogin() {

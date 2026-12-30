@@ -139,12 +139,14 @@ class _ShopAccessNotifier extends ChangeNotifier {
       _isAllowed = allowed;
 
       if (!allowed) {
+        if (_isShopRegistrationInProgress) return;
         logger.w('Akses toko ditolak untuk $targetUid: $_rejectMessage');
         notifyListeners();
         await _signOutRejectedSession();
       }
     } catch (e, stack) {
       if (_checkedUid != targetUid) return;
+      if (_isShopRegistrationInProgress) return;
       logger.e(
         'Gagal memverifikasi akses toko: $e',
         error: e,
@@ -185,6 +187,14 @@ String? consumeShopRejectMessage() {
   return msg;
 }
 
+bool _isShopRegistrationInProgress = false;
+
+/// Penanda agar router tidak memverifikasi/signOut user baru di tengah proses
+/// pendaftaran (`createUserWithEmailAndPassword` -> tulis `users/$uid`).
+void setShopRegistrationInProgress(bool value) {
+  _isShopRegistrationInProgress = value;
+}
+
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
@@ -196,14 +206,21 @@ final GoRouter appRouter = GoRouter(
   ]),
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
-    final String location = state.matchedLocation;
+    final String location = state.uri.path.isNotEmpty
+        ? state.uri.path
+        : state.matchedLocation;
+    final bool isRegistrationRoute =
+        location == AppRoutes.userRegistration ||
+        state.matchedLocation == AppRoutes.userRegistration ||
+        _isShopRegistrationInProgress;
     final bool isAuthRoute =
         location == AppRoutes.login ||
         location == AppRoutes.loginOption ||
-        location == AppRoutes.userRegistration;
+        isRegistrationRoute;
 
     logger.i(
-      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | Location: $location',
+      '--- SHOP REDIRECT --- LoggedIn: ${currentUser != null} | '
+      'Location: $location | Registering: $_isShopRegistrationInProgress',
     );
 
     if (currentUser == null) {
@@ -211,7 +228,7 @@ final GoRouter appRouter = GoRouter(
       return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
-    if (location == AppRoutes.userRegistration) {
+    if (isRegistrationRoute) {
       return null;
     }
 
