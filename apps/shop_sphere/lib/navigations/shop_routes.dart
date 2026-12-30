@@ -33,9 +33,8 @@ List<RouteBase> shopRoutes({
       path: AppRoutes.searching,
       name: 'Pencarian',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => SearchingScreen(
-        initialQuery: state.uri.queryParameters['q'] ?? '',
-      ),
+      builder: (context, state) =>
+          SearchingScreen(initialQuery: state.uri.queryParameters['q'] ?? ''),
     ),
     GoRoute(
       path: AppRoutes.explore,
@@ -43,18 +42,6 @@ List<RouteBase> shopRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const ShopExploreScreen(),
     ),
-    GoRoute(
-      path: AppRoutes.account,
-      name: 'shop_account',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const AccountScreen(),
-    ),
-    /*GoRoute(
-      path: AppRoutes.editUserProfile,
-      name: 'editProfile',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const EditUserProfileScreen(),
-    ),*/
 
     // =========================================================================
     // 2. PENGATURAN & FITUR OPERASIONAL LAYAR PENUH
