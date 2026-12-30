@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/presentations/features/company/company_profile_screen.dart';
+import 'package:seller_sphere/navigations/division_access.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -320,7 +321,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                         session: session,
                       ),
                     ),
-                    if (isSellerStaff)
+                    if (isSellerStaff) ...[
                       ListTile(
                         dense: true,
                         leading:
@@ -335,7 +336,23 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                             context.push('/seller-portal');
                           }
                         }),
-                      )
+                      ),
+                      if (session.hasDivision(SellerDivisionAccess.staffManage))
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.badge_outlined),
+                          title: const Text('Daftar Pekerja & Management'),
+                          subtitle: const Text(
+                            'Scan QR tambah pekerja & kelola akses toko',
+                          ),
+                          trailing:
+                              const Icon(Icons.chevron_right_rounded, size: 18),
+                          onTap: () => _closeAndRun(
+                            context,
+                            () => AppNavigation.pushToManagementUser(context),
+                          ),
+                        ),
+                    ]
                     else ...[
                       ListTile(
                         dense: true,

@@ -57,6 +57,15 @@ List<RouteBase> fullScreenRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const WorkListScreen(),
     ),
+    GoRoute(
+      path: AppRoutes.management,
+      name: 'management',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => ManagementScreen(
+        initialTargetUid: state.uri.queryParameters['uid'],
+        initialShopId: state.uri.queryParameters['shopId'],
+      ),
+    ),
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================

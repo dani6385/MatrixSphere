@@ -333,7 +333,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
       await _loadWorkers();
 
       if (!mounted) return;
-      await AppNavigation.pushToManagementUser(context);
+      await AppNavigation.pushToManagement(context, targetUid: uid);
     } catch (e, st) {
       _recordError(
         e,
@@ -519,7 +519,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
   }
 
   void _openWorkerManagement(WorkWorkerItem worker) {
-    AppNavigation.pushToManagementUser(context);
+    AppNavigation.pushToManagement(context, targetUid: worker.uid);
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -545,7 +545,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
         canAddWorker: canAddWorker,
         onRefresh: () => unawaited(_loadWorkers()),
         onScanQrAddWorker: () => unawaited(_handleScanQrAddWorker()),
-        onOpenManagement: () => AppNavigation.pushToManagementUser(context),
+        onOpenManagement: () => AppNavigation.pushToManagement(context),
       ),
       body: WorkListBody(
         workers: _workers,

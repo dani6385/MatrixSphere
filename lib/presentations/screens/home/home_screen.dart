@@ -186,8 +186,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _openPage(AppNavigation.pushToCompanyProfile(context) as Widget);
         throw UnimplementedError();
       case HomeNavSection.workList:
-        _openPage(AppNavigation.pushToManagementUser(context) as Widget);
-        throw UnimplementedError();
+        AppNavigation.pushToManagementUser(context);
+        break;
     }
   }
 
