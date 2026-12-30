@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/features/chats/widgets/contact_picker_sheet.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:seller_sphere/presentations/features/product/data/product_data.dart';
 import 'package:seller_sphere/presentations/screens/transaction/data/transaction_data.dart';
@@ -500,6 +501,106 @@ class _TransactionBodyState extends State<TransactionBody>
     }
   }
 
+  String get _currentActorUid =>
+      FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+
+  String get _currentActorName {
+    final user = FirebaseAuth.instance.currentUser;
+    final display = user?.displayName?.trim() ?? '';
+    if (display.isNotEmpty) return display;
+    return SellerRoleGuard.instance.session.sellerCompanyName?.trim().isNotEmpty ==
+            true
+        ? SellerRoleGuard.instance.session.sellerCompanyName!.trim()
+        : 'Seller';
+  }
+
+  List<SavedContact> get _orderBuyerContacts {
+    final byUid = <String, SavedContact>{};
+    for (final order in _orders) {
+      final uid = order.buyerId.trim();
+      if (uid.isEmpty || uid == '-' || uid == _currentActorUid) continue;
+      byUid.putIfAbsent(
+        uid,
+        () => SavedContact(
+          uid: uid,
+          name: order.buyerName,
+          updatedAt: order.createdAtMs,
+          source: 'order',
+        ),
+      );
+    }
+    return byUid.values.toList();
+  }
+
+  Future<void> _openBuyerContacts() async {
+    final ownerUid = _currentActorUid;
+    if (ownerUid.isEmpty) {
+      _showSnack('Silakan login terlebih dahulu untuk membuka kontak.',
+          isError: true);
+      return;
+    }
+
+    final selected = await ContactPickerSheet.show(
+      context,
+      ownerUid: ownerUid,
+      title: 'Kontak Pembeli',
+      selectButtonLabel: 'Pilih Pembeli',
+      extraContacts: _orderBuyerContacts,
+      showChatAction: true,
+      onChatContact: (contact) => unawaited(
+        _openChatWithBuyer(contact.uid, contact.displayName),
+      ),
+    );
+
+    if (selected == null || !mounted) return;
+    setState(() {
+      _buyerUidCtrl.text = selected.uid;
+      if (selected.name.trim().isNotEmpty) {
+        _buyerNameCtrl.text = selected.name.trim();
+      }
+    });
+    _showSnack('Pembeli "${selected.displayName}" dipilih dari kontak.');
+  }
+
+  Future<void> _saveCurrentBuyerContact() async {
+    final ownerUid = _currentActorUid;
+    final uid = _buyerUidCtrl.text.trim();
+    if (ownerUid.isEmpty || uid.isEmpty) {
+      _showSnack('Isi atau scan Buyer UID terlebih dahulu.', isError: true);
+      return;
+    }
+    await SavedContactsService.instance.upsertContact(
+      ownerUid: ownerUid,
+      contact: SavedContact(
+        uid: uid,
+        name: _buyerNameCtrl.text.trim(),
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    _showSnack('Kontak "$uid" disimpan agar bisa dipakai ulang.');
+  }
+
+  Future<void> _openChatWithBuyer(String uid, String? name) async {
+    final ownerUid = _currentActorUid;
+    final targetUid = uid.trim();
+    if (ownerUid.isEmpty) {
+      _showSnack('Silakan login terlebih dahulu.', isError: true);
+      return;
+    }
+    if (targetUid.isEmpty) {
+      _showSnack('Isi atau pilih Buyer UID terlebih dahulu untuk chat.',
+          isError: true);
+      return;
+    }
+    await openDirectChat(
+      context,
+      currentUserId: ownerUid,
+      currentUserName: _currentActorName,
+      peerId: targetUid,
+      peerName: (name != null && name.trim().isNotEmpty) ? name.trim() : null,
+    );
+  }
+
   Future<void> _scanBuyerUidQr() async {
     if (!_canOperateSeller || _isSubmittingOrder) return;
     final raw = await Navigator.of(context).push<String>(
@@ -622,6 +723,20 @@ class _TransactionBodyState extends State<TransactionBody>
             'isActive': nextStock == 0 ? false : line.product.isActive,
             'updatedAt': ServerValue.timestamp,
           },
+        );
+      }
+
+      // 3. Simpan pembeli ke kontak lokal agar tidak perlu scan berulang.
+      if (actorUid.isNotEmpty) {
+        unawaited(
+          SavedContactsService.instance.upsertContact(
+            ownerUid: actorUid,
+            contact: SavedContact(
+              uid: buyerUid,
+              name: buyerName == 'Pembeli' ? '' : buyerName,
+              updatedAt: DateTime.now().millisecondsSinceEpoch,
+            ),
+          ),
         );
       }
 
@@ -878,6 +993,46 @@ class _TransactionBodyState extends State<TransactionBody>
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(Icons.contacts_outlined, size: 17),
+                        label: const Text('Kontak Pembeli'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: (_canOperateSeller && !_isSubmittingOrder)
+                            ? _openBuyerContacts
+                            : null,
+                      ),
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.person_add_alt_1_outlined,
+                          size: 17,
+                        ),
+                        label: const Text('Simpan Kontak'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: (_canOperateSeller && !_isSubmittingOrder)
+                            ? _saveCurrentBuyerContact
+                            : null,
+                      ),
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 17,
+                        ),
+                        label: const Text('Chat'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _isSubmittingOrder
+                            ? null
+                            : () => _openChatWithBuyer(
+                                  _buyerUidCtrl.text,
+                                  _buyerNameCtrl.text,
+                                ),
+                      ),
+                    ],
                   ),
                 ],
               ),

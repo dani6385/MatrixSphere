@@ -10,12 +10,120 @@ class BarcodeScanPage extends StatefulWidget {
 
 class _BarcodeScanPageState extends State<BarcodeScanPage> {
   bool _handled = false;
+  bool _torchOn = false;
+  bool _hasError = false;
   final MobileScannerController _controller = MobileScannerController();
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  void _popWithValue(String raw) {
+    final trimmed = raw.trim();
+    if (_handled || trimmed.isEmpty || !mounted) return;
+    _handled = true;
+    Navigator.of(context).pop(trimmed);
+  }
+
+  Future<void> _openManualInput() async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Input Kode Manual'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          onSubmitted: (text) => Navigator.of(dialogContext).pop(text.trim()),
+          decoration: const InputDecoration(
+            labelText: 'Kode QR / Barcode',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Gunakan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (value != null && value.isNotEmpty) {
+      _popWithValue(value);
+    }
+  }
+
+  Future<void> _toggleTorch() async {
+    try {
+      await _controller.toggleTorch();
+      if (mounted) {
+        setState(() => _torchOn = !_torchOn);
+      }
+    } catch (_) {
+      // Abaikan bila kamera belum siap atau tidak mendukung flash.
+    }
+  }
+
+  String _resolveErrorMessage(MobileScannerException error) {
+    return switch (error.errorCode) {
+      MobileScannerErrorCode.unsupported =>
+        'Pemindaian kamera tidak didukung di perangkat atau browser ini.',
+      MobileScannerErrorCode.permissionDenied =>
+        'Izin kamera ditolak. Aktifkan izin kamera pada perangkat/browser '
+            'lalu coba lagi.',
+      MobileScannerErrorCode.controllerNotAttached =>
+        'Kamera belum siap. Silakan coba lagi atau gunakan input manual.',
+      _ => error.errorDetails?.message ??
+          'Kamera tidak dapat diakses. Gunakan input kode manual.',
+    };
+  }
+
+  Widget _buildErrorView(BuildContext context, MobileScannerException error) {
+    if (!_hasError) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_hasError) {
+          setState(() => _hasError = true);
+        }
+      });
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.no_photography_outlined,
+              size: 56,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _resolveErrorMessage(error),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _openManualInput,
+              icon: const Icon(Icons.keyboard_outlined),
+              label: const Text('Input Kode Manual'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -25,19 +133,25 @@ class _BarcodeScanPageState extends State<BarcodeScanPage> {
         title: const Text('Scan QR / Barcode'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.flash_on),
-            onPressed: () => _controller.toggleTorch(),
+            tooltip: 'Input Manual',
+            icon: const Icon(Icons.keyboard_outlined),
+            onPressed: _openManualInput,
           ),
+          if (!_hasError)
+            IconButton(
+              tooltip: 'Flash',
+              icon: Icon(_torchOn ? Icons.flash_on : Icons.flash_off),
+              onPressed: _toggleTorch,
+            ),
         ],
       ),
       body: MobileScanner(
         controller: _controller,
+        errorBuilder: _buildErrorView,
         onDetect: (capture) {
-          if (_handled) return;
           final rawValue = capture.barcodes.firstOrNull?.rawValue;
-          if (rawValue != null && rawValue.trim().isNotEmpty) {
-            _handled = true;
-            Navigator.of(context).pop(rawValue.trim());
+          if (rawValue != null) {
+            _popWithValue(rawValue);
           }
         },
       ),

@@ -7,6 +7,7 @@ export 'package:shared_services/firebase/rtdb_service.dart';
 export 'package:shared_services/services/auth_services.dart';
 export 'package:shared_services/services/image_picker_service.dart';
 export 'package:shared_services/services/imgbb_service.dart';
+export 'package:shared_services/services/saved_contacts_service.dart';
 export 'package:shared_services/services/shop_sphere_bindings.dart';
 export 'package:shared_services/services/unified_services.dart';
 //export 'package:shared_services/utils/ecosystem_id_generator.dart';

@@ -6,7 +6,7 @@ import 'package:shared_services/shared_services.dart';
 
 import 'widgets/chat_appbar.dart';
 import 'widgets/chat_body.dart';
-import 'widgets/chat_room_body.dart';
+import 'widgets/contact_picker_sheet.dart';
 
 class ChatScreen extends StatefulWidget {
   final String? currentUserId;
@@ -63,112 +63,21 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
 
-    final peerIdController = TextEditingController();
-    final peerNameController = TextEditingController();
-    bool? created;
-    String peerId = '';
-    String peerName = 'Obrolan';
+    final selected = await ContactPickerSheet.show(
+      context,
+      ownerUid: _myUid,
+      title: 'Pilih Kontak / Obrolan Baru',
+      selectButtonLabel: 'Mulai Chat',
+      showChatAction: false,
+    );
+    if (selected == null || !mounted) return;
 
-    try {
-      created = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) {
-          return AlertDialog(
-            backgroundColor: const Color(0xFF1F2C34),
-            title: const Text(
-              'Obrolan Baru',
-              style: TextStyle(color: Colors.white),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: peerIdController,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                    labelText: 'UID Lawan Bicara',
-                    labelStyle: TextStyle(color: Color(0xFF8696A0)),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: peerNameController,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                    labelText: 'Nama (opsional)',
-                    labelStyle: TextStyle(color: Color(0xFF8696A0)),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Mulai'),
-              ),
-            ],
-          );
-        },
-      );
-
-      peerId = peerIdController.text.trim();
-      peerName = peerNameController.text.trim().isNotEmpty
-          ? peerNameController.text.trim()
-          : 'Obrolan';
-    } finally {
-      peerIdController.dispose();
-      peerNameController.dispose();
-    }
-
-    if (created != true || peerId.isEmpty || !mounted) return;
-
-    final sortedIds = [_myUid, peerId]..sort();
-    final chatId = '${sortedIds[0]}_${sortedIds[1]}';
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
-
-    try {
-      await rtdbService.updateData('chats/$chatId/participants', <String, dynamic>{
-        _myUid: true,
-        peerId: true,
-      });
-      await rtdbService.updateData('user_chats/$_myUid/$chatId', <String, dynamic>{
-        'peerId': peerId,
-        'peerName': peerName,
-        'lastMessage': '',
-        'updatedAt': nowMs,
-        'unreadCount': 0,
-      });
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal membuat ruang obrolan: $e')),
-      );
-      return;
-    }
-
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          backgroundColor: const Color(0xFF0B141A),
-          appBar: AppBar(
-            backgroundColor: const Color(0xFF0B141A),
-            foregroundColor: Colors.white,
-            title: Text(peerName),
-          ),
-          body: ChatRoomBody(
-            chatId: chatId,
-            peerId: peerId,
-            peerName: peerName,
-            currentUserId: _myUid,
-            currentUserName: _myName,
-          ),
-        ),
-      ),
+    await openDirectChat(
+      context,
+      currentUserId: _myUid,
+      currentUserName: _myName,
+      peerId: selected.uid,
+      peerName: selected.displayName,
     );
   }
 
