@@ -436,6 +436,8 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                         label: const Text('Keluar'),
                       ),
                     ),
+                    // Ruang aman agar tombol Keluar tidak tertutup BottomNavBar (extendBody: true).
+                    SizedBox(height: MediaQuery.viewPaddingOf(context).bottom + 88),
                   ],
                 ),
               ),
