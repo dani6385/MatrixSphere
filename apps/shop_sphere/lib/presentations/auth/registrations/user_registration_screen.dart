@@ -24,8 +24,6 @@ class RegistrationScreen extends StatefulWidget {
 
 class _RegistrationScreenState
     extends State<RegistrationScreen> {
-  static const String _appKey = 'shop_sphere';
-
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -88,25 +86,27 @@ class _RegistrationScreenState
       if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
         'phoneNumber': phoneNumber.trim(),
       'isActive': true,
-      'hasShopAccount': true,
-      'isShopMember': true,
-      'role': 'Pembeli',
-      'roles': <String, Object?>{'isShopMember': true},
+      'status': 'buyer',
+      'role': 'buyer',
+      // Default false selama belum memiliki shopId / empId / matrixEmployeeId.
+      'hasShopAccount': false,
+      'isShopMember': false,
+      'isSellerStaff': false,
+      'isMatrixMember': false,
+      'roles': <String, Object?>{
+        'isBuyer': true,
+        'isShopMember': false,
+        'isSeller': false,
+        'isMatrixMember': false,
+      },
+      'joinedAt': nowIso,
       'updatedAt': nowIso,
       'createdAt': nowIso,
     };
 
+    // Simpan seluruh data registrasi terpusat di `users/$uid` (tidak lagi
+    // menggandakan ke node terpisah `shop_sphere/$uid`).
     await rtdbService.updateData('${widget.usersPath}/$uid', userPayload);
-
-    await rtdbService.updateData('$_appKey/$uid', <String, Object?>{
-      'uid': uid,
-      'displayName': displayName.trim(),
-      'email': user.email ?? '',
-      if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
-        'phoneNumber': phoneNumber.trim(),
-      'joinedAt': nowIso,
-      'status': 'active',
-    });
   }
 
   Future<void> _handleRegistration() async {

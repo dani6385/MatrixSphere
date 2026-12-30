@@ -67,21 +67,73 @@ class _ShopAccessNotifier extends ChangeNotifier {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null || user.uid != targetUid) return;
 
-      final tokenResult = await user.getIdTokenResult();
-      final claims = tokenResult.claims ?? const <String, dynamic>{};
-      final role = (claims['role'] ??
-              claims['userRole'] ??
-              claims['accountType'] ??
-              '')
-          .toString()
-          .trim()
-          .toLowerCase();
-      final allowed = claims['isShop'] == true ||
-          claims['shopAccess'] == true ||
-          const {'shop', 'seller', 'merchant', 'shop_owner', 'shop_admin'}
-              .contains(role);
+      // Seluruh verifikasi keanggotaan Shop Sphere dipusatkan di node `users/$uid`
+      // (bukan node terpisah `shop_sphere/$uid` ataupun hanya custom claims).
+      final userMap = await rtdbService.getMap('users/$targetUid');
+
+      const blockedStatuses = <String>{
+        'blocked',
+        'suspended',
+        'revoked',
+        'inactive',
+        'banned',
+      };
+      const allowedRoles = <String>{
+        'pembeli',
+        'buyer',
+        'customer',
+        'member',
+        'user',
+        'shop',
+        'seller',
+        'merchant',
+        'shop_owner',
+        'shop_admin',
+        'admin',
+      };
+
+      bool allowed = false;
+      if (userMap == null || userMap.isEmpty) {
+        _rejectMessage = 'Akun belum terdaftar di path users/$targetUid.';
+      } else {
+        final status = (userMap['status'] ?? '').toString().trim().toLowerCase();
+        final isBlocked =
+            userMap['isMatrixBlocked'] == true ||
+            userMap['isActive'] == false ||
+            blockedStatuses.contains(status);
+
+        if (isBlocked) {
+          _rejectMessage = 'Akun ini sedang dinonaktifkan atau diblokir.';
+        } else {
+          final rolesMap = userMap['roles'] is Map
+              ? Map<String, dynamic>.from(userMap['roles'] as Map)
+              : const <String, dynamic>{};
+          final role = (userMap['role'] ?? userMap['userRole'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          final primaryShopId = (userMap['primaryShopId'] ?? '')
+              .toString()
+              .trim();
+
+          allowed =
+              status == 'buyer' ||
+              rolesMap['isBuyer'] == true ||
+              userMap['hasShopAccount'] == true ||
+              userMap['isShopMember'] == true ||
+              userMap['isShopRegistered'] == true ||
+              rolesMap['isShopMember'] == true ||
+              rolesMap['isSeller'] == true ||
+              allowedRoles.contains(role) ||
+              primaryShopId.isNotEmpty;
+
+          if (!allowed) {
+            _rejectMessage = 'Akun ini belum terdaftar sebagai pengguna Shop Sphere.';
+          }
+        }
+      }
+
       if (!allowed) {
-        _rejectMessage = 'Akun ini tidak memiliki akses toko.';
         logger.w('Akses toko ditolak untuk $targetUid: $_rejectMessage');
       }
       if (_checkedUid != targetUid) return;
@@ -112,7 +164,7 @@ String? consumeShopRejectMessage() {
 }
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.loginOption,
+  initialLocation: AppRoutes.login,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
@@ -134,7 +186,7 @@ final GoRouter appRouter = GoRouter(
 
     if (currentUser == null) {
       _shopAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.loginOption;
+      return isAuthRoute ? null : AppRoutes.login;
     }
 
     final String uid = currentUser.uid;
@@ -145,7 +197,7 @@ final GoRouter appRouter = GoRouter(
       if (!_shopAccessNotifier.isCheckingFor(uid)) {
         unawaited(_shopAccessNotifier.verify(uid));
       }
-      return isAuthRoute ? null : AppRoutes.loginOption;
+      return isAuthRoute ? null : AppRoutes.login;
     }
 
     if (!allowed) {
@@ -221,7 +273,10 @@ final GoRouter appRouter = GoRouter(
       },
       branches: appBranches,
     ),
-    ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...fullScreenRoutes(
+      rootNavigatorKey: rootNavigatorKey,
+      appSource: MatrixAppSource.shopSphere,
+    ),
     ...shopRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );

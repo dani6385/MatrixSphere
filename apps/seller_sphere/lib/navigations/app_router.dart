@@ -142,7 +142,10 @@ final GoRouter appRouter = GoRouter(
       },
       branches: appBranches,
     ),
-    ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...fullScreenRoutes(
+      rootNavigatorKey: rootNavigatorKey,
+      appSource: MatrixAppSource.sellerSphere,
+    ),
     ...sellerRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );

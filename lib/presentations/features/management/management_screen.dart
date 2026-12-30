@@ -118,15 +118,34 @@ class _ManagementScreenState extends State<ManagementScreen> {
       final hasMinDivs = divisions.length >= minRequiredDivisionsPerUid;
 
       MatrixManagementRole resolvedRole = MatrixManagementRole.viewer;
-      if (isActive &&
+      final isSellerPortal = widget.appSource == MatrixAppSource.sellerSphere;
+      final ownedShops = accessMap?['ownedShops'];
+      final primaryShopId = (accessMap?['primaryShopId'] ?? '')
+          .toString()
+          .trim();
+      final isSellerOwner =
+          (ownedShops is Map && ownedShops.values.any((v) => v == true)) ||
+          (primaryShopId.isNotEmpty &&
+              (await rtdbService
+                      .getMap('seller/$primaryShopId')
+                      .catchError((_) => null))?['ownerId'] ==
+                  currentUid);
+
+      if (!isSellerPortal &&
+          isActive &&
           (rawRole == 'super_admin' ||
               (hasMinDivs && divisions.contains(DivisionAccess.superAdmin)))) {
         resolvedRole = MatrixManagementRole.superAdmin;
-      } else if (isActive &&
+      } else if (!isSellerPortal &&
+          isActive &&
           (rawRole == 'matrix_admin' ||
               rawRole == 'admin' ||
               (hasMinDivs &&
                   divisions.contains(DivisionAccess.userManagement)))) {
+        resolvedRole = MatrixManagementRole.admin;
+      } else if (isSellerPortal && isSellerOwner) {
+        // Owner toko Seller boleh approve/kelola pekerja & divisi Seller tokonya,
+        // tetapi TIDAK boleh mengubah keanggotaan/divisi Matrix.
         resolvedRole = MatrixManagementRole.admin;
       } else if (isActive &&
           hasMinDivs &&
@@ -211,8 +230,13 @@ class _ManagementScreenState extends State<ManagementScreen> {
     try {
       final accessMap = await rtdbService.getMap('uid_access/$uid');
       final empId = accessMap?['matrixEmployeeId']?.toString().trim();
-      final employeeMap = (empId != null && empId.isNotEmpty)
-          ? await rtdbService.getMap('matrix/employees/$empId')
+      final employeeMap =
+          (widget.appSource != MatrixAppSource.sellerSphere &&
+              empId != null &&
+              empId.isNotEmpty)
+          ? await rtdbService
+                .getMap('matrix/employees/$empId')
+                .catchError((_) => null)
           : null;
 
       final loaded = ManagedUserRecord.fromRtdb(
@@ -357,22 +381,46 @@ class _ManagementScreenState extends State<ManagementScreen> {
     });
 
     try {
-      await rtdbService.updateData(
-        'uid_access/$uid',
-        updated.toUidAccessPatch(
-          includeMatrixDivisions: _policy.canEditMatrixMembership,
-          includeSellerDivisions: _policy.canApproveSeller,
-        ),
-      );
+      final isSellerPortal = widget.appSource == MatrixAppSource.sellerSphere;
+      if (isSellerPortal) {
+        // Owner toko Seller hanya boleh menulis child path `sellerShops/$shopId`
+        // dan `sellerDivisions/$shopId` miliknya sendiri (bukan node Matrix).
+        for (final shopId in nextShops) {
+          await rtdbService.setData('uid_access/$uid/sellerShops/$shopId', true);
+          final divs = updated.sellerDivisionsByShop[shopId] ?? const <int>{};
+          if (divs.isNotEmpty) {
+            await rtdbService.setData(
+              'uid_access/$uid/sellerDivisions/$shopId',
+              divs.toList()..sort(),
+            );
+          }
+        }
+        if (clearShopsOnRevoke) {
+          for (final shopId in _record.sellerShopIds) {
+            await rtdbService.removeData('uid_access/$uid/sellerShops/$shopId');
+            await rtdbService.removeData(
+              'uid_access/$uid/sellerDivisions/$shopId',
+            );
+          }
+        }
+      } else {
+        await rtdbService.updateData(
+          'uid_access/$uid',
+          updated.toUidAccessPatch(
+            includeMatrixDivisions: _policy.canEditMatrixMembership,
+            includeSellerDivisions: _policy.canApproveSeller,
+          ),
+        );
 
-      await rtdbService.updateData('seller_approvals/$uid', <String, Object?>{
-        'uid': uid,
-        'status': status.key,
-        'shops': <String, bool>{for (final s in nextShops) s: true},
-        'note': note,
-        'actorRole': _policy.actorRole.key,
-        'updatedAt': DateTime.now().toIso8601String(),
-      });
+        await rtdbService.updateData('seller_approvals/$uid', <String, Object?>{
+          'uid': uid,
+          'status': status.key,
+          'shops': <String, bool>{for (final s in nextShops) s: true},
+          'note': note,
+          'actorRole': _policy.actorRole.key,
+          'updatedAt': DateTime.now().toIso8601String(),
+        });
+      }
 
       if (_policy.canEditMatrixMembership &&
           empIdRaw.isNotEmpty &&

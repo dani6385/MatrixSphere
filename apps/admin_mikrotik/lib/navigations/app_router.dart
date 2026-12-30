@@ -109,7 +109,10 @@ final GoRouter appRouter = GoRouter(
       },
       branches: appBranches,
     ),
-    ...fullScreenRoutes(rootNavigatorKey: rootNavigatorKey),
+    ...fullScreenRoutes(
+      rootNavigatorKey: rootNavigatorKey,
+      appSource: MatrixAppSource.adminMikrotik,
+    ),
     ...adminRoutes(rootNavigatorKey: rootNavigatorKey),
   ],
 );

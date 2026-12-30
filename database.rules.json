@@ -132,7 +132,7 @@
     },
     "uid_access": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true || (root.child('uid_access').child(auth.uid).child('primaryShopId').val() != null && (root.child('seller').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).val() === true) && (data.child('sellerShops').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).exists() || data.child('primaryShopId').val() === root.child('uid_access').child(auth.uid).child('primaryShopId').val())))",
         ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
         "ownedShops": {
           "$shopId": {
@@ -142,6 +142,11 @@
         "sellerShops": {
           "$shopId": {
             ".write": "auth != null && (root.child('seller').child($shopId).child('ownerId').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)"
+          }
+        },
+        "sellerDivisions": {
+          "$shopId": {
+            ".write": "auth != null && (root.child('seller').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)"
           }
         }
       }

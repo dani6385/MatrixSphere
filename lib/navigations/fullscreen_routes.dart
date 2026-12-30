@@ -2,10 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:shared_services/shared_services.dart';
 import 'app_extractor.dart';
 
 List<RouteBase> fullScreenRoutes({
   required GlobalKey<NavigatorState> rootNavigatorKey,
+  MatrixAppSource appSource = MatrixAppSource.matrixSphere,
 }) {
   return <RouteBase>[
     // =========================================================================
@@ -15,14 +17,14 @@ List<RouteBase> fullScreenRoutes({
       path: AppRoutes.userProfile,
       name: 'userProfile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => UserProfileScreen(),
+      builder: (context, state) => UserProfileScreen(appSource: appSource),
     ),
 
     GoRoute(
       path: AppRoutes.companyProfile,
       name: 'companyProfile',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => CompanyProfileScreen(),
+      builder: (context, state) => CompanyProfileScreen(appSource: appSource),
     ),
     GoRoute(
       path: AppRoutes.attendanceHistory,
@@ -55,13 +57,14 @@ List<RouteBase> fullScreenRoutes({
       path: AppRoutes.managementUser,
       name: 'managementUser',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const WorkListScreen(),
+      builder: (context, state) => WorkListScreen(appSource: appSource),
     ),
     GoRoute(
       path: AppRoutes.management,
       name: 'management',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ManagementScreen(
+        appSource: appSource,
         initialTargetUid: state.uri.queryParameters['uid'],
         initialShopId: state.uri.queryParameters['shopId'],
       ),
@@ -75,7 +78,11 @@ List<RouteBase> fullScreenRoutes({
 /// Alias kompatibilitas jika ada bagian kode lama yang masih memanggil
 /// `buildFullscreenRoutes(rootNavigatorKey)`.
 List<RouteBase> buildFullscreenRoutes(
-  GlobalKey<NavigatorState> rootNavigatorKey,
-) {
-  return fullScreenRoutes(rootNavigatorKey: rootNavigatorKey);
+  GlobalKey<NavigatorState> rootNavigatorKey, {
+  MatrixAppSource appSource = MatrixAppSource.matrixSphere,
+}) {
+  return fullScreenRoutes(
+    rootNavigatorKey: rootNavigatorKey,
+    appSource: appSource,
+  );
 }
