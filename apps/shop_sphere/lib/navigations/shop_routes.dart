@@ -33,7 +33,9 @@ List<RouteBase> shopRoutes({
       path: AppRoutes.searching,
       name: 'Pencarian',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => SearchingScreen(initialQuery: ''),
+      builder: (context, state) => SearchingScreen(
+        initialQuery: state.uri.queryParameters['q'] ?? '',
+      ),
     ),
     GoRoute(
       path: AppRoutes.explore,
