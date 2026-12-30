@@ -186,7 +186,7 @@ String? consumeShopRejectMessage() {
 }
 
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.login,
+  initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
   refreshListenable: Listenable.merge([
@@ -208,7 +208,7 @@ final GoRouter appRouter = GoRouter(
 
     if (currentUser == null) {
       _shopAccessNotifier.reset();
-      return isAuthRoute ? null : AppRoutes.login;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
     if (location == AppRoutes.userRegistration) {
@@ -223,7 +223,7 @@ final GoRouter appRouter = GoRouter(
       if (!_shopAccessNotifier.isCheckingFor(uid)) {
         unawaited(_shopAccessNotifier.verify(uid));
       }
-      return isAuthRoute ? null : AppRoutes.login;
+      return isAuthRoute ? null : AppRoutes.loginOption;
     }
 
     if (!allowed) {
