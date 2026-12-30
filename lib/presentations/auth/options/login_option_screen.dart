@@ -256,6 +256,7 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         },
       ),
       body: LoginOptionBody(
+        appSource: widget.appSource,
         appName: _resolvedPortalLabel,
         activeSessionHint: _resolvedSessionHint,
         isLoading: _isLoading,

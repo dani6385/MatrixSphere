@@ -342,10 +342,10 @@
           ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
         },
         "role": {
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+          ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.val() === 'buyer') || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
         },
         "roles": {
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+          ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.child('isBuyer').val() === true && newData.child('isShopMember').val() === false && newData.child('isSeller').val() === false && newData.child('isMatrixMember').val() === false && !newData.child('isAdmin').exists() && !newData.child('isCeo').exists() && !newData.child('isTreasurer').exists() && !newData.child('isFinanceManager').exists()) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
         },
         "division": {
           ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
@@ -363,13 +363,13 @@
           ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
         },
         "isSellerStaff": {
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+          ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.val() === false) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
         },
         "isMatrixMember": {
-          ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+          ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.val() === false) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
         },
         "status": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
+          ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.val() === 'buyer') || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
         },
         "verifiedAt": {
           ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
