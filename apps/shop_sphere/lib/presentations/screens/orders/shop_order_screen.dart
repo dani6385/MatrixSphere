@@ -3,7 +3,6 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shop_sphere/services/shop_order_repository.dart';
@@ -181,14 +180,14 @@ class _OrderScreenState extends State<OrderScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Item dari ${order.code} disiapkan ke keranjang.')),
     );
-    context.go('/cart');
+    AppNavigation.pushToCart(context);
   }
 
   Future<void> _handleLogout() async {
     matrixSessionAuth.signOutSession();
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
-    context.go('/login-option');
+    AppNavigation.pushLoginOption(context);
   }
 
   @override
@@ -231,7 +230,7 @@ class _OrderScreenState extends State<OrderScreen> {
         onSelectStatus: (status) => setState(() => _selectedStatus = status),
         onTapOrder: _handleTapOrder,
         onReorder: _handleReorder,
-        onBrowseCatalog: () => context.go('/'),
+        onBrowseCatalog: () => AppNavigation.goToHome(context),
       ),
     );
   }
