@@ -8,7 +8,7 @@ class OrderMainDrawer extends StatelessWidget {
   final String? shopId;
   final VoidCallback? onGoHome;
   final VoidCallback? onGoCart;
-  final VoidCallback? onGoAccount;
+  final VoidCallback? onGoUserProfile;
   final VoidCallback? onLogout;
 
   const OrderMainDrawer({
@@ -19,7 +19,7 @@ class OrderMainDrawer extends StatelessWidget {
     this.shopId,
     this.onGoHome,
     this.onGoCart,
-    this.onGoAccount,
+    this.onGoUserProfile,
     this.onLogout,
   });
 
@@ -93,7 +93,7 @@ class OrderMainDrawer extends StatelessWidget {
               title: const Text('Akun Saya'),
               onTap: () {
                 Navigator.pop(context);
-                onGoAccount?.call();
+                onGoUserProfile?.call();
               },
             ),
             const Spacer(),

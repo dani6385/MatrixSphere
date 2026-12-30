@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shop_sphere/services/shop_order_repository.dart';
 
@@ -210,9 +211,9 @@ class _OrderScreenState extends State<OrderScreen> {
         userEmail: user?.email ?? matrixSessionAuth.activeUserEmail,
         shopUid: matrixSessionAuth.shopUid ?? user?.uid,
         shopId: matrixSessionAuth.shopId,
-        onGoHome: () => context.go('/'),
-        onGoCart: () => context.push('/cart'),
-        onGoAccount: () => context.push('/account'),
+        onGoHome: () => AppNavigation.goToHome(context),
+        onGoCart: () => AppNavigation.pushToCart(context),
+        onGoUserProfile: () => AppNavigation.pushToUserProfile(context),
         onLogout: _handleLogout,
       ),
       endDrawer: OrderEndDrawer(
