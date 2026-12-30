@@ -7,6 +7,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_services/shared_services.dart';
@@ -35,6 +36,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseDatabase _db = FirebaseDatabase.instance;
   final UnifiedService _unifiedService = UnifiedService.instance;
+  final ImagePickerService _imagePickerService = imagePickerService;
+  final ImgbbService _imgbbService = imgbbService;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   final TextEditingController _nameController = TextEditingController();
@@ -288,6 +291,186 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
+  Future<String?> _uploadXFileToImgbb(
+    XFile xFile, {
+    required String fileName,
+  }) async {
+    final ImgbbUploadResult result = await _imgbbService.uploadXFile(
+      xFile,
+      fileName: fileName,
+    );
+    final url = result.displayUrl.trim().isNotEmpty
+        ? result.displayUrl.trim()
+        : result.url.trim();
+    return url.isEmpty ? null : url;
+  }
+
+  Future<void> _saveImageUrl({
+    required User user,
+    required bool isBanner,
+    required String url,
+    required String source,
+  }) async {
+    final field = isBanner ? 'bannerUrl' : 'photoUrl';
+    await _db.ref('users/${user.uid}').update({
+      field: url,
+      'updatedAt': ServerValue.timestamp,
+    });
+
+    if (!isBanner && url.isNotEmpty) {
+      await user.updatePhotoURL(url);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _profile = UserProfileData(
+        displayName: _profile.displayName,
+        email: _profile.email,
+        role: _profile.role,
+        division: _profile.division,
+        phone: _profile.phone,
+        bio: _profile.bio,
+        photoUrl: isBanner ? _profile.photoUrl : url,
+        bannerUrl: isBanner ? url : _profile.bannerUrl,
+        canEditPersonal: _profile.canEditPersonal,
+        canEditOrganization: _profile.canEditOrganization,
+      );
+    });
+
+    unawaited(
+      _unifiedService
+          .logEvent(
+            appKey: widget.appSource.key,
+            appLabel: widget.appSource.label,
+            eventName: isBanner
+                ? 'user_banner_updated'
+                : 'user_photo_updated',
+            route: '/profile',
+            params: <String, Object?>{'uid': user.uid, 'source': source},
+          )
+          .catchError((_) {}),
+    );
+  }
+
+  Future<void> _pickAndUploadMedia({required bool isBanner}) async {
+    if (!_canEditPersonal ||
+        _isSaving ||
+        _isUploadingPhoto ||
+        _isUploadingBanner) {
+      return;
+    }
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih dari Galeri'),
+              onTap: () => Navigator.of(sheetContext).pop('gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ambil Foto Kamera'),
+              onTap: () => Navigator.of(sheetContext).pop('camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.link_rounded),
+              title: const Text('Masukkan URL Manual'),
+              onTap: () => Navigator.of(sheetContext).pop('url'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (action == null || !mounted) return;
+    if (action == 'url') {
+      await _promptImageUrl(isBanner: isBanner);
+      return;
+    }
+
+    final source = action == 'camera'
+        ? ImageSource.camera
+        : ImageSource.gallery;
+    final mediaType = isBanner ? 'banner' : 'photo';
+
+    setState(() {
+      if (isBanner) {
+        _isUploadingBanner = true;
+      } else {
+        _isUploadingPhoto = true;
+      }
+    });
+
+    try {
+      final XFile? pickedFile = await _imagePickerService.pickSingleXFile(
+        source: source,
+        imageQuality: 85,
+        maxWidth: isBanner ? 1600 : 900,
+        maxHeight: 900,
+      );
+      if (pickedFile == null) return;
+
+      final fileName =
+          'user_${mediaType}_${user.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final uploadedUrl = await _uploadXFileToImgbb(
+        pickedFile,
+        fileName: fileName,
+      );
+      if (uploadedUrl == null || uploadedUrl.trim().isEmpty) {
+        throw Exception('URL hasil unggahan ImgBB kosong');
+      }
+
+      await _saveImageUrl(
+        user: user,
+        isBanner: isBanner,
+        url: uploadedUrl.trim(),
+        source: source.name,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              isBanner
+                  ? 'Banner profil berhasil diperbarui.'
+                  : 'Foto profil berhasil diperbarui.',
+            ),
+          ),
+        );
+    } catch (e, st) {
+      unawaited(
+        _unifiedService
+            .recordLog(
+              app: widget.appSource,
+              level: TelemetryLogLevel.error,
+              message: 'Gagal unggah $mediaType profil ke ImgBB: $e',
+              error: e,
+              stackTrace: st,
+            )
+            .catchError((_) {}),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Gagal mengunggah gambar: $e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploadingBanner = false;
+          _isUploadingPhoto = false;
+        });
+      }
+    }
+  }
+
   Future<void> _promptImageUrl({required bool isBanner}) async {
     if (!_canEditPersonal) return;
     final user = _auth.currentUser;
@@ -335,31 +518,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     });
 
     try {
-      final field = isBanner ? 'bannerUrl' : 'photoUrl';
-      await _db.ref('users/${user.uid}').update({
-        field: url,
-        'updatedAt': ServerValue.timestamp,
-      });
-
-      if (!isBanner && url.isNotEmpty) {
-        await user.updatePhotoURL(url);
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _profile = UserProfileData(
-          displayName: _profile.displayName,
-          email: _profile.email,
-          role: _profile.role,
-          division: _profile.division,
-          phone: _profile.phone,
-          bio: _profile.bio,
-          photoUrl: isBanner ? _profile.photoUrl : url,
-          bannerUrl: isBanner ? url : _profile.bannerUrl,
-          canEditPersonal: _profile.canEditPersonal,
-          canEditOrganization: _profile.canEditOrganization,
-        );
-      });
+      await _saveImageUrl(
+        user: user,
+        isBanner: isBanner,
+        url: url,
+        source: 'manual_url',
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -482,8 +646,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               emailController: _emailController,
               phoneController: _phoneController,
               bioController: _bioController,
-              onPickPhoto: () => unawaited(_promptImageUrl(isBanner: false)),
-              onPickBanner: () => unawaited(_promptImageUrl(isBanner: true)),
+              onPickPhoto: () => unawaited(_pickAndUploadMedia(isBanner: false)),
+              onPickBanner: () => unawaited(_pickAndUploadMedia(isBanner: true)),
               onShowQr: _auth.currentUser != null ? _showMyQrDialog : null,
               onRefresh: _loadProfile,
             ),

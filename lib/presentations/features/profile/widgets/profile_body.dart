@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
-import 'profile_data.dart';
+import '../data/profile_data.dart';
 
 class ProfileBody extends StatelessWidget {
   final UserProfileData data;
   final VoidCallback? onLogoutPressed;
+  final VoidCallback? onPickPhoto;
+  final VoidCallback? onPickBanner;
+  final bool isUploadingPhoto;
+  final bool isUploadingBanner;
 
   const ProfileBody({
     super.key,
     required this.data,
     this.onLogoutPressed,
+    this.onPickPhoto,
+    this.onPickBanner,
+    this.isUploadingPhoto = false,
+    this.isUploadingBanner = false,
   });
 
   @override
@@ -50,17 +58,78 @@ class ProfileBody extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (onPickBanner != null)
+                  Positioned(
+                    right: 12,
+                    top: 12,
+                    child: Material(
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: 'Ganti banner',
+                        onPressed: isUploadingBanner ? null : onPickBanner,
+                        icon: isUploadingBanner
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.photo_camera_outlined,
+                                size: 20,
+                                color: Colors.white,
+                              ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: 16,
                   bottom: 0,
-                  child: CircleAvatar(
-                    radius: 48,
-                    backgroundColor: colorScheme.surface,
-                    child: CircleAvatar(
-                      radius: 44,
-                      backgroundImage: NetworkImage(data.avatarUrl),
-                      onBackgroundImageError: (_, _) {},
-                    ),
+                  child: Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 48,
+                        backgroundColor: colorScheme.surface,
+                        child: CircleAvatar(
+                          radius: 44,
+                          backgroundImage: NetworkImage(data.avatarUrl),
+                          onBackgroundImageError: (_, _) {},
+                        ),
+                      ),
+                      if (onPickPhoto != null)
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Material(
+                            color: colorScheme.primary,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: isUploadingPhoto ? null : onPickPhoto,
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: isUploadingPhoto
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.photo_camera_outlined,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 Positioned(
