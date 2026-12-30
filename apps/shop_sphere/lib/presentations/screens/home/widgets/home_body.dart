@@ -1,196 +1,413 @@
-import 'package:flutter/material.dart';
-import 'package:shop_sphere/presentations/screens/home/data/home_data.dart';
+// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_body.dart
+import 'dart:async';
+import 'dart:math' as math;
 
-class HomeBody extends StatelessWidget {
-  const HomeBody({
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_services/shared_services.dart';
+
+import 'package:shop_sphere/navigations/app_extractor.dart';
+
+class ShopBody extends StatefulWidget {
+  final ValueChanged<String>? onOpenSearch;
+
+  const ShopBody({
     super.key,
-    required this.data,
-    this.onPullRefresh,
-    this.onBannerTap,
-    this.onCategoryTap,
-    this.onSeeAllCategories,
-    this.onSeeAllFlashSale,
-    this.onProductTap,
-    this.onToggleWishlist,
-    this.onWalletTap,
-    this.onOrdersTap,
+    this.onOpenSearch,
   });
 
-  final ShopHomeData data;
-  final Future<void> Function()? onPullRefresh;
-  final ValueChanged<ShopPromoBanner>? onBannerTap;
-  final ValueChanged<ShopCategoryItem>? onCategoryTap;
-  final VoidCallback? onSeeAllCategories;
-  final VoidCallback? onSeeAllFlashSale;
-  final ValueChanged<ShopProductItem>? onProductTap;
-  final ValueChanged<ShopProductItem>? onToggleWishlist;
-  final VoidCallback? onWalletTap;
-  final VoidCallback? onOrdersTap;
+  @override
+  State<ShopBody> createState() => _ShopBodyState();
+}
+
+class _ShopBodyState extends State<ShopBody> {
+  static const double _maxRadiusKm = 5.0;
+
+  late final Stream<List<Map<String, dynamic>>> _shopsStream;
+  final TextEditingController _searchController = TextEditingController();
+
+  Position? _currentPosition;
+  String? _locationStatus;
+  bool _loadingLocation = true;
+  String? _lastReportedErrorKey;
+
+  int _selectedSectionIndex = 0; // 0: Toko Terdekat (Grid), 1: Semua Toko (Grid)
+  String _selectedCategory = 'Semua';
+
+  static const List<String> _categories = [
+    'Semua',
+    'Rekomendasi',
+    'Elektronik',
+    'Fashion',
+    'Kuliner',
+    'Kebutuhan Harian',
+  ];
 
   @override
-  Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: onPullRefresh ?? () async {},
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          if (data.banners.isNotEmpty) ...[
-            _PromoBannerCarousel(
-              banners: data.banners,
-              onTap: onBannerTap,
-            ),
-            const SizedBox(height: 14),
-          ],
-          _QuickAccountStrip(
-            walletBalance: data.walletBalance,
-            coins: data.coins,
-            pendingOrdersCount: data.pendingOrdersCount,
-            onWalletTap: onWalletTap,
-            onOrdersTap: onOrdersTap,
-          ),
-          const SizedBox(height: 18),
-          _SectionHeader(
-            title: 'Kategori Pilihan',
-            actionLabel: 'Semua',
-            onActionTap: onSeeAllCategories,
-          ),
-          const SizedBox(height: 10),
-          _CategoryGrid(
-            categories: data.categories,
-            onTap: onCategoryTap,
-          ),
-          if (data.flashSaleProducts.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            _SectionHeader(
-              title: 'Flash Sale',
-              actionLabel: 'Lihat Semua',
-              onActionTap: onSeeAllFlashSale,
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 215,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: data.flashSaleProducts.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (_, index) {
-                  final product = data.flashSaleProducts[index];
-                  return SizedBox(
-                    width: 152,
-                    child: _ProductCard(
-                      product: product,
-                      onTap: () => onProductTap?.call(product),
-                      onToggleWishlist: () => onToggleWishlist?.call(product),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-          const SizedBox(height: 20),
-          const _SectionHeader(title: 'Rekomendasi Untukmu'),
-          const SizedBox(height: 10),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: data.recommendedProducts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.68,
-            ),
-            itemBuilder: (_, index) {
-              final product = data.recommendedProducts[index];
-              return _ProductCard(
-                product: product,
-                onTap: () => onProductTap?.call(product),
-                onToggleWishlist: () => onToggleWishlist?.call(product),
-              );
-            },
-          ),
-        ],
+  void initState() {
+    super.initState();
+    _shopsStream = rtdbService.watchList<Map<String, dynamic>>(
+      'shops',
+      fromMap: (json, key) => <String, dynamic>{...json, 'id': key},
+    );
+    unawaited(_initLocation());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _navigateToSearchingScreen([String? submittedQuery]) {
+    final query = (submittedQuery ?? _searchController.text).trim();
+    if (query.isEmpty) return;
+
+    FocusScope.of(context).unfocus();
+
+    if (widget.onOpenSearch != null) {
+      widget.onOpenSearch!(query);
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchingScreen(initialQuery: query),
       ),
     );
   }
-}
 
-class _PromoBannerCarousel extends StatelessWidget {
-  const _PromoBannerCarousel({
-    required this.banners,
-    this.onTap,
-  });
+  Future<void> _initLocation() async {
+    if (!mounted) return;
+    setState(() {
+      _loadingLocation = true;
+      _locationStatus = null;
+    });
 
-  final List<ShopPromoBanner> banners;
-  final ValueChanged<ShopPromoBanner>? onTap;
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (!mounted) return;
+        setState(() {
+          _loadingLocation = false;
+          _locationStatus = 'Layanan lokasi (GPS) nonaktif.';
+        });
+        return;
+      }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
 
-    return SizedBox(
-      height: 132,
-      child: PageView.builder(
-        controller: PageController(viewportFraction: 0.96),
-        itemCount: banners.length,
-        itemBuilder: (_, index) {
-          final banner = banners[index];
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => onTap?.call(banner),
-              child: Ink(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  gradient: LinearGradient(
-                    colors: [colors.primary, colors.tertiary],
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        setState(() {
+          _loadingLocation = false;
+          _locationStatus = 'Izin lokasi belum diberikan.';
+        });
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _currentPosition = position;
+        _loadingLocation = false;
+        _locationStatus = null;
+      });
+    } catch (e, stack) {
+      unawaited(
+        UnifiedService.instance.recordCrash(
+          app: MatrixAppSource.shopSphere,
+          error: e,
+          stackTrace: stack,
+          reason: 'ShopBody._initLocation_error',
+          fatal: false,
+          extra: {'path': 'shops'},
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _loadingLocation = false;
+        _locationStatus = 'Gagal mendeteksi lokasi: $e';
+      });
+    }
+  }
+
+  double? _extractCoord(Map<String, dynamic> shop, List<String> keys) {
+    for (final key in keys) {
+      final raw = shop[key];
+      if (raw is num) return raw.toDouble();
+      if (raw is String) {
+        final parsed = double.tryParse(raw.trim());
+        if (parsed != null) return parsed;
+      }
+    }
+    return null;
+  }
+
+  double _calculateDistanceKm(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    const double earthRadiusKm = 6371.0;
+    final dLat = _degToRad(lat2 - lat1);
+    final dLon = _degToRad(lon2 - lon1);
+
+    final a = math.pow(math.sin(dLat / 2), 2) +
+        math.cos(_degToRad(lat1)) *
+            math.cos(_degToRad(lat2)) *
+            math.pow(math.sin(dLon / 2), 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadiusKm * c;
+  }
+
+  double _degToRad(double deg) => deg * (math.pi / 180.0);
+
+  void _reportShopErrorOnce(Object error, StackTrace? stackTrace) {
+    final String errorKey =
+        '${error.toString()}|${stackTrace?.toString() ?? ''}';
+    if (_lastReportedErrorKey == errorKey) return;
+    _lastReportedErrorKey = errorKey;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        UnifiedService.instance.recordCrash(
+          app: MatrixAppSource.shopSphere,
+          error: error,
+          stackTrace: stackTrace,
+          reason: 'ShopBody.watchShops_error',
+          fatal: false,
+          extra: {'path': 'shops'},
+        ),
+      );
+    });
+  }
+
+  bool _matchesCategory(Map<String, dynamic> shop) {
+    if (_selectedCategory == 'Semua') return true;
+    final category = (shop['category'] ?? shop['kategori'] ?? '')
+        .toString()
+        .toLowerCase()
+        .trim();
+    if (_selectedCategory == 'Rekomendasi') {
+      return shop['isRecommended'] == true ||
+          shop['recommended'] == true ||
+          category.contains('rekomendasi') ||
+          category.isEmpty;
+    }
+    return category.contains(_selectedCategory.toLowerCase());
+  }
+
+  Widget _buildShopImage(
+    BuildContext context, {
+    required String bannerUrl,
+    required String photoUrl,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final primaryImage = bannerUrl.isNotEmpty ? bannerUrl : photoUrl;
+    final secondaryImage =
+        bannerUrl.isNotEmpty && photoUrl.isNotEmpty && photoUrl != bannerUrl
+            ? photoUrl
+            : '';
+
+    Widget placeholder() {
+      return Container(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.storefront_rounded,
+          size: 36,
+          color: colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+
+    if (primaryImage.isEmpty) {
+      return placeholder();
+    }
+
+    return Image.network(
+      primaryImage,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return Container(
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+          alignment: Alignment.center,
+          child: const SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      },
+      errorBuilder: (_, _, _) {
+        if (secondaryImage.isNotEmpty) {
+          return Image.network(
+            secondaryImage,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            errorBuilder: (_, _, _) => placeholder(),
+          );
+        }
+        return placeholder();
+      },
+    );
+  }
+
+  Widget _buildShopGridCard(
+    BuildContext context,
+    Map<String, dynamic> shop, {
+    required bool showDistance,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    final shopName = shop['shopName']?.toString().trim().isNotEmpty == true
+        ? shop['shopName'].toString().trim()
+        : (shop['name']?.toString().trim().isNotEmpty == true
+            ? shop['name'].toString().trim()
+            : 'Toko Tanpa Nama');
+    final address = shop['address']?.toString().trim().isNotEmpty == true
+        ? shop['address'].toString().trim()
+        : 'Lokasi belum diatur';
+    final bannerUrl = shop['bannerUrl']?.toString().trim() ?? '';
+    final photoUrl = shop['photoUrl']?.toString().trim() ?? '';
+    final distanceKm = shop['_distanceKm'] as double?;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: InkWell(
+        onTap: () {},
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 6,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildShopImage(
+                    context,
+                    bannerUrl: bannerUrl,
+                    photoUrl: photoUrl,
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.onPrimary.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        banner.badgeText,
-                        style: TextStyle(
-                          color: colors.onPrimary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                  if (showDistance && distanceKm != null)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.location_on_rounded,
+                              size: 12,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              '${distanceKm.toStringAsFixed(1)} km',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 5,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          banner.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: colors.onPrimary,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
+                        CircleAvatar(
+                          radius: 12,
+                          backgroundColor: colorScheme.primaryContainer,
+                          backgroundImage:
+                              photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+                          child: photoUrl.isEmpty
+                              ? Icon(
+                                  Icons.storefront_outlined,
+                                  size: 13,
+                                  color: colorScheme.primary,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            shopName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: Text(
+                        address,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
                         Text(
-                          banner.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: colors.onPrimary.withValues(alpha: 0.9),
-                            fontSize: 12,
+                          'Lihat Toko',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w600,
                           ),
+                        ),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 15,
+                          color: colorScheme.primary,
                         ),
                       ],
                     ),
@@ -198,304 +415,466 @@ class _PromoBannerCarousel extends StatelessWidget {
                 ),
               ),
             ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _QuickAccountStrip extends StatelessWidget {
-  const _QuickAccountStrip({
-    required this.walletBalance,
-    required this.coins,
-    required this.pendingOrdersCount,
-    this.onWalletTap,
-    this.onOrdersTap,
-  });
-
-  final String walletBalance;
-  final int coins;
-  final int pendingOrdersCount;
-  final VoidCallback? onWalletTap;
-  final VoidCallback? onOrdersTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.5)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: InkWell(
-                onTap: onWalletTap,
-                child: Row(
-                  children: [
-                    const Icon(Icons.account_balance_wallet_outlined, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(walletBalance, style: theme.textTheme.labelLarge),
-                          Text('$coins Koin', style: theme.textTheme.labelSmall),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Container(width: 1, height: 28, color: theme.dividerColor),
-            const SizedBox(width: 12),
-            Expanded(
-              child: InkWell(
-                onTap: onOrdersTap,
-                child: Row(
-                  children: [
-                    Badge(
-                      isLabelVisible: pendingOrdersCount > 0,
-                      label: Text('$pendingOrdersCount'),
-                      child: const Icon(Icons.receipt_long_outlined, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Pesanan Aktif',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    this.actionLabel,
-    this.onActionTap,
-  });
-
-  final String title;
-  final String? actionLabel;
-  final VoidCallback? onActionTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        if (actionLabel != null && onActionTap != null)
-          TextButton(
-            onPressed: onActionTap,
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-            ),
-            child: Text(actionLabel!),
-          ),
-      ],
-    );
-  }
-}
+    final colorScheme = theme.colorScheme;
 
-class _CategoryGrid extends StatelessWidget {
-  const _CategoryGrid({
-    required this.categories,
-    this.onTap,
-  });
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _shopsStream,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-  final List<ShopCategoryItem> categories;
-  final ValueChanged<ShopCategoryItem>? onTap;
+        if (snapshot.hasError) {
+          final Object errorObj = snapshot.error!;
+          _reportShopErrorOnce(errorObj, snapshot.stackTrace);
 
-  @override
-  Widget build(BuildContext context) {
-    final visible = categories.take(8).toList();
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: visible.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 10,
-        childAspectRatio: 0.92,
-      ),
-      itemBuilder: (_, index) {
-        final item = visible[index];
-        return InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => onTap?.call(item),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: Theme.of(context)
-                    .colorScheme
-                    .primaryContainer
-                    .withValues(alpha: 0.6),
-                child: Icon(item.icon, size: 22),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                item.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Gagal memuat data toko: ${snapshot.error}',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelSmall,
               ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
+            ),
+          );
+        }
 
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({
-    required this.product,
-    this.onTap,
-    this.onToggleWishlist,
-  });
+        if (snapshot.hasData) {
+          _lastReportedErrorKey = null;
+        }
 
-  final ShopProductItem product;
-  final VoidCallback? onTap;
-  final VoidCallback? onToggleWishlist;
+        final activeShops = <Map<String, dynamic>>[
+          for (final shop in snapshot.data ?? const <Map<String, dynamic>>[])
+            if (shop['isActive'] != false && _matchesCategory(shop))
+              <String, dynamic>{...shop},
+        ];
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+        final double? userLat = _currentPosition?.latitude;
+        final double? userLng = _currentPosition?.longitude;
 
-    return Card(
-      elevation: 0.5,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Container(
-                    color: colors.surfaceContainerHighest,
-                    child: product.imageUrl != null && product.imageUrl!.isNotEmpty
-                        ? Image.network(product.imageUrl!, fit: BoxFit.cover)
-                        : const Icon(Icons.inventory_2_outlined, size: 36),
-                  ),
-                  if (product.discountPercent != null)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+        final nearbyShops = <Map<String, dynamic>>[];
+        if (userLat != null && userLng != null) {
+          for (final shop in activeShops) {
+            final shopLat = _extractCoord(shop, ['latitude', 'lat']);
+            final shopLng = _extractCoord(shop, ['longitude', 'lng', 'lon']);
+            if (shopLat == null || shopLng == null) continue;
+
+            final distanceKm = _calculateDistanceKm(
+              userLat,
+              userLng,
+              shopLat,
+              shopLng,
+            );
+            if (distanceKm <= _maxRadiusKm) {
+              nearbyShops.add(<String, dynamic>{
+                ...shop,
+                '_distanceKm': distanceKm,
+              });
+            }
+          }
+          nearbyShops.sort((a, b) {
+            final da = (a['_distanceKm'] as double?) ?? double.infinity;
+            final db = (b['_distanceKm'] as double?) ?? double.infinity;
+            return da.compareTo(db);
+          });
+        }
+
+        final recommendedShops = activeShops.where((shop) {
+          return shop['isRecommended'] == true || shop['recommended'] == true;
+        }).toList();
+        final highlightRecommendations =
+            recommendedShops.isNotEmpty ? recommendedShops : activeShops;
+
+        final displayedShops =
+            _selectedSectionIndex == 0 ? nearbyShops : activeShops;
+
+        return SafeArea(
+          child: CustomScrollView(
+            slivers: [
+              // Header Home Screen + Kolom Pencarian ke Searching Screen
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Home Shop Sphere',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
-                        decoration: BoxDecoration(
-                          color: colors.error,
-                          borderRadius: BorderRadius.circular(6),
+                      ),
+                      const SizedBox(height: 4),
+                      if (_loadingLocation)
+                        const Row(
+                          children: [
+                            SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Mengecek lokasi anda...',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ],
+                        )
+                      else if (_currentPosition != null)
+                        Text(
+                          'Lokasi anda: ${userLat!.toStringAsFixed(5)}, '
+                          '${userLng!.toStringAsFixed(5)} • Radius ${_maxRadiusKm.toStringAsFixed(0)} km',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        )
+                      else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _locationStatus ?? 'Lokasi belum tersedia.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.error,
+                                ),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => unawaited(_initLocation()),
+                              icon: const Icon(Icons.my_location, size: 16),
+                              label: const Text('Cek Lokasi'),
+                            ),
+                          ],
+                        ),
+                      const SizedBox(height: 12),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _searchController,
+                        builder: (context, value, _) {
+                          final hasText = value.text.trim().isNotEmpty;
+                          return TextField(
+                            controller: _searchController,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (text) =>
+                                _navigateToSearchingScreen(text),
+                            decoration: InputDecoration(
+                              hintText: 'Ketik kata kunci lalu cari...',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (hasText)
+                                    IconButton(
+                                      onPressed: () =>
+                                          _searchController.clear(),
+                                      icon: const Icon(Icons.close_rounded),
+                                      tooltip: 'Hapus',
+                                    ),
+                                  IconButton(
+                                    onPressed: hasText
+                                        ? () => _navigateToSearchingScreen()
+                                        : null,
+                                    icon: Icon(
+                                      Icons.arrow_forward_rounded,
+                                      color: hasText
+                                          ? colorScheme.primary
+                                          : theme.disabledColor,
+                                    ),
+                                    tooltip: 'Buka Searching Screen',
+                                  ),
+                                ],
+                              ),
+                              filled: true,
+                              fillColor: colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.45),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Bagian Rekomendasi Toko Pilihan (Horizontal)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Rekomendasi Untuk Anda',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${highlightRecommendations.length} toko',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: highlightRecommendations.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
                         child: Text(
-                          '-${product.discountPercent}%',
-                          style: TextStyle(
-                            color: colors.onError,
-                            fontSize: 10,
+                          'Belum ada rekomendasi toko untuk kategori ini.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      )
+                    : SizedBox(
+                        height: 168,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: highlightRecommendations.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 12),
+                          itemBuilder: (context, index) {
+                            final shop = highlightRecommendations[index];
+                            final name = shop['shopName']
+                                        ?.toString()
+                                        .trim()
+                                        .isNotEmpty ==
+                                    true
+                                ? shop['shopName'].toString().trim()
+                                : 'Toko Rekomendasi';
+                            final bannerUrl =
+                                shop['bannerUrl']?.toString().trim() ?? '';
+                            final photoUrl =
+                                shop['photoUrl']?.toString().trim() ?? '';
+
+                            return SizedBox(
+                              width: 220,
+                              child: Card(
+                                clipBehavior: Clip.antiAlias,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: BorderSide(
+                                    color: colorScheme.outlineVariant,
+                                  ),
+                                ),
+                                child: InkWell(
+                                  onTap: () {},
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: _buildShopImage(
+                                          context,
+                                          bannerUrl: bannerUrl,
+                                          photoUrl: photoUrl,
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(10),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Direkomendasikan',
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                color: colorScheme.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+
+              // Filter Kategori
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                sliver: SliverToBoxAdapter(
+                  child: Text(
+                    'Kategori Toko',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _categories.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final category = _categories[index];
+                      return ChoiceChip(
+                        label: Text(category),
+                        selected: _selectedCategory == category,
+                        onSelected: (_) {
+                          setState(() => _selectedCategory = category);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ),
+
+              // Toggle mode Grid: Toko Terdekat vs Daftar Semua Toko
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _selectedSectionIndex == 0
+                              ? 'Toko Terdekat dari Lokasi Anda'
+                              : 'Daftar Toko',
+                          style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-                    ),
-                  Positioned(
-                    top: 2,
-                    right: 2,
-                    child: IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        product.isWishlisted
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        size: 18,
-                        color: product.isWishlisted ? colors.error : null,
-                      ),
-                      onPressed: onToggleWishlist,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    product.priceLabel,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: colors.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Icon(Icons.star_rounded, size: 13, color: Colors.amber),
-                      const SizedBox(width: 2),
-                      Text(
-                        product.rating.toStringAsFixed(1),
-                        style: theme.textTheme.labelSmall,
-                      ),
-                      const Spacer(),
-                      Text(
-                        '${product.soldCount} terjual',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.hintColor,
-                        ),
+                      SegmentedButton<int>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment<int>(
+                            value: 0,
+                            label: Text('Terdekat'),
+                          ),
+                          ButtonSegment<int>(
+                            value: 1,
+                            label: Text('Semua Toko'),
+                          ),
+                        ],
+                        selected: <int>{_selectedSectionIndex},
+                        onSelectionChanged: (selection) {
+                          setState(() {
+                            _selectedSectionIndex = selection.first;
+                          });
+                        },
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
+
+              // Konten Grid Toko Terdekat / Daftar Toko
+              if (_selectedSectionIndex == 0 && _currentPosition == null)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                  sliver: SliverToBoxAdapter(
+                    child: Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: colorScheme.outlineVariant),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: [
+                            Text(
+                              _locationStatus ??
+                                  'Aktifkan lokasi untuk melihat toko terdekat dalam radius ${_maxRadiusKm.toStringAsFixed(0)} km.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton.icon(
+                              onPressed: () => unawaited(_initLocation()),
+                              icon: const Icon(Icons.my_location),
+                              label: const Text('Cek Ulang Lokasi'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else if (displayedShops.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  sliver: SliverToBoxAdapter(
+                    child: Center(
+                      child: Text(
+                        _selectedSectionIndex == 0
+                            ? 'Tidak ada toko aktif dalam radius ${_maxRadiusKm.toStringAsFixed(0)} km dari lokasi anda.'
+                            : 'Belum ada data toko aktif untuk kategori ini.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  sliver: SliverGrid(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 0.76,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        return _buildShopGridCard(
+                          context,
+                          displayedShops[index],
+                          showDistance: _selectedSectionIndex == 0,
+                        );
+                      },
+                      childCount: displayedShops.length,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

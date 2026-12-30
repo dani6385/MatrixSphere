@@ -1,62 +1,27 @@
+// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/shop_home_screen.dart
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
-
-import 'data/home_data.dart';
 import 'widgets/home_appbar.dart';
 import 'widgets/home_body.dart';
-import 'widgets/home_end_drawer.dart';
 import 'widgets/home_main_drawer.dart';
+import 'widgets/home_end_drawer.dart';
 
-class HomeScreen extends StatelessWidget {
-  final ShopHomeData data;
-  final String? currentUid;
-  final SellerCompanyInfo? sellerCompany;
-  final Future<void> Function()? onRefresh;
-  final VoidCallback? onLogout;
-
-  const HomeScreen({
-    super.key,
-    this.data = const ShopHomeData(),
-    this.currentUid,
-    this.sellerCompany,
-    this.onRefresh,
-    this.onLogout,
-  });
+class ShopHomeScreen extends StatefulWidget {
+  const ShopHomeScreen({super.key});
 
   @override
+  State<ShopHomeScreen> createState() => _ShopHomeScreenState();
+}
+
+class _ShopHomeScreenState extends State<ShopHomeScreen> {
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: HomeAppBar(
-        addressLabel: data.activeAddressLabel,
-        cartCount: data.cartCount,
-        unreadNotifications: data.unreadNotifications,
-        onAddressTap: () => AppNavigation.pushToAddresses(context),
-        onCartTap: () => context.push('/cart'),
-        onNotificationTap: () => context.push('/notifications'),
-        onSearchTap: () => context.push('/search'),
-      ),
+    return const Scaffold(
+      appBar: ShopAppBar(),
       drawerEnableOpenDragGesture: false,
-      drawer: HomeMainDrawer(
-        currentUid: currentUid,
-        sellerCompany: sellerCompany,
-      ),
       endDrawerEnableOpenDragGesture: false,
-      endDrawer: HomeEndDrawer(
-        userName: data.userName,
-        memberTier: data.memberTier,
-        walletBalance: data.walletBalance,
-        coins: data.coins,
-        pendingOrdersCount: data.pendingOrdersCount,
-      ),
-      body: HomeBody(
-        data: data,
-        onPullRefresh: onRefresh,
-        onWalletTap: () => AppNavigation.pushToWallet(context),
-        onOrdersTap: () => AppNavigation.pushToOrders(context),
-        onSeeAllCategories: () => AppNavigation.pushToCategory(context),
-        onSeeAllFlashSale: () => AppNavigation.pushToPromos(context),
-      ),
+      drawer: HomeMainDrawer(),
+      endDrawer: HomeEndDrawer(),
+      body: ShopBody(),
     );
   }
 }

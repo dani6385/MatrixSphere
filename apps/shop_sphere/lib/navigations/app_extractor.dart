@@ -3,10 +3,10 @@ export 'package:shop_sphere/presentations/auth/registrations/user_registration_s
 export 'package:shop_sphere/presentations/auth/reset_password/reset_password_screen.dart';
 export 'package:shop_sphere/presentations/auth/verifications/verification_screen.dart';
 //export bottom navbar
-export 'package:shop_sphere/presentations/screens/home/shop_home_screen.dart';
-export 'package:shop_sphere/presentations/screens/home/widgets/shop_home_end_drawer.dart';
-export 'package:shop_sphere/presentations/screens/explores/shop_explore_screen.dart';
-export 'package:shop_sphere/presentations/screens/accounts/account_screen.dart';
+export 'package:shop_sphere/presentations/screens/home/home_screen.dart';
+export 'package:shop_sphere/presentations/screens/home/widgets/home_end_drawer.dart';
+export 'package:shop_sphere/presentations/features/explores/shop_explore_screen.dart';
+export 'package:shop_sphere/presentations/features/accounts/account_screen.dart';
 export 'package:shop_sphere/presentations/screens/carts/shop_cart_screen.dart';
 export 'package:shop_sphere/presentations/screens/orders/shop_order_screen.dart';
 // export features

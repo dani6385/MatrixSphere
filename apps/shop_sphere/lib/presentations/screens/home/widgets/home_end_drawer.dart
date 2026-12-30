@@ -1,435 +1,394 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'dart:async';
 
-class HomeEndDrawer extends StatelessWidget {
-  final String userName;
-  final String memberTier;
-  final String? avatarUrl;
-  final String walletBalance;
-  final int coins;
-  final int pendingOrdersCount;
-  final String appVersion;
-  final VoidCallback? onLogout;
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:shared_services/shared_services.dart';
+
+class HomeEndFilterResult {
+  final String category;
+  final bool showMetricsSummary;
+
+  const HomeEndFilterResult({
+    required this.category,
+    required this.showMetricsSummary,
+  });
+}
+
+class HomeEndDrawer extends StatefulWidget {
+  final String initialCategory;
+  final bool initialShowMetrics;
+  final ValueChanged<HomeEndFilterResult>? onApplyFilter;
+
+  final String? displayName;
+  final String? email;
+  final String? role;
+  final String? photoUrl;
+  final String? bannerUrl;
+  final String usersPath;
+  final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpensettings;
 
   const HomeEndDrawer({
     super.key,
-    required this.userName,
-    required this.memberTier,
-    this.avatarUrl,
-    this.walletBalance = 'Rp 0',
-    this.coins = 0,
-    this.pendingOrdersCount = 0,
-    this.appVersion = 'v1.0.0',
-    this.onLogout,
+    this.initialCategory = 'Semua',
+    this.initialShowMetrics = true,
+    this.onApplyFilter,
+    this.displayName,
+    this.email,
+    this.role,
+    this.photoUrl,
+    this.bannerUrl,
+    this.usersPath = 'users',
+    this.onOpenProfile,
+    this.onOpensettings,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Drawer(
-      child: Column(
-        children: [
-          // 1. Header Profil & Ringkasan Saldo
-          _DrawerUserHeader(
-            userName: userName,
-            memberTier: memberTier,
-            avatarUrl: avatarUrl,
-            walletBalance: walletBalance,
-            coins: coins,
-            onEditProfile: () => AppNavigation.pushToEditUserProfile(context),
-            onWalletTap: () => AppNavigation.pushToWallet(context),
-          ),
-
-          // 2. Daftar Menu Utama (Scrollable)
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                const _DrawerSectionLabel(title: 'Belanja & Promo'),
-                _DrawerMenuTile(
-                  icon: Icons.grid_view_rounded,
-                  title: 'Semua Kategori',
-                  onTap: () => AppNavigation.pushToCategory(context),
-                ),
-                _DrawerMenuTile(
-                  icon: Icons.local_fire_department_rounded,
-                  title: 'Flash Sale & Promo',
-                  iconColor: Colors.orange,
-                  onTap: () => AppNavigation.pushToPromos(context),
-                ),
-                _DrawerMenuTile(
-                  icon: Icons.storefront_rounded,
-                  title: 'Toko yang Diikuti',
-                  onTap: () => AppNavigation.pushToFollowStore(context),
-                ),
-                _DrawerMenuTile(
-                  icon: Icons.favorite_border_rounded,
-                  title: 'Wishlist / Favorit',
-                  onTap: () => AppNavigation.pushToWishlist(context),
-                ),
-                _DrawerMenuTile(
-                  icon: Icons.history_rounded,
-                  title: 'Terakhir Dilihat',
-                  onTap: () => AppNavigation.pushToRecentlyViewed(context),
-                ),
-
-                const Divider(height: 16, indent: 16, endIndent: 16),
-
-                const _DrawerSectionLabel(title: 'Transaksi & Pengiriman'),
-                _DrawerMenuTile(
-                  icon: Icons.receipt_long_rounded,
-                  title: 'Pesanan Saya',
-                  badgeCount: pendingOrdersCount,
-                  onTap: () => AppNavigation.pushToOrders(context),
-                ),
-                _DrawerMenuTile(
-                  icon: Icons.location_on_outlined,
-                  title: 'Daftar Alamat',
-                  onTap: () => AppNavigation.pushToAddresses(context),
-                ),
-                _DrawerMenuTile(
-                  icon: Icons.rate_review_outlined,
-                  title: 'Riwayat Ulasan',
-                  onTap: () => AppNavigation.pushToReviews(context),
-                ),
-
-                const Divider(height: 16, indent: 16, endIndent: 16),
-
-                const _DrawerSectionLabel(title: 'Bantuan & Komplain'),
-                _DrawerMenuTile(
-                  icon: Icons.support_agent_rounded,
-                  title: 'Pusat Resolusi / Komplain',
-                  onTap: () => AppNavigation.pushToResolutionCenter(context),
-                ),
-                _DrawerMenuTile(
-                  icon: Icons.help_outline_rounded,
-                  title: 'Pusat Bantuan (FAQ)',
-                  onTap: () => AppNavigation.pushToHelp(context),
-                ),
-
-                const Divider(height: 16, indent: 16, endIndent: 16),
-
-                _DrawerMenuTile(
-                  icon: Icons.settings_outlined,
-                  title: 'Pengaturan Aplikasi',
-                  onTap: () => AppNavigation.pushToSettings(context),
-                ),
-                _DrawerMenuTile(
-                  icon: Icons.info_outline_rounded,
-                  title: 'Tentang Shop Sphere',
-                  onTap: () => AppNavigation.pushToAbout(context),
-                ),
-              ],
-            ),
-          ),
-
-          // 3. Footer (Logout & Versi Aplikasi)
-          _DrawerFooter(
-            appVersion: appVersion,
-            errorColor: colorScheme.error,
-            onLogoutTap: () => _showLogoutDialog(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showLogoutDialog(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Keluar Akun?'),
-        content: const Text(
-          'Anda perlu masuk kembali untuk mengakses pesanan dan keranjang Anda.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () {
-              Navigator.of(dialogContext).pop(); // Tutup dialog
-              Navigator.of(context).pop(); // Tutup drawer
-              if (onLogout != null) {
-                onLogout!();
-              } else {
-                context.go('/login');
-              }
-            },
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
-    );
-  }
+  State<HomeEndDrawer> createState() => _HomeEndDrawerState();
 }
 
-// ---------------------------------------------------------------------------
-// SUB-WIDGET: Header Drawer
-// ---------------------------------------------------------------------------
-class _DrawerUserHeader extends StatelessWidget {
-  const _DrawerUserHeader({
-    required this.userName,
-    required this.memberTier,
-    this.avatarUrl,
-    required this.walletBalance,
-    required this.coins,
-    required this.onEditProfile,
-    required this.onWalletTap,
-  });
+class _HomeEndDrawerState extends State<HomeEndDrawer> {
+  static const List<String> _categories = ['Semua', 'Operasional', 'Ekosistem'];
 
-  final String userName;
-  final String memberTier;
-  final String? avatarUrl;
-  final String walletBalance;
-  final int coins;
-  final VoidCallback onEditProfile;
-  final VoidCallback onWalletTap;
+  late String _category;
+  late bool _showMetrics;
+
+  String? _rtdbName;
+  String? _rtdbEmail;
+  String? _rtdbRole;
+  String? _rtdbPhotoUrl;
+  String? _rtdbBannerUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _category = widget.initialCategory;
+    _showMetrics = widget.initialShowMetrics;
+    _loadProfileFromRtdb();
+  }
+
+  Future<void> _loadProfileFromRtdb() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final uid = (user?.uid ?? rtdbService.currentUid ?? '').trim();
+    if (uid.isEmpty) return;
+
+    try {
+      final raw = await rtdbService.getMap('${widget.usersPath}/$uid');
+      if (raw == null || !mounted) return;
+
+      setState(() {
+        _rtdbName = (raw['displayName'] ?? raw['display_name'])
+            ?.toString()
+            .trim();
+        _rtdbEmail = raw['email']?.toString().trim();
+        _rtdbRole = raw['role']?.toString().trim();
+        _rtdbPhotoUrl = (raw['photoUrl'] ?? raw['photo_url'])
+            ?.toString()
+            .trim();
+        _rtdbBannerUrl = (raw['bannerUrl'] ?? raw['banner_url'])
+            ?.toString()
+            .trim();
+      });
+    } catch (_) {}
+  }
+
+  void _handleOpenProfile() {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    navigator.pop();
+
+    if (widget.onOpenProfile != null) {
+      widget.onOpenProfile!();
+      return;
+    }
+    AppNavigation.pushToUserProfile(context);
+  }
+
+  String? _firstNonEmpty(List<String?> candidates) {
+    for (final item in candidates) {
+      if (item != null && item.trim().isNotEmpty) return item.trim();
+    }
+    return null;
+  }
+
+  void _handleOpenSettings() {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+
+    if (widget.onOpensettings != null) {
+      widget.onOpensettings!();
+      return;
+    }
+    unawaited(AppNavigation.pushToSettings<void>(context));
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final authUser = FirebaseAuth.instance.currentUser;
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 16,
-        left: 16,
-        right: 16,
-        bottom: 16,
-      ),
-      decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withValues(alpha: 0.6),
-        border: Border(
-          bottom: BorderSide(color: theme.dividerColor.withValues(alpha: 0.5)),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: colorScheme.primary,
-                backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty
-                    ? NetworkImage(avatarUrl!)
-                    : null,
-                child: (avatarUrl == null || avatarUrl!.isEmpty)
-                    ? Text(
-                        userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: colorScheme.onPrimary,
-                          fontWeight: FontWeight.bold,
+    final bannerUrl = _firstNonEmpty([widget.bannerUrl, _rtdbBannerUrl]);
+    final photoUrl = _firstNonEmpty([
+      widget.photoUrl,
+      _rtdbPhotoUrl,
+      authUser?.photoURL,
+    ]);
+    final displayName =
+        _firstNonEmpty([
+          widget.displayName,
+          _rtdbName,
+          authUser?.displayName,
+        ]) ??
+        'Pengguna Matrix Sphere';
+    final role = _firstNonEmpty([widget.role, _rtdbRole]) ?? 'Member';
+    final email =
+        _firstNonEmpty([widget.email, _rtdbEmail, authUser?.email]) ?? '';
+
+    return Drawer(
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Material(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _handleOpenProfile,
+                  child: SizedBox(
+                    height: 152,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                colorScheme.primary,
+                                colorScheme.tertiary,
+                              ],
+                            ),
+                          ),
+                          child: bannerUrl != null
+                              ? Image.network(
+                                  bannerUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      const SizedBox.shrink(),
+                                )
+                              : null,
                         ),
-                      )
-                    : null,
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.14),
+                                Colors.black.withValues(alpha: 0.70),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 13,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 14,
+                          right: 14,
+                          bottom: 14,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: colorScheme.primaryContainer,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2.2,
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: photoUrl != null
+                                    ? Image.network(
+                                        photoUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) =>
+                                            _avatarFallback(colorScheme),
+                                      )
+                                    : _avatarFallback(colorScheme),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      displayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      email.isNotEmpty ? email : role,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.88,
+                                            ),
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Ketuk untuk buka profil',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.8,
+                                            ),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.tune_rounded),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Filter & Tampilan Home',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
                     Text(
-                      userName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                      'Kategori Modul',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        memberTier,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.primary,
-                          fontWeight: FontWeight.w600,
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _categories.map((cat) {
+                        return ChoiceChip(
+                          label: Text(cat),
+                          selected: _category == cat,
+                          onSelected: (_) => setState(() => _category = cat),
+                        );
+                      }).toList(),
+                    ),
+                    const Divider(height: 24),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.settings_outlined),
+                      title: const Text('Pengaturan'),
+                      subtitle: const Text('Tema, sinkronisasi & telemetri'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _handleOpenSettings,
+                    ),
+                    const SizedBox(height: 20),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Tampilkan Ringkasan Metrik'),
+                      subtitle: const Text('User aktif, approval & crash-free'),
+                      value: _showMetrics,
+                      onChanged: (val) => setState(() => _showMetrics = val),
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setState(() {
+                                _category = 'Semua';
+                                _showMetrics = true;
+                              });
+                            },
+                            child: const Text('Reset'),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () {
+                              widget.onApplyFilter?.call(
+                                HomeEndFilterResult(
+                                  category: _category,
+                                  showMetricsSummary: _showMetrics,
+                                ),
+                              );
+                              Navigator.of(context).pop();
+                            },
+                            child: const Text('Terapkan'),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Edit Profil',
-                icon: const Icon(Icons.edit_outlined, size: 20),
-                onPressed: onEditProfile,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          // Kartu Ringkas Saldo & Koin
-          InkWell(
-            onTap: onWalletTap,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: theme.dividerColor.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        walletBalance,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.monetization_on_outlined,
-                        size: 16,
-                        color: Colors.amber,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$coins Koin',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// SUB-WIDGET: Label Kategori Menu
-// ---------------------------------------------------------------------------
-class _DrawerSectionLabel extends StatelessWidget {
-  const _DrawerSectionLabel({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Text(
-        title.toUpperCase(),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.8,
-          color: Theme.of(context).hintColor,
+          ],
         ),
       ),
     );
   }
-}
 
-// ---------------------------------------------------------------------------
-// SUB-WIDGET: Item Menu Drawer
-// ---------------------------------------------------------------------------
-class _DrawerMenuTile extends StatelessWidget {
-  const _DrawerMenuTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.iconColor,
-    this.badgeCount = 0,
-  });
-
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-  final Color? iconColor;
-  final int badgeCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      dense: true,
-      visualDensity: const VisualDensity(vertical: -1),
-      leading: Icon(icon, size: 22, color: iconColor),
-      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
-      trailing: badgeCount > 0
-          ? Badge(label: Text(badgeCount > 99 ? '99+' : '$badgeCount'))
-          : null,
-      onTap: onTap,
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// SUB-WIDGET: Footer Drawer
-// ---------------------------------------------------------------------------
-class _DrawerFooter extends StatelessWidget {
-  const _DrawerFooter({
-    required this.appVersion,
-    required this.errorColor,
-    required this.onLogoutTap,
-  });
-
-  final String appVersion;
-  final Color errorColor;
-  final VoidCallback onLogoutTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Divider(height: 1),
-          ListTile(
-            dense: true,
-            leading: Icon(Icons.logout_rounded, size: 22, color: errorColor),
-            title: Text(
-              'Keluar',
-              style: TextStyle(color: errorColor, fontWeight: FontWeight.w600),
-            ),
-            onTap: onLogoutTap,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              'Shop Sphere $appVersion',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).hintColor,
-              ),
-            ),
-          ),
-        ],
-      ),
+  Widget _avatarFallback(ColorScheme colorScheme) {
+    return Icon(
+      Icons.person_rounded,
+      size: 28,
+      color: colorScheme.onPrimaryContainer,
     );
   }
 }
