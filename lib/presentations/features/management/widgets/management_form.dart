@@ -41,8 +41,13 @@ class ManagementForm extends StatelessWidget {
   final ManagementRolePolicy policy;
   final ManagementWorkerScope activeScope;
   final bool allowMatrixScope;
-  final ValueChanged<ManagementWorkerScope>? onScopeChanged;
   final bool isBusy;
+  final bool canRecruitWorker;
+  final bool canAssignMatrixDivisions;
+  final Set<int>? allowedMatrixDivisions;
+  final Set<int> lockedMatrixDivisions;
+  final String? matrixDivisionHint;
+  final bool canSave;
   final TextEditingController uidController;
   final TextEditingController shopIdController;
   final TextEditingController matrixEmployeeIdController;
@@ -56,6 +61,7 @@ class ManagementForm extends StatelessWidget {
   final void Function(String shopId, int division) onToggleSellerDivision;
   final Set<int>? Function(String shopId)? allowedSellerDivisionsForShop;
   final Set<int> Function(String shopId)? lockedSellerDivisionsForShop;
+  final String? Function(String shopId)? sellerDivisionHintForShop;
   final VoidCallback onApproveSeller;
   final VoidCallback onRejectSeller;
   final VoidCallback onRevokeSeller;
@@ -68,8 +74,13 @@ class ManagementForm extends StatelessWidget {
     required this.policy,
     this.activeScope = ManagementWorkerScope.matrix,
     this.allowMatrixScope = true,
-    this.onScopeChanged,
     required this.isBusy,
+    this.canRecruitWorker = false,
+    this.canAssignMatrixDivisions = false,
+    this.allowedMatrixDivisions,
+    this.lockedMatrixDivisions = const <int>{},
+    this.matrixDivisionHint,
+    this.canSave = true,
     required this.uidController,
     required this.shopIdController,
     required this.matrixEmployeeIdController,
@@ -83,6 +94,7 @@ class ManagementForm extends StatelessWidget {
     required this.onToggleSellerDivision,
     this.allowedSellerDivisionsForShop,
     this.lockedSellerDivisionsForShop,
+    this.sellerDivisionHintForShop,
     required this.onApproveSeller,
     required this.onRejectSeller,
     required this.onRevokeSeller,
@@ -110,10 +122,7 @@ class ManagementForm extends StatelessWidget {
       );
     }
 
-    final effectiveScope = allowMatrixScope
-        ? activeScope
-        : ManagementWorkerScope.seller;
-    final isMatrixScope = effectiveScope == ManagementWorkerScope.matrix;
+    final isMatrixScope = allowMatrixScope;
 
     return Form(
       key: formKey,
@@ -128,31 +137,6 @@ class ManagementForm extends StatelessWidget {
                 (v == null || v.trim().isEmpty) ? 'UID wajib diisi' : null,
           ),
           const SizedBox(height: 14),
-          if (allowMatrixScope) ...[
-            SegmentedButton<ManagementWorkerScope>(
-              segments: const [
-                ButtonSegment<ManagementWorkerScope>(
-                  value: ManagementWorkerScope.matrix,
-                  icon: Icon(Icons.hub_outlined, size: 18),
-                  label: Text('Pekerja Matrix'),
-                ),
-                ButtonSegment<ManagementWorkerScope>(
-                  value: ManagementWorkerScope.seller,
-                  icon: Icon(Icons.storefront_outlined, size: 18),
-                  label: Text('Seller (shopId)'),
-                ),
-              ],
-              selected: <ManagementWorkerScope>{effectiveScope},
-              onSelectionChanged: isBusy
-                  ? null
-                  : (selection) {
-                      if (selection.isNotEmpty) {
-                        onScopeChanged?.call(selection.first);
-                      }
-                    },
-            ),
-            const SizedBox(height: 14),
-          ],
 
           // ====================== PEKERJA MATRIX ======================
           if (isMatrixScope) ...[
@@ -160,7 +144,7 @@ class ManagementForm extends StatelessWidget {
               icon: Icons.hub_rounded,
               title: 'Pengaturan Pekerja Matrix',
               subtitle:
-                  'Disimpan ke uid_access (matrix*) dan matrix/employees tanpa mengubah akses shopId Seller.',
+                  'Owner (Divisi 19): merekrut & aktifkan pekerja • Manager (Divisi 18): memberi pekerjaan & mengatur divisi (1–16) • Super Admin (Divisi 20): hanya menunjuk 17/18/19.',
               color: colorScheme.primary,
             ),
             const SizedBox(height: 10),
@@ -195,7 +179,7 @@ class ManagementForm extends StatelessWidget {
                     (r) => DropdownMenuItem(value: r, child: Text(r.label)),
                   )
                   .toList(),
-              onChanged: (!isBusy && policy.canEditMatrixMembership)
+              onChanged: (!isBusy && canRecruitWorker)
                   ? (v) {
                       if (v != null) onRoleChanged(v);
                     }
@@ -204,7 +188,7 @@ class ManagementForm extends StatelessWidget {
             const SizedBox(height: 12),
             TextFormField(
               controller: matrixEmployeeIdController,
-              enabled: !isBusy && policy.canEditMatrixMembership,
+              enabled: !isBusy && canRecruitWorker,
               decoration: deco(
                 'Matrix Employee ID',
                 Icons.badge_outlined,
@@ -235,7 +219,7 @@ class ManagementForm extends StatelessWidget {
                   style: const TextStyle(fontSize: 12),
                 ),
                 value: record.matrixActive,
-                onChanged: (!isBusy && policy.canEditMatrixMembership)
+                onChanged: (!isBusy && canRecruitWorker)
                     ? onMatrixActiveChanged
                     : null,
               ),
@@ -244,9 +228,12 @@ class ManagementForm extends StatelessWidget {
             _DivisionPickerCard(
               title: 'Divisi Matrix (uid_access/divisions)',
               selected: record.matrixDivisions,
-              enabled: !isBusy && policy.canEditMatrixMembership,
+              enabled: !isBusy && canAssignMatrixDivisions,
+              allowedDivisions: allowedMatrixDivisions,
+              lockedDivisions: lockedMatrixDivisions,
               labels: DivisionAccess.labels,
               compact: false,
+              helperText: matrixDivisionHint,
               warningText:
                   record.matrixDivisions.isNotEmpty &&
                       record.matrixDivisions.length < minRequiredDivisionsPerUid
@@ -260,7 +247,7 @@ class ManagementForm extends StatelessWidget {
               icon: Icons.storefront_rounded,
               title: 'Pengaturan Pekerja Seller (shopId)',
               subtitle:
-                  'Disimpan ke uid_access (sellerShops/sellerDivisions) dan approvals/users tanpa mengubah akses Matrix.',
+                  'Owner shopId (Divisi 19): merekrut & menerima/mencabut pekerja toko • Manager shopId (Divisi 18): memberi pekerjaan & mengatur divisi (1–16).',
               color: colorScheme.tertiary,
             ),
             const SizedBox(height: 10),
@@ -275,7 +262,7 @@ class ManagementForm extends StatelessWidget {
                     (s) => DropdownMenuItem(value: s, child: Text(s.label)),
                   )
                   .toList(),
-              onChanged: (!isBusy && policy.canApproveSeller)
+              onChanged: (!isBusy && canRecruitWorker)
                   ? (v) {
                       if (v != null) onStatusChanged(v);
                     }
@@ -287,7 +274,7 @@ class ManagementForm extends StatelessWidget {
                 Expanded(
                   child: TextFormField(
                     controller: shopIdController,
-                    enabled: !isBusy && policy.canApproveSeller,
+                    enabled: !isBusy && canRecruitWorker,
                     decoration: deco(
                       'Shop ID Seller',
                       Icons.storefront_outlined,
@@ -297,7 +284,7 @@ class ManagementForm extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 FilledButton.tonal(
-                  onPressed: (!isBusy && policy.canApproveSeller)
+                  onPressed: (!isBusy && canRecruitWorker)
                       ? onAddShopId
                       : null,
                   child: const Text('Tambah'),
@@ -313,7 +300,7 @@ class ManagementForm extends StatelessWidget {
                   for (final shopId in record.sellerShopIds)
                     InputChip(
                       label: Text(shopId),
-                      onDeleted: (!isBusy && policy.canRevokeSeller)
+                      onDeleted: (!isBusy && canRecruitWorker)
                           ? () => onRemoveShopId(shopId)
                           : null,
                     ),
@@ -331,6 +318,8 @@ class ManagementForm extends StatelessWidget {
                     final lockedDivs =
                         lockedSellerDivisionsForShop?.call(shopId) ??
                         const <int>{};
+                    final canEditShopDivs =
+                        allowedDivs == null || allowedDivs.isNotEmpty;
                     final hasBypass =
                         selected.contains(17) ||
                         selected.contains(18) ||
@@ -340,17 +329,22 @@ class ManagementForm extends StatelessWidget {
                         selected.isNotEmpty &&
                         !hasBypass &&
                         selected.length < minRequiredDivisionsPerUid;
-                    final ruleHint = allowedDivs == null
-                        ? null
-                        : 'Divisi yang boleh diatur: '
-                              '${(allowedDivs.toList()..sort()).join(', ')}'
-                              '${lockedDivs.isNotEmpty ? ' • Terkunci: ${(lockedDivs.toList()..sort()).join(', ')}' : ''}';
+                    final customHint = sellerDivisionHintForShop?.call(shopId);
+                    final ruleHint =
+                        customHint ??
+                        (allowedDivs == null
+                            ? null
+                            : allowedDivs.isEmpty
+                            ? 'Pembagian pekerjaan/divisi operasional (1–16) diatur oleh Manager toko (Divisi 18).'
+                            : 'Divisi yang boleh diatur: '
+                                  '${(allowedDivs.toList()..sort()).join(', ')}'
+                                  '${lockedDivs.isNotEmpty ? ' • Terkunci: ${(lockedDivs.toList()..sort()).join(', ')}' : ''}');
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _DivisionPickerCard(
                         title: 'Divisi Seller • $shopId',
                         selected: selected,
-                        enabled: !isBusy && policy.canApproveSeller,
+                        enabled: !isBusy && canEditShopDivs,
                         allowedDivisions: allowedDivs,
                         lockedDivisions: lockedDivs,
                         labels: _sellerDivisionShortLabels,
@@ -373,7 +367,7 @@ class ManagementForm extends StatelessWidget {
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  onPressed: (!isBusy && policy.canApproveSeller)
+                  onPressed: (!isBusy && canRecruitWorker)
                       ? onApproveSeller
                       : null,
                   icon: const Icon(
@@ -383,14 +377,14 @@ class ManagementForm extends StatelessWidget {
                   label: const Text('Approve Seller'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: (!isBusy && policy.canApproveSeller)
+                  onPressed: (!isBusy && canRecruitWorker)
                       ? onRejectSeller
                       : null,
                   icon: const Icon(Icons.cancel_outlined, size: 18),
                   label: const Text('Reject'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: (!isBusy && policy.canRevokeSeller)
+                  onPressed: (!isBusy && canRecruitWorker)
                       ? onRevokeSeller
                       : null,
                   icon: const Icon(Icons.block_rounded, size: 18),
@@ -403,10 +397,12 @@ class ManagementForm extends StatelessWidget {
           const SizedBox(height: 14),
           TextFormField(
             controller: noteController,
-            enabled: !isBusy,
+            enabled: !isBusy && canSave,
             maxLines: 2,
             decoration: deco(
-              isMatrixScope ? 'Catatan Pekerja Matrix' : 'Catatan Approval Seller',
+              isMatrixScope
+                  ? 'Catatan Pekerja Matrix'
+                  : 'Catatan Approval Seller',
               Icons.notes_rounded,
             ),
           ),
@@ -414,7 +410,7 @@ class ManagementForm extends StatelessWidget {
           SizedBox(
             height: 48,
             child: FilledButton.icon(
-              onPressed: isBusy ? null : onSave,
+              onPressed: (!isBusy && canSave) ? onSave : null,
               icon: const Icon(Icons.save_rounded),
               label: Text(
                 isBusy
@@ -540,8 +536,8 @@ class _DivisionPickerCard extends StatelessWidget {
         ),
         subtitle: Text(
           sorted.isEmpty
-              ? 'Belum diatur (Divisi 1 otomatis ditambahkan saat memilih divisi 2–20)'
-              : 'Dipilih (${sorted.length}): ${sorted.join(', ')} • Divisi 1 wajib aktif untuk 2–20',
+              ? 'Default aktif: Divisi 1 (read-only). Aksi diatur lewat Divisi 2–20.'
+              : 'Dipilih (${sorted.length}): ${sorted.join(', ')} • Divisi 1 default read-only (aksi: 2–20)',
           style: theme.textTheme.bodySmall?.copyWith(
             color: warningText != null ? scheme.error : scheme.onSurfaceVariant,
           ),

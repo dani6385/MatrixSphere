@@ -51,10 +51,83 @@ class _ManagementScreenState extends State<ManagementScreen> {
   bool _isLoading = false;
   bool _isSaving = false;
   String? _errorMessage;
+  bool _actorMatrixActive = false;
+  Set<int> _actorMatrixDivisions = const <int>{};
   Set<String> _actorOwnedShopIds = const <String>{};
   Map<String, Set<int>> _actorSellerDivisionsByShop =
       const <String, Set<int>>{};
   Set<String> _targetOwnedShopIds = const <String>{};
+
+  static const Set<int> _operationalWorkDivisions = <int>{
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+  };
+
+  /// Owner (Divisi 19) berkuasa merekrut/menerima/mencabut pekerja.
+  bool get _canRecruitMatrix =>
+      _allowMatrixScope &&
+      _actorMatrixActive &&
+      _actorMatrixDivisions.contains(DivisionAccess.owner);
+
+  bool get _canRecruitSeller =>
+      !_allowMatrixScope && _actorOwnedShopIds.isNotEmpty;
+
+  bool get _canRecruitWorker =>
+      _allowMatrixScope ? _canRecruitMatrix : _canRecruitSeller;
+
+  /// Manager (Divisi 18) memberi pekerjaan / mengatur divisi operasional (1–16).
+  /// Super Admin (Divisi 20) hanya menunjuk Owner (19), Manager (18), Auditor (17).
+  Set<int> get _allowedMatrixDivisions {
+    if (!_allowMatrixScope || !_actorMatrixActive) return const <int>{};
+    final allowed = <int>{};
+    if (_actorMatrixDivisions.contains(DivisionAccess.manager)) {
+      allowed.addAll(_operationalWorkDivisions);
+    }
+    if (_actorMatrixDivisions.contains(DivisionAccess.superAdmin)) {
+      allowed.add(DivisionAccess.basic);
+      allowed.addAll(superAdminAssignableDivisions);
+    }
+    return allowed;
+  }
+
+  bool get _canAssignMatrixDivisions => _allowedMatrixDivisions.isNotEmpty;
+
+  Set<int> get _lockedMatrixDivisions => const <int>{DivisionAccess.basic};
+
+  String get _matrixDivisionHint {
+    final allowed = _allowedMatrixDivisions;
+    if (allowed.isEmpty) {
+      return 'Pembagian pekerjaan/divisi operasional (1–16) diatur oleh Manager (Divisi 18). Penunjukan 17/18/19 oleh Super Admin (Divisi 20).';
+    }
+    final sorted = allowed.toList()..sort();
+    return 'Divisi yang boleh diatur: ${sorted.join(', ')}'
+        '${_lockedMatrixDivisions.isNotEmpty ? ' • Terkunci: ${_lockedMatrixDivisions.join(', ')}' : ''}';
+  }
+
+  bool get _canSaveForm {
+    if (_allowMatrixScope) {
+      return _canRecruitMatrix || _canAssignMatrixDivisions;
+    }
+    if (_canRecruitSeller) return true;
+    return _record.sellerShopIds.any(
+      (shopId) => (_allowedSellerDivisionsForShop(shopId) ?? const <int>{})
+          .isNotEmpty,
+    );
+  }
 
   @override
   void initState() {
@@ -65,9 +138,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
 
     final initialUid = (widget.initialTargetUid ?? '').trim();
     final initialShop = (widget.initialShopId ?? '').trim();
-    _activeScope = (!_allowMatrixScope || initialShop.isNotEmpty)
-        ? ManagementWorkerScope.seller
-        : ManagementWorkerScope.matrix;
+    _activeScope = _allowMatrixScope
+        ? ManagementWorkerScope.matrix
+        : ManagementWorkerScope.seller;
 
     _uidController = TextEditingController(text: initialUid);
     _shopIdController = TextEditingController(text: initialShop);
@@ -200,6 +273,8 @@ class _ManagementScreenState extends State<ManagementScreen> {
       if (!mounted) return;
       setState(() {
         _policy = ManagementRolePolicy.fromRole(resolvedRole);
+        _actorMatrixActive = isActive;
+        _actorMatrixDivisions = divisions;
         _actorOwnedShopIds = verifiedOwnedShops;
         _actorSellerDivisionsByShop = actorSellerDivsByShop;
       });
@@ -259,54 +334,32 @@ class _ManagementScreenState extends State<ManagementScreen> {
     );
   }
 
-  static const Set<int> _sellerOwnerAssignableDivisions = <int>{
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
-    13,
-    14,
-    15,
-    16,
-  };
-
-  static const Set<int> _sellerManagerAssignableDivisions = <int>{
-    1,
-    2,
-    10,
-    11,
-    13,
-  };
-
   Set<int>? _allowedSellerDivisionsForShop(String shopId) {
     if (_allowMatrixScope) return null;
-    if (_actorOwnedShopIds.contains(shopId)) {
-      return _sellerOwnerAssignableDivisions;
-    }
     final actorDivs = _actorSellerDivisionsByShop[shopId] ?? const <int>{};
+    // Manager toko (Divisi 18) yang berwenang memberi pekerjaan/divisi (1–16).
     if (actorDivs.contains(18)) {
-      return _sellerManagerAssignableDivisions;
-    }
-    if (actorDivs.contains(13)) {
-      return _sellerOwnerAssignableDivisions.difference(const <int>{13});
+      return _operationalWorkDivisions;
     }
     return const <int>{};
   }
 
-  Set<int> _lockedSellerDivisionsForShop(String shopId) {
-    final selected = _record.sellerDivisionsByShop[shopId] ?? const <int>{};
-    final locked = <int>{};
-    if (selected.any((d) => d >= 2 && d <= 20)) {
-      locked.add(1);
+  String? _sellerDivisionHintForShop(String shopId) {
+    if (_allowMatrixScope) return null;
+    final allowed = _allowedSellerDivisionsForShop(shopId) ?? const <int>{};
+    if (allowed.isEmpty) {
+      return _actorOwnedShopIds.contains(shopId)
+          ? 'Owner (Divisi 19) berkuasa merekrut pekerja. Pembagian pekerjaan/divisi (1–16) diatur oleh Manager toko (Divisi 18).'
+          : 'Hanya Manager toko (Divisi 18) yang dapat mengatur divisi pekerjaan (1–16).';
     }
+    final locked = _lockedSellerDivisionsForShop(shopId);
+    final sorted = allowed.toList()..sort();
+    return 'Manager (Divisi 18) boleh mengatur divisi: ${sorted.join(', ')}'
+        '${locked.isNotEmpty ? ' • Terkunci: ${(locked.toList()..sort()).join(', ')}' : ''}';
+  }
+
+  Set<int> _lockedSellerDivisionsForShop(String shopId) {
+    final locked = <int>{1};
     if (!_allowMatrixScope && _targetOwnedShopIds.contains(shopId)) {
       locked.add(19);
     }
@@ -407,8 +460,12 @@ class _ManagementScreenState extends State<ManagementScreen> {
         if (initialShop.isNotEmpty) initialShop,
       }.toList();
 
-      final nextDivsByShop =
-          Map<String, Set<int>>.from(loaded.sellerDivisionsByShop);
+      final nextDivsByShop = <String, Set<int>>{
+        for (final shopId in mergedShops)
+          shopId: normalizeDivisionsWithBasic(
+            loaded.sellerDivisionsByShop[shopId] ?? const <int>{},
+          ),
+      };
       for (final shopId in targetOwnedShops) {
         final current = Set<int>.from(nextDivsByShop[shopId] ?? const <int>{});
         current.add(19);
@@ -416,13 +473,11 @@ class _ManagementScreenState extends State<ManagementScreen> {
       }
 
       final resolved = loaded.copyWith(
+        matrixDivisions: normalizeDivisionsWithBasic(loaded.matrixDivisions),
         sellerShopIds: mergedShops,
         sellerDivisionsByShop: nextDivsByShop,
       );
       final suggestedScope = isSellerPortal
-          ? ManagementWorkerScope.seller
-          : (initialShop.isNotEmpty ||
-                (!resolved.isMatrixMember && resolved.sellerShopIds.isNotEmpty))
           ? ManagementWorkerScope.seller
           : ManagementWorkerScope.matrix;
 
@@ -468,6 +523,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
   }
 
   void _addShopId() {
+    if (!_canRecruitSeller) return;
     final shopId = _shopIdController.text.trim();
     if (shopId.isEmpty) return;
 
@@ -479,6 +535,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
   }
 
   void _removeShopId(String shopId) {
+    if (!_canRecruitSeller) return;
     final nextShops =
         _record.sellerShopIds.where((id) => id != shopId).toList();
     final nextDivsByShop =
@@ -493,14 +550,15 @@ class _ManagementScreenState extends State<ManagementScreen> {
   }
 
   void _toggleMatrixActive(bool value) {
-    if (!_policy.canEditMatrixMembership) return;
+    if (!_canRecruitMatrix) return;
     setState(() {
       _record = _record.copyWith(matrixActive: value);
     });
   }
 
   void _toggleMatrixDivision(int division) {
-    if (!_policy.canEditMatrixMembership) return;
+    if (!_allowedMatrixDivisions.contains(division)) return;
+    if (_lockedMatrixDivisions.contains(division)) return;
     final next = Set<int>.from(_record.matrixDivisions);
     if (!next.add(division)) {
       // Divisi 1 tidak dapat dihapus selama masih ada divisi 2–20 aktif.
@@ -516,7 +574,6 @@ class _ManagementScreenState extends State<ManagementScreen> {
   }
 
   void _toggleSellerDivision(String shopId, int division) {
-    if (!_policy.canApproveSeller) return;
     final allowed = _allowedSellerDivisionsForShop(shopId);
     if (allowed != null && !allowed.contains(division)) return;
     final locked = _lockedSellerDivisionsForShop(shopId);
@@ -580,32 +637,39 @@ class _ManagementScreenState extends State<ManagementScreen> {
           ? ManagementWorkerScope.seller
           : _activeScope;
       final isMatrixSave = effectiveScope == ManagementWorkerScope.matrix;
-      final isSellerSave = effectiveScope == ManagementWorkerScope.seller;
 
       if (isSellerPortal) {
-        // Owner toko / Manager Seller hanya boleh menulis child path
-        // `sellerShops/$shopId`, `sellerDivisions/$shopId`, dan `shopId/$shopId/workers/$uid`
-        // miliknya sendiri (bukan node Matrix).
+        // Owner shopId (Divisi 19) merekrut/mencabut pekerja; Manager shopId (Divisi 18)
+        // mengatur divisi pekerjaan (1–16) di `sellerDivisions/$shopId`.
         for (final shopId in nextShops) {
-          await rtdbService.setData('uid_access/$uid/sellerShops/$shopId', true);
-          await rtdbService.setData('shopId/$shopId/workers/$uid', true);
-          final divs = Set<int>.from(
-            updated.sellerDivisionsByShop[shopId] ?? const <int>{},
-          );
-          if (_targetOwnedShopIds.contains(shopId)) {
-            divs.add(19);
-          }
-          divs.remove(20);
-          if (divs.isNotEmpty) {
-            final normalizedDivs = normalizeDivisionsWithBasic(divs).toList()
-              ..sort();
+          if (_canRecruitSeller) {
             await rtdbService.setData(
-              'uid_access/$uid/sellerDivisions/$shopId',
-              <String, bool>{for (final d in normalizedDivs) '$d': true},
+              'uid_access/$uid/sellerShops/$shopId',
+              true,
             );
+            await rtdbService.setData('shopId/$shopId/workers/$uid', true);
+          }
+          final allowedForShop =
+              _allowedSellerDivisionsForShop(shopId) ?? const <int>{};
+          if (allowedForShop.isNotEmpty) {
+            final divs = Set<int>.from(
+              updated.sellerDivisionsByShop[shopId] ?? const <int>{},
+            );
+            if (_targetOwnedShopIds.contains(shopId)) {
+              divs.add(19);
+            }
+            divs.remove(20);
+            if (divs.isNotEmpty) {
+              final normalizedDivs = normalizeDivisionsWithBasic(divs).toList()
+                ..sort();
+              await rtdbService.setData(
+                'uid_access/$uid/sellerDivisions/$shopId',
+                <String, bool>{for (final d in normalizedDivs) '$d': true},
+              );
+            }
           }
         }
-        if (clearShopsOnRevoke) {
+        if (clearShopsOnRevoke && _canRecruitSeller) {
           for (final shopId in _record.sellerShopIds) {
             if (_targetOwnedShopIds.contains(shopId)) continue;
             await rtdbService.removeData('uid_access/$uid/sellerShops/$shopId');
@@ -619,32 +683,17 @@ class _ManagementScreenState extends State<ManagementScreen> {
         await rtdbService.updateData(
           'uid_access/$uid',
           updated.toUidAccessPatch(
-            includeMatrixMeta: isMatrixSave && _policy.canEditMatrixMembership,
+            includeMatrixMeta: isMatrixSave && _canRecruitMatrix,
             includeMatrixDivisions:
-                isMatrixSave && _policy.canEditMatrixMembership,
-            includeSellerMeta: isSellerSave && _policy.canApproveSeller,
-            includeSellerDivisions: isSellerSave && _policy.canApproveSeller,
+                isMatrixSave && (_canRecruitMatrix || _canAssignMatrixDivisions),
+            includeSellerMeta: false,
+            includeSellerDivisions: false,
           ),
         );
-
-        if (isSellerSave) {
-          final actorUid = FirebaseAuth.instance.currentUser?.uid ?? '';
-          final nowIso = DateTime.now().toIso8601String();
-          await rtdbService.updateData('approvals/users/$uid', <String, Object?>{
-            'uid': uid,
-            'status': status.key,
-            'shops': <String, bool>{for (final s in nextShops) s: true},
-            'note': note,
-            'actorRole': _policy.actorRole.key,
-            if (actorUid.isNotEmpty) 'approvedByUid': actorUid,
-            'approvedAt': nowIso,
-            'updatedAt': nowIso,
-          });
-        }
       }
 
       if (isMatrixSave &&
-          _policy.canEditMatrixMembership &&
+          _canRecruitMatrix &&
           empIdRaw.isNotEmpty &&
           !updated.looksLikeSellerEmployeeId) {
         await rtdbService.updateData('matrix/employees/$empIdRaw', <String, Object?>{
@@ -799,9 +848,14 @@ class _ManagementScreenState extends State<ManagementScreen> {
         policy: _policy,
         activeScope: _activeScope,
         allowMatrixScope: _allowMatrixScope,
-        onScopeChanged: (scope) => setState(() => _activeScope = scope),
         isLoading: _isLoading,
         isBusy: _isSaving,
+        canRecruitWorker: _canRecruitWorker,
+        canAssignMatrixDivisions: _canAssignMatrixDivisions,
+        allowedMatrixDivisions: _allowedMatrixDivisions,
+        lockedMatrixDivisions: _lockedMatrixDivisions,
+        matrixDivisionHint: _matrixDivisionHint,
+        canSave: _canSaveForm,
         errorMessage: _errorMessage,
         formKey: _formKey,
         uidController: _uidController,
@@ -822,6 +876,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
         onToggleSellerDivision: _toggleSellerDivision,
         allowedSellerDivisionsForShop: _allowedSellerDivisionsForShop,
         lockedSellerDivisionsForShop: _lockedSellerDivisionsForShop,
+        sellerDivisionHintForShop: _sellerDivisionHintForShop,
         onApproveSeller: () => unawaited(
           _applyDecision(
             status: SellerApprovalStatus.approved,

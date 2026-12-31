@@ -69,7 +69,7 @@
             ".read": "auth != null",
             "$messageId": {
               ".validate": "newData.hasChildren(['senderUid', 'senderName', 'text', 'createdAt']) && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('createdAt').isNumber()",
-              ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid) || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('1').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true)))"
+              ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid) || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true))"
             }
           }
         }
@@ -77,11 +77,11 @@
       "rooms": {
         "$chatId": {
           ".read": "auth != null && (data.child('participants').child(auth.uid).val() === true || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
-          ".write": "auth != null && (!data.exists() || data.child('participants').child(auth.uid).val() === true || newData.child('participants').child(auth.uid).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('1').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true)))",
+          ".write": "auth != null && (!data.exists() || data.child('participants').child(auth.uid).val() === true || newData.child('participants').child(auth.uid).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true))",
           "messages": {
             ".indexOn": ["createdAt"],
             ".read": "auth != null && (root.child('chats').child('rooms').child($chatId).child('participants').child(auth.uid).val() === true || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
-            ".write": "auth != null && (root.child('chats').child('rooms').child($chatId).child('participants').child(auth.uid).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('1').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true)))",
+            ".write": "auth != null && (root.child('chats').child('rooms').child($chatId).child('participants').child(auth.uid).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true))",
             "$messageId": {
               ".validate": "newData.child('senderId').val() === auth.uid && newData.child('createdAt').isNumber()"
             }
@@ -100,7 +100,7 @@
           ".read": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).exists() || root.child('uid_access').child(auth.uid).child('sellerShops').child($shopId).exists() || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
           "$chatId": {
             ".read": "auth != null && (data.child('buyerUid').val() === auth.uid || data.child('assignedWorkerUid').val() === auth.uid || root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
-            ".write": "auth != null && ((!data.exists() && (newData.child('buyerUid').val() === auth.uid || newData.child('assignedWorkerUid').val() === auth.uid)) || data.child('buyerUid').val() === auth.uid || data.child('assignedWorkerUid').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('1').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true)))"
+            ".write": "auth != null && ((!data.exists() && (newData.child('buyerUid').val() === auth.uid || newData.child('assignedWorkerUid').val() === auth.uid)) || data.child('buyerUid').val() === auth.uid || data.child('assignedWorkerUid').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true))"
           }
         }
       },
@@ -109,7 +109,7 @@
           ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
           "$chatId": {
             ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
-            ".write": "auth != null && (auth.uid === $uid || root.child('chats').child('rooms').child($chatId).child('participants').child(auth.uid).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('1').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true)))"
+            ".write": "auth != null && (auth.uid === $uid || root.child('chats').child('rooms').child($chatId).child('participants').child(auth.uid).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('3').val() === true))"
           }
         }
       }
@@ -306,7 +306,12 @@
     "uid_access": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || (data.child('primaryShopId').val() != null && (root.child('shopId').child(data.child('primaryShopId').val()).child('ownerId').val() === auth.uid || root.child('shopId').child(data.child('primaryShopId').val()).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child(data.child('primaryShopId').val()).val() === true)) || (root.child('uid_access').child(auth.uid).child('primaryShopId').val() != null && (root.child('shopId').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('ownerId').val() === auth.uid || root.child('shopId').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).val() === true) && (data.child('sellerShops').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).exists() || root.child('shopId').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('workers').child($uid).exists() || root.child('shopId').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('employees').child($uid).exists())))",
-        ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)",
+        ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('20').val() === true)",
+        "divisions": {
+          "$divId": {
+            ".validate": "newData.isBoolean() && (newData.val() === data.val() || $divId === '1' || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true && $divId !== '17' && $divId !== '18' && $divId !== '19' && $divId !== '20') || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('20').val() === true && ($divId === '17' || $divId === '18' || $divId === '19')))"
+          }
+        },
         "ownedShops": {
           "$shopId": {
             ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true))"
@@ -314,9 +319,9 @@
         },
         "sellerDivisions": {
           "$shopId": {
-            ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true))",
+            ".write": "auth != null && (root.child('uid_access').child(auth.uid).child('sellerDivisions').child($shopId).child('18').val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('20').val() === true)))",
             "$divId": {
-              ".validate": "newData.isBoolean() && (newData.val() === data.val() || $divId === '1' || ((root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).val() === true) && $divId !== '17' && $divId !== '18' && $divId !== '19' && $divId !== '20') || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true && $divId !== '20'))"
+              ".validate": "newData.isBoolean() && (newData.val() === data.val() || $divId === '1' || (root.child('uid_access').child(auth.uid).child('sellerDivisions').child($shopId).child('18').val() === true && $divId !== '17' && $divId !== '18' && $divId !== '19' && $divId !== '20') || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('20').val() === true && ($divId === '17' || $divId === '18' || $divId === '19')) || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true && $divId !== '20'))"
             }
           }
         },

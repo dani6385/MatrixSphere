@@ -44,6 +44,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
   bool _onlyActive = true;
   bool _isLoading = true;
   bool _isBusy = false;
+  bool _canRecruitWorker = false;
   String? _errorMessage;
 
   @override
@@ -140,6 +141,23 @@ class _WorkListScreenState extends State<WorkListScreen> {
       final isSellerPortal = widget.appSource == MatrixAppSource.sellerSphere;
       final currentUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
       String loadedShopSummary = (widget.defaultShopId ?? '').trim();
+      bool canRecruit = false;
+
+      if (currentUid.isNotEmpty) {
+        final actorAccess = await rtdbService
+            .getMap('uid_access/$currentUid')
+            .catchError((_) => null);
+        if (!isSellerPortal) {
+          final actorDivs = parseDivisionIds(actorAccess?['divisions']);
+          canRecruit =
+              actorAccess?['matrixActive'] == true && actorDivs.contains(19);
+        } else {
+          final ownedMap = actorAccess?['ownedShops'];
+          if (ownedMap is Map && ownedMap.values.any((v) => v == true)) {
+            canRecruit = true;
+          }
+        }
+      }
 
       if (!isSellerPortal) {
         final matrixEmployees = await rtdbService.getMap('matrix/employees');
@@ -232,6 +250,9 @@ class _WorkListScreenState extends State<WorkListScreen> {
         final shopActive = shopMap['active'] != false;
         final shopStatus = shopMap['status']?.toString().trim();
         final seenUidsInShop = <String>{};
+        if (isSellerPortal && ownerUid.isNotEmpty && ownerUid == currentUid) {
+          canRecruit = true;
+        }
 
         // Pemilik shopId juga ditampilkan sebagai pekerja agar dapat diatur
         // divisinya sesuai aturan divisi yang diperbolehkan.
@@ -386,6 +407,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
       if (!mounted) return;
       setState(() {
         _workers = list;
+        _canRecruitWorker = canRecruit;
         _isLoading = false;
       });
 
@@ -418,10 +440,11 @@ class _WorkListScreenState extends State<WorkListScreen> {
   }
 
   Future<void> _handleScanQrAddWorker() async {
-    final canAdd = _policy.canApproveSeller || _policy.canEditMatrixMembership;
-    if (!canAdd) {
+    if (!_canRecruitWorker) {
       _showSnackBar(
-        'Role Anda tidak memiliki izin menambah pekerja.',
+        widget.appSource == MatrixAppSource.sellerSphere
+            ? 'Hanya Owner shopId (Divisi 19) yang dapat merekrut pekerja.'
+            : 'Hanya Owner Matrix (Divisi 19) yang dapat merekrut pekerja.',
         isError: true,
       );
       return;
@@ -458,6 +481,10 @@ class _WorkListScreenState extends State<WorkListScreen> {
       if (widget.appSource == MatrixAppSource.sellerSphere) {
         if (shopId.isNotEmpty) {
           await rtdbService.setData('uid_access/$uid/sellerShops/$shopId', true);
+          await rtdbService.setData(
+            'uid_access/$uid/sellerDivisions/$shopId/1',
+            true,
+          );
         }
       } else {
         await rtdbService.updateData('uid_access/$uid', <String, Object?>{
@@ -465,6 +492,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
           if (name.isNotEmpty) 'displayName': name,
           if (empId.isNotEmpty) 'matrixEmployeeId': empId,
           if (shopId.isNotEmpty) 'sellerShops/$shopId': true,
+          'divisions/1': true,
           'sellerApprovalStatus': SellerApprovalStatus.pending.key,
           'updatedAt': nowIso,
         });
@@ -724,8 +752,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canAddWorker =
-        _policy.canApproveSeller || _policy.canEditMatrixMembership;
+    final canAddWorker = _canRecruitWorker;
 
     return Scaffold(
       appBar: WorkListAppBar(

@@ -58,19 +58,9 @@ class SellerDivisionAccess {
     superAdmin,
   ];
 
-  /// Set default operasional untuk pekerja toko yang terdaftar pada
-  /// `sellerShops/$shopId` sebelum pembagian divisi kustom dikonfigurasi.
-  static const Set<int> defaultWorkerDivisions = <int>{
-    basic,
-    attendance,
-    chat,
-    notifications,
-    productView,
-    orderView,
-    orderHandle,
-    posTransaction,
-    customerManage,
-  };
+  /// Set default untuk pekerja toko yang terdaftar pada `sellerShops/$shopId`:
+  /// hanya **Divisi 1 (read-only)**. Seluruh aksi diberikan melalui Divisi 2–20.
+  static const Set<int> defaultWorkerDivisions = <int>{basic};
 
   static const Map<int, String> labels = <int, String>{
     1: 'Divisi 1 - Umum / Lihat Beranda Toko',

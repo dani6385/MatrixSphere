@@ -9,9 +9,14 @@ class ManagementBody extends StatelessWidget {
   final ManagementRolePolicy policy;
   final ManagementWorkerScope activeScope;
   final bool allowMatrixScope;
-  final ValueChanged<ManagementWorkerScope>? onScopeChanged;
   final bool isLoading;
   final bool isBusy;
+  final bool canRecruitWorker;
+  final bool canAssignMatrixDivisions;
+  final Set<int>? allowedMatrixDivisions;
+  final Set<int> lockedMatrixDivisions;
+  final String? matrixDivisionHint;
+  final bool canSave;
   final String? errorMessage;
   final GlobalKey<FormState> formKey;
   final TextEditingController uidController;
@@ -28,6 +33,7 @@ class ManagementBody extends StatelessWidget {
   final void Function(String shopId, int division) onToggleSellerDivision;
   final Set<int>? Function(String shopId)? allowedSellerDivisionsForShop;
   final Set<int> Function(String shopId)? lockedSellerDivisionsForShop;
+  final String? Function(String shopId)? sellerDivisionHintForShop;
   final VoidCallback onApproveSeller;
   final VoidCallback onRejectSeller;
   final VoidCallback onRevokeSeller;
@@ -39,9 +45,14 @@ class ManagementBody extends StatelessWidget {
     required this.policy,
     this.activeScope = ManagementWorkerScope.matrix,
     this.allowMatrixScope = true,
-    this.onScopeChanged,
     required this.isLoading,
     required this.isBusy,
+    this.canRecruitWorker = false,
+    this.canAssignMatrixDivisions = false,
+    this.allowedMatrixDivisions,
+    this.lockedMatrixDivisions = const <int>{},
+    this.matrixDivisionHint,
+    this.canSave = true,
     this.errorMessage,
     required this.formKey,
     required this.uidController,
@@ -58,6 +69,7 @@ class ManagementBody extends StatelessWidget {
     required this.onToggleSellerDivision,
     this.allowedSellerDivisionsForShop,
     this.lockedSellerDivisionsForShop,
+    this.sellerDivisionHintForShop,
     required this.onApproveSeller,
     required this.onRejectSeller,
     required this.onRevokeSeller,
@@ -166,8 +178,13 @@ class ManagementBody extends StatelessWidget {
             policy: policy,
             activeScope: activeScope,
             allowMatrixScope: allowMatrixScope,
-            onScopeChanged: onScopeChanged,
             isBusy: isBusy,
+            canRecruitWorker: canRecruitWorker,
+            canAssignMatrixDivisions: canAssignMatrixDivisions,
+            allowedMatrixDivisions: allowedMatrixDivisions,
+            lockedMatrixDivisions: lockedMatrixDivisions,
+            matrixDivisionHint: matrixDivisionHint,
+            canSave: canSave,
             uidController: uidController,
             shopIdController: shopIdController,
             matrixEmployeeIdController: matrixEmployeeIdController,
@@ -181,6 +198,7 @@ class ManagementBody extends StatelessWidget {
             onToggleSellerDivision: onToggleSellerDivision,
             allowedSellerDivisionsForShop: allowedSellerDivisionsForShop,
             lockedSellerDivisionsForShop: lockedSellerDivisionsForShop,
+            sellerDivisionHintForShop: sellerDivisionHintForShop,
             onApproveSeller: onApproveSeller,
             onRejectSeller: onRejectSeller,
             onRevokeSeller: onRevokeSeller,

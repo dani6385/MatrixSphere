@@ -340,7 +340,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                                 Icons.chevron_right_rounded,
                                 size: 18,
                               ),
-                              onTap: () => AppNavigation.pushToManagementUser(context),
+                              onTap: () => AppNavigation.pushToManagement(context),
                             ),
                             ListTile(
                               dense: true,
@@ -358,7 +358,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                               onTap: () => _closeAndRun(
                                 context,
                                 () =>
-                                    AppNavigation.pushToManagementUser(context),
+                                    AppNavigation.pushToManagement(context),
                               ),
                             ),
                           ],

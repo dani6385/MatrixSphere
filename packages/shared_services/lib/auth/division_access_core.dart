@@ -70,20 +70,13 @@ Set<int> parseDivisionIds(
   return result;
 }
 
-/// Setiap pengguna yang memiliki salah satu divisi 2–20 wajib otomatis
-/// disertai **Divisi 1** (lihat umum & balas chat).
+/// Setiap pengguna aktif otomatis disertai **Divisi 1** sebagai default
+/// akses **READ (baca saja)**; seluruh **aksi** diatur melalui Divisi 2–20.
 Set<int> normalizeDivisionsWithBasic(Iterable<int> divisions) {
-  final normalized = <int>{};
-  bool hasHigherDivision = false;
+  final normalized = <int>{basicDivisionId};
   for (final id in divisions) {
     if (id < 1 || id > 20) continue;
     normalized.add(id);
-    if (id >= 2 && id <= 20) {
-      hasHigherDivision = true;
-    }
-  }
-  if (hasHigherDivision) {
-    normalized.add(basicDivisionId);
   }
   return normalized;
 }
@@ -277,7 +270,7 @@ Set<int> resolveSellerDivisionsFromMaps({
   Map<String, dynamic>? uidAccessMap,
   Map<String, dynamic>? sellerMap,
   Map<String, dynamic>? sellerSphereShopMap,
-  Set<int> defaultWorkerDivisions = const <int>{1, 2, 3, 4, 5, 7, 8, 9, 15},
+  Set<int> defaultWorkerDivisions = const <int>{basicDivisionId},
   int superAdminDivision = superAdminDivisionId,
 }) {
   final cleanUid = uid.trim();
