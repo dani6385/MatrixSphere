@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -40,11 +41,15 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
   late final TextEditingController _websiteController;
   late final TextEditingController _addressController;
   late final TextEditingController _aboutController;
+  late final TextEditingController _latitudeController;
+  late final TextEditingController _longitudeController;
+  late final TextEditingController _radiusController;
 
   late CompanyProfileData _company;
   bool _isSaving = false;
   bool _isUploadingLogo = false;
   bool _isUploadingBanner = false;
+  bool _isFetchingLocation = false;
 
   @override
   void initState() {
@@ -58,6 +63,21 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     _websiteController = TextEditingController(text: _company.website);
     _addressController = TextEditingController(text: _company.address);
     _aboutController = TextEditingController(text: _company.about);
+    _latitudeController = TextEditingController(
+      text: _company.latitude != null
+          ? _company.latitude!.toStringAsFixed(6)
+          : '',
+    );
+    _longitudeController = TextEditingController(
+      text: _company.longitude != null
+          ? _company.longitude!.toStringAsFixed(6)
+          : '',
+    );
+    _radiusController = TextEditingController(
+      text: _company.radiusMeters != null
+          ? _company.radiusMeters.toString()
+          : '',
+    );
 
     _unifiedService.setCurrentRoute('/company-profile/edit');
     _trackScreenAndLog();
@@ -73,7 +93,88 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     _websiteController.dispose();
     _addressController.dispose();
     _aboutController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
+    _radiusController.dispose();
     super.dispose();
+  }
+
+  double? _parseCoord(String raw) {
+    final text = raw.trim().replaceAll(',', '.');
+    if (text.isEmpty) return null;
+    return double.tryParse(text);
+  }
+
+  int? _parseRadius(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return null;
+    return int.tryParse(text);
+  }
+
+  Future<void> _captureCurrentLocation() async {
+    if (_isFetchingLocation) return;
+    setState(() => _isFetchingLocation = true);
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _showSnackBar(
+          'Layanan GPS tidak aktif. Aktifkan lokasi terlebih dahulu.',
+          isError: true,
+        );
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _showSnackBar(
+          permission == LocationPermission.deniedForever
+              ? 'Izin lokasi ditolak permanen. Aktifkan di pengaturan perangkat/browser.'
+              : 'Izin lokasi diperlukan untuk mengambil titik koordinat toko.',
+          isError: true,
+        );
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+
+      if (!mounted) return;
+      _latitudeController.text = position.latitude.toStringAsFixed(6);
+      _longitudeController.text = position.longitude.toStringAsFixed(6);
+      if (_radiusController.text.trim().isEmpty) {
+        _radiusController.text = '100';
+      }
+      setState(() {
+        _company = _company.copyWith(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          radiusMeters: _parseRadius(_radiusController.text) ?? 100,
+        );
+      });
+      _showSnackBar(
+        'Koordinat berhasil diambil (${position.latitude.toStringAsFixed(6)}, '
+        '${position.longitude.toStringAsFixed(6)}). Jangan lupa Simpan Perubahan.',
+      );
+    } catch (e, st) {
+      _reportTelemetryError(
+        error: e,
+        stackTrace: st,
+        reason: 'Gagal mengambil lokasi GPS edit perusahaan',
+        eventName: 'company_edit_location_failed',
+      );
+      _showSnackBar('Gagal mengambil lokasi GPS: $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isFetchingLocation = false);
+      }
+    }
   }
 
   void _trackScreenAndLog() {
@@ -340,7 +441,13 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     setState(() => _isSaving = true);
 
     try {
+      final lat = _parseCoord(_latitudeController.text);
+      final lng = _parseCoord(_longitudeController.text);
+      final radius = _parseRadius(_radiusController.text);
+      final nowIso = DateTime.now().toIso8601String();
+
       final updated = CompanyProfileData(
+        sourcePath: widget.companyPath,
         name: _nameController.text.trim(),
         tagline: _taglineController.text.trim(),
         industry: _industryController.text.trim().isEmpty
@@ -353,6 +460,9 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
         about: _aboutController.text.trim(),
         logoUrl: _company.logoUrl,
         bannerUrl: _company.bannerUrl,
+        latitude: lat,
+        longitude: lng,
+        radiusMeters: radius,
       );
 
       await rtdbService.updateData(widget.companyPath, <String, Object?>{
@@ -366,8 +476,28 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
         'about': updated.about,
         if (updated.logoUrl != null) 'logoUrl': updated.logoUrl,
         if (updated.bannerUrl != null) 'bannerUrl': updated.bannerUrl,
-        'updatedAt': DateTime.now().toIso8601String(),
+        'latitude': ?lat,
+        'longitude': ?lng,
+        'radiusMeters': ?radius,
+        'updatedAt': nowIso,
       });
+
+      if (lat != null && lng != null && widget.companyPath.startsWith('shopId/')) {
+        final parts = widget.companyPath.split('/');
+        if (parts.length >= 2 && parts[1].trim().isNotEmpty) {
+          try {
+            await rtdbService.updateData(
+              'shopId/${parts[1].trim()}',
+              <String, Object?>{
+                'latitude': lat,
+                'longitude': lng,
+                'radiusMeters': ?radius,
+                'updatedAt': nowIso,
+              },
+            );
+          } catch (_) {}
+        }
+      }
 
       unawaited(
         _unifiedService
@@ -426,7 +556,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isBusy = _isSaving || _isUploadingLogo || _isUploadingBanner;
+    final isBusy =
+        _isSaving || _isUploadingLogo || _isUploadingBanner || _isFetchingLocation;
 
     return Scaffold(
       appBar: CompanyAppBar(
@@ -444,6 +575,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
         isEditing: true,
         isUploadingLogo: _isUploadingLogo,
         isUploadingBanner: _isUploadingBanner,
+        isFetchingLocation: _isFetchingLocation,
         canEdit: true,
         formKey: _formKey,
         nameController: _nameController,
@@ -454,8 +586,12 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
         websiteController: _websiteController,
         addressController: _addressController,
         aboutController: _aboutController,
+        latitudeController: _latitudeController,
+        longitudeController: _longitudeController,
+        radiusController: _radiusController,
         onPickLogo: () => unawaited(_pickAndUploadMedia(isBanner: false)),
         onPickBanner: () => unawaited(_pickAndUploadMedia(isBanner: true)),
+        onCaptureLocation: () => unawaited(_captureCurrentLocation()),
         onRefresh: () async => _resetControllers(),
       ),
       bottomNavigationBar: SafeArea(

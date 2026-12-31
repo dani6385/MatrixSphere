@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -45,6 +46,9 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   late final TextEditingController _websiteController;
   late final TextEditingController _addressController;
   late final TextEditingController _aboutController;
+  late final TextEditingController _latitudeController;
+  late final TextEditingController _longitudeController;
+  late final TextEditingController _radiusController;
 
   CompanyProfileData _company = const CompanyProfileData();
   String _resolvedPath = 'company_profile';
@@ -52,6 +56,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   bool _isSaving = false;
   bool _isUploadingLogo = false;
   bool _isUploadingBanner = false;
+  bool _isFetchingLocation = false;
   bool _isEditing = false;
   String? _errorMessage;
 
@@ -67,6 +72,9 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     _websiteController = TextEditingController();
     _addressController = TextEditingController();
     _aboutController = TextEditingController();
+    _latitudeController = TextEditingController();
+    _longitudeController = TextEditingController();
+    _radiusController = TextEditingController();
 
     _unifiedService.setCurrentRoute('/company-profile');
     unawaited(
@@ -99,6 +107,9 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     _websiteController.dispose();
     _addressController.dispose();
     _aboutController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
+    _radiusController.dispose();
     super.dispose();
   }
 
@@ -111,6 +122,94 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     _websiteController.text = data.website;
     _addressController.text = data.address;
     _aboutController.text = data.about;
+    _latitudeController.text = data.latitude != null
+        ? data.latitude!.toStringAsFixed(6)
+        : '';
+    _longitudeController.text = data.longitude != null
+        ? data.longitude!.toStringAsFixed(6)
+        : '';
+    _radiusController.text = data.radiusMeters != null
+        ? data.radiusMeters.toString()
+        : '';
+  }
+
+  double? _parseCoord(String raw) {
+    final text = raw.trim().replaceAll(',', '.');
+    if (text.isEmpty) return null;
+    return double.tryParse(text);
+  }
+
+  int? _parseRadius(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return null;
+    return int.tryParse(text);
+  }
+
+  Future<void> _captureCurrentLocation() async {
+    if (!_canEditCompany || _isFetchingLocation) return;
+
+    setState(() => _isFetchingLocation = true);
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        _showSnackBar(
+          'Layanan GPS tidak aktif. Aktifkan lokasi terlebih dahulu.',
+          isError: true,
+        );
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _showSnackBar(
+          permission == LocationPermission.deniedForever
+              ? 'Izin lokasi ditolak permanen. Aktifkan di pengaturan perangkat/browser.'
+              : 'Izin lokasi diperlukan untuk mengambil titik koordinat toko.',
+          isError: true,
+        );
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+
+      if (!mounted) return;
+      _latitudeController.text = position.latitude.toStringAsFixed(6);
+      _longitudeController.text = position.longitude.toStringAsFixed(6);
+      if (_radiusController.text.trim().isEmpty) {
+        _radiusController.text = '100';
+      }
+      setState(() {
+        _company = _company.copyWith(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          radiusMeters: _parseRadius(_radiusController.text) ?? 100,
+        );
+      });
+      _showSnackBar(
+        'Koordinat berhasil diambil (${position.latitude.toStringAsFixed(6)}, '
+        '${position.longitude.toStringAsFixed(6)}). Jangan lupa Simpan Profil.',
+      );
+    } catch (e, st) {
+      _recordError(
+        e,
+        st,
+        'Gagal mengambil titik koordinat GPS perusahaan',
+        eventName: 'company_location_capture_failed',
+      );
+      _showSnackBar('Gagal mengambil lokasi GPS: $e', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isFetchingLocation = false);
+      }
+    }
   }
 
   void _recordError(
@@ -502,6 +601,11 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     setState(() => _isSaving = true);
 
     try {
+      final lat = _parseCoord(_latitudeController.text);
+      final lng = _parseCoord(_longitudeController.text);
+      final radius = _parseRadius(_radiusController.text);
+      final nowIso = DateTime.now().toIso8601String();
+
       final updated = _company.copyWith(
         sourcePath: _resolvedPath,
         name: _nameController.text.trim(),
@@ -514,6 +618,9 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         website: _websiteController.text.trim(),
         address: _addressController.text.trim(),
         about: _aboutController.text.trim(),
+        latitude: lat,
+        longitude: lng,
+        radiusMeters: radius,
       );
 
       await rtdbService.updateData(_resolvedPath, <String, Object?>{
@@ -527,8 +634,33 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         'about': updated.about,
         if (updated.logoUrl != null) 'logoUrl': updated.logoUrl,
         if (updated.bannerUrl != null) 'bannerUrl': updated.bannerUrl,
-        'updatedAt': DateTime.now().toIso8601String(),
+        'latitude': ?lat,
+        'longitude': ?lng,
+        'radiusMeters': ?radius,
+        'updatedAt': nowIso,
       });
+
+      // Sinkronkan titik koordinat ke node utama `shopId/$shopId` agar fitur
+      // "Toko Terdekat" di Shop Sphere langsung membaca koordinat terbaru.
+      if (!widget.isMatrixWorker &&
+          lat != null &&
+          lng != null &&
+          _resolvedPath.startsWith('shopId/')) {
+        final parts = _resolvedPath.split('/');
+        if (parts.length >= 2 && parts[1].trim().isNotEmpty) {
+          final shopRootPath = 'shopId/${parts[1].trim()}';
+          try {
+            await rtdbService.updateData(shopRootPath, <String, Object?>{
+              'latitude': lat,
+              'longitude': lng,
+              'radiusMeters': ?radius,
+              'updatedAt': nowIso,
+            });
+          } catch (_) {
+            // Non-fatal: profil perusahaan seller tetap tersimpan.
+          }
+        }
+      }
 
       if (!mounted) return;
       setState(() {
@@ -665,7 +797,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isBusy = _isSaving || _isUploadingLogo || _isUploadingBanner;
+    final isBusy =
+        _isSaving || _isUploadingLogo || _isUploadingBanner || _isFetchingLocation;
 
     return Scaffold(
       appBar: CompanyAppBar(
@@ -719,6 +852,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
               isEditing: _canEditCompany && _isEditing,
               isUploadingLogo: _isUploadingLogo,
               isUploadingBanner: _isUploadingBanner,
+              isFetchingLocation: _isFetchingLocation,
               canEdit: _canEditCompany,
               formKey: _formKey,
               nameController: _nameController,
@@ -729,9 +863,13 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
               websiteController: _websiteController,
               addressController: _addressController,
               aboutController: _aboutController,
+              latitudeController: _latitudeController,
+              longitudeController: _longitudeController,
+              radiusController: _radiusController,
               onPickLogo: () => unawaited(_pickAndUploadMedia(isBanner: false)),
               onPickBanner: () =>
                   unawaited(_pickAndUploadMedia(isBanner: true)),
+              onCaptureLocation: () => unawaited(_captureCurrentLocation()),
               onRefresh: _loadCompany,
             ),
       bottomNavigationBar: (_canEditCompany && _isEditing)

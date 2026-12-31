@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'company_profile_loader.dart';
 
@@ -7,6 +9,7 @@ class CompanyBody extends StatelessWidget {
   final bool isEditing;
   final bool isUploadingLogo;
   final bool isUploadingBanner;
+  final bool isFetchingLocation;
   final bool canEdit;
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
@@ -17,8 +20,12 @@ class CompanyBody extends StatelessWidget {
   final TextEditingController websiteController;
   final TextEditingController addressController;
   final TextEditingController aboutController;
+  final TextEditingController? latitudeController;
+  final TextEditingController? longitudeController;
+  final TextEditingController? radiusController;
   final VoidCallback onPickLogo;
   final VoidCallback onPickBanner;
+  final VoidCallback? onCaptureLocation;
   final Future<void> Function() onRefresh;
 
   const CompanyBody({
@@ -27,6 +34,7 @@ class CompanyBody extends StatelessWidget {
     required this.isEditing,
     required this.isUploadingLogo,
     required this.isUploadingBanner,
+    this.isFetchingLocation = false,
     required this.canEdit,
     required this.formKey,
     required this.nameController,
@@ -37,8 +45,12 @@ class CompanyBody extends StatelessWidget {
     required this.websiteController,
     required this.addressController,
     required this.aboutController,
+    this.latitudeController,
+    this.longitudeController,
+    this.radiusController,
     required this.onPickLogo,
     required this.onPickBanner,
+    this.onCaptureLocation,
     required this.onRefresh,
   });
 
@@ -273,6 +285,11 @@ class CompanyBody extends StatelessWidget {
                     websiteController: websiteController,
                     addressController: addressController,
                     aboutController: aboutController,
+                    latitudeController: latitudeController,
+                    longitudeController: longitudeController,
+                    radiusController: radiusController,
+                    isFetchingLocation: isFetchingLocation,
+                    onCaptureLocation: onCaptureLocation,
                     enabled: !isBusy,
                   )
                 else
@@ -340,6 +357,11 @@ class _CompanyProfileForm extends StatelessWidget {
   final TextEditingController websiteController;
   final TextEditingController addressController;
   final TextEditingController aboutController;
+  final TextEditingController? latitudeController;
+  final TextEditingController? longitudeController;
+  final TextEditingController? radiusController;
+  final bool isFetchingLocation;
+  final VoidCallback? onCaptureLocation;
   final bool enabled;
 
   const _CompanyProfileForm({
@@ -352,6 +374,11 @@ class _CompanyProfileForm extends StatelessWidget {
     required this.websiteController,
     required this.addressController,
     required this.aboutController,
+    this.latitudeController,
+    this.longitudeController,
+    this.radiusController,
+    this.isFetchingLocation = false,
+    this.onCaptureLocation,
     this.enabled = true,
   });
 
@@ -471,6 +498,123 @@ class _CompanyProfileForm extends StatelessWidget {
             maxLines: 3,
             decoration: decoration('Tentang Perusahaan', Icons.notes_rounded),
           ),
+          if (latitudeController != null && longitudeController != null) ...[
+            const SizedBox(height: 20),
+            Text(
+              'Titik Koordinat Lokasi (GPS)',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Dipakai untuk pemetaan toko terdekat di Shop Sphere dan referensi absensi.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (onCaptureLocation != null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: (!enabled || isFetchingLocation)
+                      ? null
+                      : onCaptureLocation,
+                  icon: isFetchingLocation
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location_rounded, size: 18),
+                  label: Text(
+                    isFetchingLocation
+                        ? 'Mengambil Lokasi GPS...'
+                        : 'Ambil Lokasi GPS Saat Ini',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: latitudeController,
+                    enabled: enabled && !isFetchingLocation,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                      signed: true,
+                    ),
+                    decoration: decoration(
+                      'Latitude',
+                      Icons.explore_outlined,
+                      hint: '-6.200000',
+                    ),
+                    validator: (val) {
+                      final text = val?.trim() ?? '';
+                      if (text.isEmpty) return null;
+                      final parsed = double.tryParse(text.replaceAll(',', '.'));
+                      if (parsed == null || parsed < -90 || parsed > 90) {
+                        return 'Harus -90 s.d. 90';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: longitudeController,
+                    enabled: enabled && !isFetchingLocation,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                      signed: true,
+                    ),
+                    decoration: decoration(
+                      'Longitude',
+                      Icons.explore_rounded,
+                      hint: '106.816666',
+                    ),
+                    validator: (val) {
+                      final text = val?.trim() ?? '';
+                      if (text.isEmpty) return null;
+                      final parsed = double.tryParse(text.replaceAll(',', '.'));
+                      if (parsed == null || parsed < -180 || parsed > 180) {
+                        return 'Harus -180 s.d. 180';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+              ],
+            ),
+            if (radiusController != null) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: radiusController,
+                enabled: enabled && !isFetchingLocation,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: decoration(
+                  'Radius Area (meter)',
+                  Icons.radar_rounded,
+                  hint: '100',
+                ),
+                validator: (val) {
+                  final text = val?.trim() ?? '';
+                  if (text.isEmpty) return null;
+                  final parsed = int.tryParse(text);
+                  if (parsed == null || parsed <= 0) {
+                    return 'Radius harus > 0 meter';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -486,6 +630,12 @@ class _ReadOnlyCompanySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+
+    final hasCoords = company.latitude != null && company.longitude != null;
+    final coordText = hasCoords
+        ? '${company.latitude!.toStringAsFixed(6)}, ${company.longitude!.toStringAsFixed(6)}'
+              '${company.radiusMeters != null ? ' (radius ${company.radiusMeters} m)' : ''}'
+        : '-';
 
     final rows = [
       (
@@ -507,6 +657,11 @@ class _ReadOnlyCompanySection extends StatelessWidget {
         Icons.location_on_outlined,
         'Alamat',
         company.address.isEmpty ? '-' : company.address,
+      ),
+      (
+        Icons.my_location_rounded,
+        'Koordinat GPS',
+        coordText,
       ),
       (
         Icons.notes_rounded,
@@ -542,6 +697,21 @@ class _ReadOnlyCompanySection extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              trailing: (rows[i].$2 == 'Koordinat GPS' && hasCoords)
+                  ? IconButton(
+                      tooltip: 'Salin koordinat',
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      onPressed: () {
+                        final raw =
+                            '${company.latitude!.toStringAsFixed(6)}, ${company.longitude!.toStringAsFixed(6)}';
+                        Clipboard.setData(ClipboardData(text: raw));
+                        showCenterSnackBar(
+                          context,
+                          'Koordinat disalin: $raw',
+                        );
+                      },
+                    )
+                  : null,
             ),
             if (i < rows.length - 1)
               Divider(
