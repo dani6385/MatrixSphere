@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:matrix_sphere/navigations/app_extractor.dart';
+import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -35,9 +35,28 @@ class _SettingScreenState extends State<SettingScreen> {
   final UnifiedService _unifiedService = UnifiedService.instance;
 
   SettingPreferencesData _preferences = const SettingPreferencesData();
-  ManagementRolePolicy _policy = ManagementRolePolicy.fromRole(
-    MatrixManagementRole.matrixStaff,
-  );
+  Set<int> _divisions = const <int>{};
+
+  bool get _canExportTelemetry =>
+      _divisions.contains(DivisionAccess.auditor) ||
+      _divisions.contains(DivisionAccess.itTelemetryDelete);
+  bool get _canEditCompany =>
+      _divisions.contains(DivisionAccess.shopManage) ||
+      _divisions.contains(DivisionAccess.userManagement) ||
+      _divisions.contains(DivisionAccess.manager);
+  bool get _canAccessMonitor =>
+      _divisions.contains(DivisionAccess.monitorManage) ||
+      _divisions.contains(DivisionAccess.itSupport) ||
+      _divisions.contains(DivisionAccess.itTelemetryDelete);
+  bool get _canManageUsers =>
+      _divisions.contains(DivisionAccess.owner) ||
+      _divisions.contains(DivisionAccess.manager) ||
+      _divisions.contains(DivisionAccess.superAdmin);
+  String get _actorLabel {
+    if (_divisions.isEmpty) return 'Viewer';
+    final sorted = _divisions.toList()..sort();
+    return 'Divisi: ${sorted.join(', ')}';
+  }
 
   bool _isLoading = true;
   bool _isBusy = false;
@@ -55,7 +74,7 @@ class _SettingScreenState extends State<SettingScreen> {
     _preferences = SettingPreferencesData(
       companyPath: widget.companyPath,
       userEmail: user?.email,
-      roleLabel: _policy.actorRole.label,
+      roleLabel: _actorLabel,
     );
 
     _unifiedService.setCurrentRoute('/settings');
@@ -106,7 +125,7 @@ class _SettingScreenState extends State<SettingScreen> {
               extra: <String, dynamic>{
                 'screen': 'setting_screen',
                 'target_uid': _resolvedUid,
-                'actor_role': _policy.actorRole.key,
+                'actor_label': _actorLabel,
               },
             ),
           )
@@ -117,7 +136,7 @@ class _SettingScreenState extends State<SettingScreen> {
               eventName: eventName,
               params: <String, Object?>{
                 'target_uid': _resolvedUid,
-                'actor_role': _policy.actorRole.key,
+                'actor_label': _actorLabel,
                 'error': error.toString(),
               },
             ),
@@ -137,20 +156,6 @@ class _SettingScreenState extends State<SettingScreen> {
     }
   }
 
-  Future<MatrixManagementRole> _resolveRole(String uid) async {
-    if (uid.isEmpty) return MatrixManagementRole.matrixStaff;
-
-    final accessMap = await rtdbService.getMap('uid_access/$uid');
-    final empId = accessMap?['matrixEmployeeId']?.toString().trim();
-    final employeeMap = (empId != null && empId.isNotEmpty)
-        ? await rtdbService.getMap('matrix/employees/$empId')
-        : null;
-
-    final rawRole = (employeeMap?['role'] ?? accessMap?['matrixRole'])
-        ?.toString();
-    return MatrixManagementRole.fromRaw(rawRole);
-  }
-
   Future<void> _loadSettings() async {
     setState(() {
       _isLoading = true;
@@ -161,8 +166,11 @@ class _SettingScreenState extends State<SettingScreen> {
     final uid = _resolvedUid.isNotEmpty ? _resolvedUid : (user?.uid ?? '');
 
     try {
-      final role = await _resolveRole(uid);
-      final policy = ManagementRolePolicy.fromRole(role);
+      final divisions = uid.isNotEmpty
+          ? await getUserDivisions(uid: uid)
+          : const <int>{};
+      final sorted = divisions.toList()..sort();
+      final label = sorted.isEmpty ? 'Viewer' : 'Divisi: ${sorted.join(', ')}';
 
       final savedMap = uid.isNotEmpty
           ? await rtdbService.getMap('matrix/settings/$uid')
@@ -177,13 +185,13 @@ class _SettingScreenState extends State<SettingScreen> {
             (savedMap?['companyPath']?.toString().trim().isNotEmpty ?? false)
             ? savedMap!['companyPath'].toString().trim()
             : widget.companyPath,
-        roleLabel: policy.actorRole.label,
+        roleLabel: label,
         userEmail: user?.email,
       );
 
       if (!mounted) return;
       setState(() {
-        _policy = policy;
+        _divisions = divisions;
         _preferences = loaded;
         _isLoading = false;
       });
@@ -196,7 +204,7 @@ class _SettingScreenState extends State<SettingScreen> {
               eventName: 'settings_loaded',
               params: <String, Object?>{
                 'uid': uid,
-                'role': policy.actorRole.key,
+                'divisions': sorted.join(','),
                 'theme_mode': loaded.themeMode.name,
               },
             )
@@ -256,7 +264,7 @@ class _SettingScreenState extends State<SettingScreen> {
                 'uid': _resolvedUid,
                 'setting_key': settingKey,
                 'value': newValue?.toString() ?? '',
-                'role': _policy.actorRole.key,
+                'divisions': _actorLabel,
               },
             )
             .then(
@@ -305,7 +313,7 @@ class _SettingScreenState extends State<SettingScreen> {
     const defaults = SettingPreferencesData();
     final next = defaults.copyWith(
       companyPath: widget.companyPath,
-      roleLabel: _policy.actorRole.label,
+      roleLabel: _actorLabel,
       userEmail: _preferences.userEmail,
     );
 
@@ -320,7 +328,7 @@ class _SettingScreenState extends State<SettingScreen> {
   }
 
   Future<void> _exportTelemetry() async {
-    if (!_policy.canExportTelemetry) return;
+    if (!_canExportTelemetry) return;
     setState(() => _isBusy = true);
 
     try {
@@ -331,7 +339,7 @@ class _SettingScreenState extends State<SettingScreen> {
         'screen': 'setting_screen',
         'appKey': widget.appSource.key,
         'uid': _resolvedUid,
-        'role': _policy.actorRole.key,
+        'divisions': _actorLabel,
         'preferences': <String, dynamic>{
           'themeMode': _preferences.themeMode.name,
           'notificationsEnabled': _preferences.notificationsEnabled,
@@ -422,17 +430,12 @@ class _SettingScreenState extends State<SettingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canManageUsers =
-        _policy.canApproveSeller ||
-        _policy.canRevokeSeller ||
-        _policy.canEditMatrixMembership;
-
     return Scaffold(
       appBar: SettingAppBar(
         title: 'Pengaturan',
-        subtitle: 'Role: ${_policy.actorRole.label}',
+        subtitle: _actorLabel,
         isBusy: _isBusy,
-        canExportTelemetry: _policy.canExportTelemetry,
+        canExportTelemetry: _canExportTelemetry,
         onRefresh: () => unawaited(_loadSettings()),
         onExportTelemetry: () => unawaited(_exportTelemetry()),
         onResetDefaults: () => unawaited(_resetDefaults()),
@@ -441,9 +444,9 @@ class _SettingScreenState extends State<SettingScreen> {
         preferences: _preferences,
         isLoading: _isLoading,
         isBusy: _isBusy,
-        canManageUsers: canManageUsers,
-        canEditCompany: _policy.canEditCompanyProfile,
-        canAccessMonitor: _policy.canAccessMonitor,
+        canManageUsers: _canManageUsers,
+        canEditCompany: _canEditCompany,
+        canAccessMonitor: _canAccessMonitor,
         errorMessage: _errorMessage,
         onRefresh: _loadSettings,
         onThemeModeChanged: (mode) {

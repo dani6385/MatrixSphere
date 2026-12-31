@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
 
 import '../data/management_data.dart';
-import 'management_roles.dart';
 
 const Map<int, String> _sellerDivisionShortLabels = <int, String>{
   1: '1 - Umum',
@@ -38,7 +37,6 @@ enum ManagementWorkerScope {
 class ManagementForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final ManagedUserRecord record;
-  final ManagementRolePolicy policy;
   final ManagementWorkerScope activeScope;
   final bool allowMatrixScope;
   final bool isBusy;
@@ -52,7 +50,6 @@ class ManagementForm extends StatelessWidget {
   final TextEditingController shopIdController;
   final TextEditingController matrixEmployeeIdController;
   final TextEditingController noteController;
-  final ValueChanged<MatrixManagementRole> onRoleChanged;
   final ValueChanged<bool> onMatrixActiveChanged;
   final VoidCallback onAddShopId;
   final ValueChanged<String> onRemoveShopId;
@@ -67,7 +64,6 @@ class ManagementForm extends StatelessWidget {
     super.key,
     required this.formKey,
     required this.record,
-    required this.policy,
     this.activeScope = ManagementWorkerScope.matrix,
     this.allowMatrixScope = true,
     required this.isBusy,
@@ -81,7 +77,6 @@ class ManagementForm extends StatelessWidget {
     required this.shopIdController,
     required this.matrixEmployeeIdController,
     required this.noteController,
-    required this.onRoleChanged,
     required this.onMatrixActiveChanged,
     required this.onAddShopId,
     required this.onRemoveShopId,
@@ -160,24 +155,6 @@ class ManagementForm extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
-            DropdownButtonFormField<MatrixManagementRole>(
-              initialValue: record.matrixRole,
-              decoration: deco(
-                'Role Matrix',
-                Icons.admin_panel_settings_outlined,
-              ),
-              items: MatrixManagementRole.values
-                  .map(
-                    (r) => DropdownMenuItem(value: r, child: Text(r.label)),
-                  )
-                  .toList(),
-              onChanged: (!isBusy && canRecruitWorker)
-                  ? (v) {
-                      if (v != null) onRoleChanged(v);
-                    }
-                  : null,
-            ),
-            const SizedBox(height: 12),
             TextFormField(
               controller: matrixEmployeeIdController,
               enabled: !isBusy && canRecruitWorker,

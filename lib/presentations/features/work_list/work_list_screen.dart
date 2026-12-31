@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
-import 'package:matrix_sphere/navigations/app_extractor.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -15,7 +14,6 @@ import 'widgets/work_list_body.dart';
 typedef WorkQrScannerCallback = Future<String?> Function(BuildContext context);
 
 class WorkListScreen extends StatefulWidget {
-  final MatrixManagementRole actorRole;
   final MatrixAppSource appSource;
   final String? defaultShopId;
   final WorkQrScannerCallback? onScanQr;
@@ -23,7 +21,6 @@ class WorkListScreen extends StatefulWidget {
 
   const WorkListScreen({
     super.key,
-    this.actorRole = MatrixManagementRole.admin,
     this.appSource = MatrixAppSource.matrixSphere,
     this.defaultShopId,
     this.onScanQr,
@@ -38,19 +35,17 @@ class _WorkListScreenState extends State<WorkListScreen> {
   final UnifiedService _unifiedService = UnifiedService.instance;
   final TextEditingController _searchController = TextEditingController();
 
-  late final ManagementRolePolicy _policy;
-
   List<WorkWorkerItem> _workers = const <WorkWorkerItem>[];
   bool _onlyActive = true;
   bool _isLoading = true;
   bool _isBusy = false;
   bool _canRecruitWorker = false;
+  String _actorLabel = 'Divisi 1';
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _policy = ManagementRolePolicy.fromRole(widget.actorRole);
     _searchController.addListener(_onSearchChanged);
 
     _unifiedService.setCurrentRoute('/work-list');
@@ -66,8 +61,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
             (_) => _unifiedService.recordLog(
               app: widget.appSource,
               level: TelemetryLogLevel.info,
-              message:
-                  'Membuka WorkListScreen (actorRole: ${_policy.actorRole.key})',
+              message: 'Membuka WorkListScreen (${widget.appSource.key})',
             ),
           )
           .catchError((_) {}),
@@ -111,7 +105,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
               fatal: false,
               extra: <String, dynamic>{
                 'screen': 'work_list_screen',
-                'actor_role': _policy.actorRole.key,
+                'actor_label': _actorLabel,
               },
             ),
           )
@@ -121,7 +115,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
               appLabel: widget.appSource.label,
               eventName: eventName,
               params: <String, Object?>{
-                'actor_role': _policy.actorRole.key,
+                'actor_label': _actorLabel,
                 'error': error.toString(),
               },
             ),
@@ -170,10 +164,10 @@ class _WorkListScreenState extends State<WorkListScreen> {
             final uid = (map['uid'] ?? empId).toString().trim();
             if (uid.isEmpty) continue;
 
-            final role = MatrixManagementRole.fromRaw(map['role']?.toString());
             final division = (map['division'] ?? map['department'] ?? 'Matrix')
                 .toString()
                 .trim();
+            final roleLabel = (map['role'] ?? 'Matrix Staff').toString().trim();
             final photoUrl = (map['photoUrl'] ?? map['photo_url'])
                 ?.toString()
                 .trim();
@@ -187,7 +181,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
               name: (map['name'] ?? map['displayName'] ?? '').toString().trim(),
               photoUrl: (photoUrl?.isNotEmpty ?? false) ? photoUrl : null,
               bannerUrl: (bannerUrl?.isNotEmpty ?? false) ? bannerUrl : null,
-              roleLabel: role.label,
+              roleLabel: roleLabel.isEmpty ? 'Matrix Staff' : roleLabel,
               shopOrDivision: division.isEmpty ? 'Matrix' : division,
               active: map['active'] == true,
             );
@@ -408,6 +402,9 @@ class _WorkListScreenState extends State<WorkListScreen> {
       setState(() {
         _workers = list;
         _canRecruitWorker = canRecruit;
+        _actorLabel = canRecruit
+            ? 'Owner (D19)'
+            : (isSellerPortal ? 'Seller Staff' : 'Matrix Staff');
         _isLoading = false;
       });
 
@@ -493,7 +490,6 @@ class _WorkListScreenState extends State<WorkListScreen> {
           if (empId.isNotEmpty) 'matrixEmployeeId': empId,
           if (shopId.isNotEmpty) 'sellerShops/$shopId': true,
           'divisions/1': true,
-          'sellerApprovalStatus': SellerApprovalStatus.pending.key,
           'updatedAt': nowIso,
         });
       }
@@ -522,7 +518,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
               params: <String, Object?>{
                 'target_uid': uid,
                 'shop_id': shopId,
-                'actor_role': _policy.actorRole.key,
+                'actor_label': _actorLabel,
               },
             )
             .then(
@@ -596,11 +592,6 @@ class _WorkListScreenState extends State<WorkListScreen> {
   }
 
   void _showWorkerBannerPreview(WorkWorkerItem worker) {
-    final canEditManagement =
-        _policy.canApproveSeller ||
-        _policy.canRevokeSeller ||
-        _policy.canEditMatrixMembership;
-
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -710,19 +701,17 @@ class _WorkListScreenState extends State<WorkListScreen> {
                             label: const Text('User Profile'),
                           ),
                         ),
-                        if (canEditManagement) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: () {
-                                Navigator.of(dialogContext).pop();
-                                _openWorkerManagement(worker);
-                              },
-                              icon: const Icon(Icons.edit_rounded),
-                              label: const Text('Edit Akses'),
-                            ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              Navigator.of(dialogContext).pop();
+                              _openWorkerManagement(worker);
+                            },
+                            icon: const Icon(Icons.edit_rounded),
+                            label: const Text('Kelola Divisi'),
                           ),
-                        ],
+                        ),
                       ],
                     ),
                   ],
@@ -757,7 +746,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
     return Scaffold(
       appBar: WorkListAppBar(
         title: 'Daftar Pekerja',
-        subtitle: 'Role: ${_policy.actorRole.label}',
+        subtitle: _actorLabel,
         isBusy: _isLoading || _isBusy,
         canAddWorker: canAddWorker,
         onRefresh: () => unawaited(_loadWorkers()),
