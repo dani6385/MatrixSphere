@@ -1,4 +1,6 @@
 // matrixsphere/lib/presentations/auth/options/login_option_screen.dart
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +20,7 @@ class LoginOptionScreen extends StatefulWidget {
   final String? activeSessionHint;
   final String? forgotPasswordRoute;
   final String? userRegisterRoute;
+  final String? guestRoute;
   final Future<LoginAccessResult> Function(User user)? onValidateAccess;
 
   const LoginOptionScreen({
@@ -29,6 +32,7 @@ class LoginOptionScreen extends StatefulWidget {
     this.activeSessionHint,
     this.forgotPasswordRoute,
     this.userRegisterRoute,
+    this.guestRoute,
     this.onValidateAccess,
   });
 
@@ -38,6 +42,71 @@ class LoginOptionScreen extends StatefulWidget {
 
 class _LoginOptionScreenState extends State<LoginOptionScreen> {
   bool _isLoading = false;
+  bool _isInitializingGuest = false;
+  String? _guestUid;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_ensureGuestSession());
+  }
+
+  /// Menginisialisasi sesi tamu (`signInAnonymously`) begitu Login Option
+  /// dibuka bila pengguna belum memiliki sesi Firebase Auth aktif, sehingga
+  /// UID langsung tersedia untuk telemetri dan proses pendaftaran/upgrade.
+  Future<void> _ensureGuestSession() async {
+    final auth = FirebaseAuth.instance;
+    final existing = auth.currentUser;
+    if (existing != null) {
+      if (existing.isAnonymous && mounted) {
+        setState(() => _guestUid = existing.uid);
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() => _isInitializingGuest = true);
+    }
+
+    try {
+      final credential = await auth.signInAnonymously();
+      final user = credential.user;
+      if (user == null) return;
+
+      await user.getIdToken(true);
+      await UnifiedService.instance.bindUser(user.uid, app: widget.appSource);
+      await UnifiedService.instance.setUserContext(
+        appKey: widget.appSource.key,
+        appLabel: widget.appSource.label,
+        uid: user.uid,
+        role: 'guest',
+      );
+      unawaited(
+        UnifiedService.instance
+            .logEvent(
+              appKey: widget.appSource.key,
+              appLabel: widget.appSource.label,
+              eventName: '${widget.appSource.key}_auto_guest_initialized',
+              route: AppRoutes.loginOption,
+              params: <String, Object?>{
+                'uid': user.uid,
+                'is_anonymous': true,
+              },
+            )
+            .catchError((_) {}),
+      );
+
+      if (mounted) {
+        setState(() => _guestUid = user.uid);
+      }
+    } catch (e, st) {
+      debugPrint('[LOGIN_OPTION_GUEST_INIT] $e\n$st');
+    } finally {
+      if (mounted) {
+        setState(() => _isInitializingGuest = false);
+      }
+    }
+  }
 
   String get _resolvedPortalLabel =>
       (widget.portalLabel?.trim().isNotEmpty == true)
@@ -57,14 +126,23 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
   }
 
   String get _resolvedSessionHint {
-    if (widget.activeSessionHint != null &&
-        widget.activeSessionHint!.trim().isNotEmpty) {
-      return widget.activeSessionHint!.trim();
+    final baseHint = (widget.activeSessionHint != null &&
+            widget.activeSessionHint!.trim().isNotEmpty)
+        ? widget.activeSessionHint!.trim()
+        : (widget.appSource == MatrixAppSource.matrixSphere
+              ? 'Identitas Shop Sphere (shopUid) • MatrixSessionAuth'
+              : 'Identitas Terpadu $_resolvedPortalLabel • Shop Sphere (shopUid)');
+
+    if (_isInitializingGuest) {
+      return '$baseHint • Menyiapkan sesi tamu...';
     }
-    if (widget.appSource == MatrixAppSource.matrixSphere) {
-      return 'Identitas Shop Sphere (shopUid) • MatrixSessionAuth';
+    if (_guestUid != null && _guestUid!.isNotEmpty) {
+      final shortUid = _guestUid!.length > 6
+          ? '${_guestUid!.substring(0, 6)}...'
+          : _guestUid!;
+      return '$baseHint • Sesi tamu aktif ($shortUid)';
     }
-    return 'Identitas Terpadu $_resolvedPortalLabel • Shop Sphere (shopUid)';
+    return baseHint;
   }
 
   Future<void> _handleOption(
@@ -236,6 +314,10 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         (widget.userRegisterRoute?.trim().isNotEmpty == true)
             ? widget.userRegisterRoute!.trim()
             : (isShopSphere ? AppRoutes.userRegistration : null);
+    final String resolvedGuestRoute =
+        (widget.guestRoute?.trim().isNotEmpty == true)
+            ? widget.guestRoute!.trim()
+            : AppRoutes.guestUser;
 
     return Scaffold(
       appBar: LoginOptionAppBar(
@@ -263,6 +345,7 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         showBiometric: true,
         isBiometricAvailable: true,
         onSelectOption: (option) => _handleOption(context, option),
+        onContinueAsGuest: () => context.push(resolvedGuestRoute),
         onForgotPassword: resolvedForgotRoute != null
             ? () => context.push(resolvedForgotRoute)
             : null,

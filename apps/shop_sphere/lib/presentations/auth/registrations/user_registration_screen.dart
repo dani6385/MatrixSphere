@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shop_sphere/navigations/app_router.dart'
+    show setShopRegistrationInProgress;
 
 import 'data/registration_data.dart';
 import 'widgets/registration_appbar.dart';
@@ -108,7 +110,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     User user, {
     required String displayName,
     String? phoneNumber,
+    bool linkedFromAnonymous = false,
   }) async {
+    final userPath = '${widget.usersPath}/${user.uid}';
     final payload = UserRegistrationPayload(
       uid: user.uid,
       email: user.email ?? '',
@@ -117,10 +121,38 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       createdAtIso: DateTime.now().toIso8601String(),
     );
 
-    await rtdbService.updateData(
-      '${widget.usersPath}/${user.uid}',
-      payload.toRtdbMap(),
-    );
+    final payloadMap = <String, Object?>{
+      ...payload.toRtdbMap(),
+      'isAnonymous': false,
+    };
+
+    if (linkedFromAnonymous) {
+      final existingUser = await rtdbService.getMap(userPath);
+      if (existingUser != null && existingUser.isNotEmpty) {
+        // Jangan kirim ulang field yang terkunci `!data.exists()` di rules
+        // atau field status/akses existing agar upgrade tamu -> email tidak
+        // ditolak Permission denied oleh RTDB.
+        const preserveIfExistsKeys = <String>[
+          'role',
+          'roles',
+          'status',
+          'isSellerStaff',
+          'isMatrixMember',
+          'hasShopAccount',
+          'isShopMember',
+          'isActive',
+          'createdAt',
+          'joinedAt',
+        ];
+        for (final key in preserveIfExistsKeys) {
+          if (existingUser.containsKey(key)) {
+            payloadMap.remove(key);
+          }
+        }
+      }
+    }
+
+    await rtdbService.updateData(userPath, payloadMap);
   }
 
   Future<void> _recordRegistrationError(
@@ -155,20 +187,40 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
 
+    final auth = FirebaseAuth.instance;
+    final existingAnonymousUser =
+        (auth.currentUser != null && auth.currentUser!.isAnonymous)
+            ? auth.currentUser
+            : null;
+
+    setShopRegistrationInProgress(true);
     User? createdUser;
+    bool linkedFromAnonymous = false;
 
     try {
-      final credential = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(email: email, password: password);
+      final UserCredential credential;
+      if (existingAnonymousUser != null) {
+        credential = await existingAnonymousUser.linkWithCredential(
+          EmailAuthProvider.credential(email: email, password: password),
+        );
+        linkedFromAnonymous = true;
+      } else {
+        credential = await auth.createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      }
 
-      final user = credential.user;
+      final user = credential.user ?? auth.currentUser;
       if (user == null) {
         throw FirebaseAuthException(
           code: 'null-user',
           message: 'Gagal membuat akun pengguna.',
         );
       }
-      createdUser = user;
+      if (!linkedFromAnonymous) {
+        createdUser = user;
+      }
 
       // Pastikan token Auth segar sudah terpasang sebelum menulis ke RTDB.
       await user.getIdToken(true);
@@ -178,22 +230,31 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         user,
         displayName: fullName,
         phoneNumber: phone,
+        linkedFromAnonymous: linkedFromAnonymous,
       );
+      await matrixSessionAuth.syncWithFirebaseAuth(auth: auth);
 
       _logEvent(
         '${widget.appSource.key}_registration_success',
-        <String, Object?>{'uid': user.uid, 'has_phone': phone.isNotEmpty},
+        <String, Object?>{
+          'uid': user.uid,
+          'has_phone': phone.isNotEmpty,
+          'linked_from_anonymous': linkedFromAnonymous,
+        },
       );
       unawaited(
         _unifiedService
             .recordLog(
               app: widget.appSource,
               level: TelemetryLogLevel.info,
-              message: 'Registrasi akun Shop Sphere berhasil (${user.uid})',
+              message: linkedFromAnonymous
+                  ? 'Upgrade akun tamu ke email berhasil (${user.uid})'
+                  : 'Registrasi akun Shop Sphere berhasil (${user.uid})',
             )
             .catchError((_) {}),
       );
 
+      setShopRegistrationInProgress(false);
       if (!mounted) return true;
       _showSnackBar('Akun Shop Sphere berhasil dibuat.');
 
@@ -223,7 +284,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         await createdUser.delete();
       } catch (_) {
         try {
-          await FirebaseAuth.instance.signOut();
+          await auth.signOut();
         } catch (_) {}
       }
 
@@ -231,7 +292,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         _showSnackBar('Gagal mendaftarkan akun: $e', isError: true);
       }
       return false;
-    } finally {}
+    } finally {
+      setShopRegistrationInProgress(false);
+    }
   }
 
   void _handleBackToLogin() {

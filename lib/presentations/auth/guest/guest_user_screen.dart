@@ -5,26 +5,34 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
-import 'package:shop_sphere/navigations/app_router.dart'
-    show setShopRegistrationInProgress;
 
 import 'data/guest_user_data.dart';
 import 'widgets/guest_user_appbar.dart';
 import 'widgets/guest_user_body.dart';
 
-/// Halaman autentikasi tamu (`signInAnonymously`) agar user baru memiliki
-/// sesi Firebase Auth aktif sebelum menulis profil awal / telemetri ke RTDB.
+/// Halaman autentikasi tamu (`signInAnonymously`) bersama untuk seluruh aplikasi
+/// ekosistem Matrix Sphere agar user baru memiliki sesi Firebase Auth aktif
+/// sebelum menulis profil awal / telemetri ke RTDB.
+///
+/// Pendaftaran email (`onOpenRegistration` / `registerRoute`) hanya diaktifkan
+/// pada `MatrixAppSource.shopSphere`.
 class GuestUserScreen extends StatefulWidget {
   final String usersPath;
   final MatrixAppSource appSource;
-  final VoidCallback? onGuestReady;
+  final String? portalLabel;
+  final String? registerRoute;
+  final ValueChanged<bool>? onProgressChanged;
+  final Future<void> Function(User user)? onGuestReady;
   final VoidCallback? onOpenRegistration;
   final VoidCallback? onBackToLogin;
 
   const GuestUserScreen({
     super.key,
     this.usersPath = 'users',
-    this.appSource = MatrixAppSource.shopSphere,
+    this.appSource = MatrixAppSource.matrixSphere,
+    this.portalLabel,
+    this.registerRoute,
+    this.onProgressChanged,
     this.onGuestReady,
     this.onOpenRegistration,
     this.onBackToLogin,
@@ -42,6 +50,20 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
 
   bool _isLoading = false;
   String? _errorMessage;
+
+  String get _resolvedPortalLabel =>
+      (widget.portalLabel?.trim().isNotEmpty == true)
+          ? widget.portalLabel!.trim()
+          : widget.appSource.label;
+
+  String? get _resolvedRegisterRoute {
+    final custom = widget.registerRoute?.trim();
+    if (custom != null && custom.isNotEmpty) return custom;
+    if (widget.appSource == MatrixAppSource.shopSphere) {
+      return AppRoutes.userRegistration;
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -89,7 +111,7 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
       _isLoading = true;
       _errorMessage = null;
     });
-    setShopRegistrationInProgress(true);
+    widget.onProgressChanged?.call(true);
 
     User? createdAnonymousUser;
     try {
@@ -109,26 +131,46 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
       // Pastikan token Auth segar sudah aktif sebelum menulis ke RTDB.
       await user.getIdToken(true);
 
+      final userPath = '${widget.usersPath}/${user.uid}';
+      final existingUser = await rtdbService.getMap(userPath);
       final resolvedName = _nameController.text.trim().isNotEmpty
           ? _nameController.text.trim()
-          : 'Tamu Shop Sphere';
+          : 'Tamu $_resolvedPortalLabel';
       final phone = _phoneController.text.trim();
 
       if (user.displayName == null || user.displayName!.trim().isEmpty) {
         await user.updateDisplayName(resolvedName);
       }
 
-      final payload = GuestUserPayload(
+      final payloadMap = GuestUserPayload(
         uid: user.uid,
         displayName: resolvedName,
         phoneNumber: phone.isNotEmpty ? phone : null,
         createdAtIso: DateTime.now().toIso8601String(),
-      );
+      ).toRtdbMap();
 
-      await rtdbService.updateData(
-        '${widget.usersPath}/${user.uid}',
-        payload.toRtdbMap(),
-      );
+      if (existingUser != null && existingUser.isNotEmpty) {
+        // Hindari mengirim ulang field terkunci `!data.exists()` pada rules.
+        const preserveKeys = <String>[
+          'role',
+          'roles',
+          'status',
+          'isSellerStaff',
+          'isMatrixMember',
+          'hasShopAccount',
+          'isShopMember',
+          'isActive',
+          'createdAt',
+          'joinedAt',
+        ];
+        for (final key in preserveKeys) {
+          if (existingUser.containsKey(key)) {
+            payloadMap.remove(key);
+          }
+        }
+      }
+
+      await rtdbService.updateData(userPath, payloadMap);
 
       await _unifiedService.bindUser(user.uid, app: widget.appSource);
       await _unifiedService.setUserContext(
@@ -144,12 +186,13 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
       await _unifiedService.recordLog(
         app: widget.appSource,
         level: TelemetryLogLevel.info,
-        message: 'Login tamu anonim berhasil (${user.uid})',
+        message: 'Profil tamu anonim aktif (${user.uid})',
       );
 
+      widget.onProgressChanged?.call(false);
       if (!mounted) return;
       if (widget.onGuestReady != null) {
-        widget.onGuestReady!();
+        await widget.onGuestReady!(user);
       } else {
         context.go(AppRoutes.home);
       }
@@ -159,7 +202,8 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
           await _unifiedService.recordLog(
             app: widget.appSource,
             level: TelemetryLogLevel.error,
-            message: 'Gagal menulis profil tamu RTDB (${createdAnonymousUser.uid})',
+            message:
+                'Gagal menulis profil tamu RTDB (${createdAnonymousUser.uid})',
             error: e,
             stackTrace: st,
           );
@@ -175,7 +219,7 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
         _errorMessage = 'Gagal masuk sebagai tamu: $e';
       });
     } finally {
-      setShopRegistrationInProgress(false);
+      widget.onProgressChanged?.call(false);
       if (mounted) {
         setState(() => _isLoading = false);
       }
@@ -188,7 +232,10 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
       widget.onOpenRegistration!();
       return;
     }
-    context.push(AppRoutes.userRegistration);
+    final route = _resolvedRegisterRoute;
+    if (route != null) {
+      context.push(route);
+    }
   }
 
   void _handleBackToLogin() {
@@ -205,16 +252,20 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canRegister =
+        widget.onOpenRegistration != null || _resolvedRegisterRoute != null;
+
     return Scaffold(
       appBar: GuestUserAppBar(onBack: _handleBackToLogin),
       body: GuestUserBody(
         formKey: _formKey,
         nameController: _nameController,
         phoneController: _phoneController,
+        portalLabel: _resolvedPortalLabel,
         isLoading: _isLoading,
         errorMessage: _errorMessage,
         onSubmitGuest: () => unawaited(_signInAsGuest()),
-        onOpenRegistration: _handleOpenRegistration,
+        onOpenRegistration: canRegister ? _handleOpenRegistration : null,
         onBackToLogin: _handleBackToLogin,
       ),
     );

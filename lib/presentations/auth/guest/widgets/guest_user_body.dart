@@ -6,10 +6,11 @@ class GuestUserBody extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
   final TextEditingController phoneController;
+  final String portalLabel;
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback onSubmitGuest;
-  final VoidCallback onOpenRegistration;
+  final VoidCallback? onOpenRegistration;
   final VoidCallback onBackToLogin;
 
   const GuestUserBody({
@@ -17,10 +18,11 @@ class GuestUserBody extends StatelessWidget {
     required this.formKey,
     required this.nameController,
     required this.phoneController,
+    this.portalLabel = 'Matrix Sphere',
     required this.isLoading,
     this.errorMessage,
     required this.onSubmitGuest,
-    required this.onOpenRegistration,
+    this.onOpenRegistration,
     required this.onBackToLogin,
   });
 
@@ -55,7 +57,7 @@ class GuestUserBody extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    GuestUserData.heading,
+                    '${GuestUserData.heading} $portalLabel',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
@@ -121,7 +123,7 @@ class GuestUserBody extends StatelessWidget {
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
                       labelText: 'Nama Panggilan (Opsional)',
-                      hintText: 'Default: Tamu Shop Sphere',
+                      hintText: 'Default: Tamu',
                       prefixIcon: Icon(Icons.badge_outlined),
                       border: OutlineInputBorder(),
                     ),
@@ -163,12 +165,14 @@ class GuestUserBody extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: isLoading ? null : onOpenRegistration,
-                    icon: const Icon(Icons.person_add_alt_1_outlined),
-                    label: const Text('Daftar dengan Email'),
-                  ),
+                  if (onOpenRegistration != null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: isLoading ? null : onOpenRegistration,
+                      icon: const Icon(Icons.person_add_alt_1_outlined),
+                      label: const Text('Daftar dengan Email'),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,

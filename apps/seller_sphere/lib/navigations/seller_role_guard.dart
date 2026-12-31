@@ -145,6 +145,7 @@ class SellerRoleGuard extends ChangeNotifier {
   static const Set<String> publicPaths = <String>{
     AppRoutes.loginOption,
     AppRoutes.login,
+    AppRoutes.guestUser,
     AppRoutes.userRegistration,
     AppRoutes.shopRegistration,
     AppRoutes.forgotPassword,
@@ -247,6 +248,12 @@ class SellerRoleGuard extends ChangeNotifier {
       if (_session.isAuthenticated) {
         clearSession();
       }
+      return isPublic ? null : AppRoutes.loginOption;
+    }
+
+    // 1b. Sesi tamu (anonymous) tidak perlu membaca approval RTDB dulu
+    // dan tetap tertahan di rute auth / publik.
+    if (currentUser != null && currentUser.isAnonymous) {
       return isPublic ? null : AppRoutes.loginOption;
     }
 

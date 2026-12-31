@@ -9,6 +9,7 @@ class AppRoutes {
   // ===========================================================================
   static const String login = '/login';
   static const String loginOption = '/login-option';
+  static const String guestUser = '/guest-user';
   static const String userRegistration = '/user-registration';
   static const String forgotPassword = '/forgot-password';
   static const String shopRegistration = '/shop-registration';

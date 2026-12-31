@@ -102,6 +102,7 @@ class ClientRoleGuard extends ChangeNotifier {
   static const Set<String> publicPaths = <String>{
     AppRoutes.loginOption,
     AppRoutes.login,
+    AppRoutes.guestUser,
     AppRoutes.userRegistration,
     AppRoutes.shopRegistration,
     AppRoutes.forgotPassword,
@@ -188,6 +189,12 @@ class ClientRoleGuard extends ChangeNotifier {
       if (_session.isAuthenticated) {
         clearSession();
       }
+      return isPublic ? null : AppRoutes.loginOption;
+    }
+
+    // 1b. Sesi tamu (anonymous) tetap boleh berada di halaman auth / publik
+    // untuk telemetri atau upgrade akun tanpa langsung diarahkan ke Home.
+    if (currentUser != null && currentUser.isAnonymous) {
       return isPublic ? null : AppRoutes.loginOption;
     }
 

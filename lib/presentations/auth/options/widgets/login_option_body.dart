@@ -16,6 +16,7 @@ class LoginOptionBody extends StatefulWidget {
   final bool showSso;
   final bool isBiometricAvailable;
   final ValueChanged<LoginOptionType>? onSelectOption;
+  final VoidCallback? onContinueAsGuest;
   final VoidCallback? onForgotPassword;
   final VoidCallback? onRegister;
   final LoginOptionType? selectedOption;
@@ -30,6 +31,7 @@ class LoginOptionBody extends StatefulWidget {
     this.showSso = false,
     this.isBiometricAvailable = true,
     this.onSelectOption,
+    this.onContinueAsGuest,
     this.onForgotPassword,
     this.onRegister,
     this.selectedOption,
@@ -82,6 +84,11 @@ class _LoginOptionBodyState extends State<LoginOptionBody> {
       'method': option.name,
     });
     widget.onSelectOption?.call(option);
+  }
+
+  void _handleContinueAsGuest() {
+    _logAction('login_option_guest');
+    widget.onContinueAsGuest?.call();
   }
 
   void _handleForgotPassword() {
@@ -224,6 +231,22 @@ class _LoginOptionBodyState extends State<LoginOptionBody> {
           ],
 
           const SizedBox(height: 20),
+
+          // Tombol Lanjutkan sebagai Tamu
+          if (widget.onContinueAsGuest != null) ...[
+            OutlinedButton.icon(
+              onPressed: isLoading ? null : _handleContinueAsGuest,
+              icon: const Icon(Icons.person_outline_rounded, size: 20),
+              label: const Text('Lanjutkan sebagai Tamu'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           // Tautan Lupa Kata Sandi
           if (widget.onForgotPassword != null)

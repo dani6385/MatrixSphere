@@ -139,14 +139,18 @@ class _ShopAccessNotifier extends ChangeNotifier {
       _isAllowed = allowed;
 
       if (!allowed) {
-        if (_isShopRegistrationInProgress) return;
+        if (_isShopRegistrationInProgress || user.isAnonymous) {
+          notifyListeners();
+          return;
+        }
         logger.w('Akses toko ditolak untuk $targetUid: $_rejectMessage');
         notifyListeners();
         await _signOutRejectedSession();
       }
     } catch (e, stack) {
       if (_checkedUid != targetUid) return;
-      if (_isShopRegistrationInProgress) return;
+      final isAnon = FirebaseAuth.instance.currentUser?.isAnonymous == true;
+      if (_isShopRegistrationInProgress || isAnon) return;
       logger.e(
         'Gagal memverifikasi akses toko: $e',
         error: e,
@@ -195,6 +199,13 @@ void setShopRegistrationInProgress(bool value) {
   _isShopRegistrationInProgress = value;
 }
 
+/// Memverifikasi profil tamu setelah `GuestUserScreen` menulis `users/$uid`
+/// agar navigasi ke `AppRoutes.home` tidak memantul ke `loginOption`.
+Future<bool> confirmShopGuestAccess(String uid) async {
+  await _shopAccessNotifier.verify(uid, forceRefresh: true);
+  return _shopAccessNotifier.allowanceFor(uid) == true;
+}
+
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
@@ -211,13 +222,15 @@ final GoRouter appRouter = GoRouter(
         : state.matchedLocation;
     final bool isRegistrationRoute =
         location == AppRoutes.userRegistration ||
-        location == '/guest-user' ||
+        location == AppRoutes.guestUser ||
         state.matchedLocation == AppRoutes.userRegistration ||
-        state.matchedLocation == '/guest-user' ||
+        state.matchedLocation == AppRoutes.guestUser ||
         _isShopRegistrationInProgress;
     final bool isAuthRoute =
         location == AppRoutes.login ||
         location == AppRoutes.loginOption ||
+        location == AppRoutes.forgotPassword ||
+        location == AppRoutes.verifyEmail ||
         isRegistrationRoute;
 
     logger.i(
@@ -234,6 +247,10 @@ final GoRouter appRouter = GoRouter(
       return null;
     }
 
+    if (currentUser.isAnonymous && isAuthRoute) {
+      return null;
+    }
+
     final String uid = currentUser.uid;
     final bool? allowed = _shopAccessNotifier.allowanceFor(uid);
     logger.i('ShopAccess for $uid -> allowed: $allowed');
@@ -246,6 +263,9 @@ final GoRouter appRouter = GoRouter(
     }
 
     if (!allowed) {
+      if (currentUser.isAnonymous) {
+        return isAuthRoute ? null : AppRoutes.loginOption;
+      }
       return isAuthRoute ? null : AppRoutes.login;
     }
 
@@ -308,6 +328,13 @@ final GoRouter appRouter = GoRouter(
       rootNavigatorKey: rootNavigatorKey,
       appSource: MatrixAppSource.shopSphere,
       portalLabel: 'Shop Sphere',
+      onGuestProgressChanged: setShopRegistrationInProgress,
+      onGuestReady: (context, user) async {
+        await confirmShopGuestAccess(user.uid);
+        if (context.mounted) {
+          context.go(AppRoutes.home);
+        }
+      },
       consumeRejectMessage: consumeShopRejectMessage,
       rejectMessageListenable: _shopAccessNotifier,
     ),

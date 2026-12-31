@@ -9,12 +9,6 @@ List<RouteBase> shopRoutes({
 }) {
   return <RouteBase>[
     GoRoute(
-      path: '/guest-user',
-      name: 'guest_user',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const GuestUserScreen(),
-    ),
-    GoRoute(
       path: AppRoutes.userRegistration,
       name: 'User Registration',
       parentNavigatorKey: rootNavigatorKey,

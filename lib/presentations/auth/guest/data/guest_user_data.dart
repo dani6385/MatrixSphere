@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 
 /// Data model, validator, dan payload RTDB untuk akun tamu (anonymous sign-in)
-/// pada Shop Sphere.
+/// pada seluruh aplikasi ekosistem Matrix Sphere.
 @immutable
 class GuestUserPayload {
   final String uid;
@@ -51,15 +52,15 @@ class GuestUserPayload {
 class GuestUserData {
   const GuestUserData._();
 
-  static const String routePath = '/guest-user';
+  static const String routePath = AppRoutes.guestUser;
   static const String appBarTitle = 'Masuk sebagai Tamu';
-  static const String heading = 'Akses Tamu Shop Sphere';
+  static const String heading = 'Akses Tamu';
   static const String subtitle =
-      'Masuk sementara menggunakan autentikasi anonim Firebase agar data profil '
-      'dan pendaftaran Anda dapat ditulis dengan aman ke Realtime Database.';
+      'Sesi tamu menggunakan autentikasi anonim Firebase agar data profil awal '
+      'dan telemetri dapat ditulis dengan aman ke Realtime Database.';
   static const String infoNotice =
       'Akun tamu memiliki UID Firebase aktif dan dapat ditingkatkan menjadi '
-      'akun email kapan saja melalui halaman registrasi.';
+      'akun email kapan saja melalui pendaftaran di Shop Sphere.';
 
   static String? validateDisplayName(String? value) {
     final text = value?.trim() ?? '';

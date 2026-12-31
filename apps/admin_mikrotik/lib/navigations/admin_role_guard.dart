@@ -63,6 +63,7 @@ class AdminRoleGuard extends ChangeNotifier {
   static const Set<String> publicPaths = <String>{
     AppRoutes.loginOption,
     AppRoutes.login,
+    AppRoutes.guestUser,
     AppRoutes.userRegistration,
     AppRoutes.companyProfile,
   };
@@ -113,6 +114,12 @@ class AdminRoleGuard extends ChangeNotifier {
       if (_session.isAuthenticated) {
         clearSession();
       }
+      return isPublic ? null : AppRoutes.loginOption;
+    }
+
+    // Sesi tamu (anonymous) tetap boleh berada di halaman auth / publik
+    // tanpa langsung diarahkan ke Home.
+    if (currentUser.isAnonymous) {
       return isPublic ? null : AppRoutes.loginOption;
     }
 

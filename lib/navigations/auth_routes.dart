@@ -20,6 +20,9 @@ List<RouteBase> authRoutes({
   String? forgotPasswordRoute,
   String? userRegisterRoute,
   String? shopRegisterRoute,
+  String? guestRoute,
+  ValueChanged<bool>? onGuestProgressChanged,
+  Future<void> Function(BuildContext context, User user)? onGuestReady,
   bool? lockPortalSelection,
   String? Function()? consumeRejectMessage,
   Listenable? rejectMessageListenable,
@@ -37,7 +40,22 @@ List<RouteBase> authRoutes({
         activeSessionHint: activeSessionHint,
         forgotPasswordRoute: forgotPasswordRoute,
         userRegisterRoute: userRegisterRoute,
+        guestRoute: guestRoute,
         onValidateAccess: onValidateAccess,
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.guestUser,
+      name: 'guestUser',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => GuestUserScreen(
+        appSource: appSource,
+        portalLabel: portalLabel,
+        registerRoute: userRegisterRoute,
+        onProgressChanged: onGuestProgressChanged,
+        onGuestReady: onGuestReady != null
+            ? (user) => onGuestReady(context, user)
+            : null,
       ),
     ),
     GoRoute(
