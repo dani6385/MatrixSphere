@@ -5,6 +5,7 @@ import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'data/live_data.dart';
+import 'shop_live_detail_screen.dart';
 import 'widgets/live_appbar.dart';
 import 'widgets/live_body.dart';
 import 'widgets/live_end_drawer.dart';
@@ -28,6 +29,7 @@ class _ShopLiveScreenState extends State<ShopLiveScreen> {
   String _query = '';
   int _liveCount = 0;
   int _scheduledCount = 0;
+  String? _streamError;
   List<String> _categories = const <String>[];
 
   @override
@@ -61,10 +63,12 @@ class _ShopLiveScreenState extends State<ShopLiveScreen> {
           if (mounted) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
-              if (_liveCount != live ||
+              if (_streamError != null ||
+                  _liveCount != live ||
                   _scheduledCount != scheduled ||
                   _categories.join('|') != cats.join('|')) {
                 setState(() {
+                  _streamError = null;
                   _liveCount = live;
                   _scheduledCount = scheduled;
                   _categories = cats;
@@ -74,11 +78,21 @@ class _ShopLiveScreenState extends State<ShopLiveScreen> {
           }
           return items;
         })
-        .handleError((_) {});
+        .handleError((Object error) {
+          if (!mounted) return;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            setState(() {
+              _streamError =
+                  'Tidak dapat membaca "${widget.streamsPath}": $error';
+            });
+          });
+        });
   }
 
   void _refresh() {
     setState(() {
+      _streamError = null;
       _streamsStream = _buildStream();
     });
   }
@@ -115,16 +129,15 @@ class _ShopLiveScreenState extends State<ShopLiveScreen> {
 
   void _openStreamSheet(SellerLiveStreamItem item) {
     unawaited(
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (ctx) => LiveStreamDetailSheet(
-          item: item,
-          onOpenCart: () {
-            Navigator.of(ctx).pop();
-            AppNavigation.pushToCart(context);
-          },
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (ctx) => ShopLiveDetailScreen(
+            item: item,
+            onOpenCart: () {
+              Navigator.of(ctx).pop();
+              AppNavigation.pushToCart(context);
+            },
+          ),
         ),
       ),
     );
@@ -154,6 +167,7 @@ class _ShopLiveScreenState extends State<ShopLiveScreen> {
       ),
       body: LiveBody(
         streamsStream: _streamsStream,
+        errorMessage: _streamError,
         searchController: _searchController,
         query: _query,
         filter: _filter,

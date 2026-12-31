@@ -97,6 +97,20 @@
           }
         }
       },
+      "live_rooms": {
+        "$streamId": {
+          "messages": {
+            ".indexOn": [
+              "createdAt"
+            ],
+            ".read": "auth != null",
+            "$messageId": {
+              ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+              ".validate": "newData.hasChildren(['senderUid', 'senderName', 'text', 'createdAt']) && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('createdAt').isNumber()"
+            }
+          }
+        }
+      },
       "user_chats": {
         "$uid": {
           ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
@@ -105,6 +119,13 @@
             ".write": "auth != null && (auth.uid === $uid || root.child('chats').child('rooms').child($chatId).child('participants').child(auth.uid).val() === true || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
           }
         }
+      }
+    },
+    "live_streams": {
+      ".read": "auth != null",
+      "$streamId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isSeller').val() === true)"
       }
     },
     "matrix": {

@@ -6,6 +6,7 @@ class LiveBody extends StatelessWidget {
   const LiveBody({
     super.key,
     required this.streamsStream,
+    this.errorMessage,
     required this.searchController,
     required this.query,
     required this.filter,
@@ -19,6 +20,7 @@ class LiveBody extends StatelessWidget {
   });
 
   final Stream<List<SellerLiveStreamItem>> streamsStream;
+  final String? errorMessage;
   final TextEditingController searchController;
   final String query;
   final LiveFilter filter;
@@ -83,6 +85,19 @@ class LiveBody extends StatelessWidget {
           child: StreamBuilder<List<SellerLiveStreamItem>>(
             stream: streamsStream,
             builder: (context, snapshot) {
+              final resolvedError =
+                  errorMessage ??
+                  (snapshot.hasError ? '${snapshot.error}' : null);
+
+              if (resolvedError != null && !snapshot.hasData) {
+                return _EmptyLiveState(
+                  hasQuery: false,
+                  errorMessage: resolvedError,
+                  onRefresh: onRefresh,
+                  onOpenFollow: onOpenFollow,
+                );
+              }
+
               if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
@@ -295,11 +310,13 @@ class _LiveStreamCard extends StatelessWidget {
 class _EmptyLiveState extends StatelessWidget {
   const _EmptyLiveState({
     required this.hasQuery,
+    this.errorMessage,
     required this.onRefresh,
     required this.onOpenFollow,
   });
 
   final bool hasQuery;
+  final String? errorMessage;
   final VoidCallback onRefresh;
   final VoidCallback onOpenFollow;
 
@@ -325,9 +342,11 @@ class _EmptyLiveState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              hasQuery
-                  ? 'Tidak ada siaran yang cocok'
-                  : 'Belum ada siaran langsung dari seller',
+              errorMessage != null
+                  ? 'Gagal memuat daftar live'
+                  : (hasQuery
+                        ? 'Tidak ada siaran yang cocok'
+                        : 'Belum ada siaran langsung dari seller'),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
@@ -335,8 +354,9 @@ class _EmptyLiveState extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Saat seller memulai live streaming dari Seller Sphere, '
-              'siarannya akan muncul otomatis di sini.',
+              errorMessage ??
+                  'Saat seller memulai live streaming dari Seller Sphere, '
+                      'siarannya akan muncul otomatis di sini.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
