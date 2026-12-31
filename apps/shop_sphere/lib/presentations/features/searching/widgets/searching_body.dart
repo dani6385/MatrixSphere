@@ -1,24 +1,4 @@
-// matrixsphere/apps/shop_sphere/lib/peresentation/screens/home/searching_body.dart
 import 'package:flutter/material.dart';
-
-class SearchingScreen extends StatelessWidget {
-  final String? initialQuery;
-
-  const SearchingScreen({
-    super.key,
-    this.initialQuery,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pencarian Produk'),
-      ),
-      body: SearchingBody(initialQuery: initialQuery),
-    );
-  }
-}
 
 class SearchingBody extends StatefulWidget {
   final String? initialQuery;
@@ -365,7 +345,12 @@ class _SearchingBodyState extends State<SearchingBody> {
 
           // Animasi list/grid produk terbuka & tertutup
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              110 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             sliver: SliverToBoxAdapter(
               child: AnimatedSize(
                 duration: const Duration(milliseconds: 320),

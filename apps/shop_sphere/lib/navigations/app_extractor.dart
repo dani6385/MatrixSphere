@@ -13,3 +13,6 @@ export 'package:shop_sphere/presentations/screens/orders/shop_order_screen.dart'
 // export features
 export 'package:shop_sphere/presentations/features/explores/shop_explore_screen.dart';
 export 'package:shop_sphere/presentations/features/searching/searching_screen.dart';
+
+export 'package:shop_sphere/presentations/features/shops/shop_detail_screen.dart';
+export 'package:shop_sphere/presentations/features/shops/data/shop_detail_data.dart';

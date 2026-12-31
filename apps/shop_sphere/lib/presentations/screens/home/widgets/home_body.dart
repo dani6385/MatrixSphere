@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shop_sphere/navigations/app_extractor.dart';
+
 
 class ShopBody extends StatefulWidget {
   final ValueChanged<String>? onOpenSearch;
@@ -235,6 +237,17 @@ class _ShopBodyState extends State<ShopBody> {
     );
   }
 
+  void _openShopDetail(BuildContext context, Map<String, dynamic> shop) {
+    final fallbackId = (shop['id'] ?? shop['shopId'] ?? '').toString().trim();
+    if (fallbackId.isEmpty) return;
+    final info = ShopDetailInfo.fromMap(shop, fallbackShopId: fallbackId);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ShopDetailScreen(initialShop: info),
+      ),
+    );
+  }
+
   Widget _buildShopGridCard(
     BuildContext context,
     Map<String, dynamic> shop, {
@@ -242,18 +255,18 @@ class _ShopBodyState extends State<ShopBody> {
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final info = ShopDetailInfo.fromMap(
+      shop,
+      fallbackShopId: (shop['id'] ?? shop['shopId'] ?? '').toString().trim(),
+    );
 
-    final shopName = shop['shopName']?.toString().trim().isNotEmpty == true
-        ? shop['shopName'].toString().trim()
-        : (shop['name']?.toString().trim().isNotEmpty == true
-            ? shop['name'].toString().trim()
-            : 'Toko Tanpa Nama');
-    final address = shop['address']?.toString().trim().isNotEmpty == true
-        ? shop['address'].toString().trim()
+    final shopName = info.name;
+    final address = info.address.isNotEmpty
+        ? info.address
         : 'Lokasi belum diatur';
-    final bannerUrl = shop['bannerUrl']?.toString().trim() ?? '';
-    final photoUrl = shop['photoUrl']?.toString().trim() ?? '';
-    final distanceKm = shop['_distanceKm'] as double?;
+    final bannerUrl = info.bannerUrl;
+    final photoUrl = info.logoUrl;
+    final distanceKm = info.distanceKm;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -263,7 +276,7 @@ class _ShopBodyState extends State<ShopBody> {
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       child: InkWell(
-        onTap: () {},
+        onTap: () => _openShopDetail(context, shop),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -525,17 +538,16 @@ class _ShopBodyState extends State<ShopBody> {
                           separatorBuilder: (_, _) => const SizedBox(width: 12),
                           itemBuilder: (context, index) {
                             final shop = highlightRecommendations[index];
-                            final name = shop['shopName']
-                                        ?.toString()
-                                        .trim()
-                                        .isNotEmpty ==
-                                    true
-                                ? shop['shopName'].toString().trim()
-                                : 'Toko Rekomendasi';
-                            final bannerUrl =
-                                shop['bannerUrl']?.toString().trim() ?? '';
-                            final photoUrl =
-                                shop['photoUrl']?.toString().trim() ?? '';
+                            final info = ShopDetailInfo.fromMap(
+                              shop,
+                              fallbackShopId:
+                                  (shop['id'] ?? shop['shopId'] ?? '')
+                                      .toString()
+                                      .trim(),
+                            );
+                            final name = info.name;
+                            final bannerUrl = info.bannerUrl;
+                            final photoUrl = info.logoUrl;
 
                             return SizedBox(
                               width: 220,
@@ -549,7 +561,7 @@ class _ShopBodyState extends State<ShopBody> {
                                   ),
                                 ),
                                 child: InkWell(
-                                  onTap: () {},
+                                  onTap: () => _openShopDetail(context, shop),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
