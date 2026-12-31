@@ -10,6 +10,12 @@ class AttendanceBody extends StatefulWidget {
   final bool isLoadingLocation;
   final bool isInRange;
   final double distanceToOffice;
+  final double? currentLatitude;
+  final double? currentLongitude;
+  final double? targetLatitude;
+  final double? targetLongitude;
+  final double allowedRadiusMeters;
+  final String? locationError;
   final bool isProcessing;
   final String? checkInTimeText;
   final String? checkOutTimeText;
@@ -30,6 +36,12 @@ class AttendanceBody extends StatefulWidget {
     required this.isLoadingLocation,
     required this.isInRange,
     required this.distanceToOffice,
+    this.currentLatitude,
+    this.currentLongitude,
+    this.targetLatitude,
+    this.targetLongitude,
+    this.allowedRadiusMeters = 100.0,
+    this.locationError,
     required this.isProcessing,
     this.checkInTimeText,
     this.checkOutTimeText,
@@ -277,6 +289,11 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                                   Text(
                                     widget.isLoadingLocation
                                         ? 'Memuat lokasi...'
+                                        : widget.locationError != null
+                                        ? widget.locationError!
+                                        : (widget.targetLatitude == null ||
+                                              widget.targetLongitude == null)
+                                        ? 'Koordinat target belum diatur di Profil Perusahaan'
                                         : (widget.isInRange
                                               ? 'Dalam jangkauan absensi'
                                               : 'Di luar jangkauan absensi'),
@@ -285,6 +302,20 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
+                                  Text(
+                                    (widget.currentLatitude != null &&
+                                            widget.currentLongitude != null)
+                                        ? 'Lokasi Anda: ${widget.currentLatitude!.toStringAsFixed(6)}, ${widget.currentLongitude!.toStringAsFixed(6)}'
+                                        : 'Lokasi Anda: Belum terbaca',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                  Text(
+                                    (widget.targetLatitude != null &&
+                                            widget.targetLongitude != null)
+                                        ? 'Titik Target: ${widget.targetLatitude!.toStringAsFixed(6)}, ${widget.targetLongitude!.toStringAsFixed(6)} (radius ${widget.allowedRadiusMeters.toStringAsFixed(0)} m)'
+                                        : 'Titik Target: Belum diatur',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
                                   Text(
                                     'Jarak ke titik lokasi: ${widget.distanceToOffice.toStringAsFixed(1)} m',
                                     style: theme.textTheme.bodySmall,

@@ -40,6 +40,12 @@ class AttendanceScreenState extends State<AttendanceScreen>
   bool _isLoadingLocation = true;
   bool _isInRange = false;
   double _distanceToOffice = 0.0;
+  double? _currentLatitude;
+  double? _currentLongitude;
+  double? _targetLatitude;
+  double? _targetLongitude;
+  double _allowedRadiusMeters = 100.0;
+  String? _locationError;
   bool _isProcessing = false;
   AttendanceDrawerCompany? _drawerCompany;
   AttendanceDrawerUser? _drawerUser;
@@ -56,6 +62,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadDrawerContext());
+    unawaited(_handleRefreshLocation(showErrorSnack: false));
   }
 
   @override
@@ -64,6 +71,17 @@ class AttendanceScreenState extends State<AttendanceScreen>
     if (oldWidget.shopId != widget.shopId ||
         oldWidget.appSource != widget.appSource) {
       unawaited(_loadDrawerContext());
+      unawaited(_handleRefreshLocation(showErrorSnack: false));
+    }
+  }
+
+  Future<void> _handleRefreshLocation({bool showErrorSnack = true}) async {
+    try {
+      await refreshLocation();
+    } catch (e) {
+      if (!mounted || !showErrorSnack) return;
+      final message = e is StateError ? e.message : 'Gagal memuat lokasi: $e';
+      showCenterSnackBar(context, message, isError: true);
     }
   }
 
@@ -341,7 +359,10 @@ class AttendanceScreenState extends State<AttendanceScreen>
   Future<void> refreshLocation() async {
     final activeShopId = _activeShopId;
     if (!mounted) return;
-    setState(() => _isLoadingLocation = true);
+    setState(() {
+      _isLoadingLocation = true;
+      _locationError = null;
+    });
 
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -355,7 +376,11 @@ class AttendanceScreenState extends State<AttendanceScreen>
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
-        throw StateError('Izin akses lokasi tidak diberikan.');
+        throw StateError(
+          permission == LocationPermission.deniedForever
+              ? 'Izin akses lokasi ditolak permanen. Aktifkan di pengaturan perangkat/browser.'
+              : 'Izin akses lokasi tidak diberikan.',
+        );
       }
 
       final position = await Geolocator.getCurrentPosition(
@@ -414,7 +439,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
       }
 
       double distanceMeters = 0.0;
-      bool inRange = true;
+      bool inRange = false;
 
       if (targetLat != null && targetLng != null) {
         distanceMeters = Geolocator.distanceBetween(
@@ -429,12 +454,21 @@ class AttendanceScreenState extends State<AttendanceScreen>
       if (!mounted) return;
       setState(() {
         _isLoadingLocation = false;
+        _locationError = null;
+        _currentLatitude = position.latitude;
+        _currentLongitude = position.longitude;
+        _targetLatitude = targetLat;
+        _targetLongitude = targetLng;
+        _allowedRadiusMeters = allowedRadiusMeters;
         _distanceToOffice = distanceMeters;
         _isInRange = inRange;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoadingLocation = false);
+      setState(() {
+        _isLoadingLocation = false;
+        _locationError = e is StateError ? e.message : e.toString();
+      });
       rethrow;
     }
   }
@@ -582,9 +616,7 @@ class AttendanceScreenState extends State<AttendanceScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AttendanceAppBar(
-        onRefreshLocation: () {
-          unawaited(refreshLocation().catchError((_) {}));
-        },
+        onRefreshLocation: () => unawaited(_handleRefreshLocation()),
       ),
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
@@ -600,10 +632,14 @@ class AttendanceScreenState extends State<AttendanceScreen>
         isLoadingLocation: _isLoadingLocation,
         isInRange: _isInRange,
         distanceToOffice: _distanceToOffice,
+        currentLatitude: _currentLatitude,
+        currentLongitude: _currentLongitude,
+        targetLatitude: _targetLatitude,
+        targetLongitude: _targetLongitude,
+        allowedRadiusMeters: _allowedRadiusMeters,
+        locationError: _locationError,
         isProcessing: _isProcessing,
-        /*checkInTimeText: _checkInTimeText,
-        checkOutTimeText: _checkOutTimeText,
-        onRefreshLocation: _handleRefreshLocation,*/
+        onRefreshLocation: _handleRefreshLocation,
         onRequestCamera: _handleRequestCamera,
         onReleaseCamera: _handleReleaseCamera,
         onSubmitAction: _handleSubmitAttendance,
