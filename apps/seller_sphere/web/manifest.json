@@ -1,6 +1,6 @@
 {
     "name": "SS Seller Sphere",
-    "short_name": "seller_sphere",
+    "short_name": "SS",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

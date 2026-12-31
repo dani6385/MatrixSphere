@@ -1,6 +1,6 @@
 {
     "name": "CC Client Connect",
-    "short_name": "client_connectivity",
+    "short_name": "CC",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

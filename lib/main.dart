@@ -91,7 +91,7 @@ class MatrixSphere extends StatelessWidget {
   Widget build(BuildContext context) {
     // Menggunakan MaterialApp.router agar navigasi dikendalikan sepenuhnya oleh go_router
     return MaterialApp.router(
-      title: 'MatrixSphere',
+      title: 'MS Matrix Sphere',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),

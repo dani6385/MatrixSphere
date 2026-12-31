@@ -107,7 +107,7 @@ class ShopSphere extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Shop Sphere',
+      title: 'SS Shop Sphere',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
       darkTheme: ThemeData.dark(),

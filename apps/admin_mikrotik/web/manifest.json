@@ -1,6 +1,6 @@
 {
     "name": "Admin Mikrotik",
-    "short_name": "admin_mikrotik",
+    "short_name": "AM",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

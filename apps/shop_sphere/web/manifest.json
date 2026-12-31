@@ -1,6 +1,6 @@
 {
     "name": "SS Shop Sphere",
-    "short_name": "shop_sphere",
+    "short_name": "SS",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
