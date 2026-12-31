@@ -366,25 +366,50 @@ class AttendanceScreenState extends State<AttendanceScreen>
       double? targetLng;
       double allowedRadiusMeters = 100.0;
 
-      Map<String, dynamic>? configMap;
-      if (activeShopId.isNotEmpty) {
-        configMap = await rtdbService.getMap(
-          'shopId/$activeShopId/attendance_config',
-        );
-        configMap ??= await rtdbService.getMap('shopId/$activeShopId');
-      } else {
-        configMap = await rtdbService.getMap('attendance_config/matrix');
+      double? parseDouble(Object? raw) {
+        if (raw is num) return raw.toDouble();
+        if (raw is String) {
+          return double.tryParse(raw.trim().replaceAll(',', '.'));
+        }
+        return null;
       }
 
-      if (configMap != null) {
-        final rawLat = configMap['latitude'] ?? configMap['lat'];
-        final rawLng = configMap['longitude'] ?? configMap['lng'];
-        final rawRadius = configMap['radiusMeters'] ?? configMap['radius'];
+      // Prioritas path titik koordinat:
+      // - Pekerja Seller: Company Seller -> attendance_config toko -> root toko
+      // - Pekerja Matrix: Company Profile Matrix -> attendance_config/matrix
+      final candidatePaths = (_isSellerScope && activeShopId.isNotEmpty)
+          ? <String>[
+              'shopId/$activeShopId/company_profile',
+              'shopId/$activeShopId/attendance_config',
+              'shopId/$activeShopId',
+            ]
+          : <String>[
+              'matrix/company_profile',
+              'attendance_config/matrix',
+            ];
 
-        if (rawLat is num) targetLat = rawLat.toDouble();
-        if (rawLng is num) targetLng = rawLng.toDouble();
-        if (rawRadius is num && rawRadius > 0) {
-          allowedRadiusMeters = rawRadius.toDouble();
+      for (final path in candidatePaths) {
+        Map<String, dynamic>? configMap;
+        try {
+          configMap = await rtdbService.getMap(path);
+        } catch (_) {
+          continue;
+        }
+        if (configMap == null || configMap.isEmpty) continue;
+
+        final parsedLat = parseDouble(configMap['latitude'] ?? configMap['lat']);
+        final parsedLng = parseDouble(configMap['longitude'] ?? configMap['lng']);
+        final parsedRadius = parseDouble(
+          configMap['radiusMeters'] ?? configMap['radius'],
+        );
+
+        if (parsedRadius != null && parsedRadius > 0) {
+          allowedRadiusMeters = parsedRadius;
+        }
+        if (parsedLat != null && parsedLng != null) {
+          targetLat = parsedLat;
+          targetLng = parsedLng;
+          break;
         }
       }
 
