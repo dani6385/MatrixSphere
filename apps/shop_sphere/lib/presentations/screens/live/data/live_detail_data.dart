@@ -78,7 +78,7 @@ class LiveDetailData {
     'Ready stok?',
     'Berapa harganya?',
     'Ada promo / diskon?',
-    'Bisa kirim hari ini?',
+    'Bisa jemput hari ini?',
   ];
 
   /// Path RTDB percakapan live sesuai konvensi root `chats/`.

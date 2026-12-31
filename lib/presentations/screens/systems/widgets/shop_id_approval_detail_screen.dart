@@ -11,12 +11,12 @@ import 'package:shared_ui/shared_ui.dart';
 
 /// Halaman detail toko & riwayat approval Matrix Sphere yang dibaca langsung
 /// dari Firebase RTDB berdasarkan [shopId] (mis. `SHOP_MATRIX_01`).
-class ShopApprovalDetailScreen extends StatefulWidget {
+class ShopIdApprovalDetailScreen extends StatefulWidget {
   final String shopId;
   final String? initialShopName;
   final String? initialOwnerUid;
 
-  const ShopApprovalDetailScreen({
+  const ShopIdApprovalDetailScreen({
     super.key,
     required this.shopId,
     this.initialShopName,
@@ -24,11 +24,11 @@ class ShopApprovalDetailScreen extends StatefulWidget {
   });
 
   @override
-  State<ShopApprovalDetailScreen> createState() =>
-      _ShopApprovalDetailScreenState();
+  State<ShopIdApprovalDetailScreen> createState() =>
+      _ShopIdApprovalDetailScreenState();
 }
 
-class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
+class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen> {
   bool _isLoading = true;
   bool _isSubmitting = false;
   bool _canApproveShops = false;

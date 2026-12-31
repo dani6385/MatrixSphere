@@ -9,7 +9,7 @@ import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-import 'shop_approval_detail_screen.dart';
+import 'shop_id_approval_detail_screen.dart';
 
 class SystemCaseItem {
   final String id;
@@ -392,7 +392,7 @@ class _SystemBodyState extends State<SystemBody> {
   Future<void> _openShopDetail(_ShopApprovalRecord record) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => ShopApprovalDetailScreen(
+        builder: (_) => ShopIdApprovalDetailScreen(
           shopId: record.shopId,
           initialShopName: record.shopName,
           initialOwnerUid: record.ownerUid,
