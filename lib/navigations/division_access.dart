@@ -18,7 +18,7 @@ export 'package:shared_services/auth/division_access_core.dart'
 typedef MatrixDivisionAccess = DivisionAccess;
 
 class DivisionAccess {
-  // Divisi 1: semua akses LIHAT (read-only) + BALAS CHAT
+  // Divisi 1: default READ-ONLY untuk semua pekerja aktif (non-sensitif)
   static const int basic = 1;
 
   // Divisi 2–20: khusus TINDAKAN (aksi / kelola / ubah / hapus / approve)
@@ -66,26 +66,26 @@ class DivisionAccess {
   ];
 
   static const Map<int, String> labels = {
-    1: 'Divisi 1 - Umum (Lihat Semua Data: Monitoring, Toko, Keuangan, HR/User, Jaringan, Notifikasi) & Balas Chat',
+    1: 'Divisi 1 - Umum (Default Read-Only Data Non-Sensitif; Tidak Termasuk Gaji Orang Lain)',
     2: 'Divisi 2 - Tindakan Operasional / Absensi (Catat, Edit, Validasi)',
-    3: 'Divisi 3 - Tindakan Chat Internal (Moderasi, Tutup, Hapus)',
+    3: 'Divisi 3 - Tindakan Chat Internal (Balas, Moderasi, Tutup, Hapus)',
     4: 'Divisi 4 - Tindakan Notifikasi Sistem (Kirim & Broadcast)',
     5: 'Divisi 5 - Tindakan Monitoring (Kelola & Filter)',
     6: 'Divisi 6 - Tindakan Data Toko (Edit & Kelola)',
     7: 'Divisi 7 - Tindakan Komplain & Tiket (Proses & Selesaikan)',
     8: 'Divisi 8 - Tindakan Pelanggaran (Tinjau & Beri Sanksi)',
     9: 'Divisi 9 - Tindakan Approval Toko (Setujui / Tolak)',
-    10: 'Divisi 10 - Tindakan Keuangan (Verifikasi & Rekonsiliasi)',
-    11: 'Divisi 11 - Tindakan Keuangan (Input, Edit, Cairkan)',
-    12: 'Divisi 12 - Tindakan HR (Atur Absensi & Penugasan)',
-    13: 'Divisi 13 - Tindakan Manajemen User / HR (Tambah, Edit, Nonaktifkan)',
+    10: 'Divisi 10 - Keuangan & Payroll (Verifikasi, Rekonsiliasi & Tolak Payroll)',
+    11: 'Divisi 11 - Keuangan & Payroll (Input, Edit, Draft/Pending & Pencairan)',
+    12: 'Divisi 12 - HR & Payroll (Atur Absensi, Lembur & Draft Penggajian)',
+    13: 'Divisi 13 - Tindakan Manajemen User / Data Pekerja',
     14: 'Divisi 14 - Tindakan Jaringan (Konfigurasi & Kelola)',
     15: 'Divisi 15 - Tindakan IT Support (Perbaikan & Konfigurasi)',
     16: 'Divisi 16 - Tindakan IT & Hapus Telemetri',
-    17: 'Divisi 17 - Auditor (Ekspor & Audit Tindakan — Ditunjuk Super Admin)',
-    18: 'Divisi 18 - Manager (Khusus Kelola Pekerja & Keuangan — Ditunjuk Super Admin)',
-    19: 'Divisi 19 - Owner (Hak Voting Super Admin — Ditunjuk Super Admin)',
-    20: 'Divisi 20 - Super Admin (Hanya Mengatur Akses Owner, Manager & Auditor; Jabatan 1 Tahun Hasil Voting Owner)',
+    17: 'Divisi 17 - Auditor (Read-Only Audit, Rekap Payroll & Ekspor — Ditunjuk Super Admin)',
+    18: 'Divisi 18 - Manager (Beri Pekerjaan / Divisi 1–16 & Read Payroll — Ditunjuk Super Admin)',
+    19: 'Divisi 19 - Owner (Rekrut Pekerja, Approve Payroll & Voting Super Admin — Ditunjuk Super Admin)',
+    20: 'Divisi 20 - Super Admin (Hanya Mengatur Akses 17/18/19; Jabatan 1 Tahun Hasil Voting Owner)',
   };
 
   static String labelOf(int division) => labels[division] ?? 'Divisi $division';
@@ -104,9 +104,9 @@ Future<Set<int>> getUserDivisions({String? uid, RtdbService? db}) {
 }
 
 /// Cek akses divisi Matrix dengan aturan:
-/// 1. Semua divisi 2–20 otomatis disertai Divisi 1 (baca umum & balas chat).
-/// 2. Tidak ada bypass akses penuh untuk Manager (18), Owner (19), atau Super Admin (20).
-/// 3. Divisi Super Admin (20) hanya aktif selama masa jabatan 1 tahun hasil voting Owner.
+/// 1. Divisi 1 aktif default (read-only data non-sensitif) untuk setiap pekerja aktif; aksi lewat Divisi 2–20.
+/// 2. Owner (19) merekrut pekerja, approve payroll & voting Super Admin; Manager (18) membagi pekerjaan (divisi 1–16).
+/// 3. Divisi Super Admin (20) hanya mengatur akses 17/18/19 selama masa jabatan 1 tahun hasil voting Owner.
 Future<bool> hasDivisionAccess(
   int requiredDivision, {
   String? uid,

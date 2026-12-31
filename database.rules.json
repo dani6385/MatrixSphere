@@ -182,8 +182,26 @@
     },
     "matrix_payroll": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
-        ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('12').val() === true)"
+        ".read": "auth != null && (auth.uid === $uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('12').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('17').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)))",
+        ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('12').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)",
+        "netSalary": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "amount": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === data.val() || (newData.val() === 'draft' && (root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('12').val() === true)) || (newData.val() === 'pending' && (root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('12').val() === true)) || (newData.val() === 'verified' && root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true) || (newData.val() === 'approved' && root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true) || (newData.val() === 'paid' && root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true) || (newData.val() === 'rejected' && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)))"
+        },
+        "verifiedByUid": {
+          ".validate": "newData.val() === data.val() || (newData.val() === auth.uid && root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true)"
+        },
+        "approvedByUid": {
+          ".validate": "newData.val() === data.val() || (newData.val() === auth.uid && root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)"
+        },
+        "disbursedByUid": {
+          ".validate": "newData.val() === data.val() || (newData.val() === auth.uid && root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true)"
+        }
       }
     },
     "matrix_sphere": {
