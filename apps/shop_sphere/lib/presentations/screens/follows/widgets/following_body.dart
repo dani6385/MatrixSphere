@@ -34,6 +34,9 @@ class FollowingBody extends StatelessWidget {
       onRefresh: onRefresh,
       child: stores.isEmpty
           ? ListView(
+              padding: EdgeInsets.only(
+                bottom: 110 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
               children: [
                 const SizedBox(height: 96),
                 const Icon(Icons.storefront_outlined, size: 52),
@@ -54,7 +57,12 @@ class FollowingBody extends StatelessWidget {
               ],
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                110 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
               children: [
                 if (liveStores.isNotEmpty) ...[
                   Row(

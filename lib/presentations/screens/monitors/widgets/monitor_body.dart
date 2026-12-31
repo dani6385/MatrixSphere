@@ -331,6 +331,9 @@ class _MonitorBodyState extends State<MonitorBody> {
               ? (analyticsList.isEmpty
                   ? const Center(child: Text('Belum ada event analytics mock.'))
                   : ListView.separated(
+                      padding: EdgeInsets.only(
+                        bottom: 110 + MediaQuery.viewPaddingOf(context).bottom,
+                      ),
                       itemCount: analyticsList.length,
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, i) {
@@ -354,6 +357,9 @@ class _MonitorBodyState extends State<MonitorBody> {
                       ),
                     )
                   : ListView.separated(
+                      padding: EdgeInsets.only(
+                        bottom: 110 + MediaQuery.viewPaddingOf(context).bottom,
+                      ),
                       itemCount: telemetryList.length,
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, i) {

@@ -660,7 +660,12 @@ class _ShopBodyState extends State<ShopBody> {
               // Konten Grid Toko Terdekat / Daftar Toko
               if (_selectedSectionIndex == 0 && _currentPosition == null)
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    12,
+                    16,
+                    110 + MediaQuery.viewPaddingOf(context).bottom,
+                  ),
                   sliver: SliverToBoxAdapter(
                     child: Card(
                       elevation: 0,
@@ -691,7 +696,12 @@ class _ShopBodyState extends State<ShopBody> {
                 )
               else if (displayedShops.isEmpty)
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    110 + MediaQuery.viewPaddingOf(context).bottom,
+                  ),
                   sliver: SliverToBoxAdapter(
                     child: Center(
                       child: Text(
@@ -705,7 +715,12 @@ class _ShopBodyState extends State<ShopBody> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    110 + MediaQuery.viewPaddingOf(context).bottom,
+                  ),
                   sliver: SliverGrid(
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(

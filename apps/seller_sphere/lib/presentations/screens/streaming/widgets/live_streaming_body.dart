@@ -78,7 +78,12 @@ class _LiveStreamingBodyState extends State<LiveStreamingBody> {
     return RefreshIndicator(
       onRefresh: widget.onRefresh ?? () async {},
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          110 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           // Preview Studio Siaran Seller
           Card(

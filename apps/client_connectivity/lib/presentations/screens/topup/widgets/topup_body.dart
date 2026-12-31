@@ -49,7 +49,12 @@ class TopupBody extends StatelessWidget {
         : _effectiveAmount + adminFee;
 
     final list = ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        110 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       children: [
         Text(
           'Pilih Paket / Nominal',

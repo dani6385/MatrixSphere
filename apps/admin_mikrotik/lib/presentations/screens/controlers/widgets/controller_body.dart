@@ -47,7 +47,12 @@ class ControllerBody extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        110 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       children: [
         const Text(
           'Kontrol Layanan Router',

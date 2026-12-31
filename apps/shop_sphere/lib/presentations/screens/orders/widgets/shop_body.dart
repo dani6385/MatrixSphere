@@ -194,7 +194,12 @@ class OrderBody extends StatelessWidget {
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    110 + MediaQuery.viewPaddingOf(context).bottom,
+                  ),
                   itemCount: orders.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {

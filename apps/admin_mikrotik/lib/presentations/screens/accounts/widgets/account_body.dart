@@ -71,7 +71,12 @@ class _AccountBodyState extends State<AccountBody> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          110 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           const Text(
             'Identitas Akun',

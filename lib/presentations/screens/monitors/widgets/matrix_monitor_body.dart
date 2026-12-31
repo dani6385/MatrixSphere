@@ -539,6 +539,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                       child: Text('Belum ada event analytics sesuai filter'),
                     )
                   : ListView.separated(
+                      padding: EdgeInsets.only(
+                        bottom: 110 + MediaQuery.viewPaddingOf(context).bottom,
+                      ),
                       itemCount: filtered.length,
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, index) {
@@ -642,6 +645,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
                       ),
                     )
                   : ListView.separated(
+                      padding: EdgeInsets.only(
+                        bottom: 110 + MediaQuery.viewPaddingOf(context).bottom,
+                      ),
                       itemCount: records.length,
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, index) {

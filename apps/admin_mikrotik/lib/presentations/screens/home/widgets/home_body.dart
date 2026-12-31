@@ -48,7 +48,12 @@ class HomeBody extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: onPullRefresh ?? () async {},
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          110 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           const Text(
             'Status Resource & Trafik',

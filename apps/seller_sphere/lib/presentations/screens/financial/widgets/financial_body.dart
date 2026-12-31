@@ -67,7 +67,12 @@ class _FinancialBodyState extends State<FinancialBody> {
     return RefreshIndicator(
       onRefresh: widget.onRefresh ?? () async {},
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          110 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           // KPI Cards
           Row(

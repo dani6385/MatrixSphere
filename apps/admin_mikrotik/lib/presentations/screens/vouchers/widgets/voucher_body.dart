@@ -258,7 +258,12 @@ class _VoucherBodyState extends State<VoucherBody> {
     return RefreshIndicator(
       onRefresh: widget.onPullRefresh ?? () async {},
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          110 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           if (widget.isSearching) ...[
             TextField(
