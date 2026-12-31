@@ -145,18 +145,6 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     return null;
   }
 
-  void _handleOpenCompanyProfile(BuildContext context) {
-    final navigator = Navigator.of(context);
-    navigator.pop();
-
-    if (widget.onOpenCompanyProfile != null) {
-      widget.onOpenCompanyProfile!();
-      return;
-    }
-
-    AppNavigation.pushToCompanyProfile(context);
-  }
-
   void _closeAndRun(BuildContext context, VoidCallback action) {
     Navigator.of(context).pop();
     action();
@@ -196,7 +184,10 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                 borderRadius: BorderRadius.circular(18),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => _handleOpenCompanyProfile(context),
+                  onTap: () => AppNavigation.pushToCompanyProfile(
+                    context,
+                    readOnly: true,
+                  ),
                   child: SizedBox(
                     height: 168,
                     width: double.infinity,
@@ -312,18 +303,6 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
                   const _SectionTitle(title: 'Perusahaan Matrix Sphere'),
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.apartment_rounded),
-                    title: const Text('Profil Perusahaan'),
-                    subtitle: Text(
-                      companyName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded, size: 18),
-                    onTap: () => _handleOpenCompanyProfile(context),
-                  ),
                   if (widget.showManagementMenu) ...[
                     FutureBuilder<bool>(
                       future: Future.wait<bool>([
@@ -351,8 +330,9 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                             ),
                             ListTile(
                               dense: true,
-                              leading:
-                                  const Icon(Icons.manage_accounts_outlined),
+                              leading: const Icon(
+                                Icons.manage_accounts_outlined,
+                              ),
                               title: const Text('Kelola Akses & Role (UID)'),
                               subtitle: const Text(
                                 'Atur divisi, seller & hak akses pengguna',

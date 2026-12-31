@@ -29,10 +29,14 @@ List<RouteBase> fullScreenRoutes({
                 matrixSessionAuth.shopId ??
                 '')
             .trim();
+        final isReadOnly =
+            appSource == MatrixAppSource.shopSphere ||
+            state.uri.queryParameters['readonly']?.toLowerCase() == 'true';
         return CompanyProfileScreen(
           appSource: appSource,
           shopId: shopId.isNotEmpty ? shopId : null,
           isMatrixWorker: appSource == MatrixAppSource.matrixSphere,
+          canEdit: !isReadOnly,
         );
       },
     ),

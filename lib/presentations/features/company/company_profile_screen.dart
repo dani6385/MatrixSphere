@@ -341,8 +341,11 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     return url.isEmpty ? null : url;
   }
 
+  bool get _canEditCompany =>
+      widget.canEdit && widget.appSource != MatrixAppSource.shopSphere;
+
   Future<void> _pickAndUploadMedia({required bool isBanner}) async {
-    if (!widget.canEdit ||
+    if (!_canEditCompany ||
         _isSaving ||
         _isUploadingLogo ||
         _isUploadingBanner) {
@@ -481,6 +484,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   }
 
   Future<void> _saveCompany() async {
+    if (!_canEditCompany) return;
     if (!(_formKey.currentState?.validate() ?? false)) {
       unawaited(
         _unifiedService
@@ -578,6 +582,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   }
 
   Future<void> _openFullEditScreen() async {
+    if (!_canEditCompany) return;
     unawaited(
       _unifiedService
           .logEvent(
@@ -668,10 +673,11 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
     return Scaffold(
       appBar: CompanyAppBar(
-        isEditing: _isEditing,
+        isEditing: _canEditCompany && _isEditing,
         isBusy: isBusy,
-        canEdit: widget.canEdit && !_isLoading,
+        canEdit: _canEditCompany && !_isLoading,
         onToggleEdit: () {
+          if (!_canEditCompany) return;
           setState(() {
             if (_isEditing) _syncControllers(_company);
             _isEditing = !_isEditing;
@@ -714,10 +720,10 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
             )
           : CompanyBody(
               company: _company,
-              isEditing: _isEditing,
+              isEditing: _canEditCompany && _isEditing,
               isUploadingLogo: _isUploadingLogo,
               isUploadingBanner: _isUploadingBanner,
-              canEdit: widget.canEdit,
+              canEdit: _canEditCompany,
               formKey: _formKey,
               nameController: _nameController,
               taglineController: _taglineController,
@@ -732,7 +738,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                   unawaited(_pickAndUploadMedia(isBanner: true)),
               onRefresh: _loadCompany,
             ),
-      bottomNavigationBar: _isEditing
+      bottomNavigationBar: (_canEditCompany && _isEditing)
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),

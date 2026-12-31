@@ -381,8 +381,19 @@ class AppNavigation {
   static Future<T?> pushToCompanyProfile<T extends Object?>(
     BuildContext context, {
     String? targetUid,
+    bool readOnly = false,
   }) {
-    return context.push<T>(AppRoutes.companyProfile);
+    final uri = Uri(
+      path: AppRoutes.companyProfile,
+      queryParameters: <String, String>{
+        if (targetUid != null && targetUid.trim().isNotEmpty)
+          'uid': targetUid.trim(),
+        if (readOnly) 'readonly': 'true',
+      },
+    );
+    return context.push<T>(
+      uri.queryParameters.isEmpty ? AppRoutes.companyProfile : uri.toString(),
+    );
   }
 
   // Managemant ==================================================================
