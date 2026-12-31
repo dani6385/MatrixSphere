@@ -43,7 +43,7 @@ class _ShopBodyState extends State<ShopBody> {
   void initState() {
     super.initState();
     _shopsStream = rtdbService.watchList<Map<String, dynamic>>(
-      'shops',
+      'shopId',
       fromMap: (json, key) => <String, dynamic>{...json, 'id': key},
     );
     unawaited(_initLocation());
@@ -98,7 +98,7 @@ class _ShopBodyState extends State<ShopBody> {
           stackTrace: stack,
           reason: 'ShopBody._initLocation_error',
           fatal: false,
-          extra: {'path': 'shops'},
+          extra: {'path': 'shopId'},
         ),
       );
       if (!mounted) return;
@@ -154,7 +154,7 @@ class _ShopBodyState extends State<ShopBody> {
           stackTrace: stackTrace,
           reason: 'ShopBody.watchShops_error',
           fatal: false,
-          extra: {'path': 'shops'},
+          extra: {'path': 'shopId'},
         ),
       );
     });
@@ -422,7 +422,15 @@ class _ShopBodyState extends State<ShopBody> {
 
         final activeShops = <Map<String, dynamic>>[
           for (final shop in snapshot.data ?? const <Map<String, dynamic>>[])
-            if (shop['isActive'] != false && _matchesCategory(shop))
+            if (shop['isActive'] != false &&
+                shop['active'] != false &&
+                !const <String>{
+                  'pending',
+                  'rejected',
+                  'inactive',
+                  'blocked',
+                }.contains((shop['status'] ?? '').toString().trim().toLowerCase()) &&
+                _matchesCategory(shop))
               <String, dynamic>{...shop},
         ];
 
@@ -432,8 +440,15 @@ class _ShopBodyState extends State<ShopBody> {
         final nearbyShops = <Map<String, dynamic>>[];
         if (userLat != null && userLng != null) {
           for (final shop in activeShops) {
-            final shopLat = _extractCoord(shop, ['latitude', 'lat']);
-            final shopLng = _extractCoord(shop, ['longitude', 'lng', 'lon']);
+            final companyProfile = shop['company_profile'] is Map
+                ? Map<String, dynamic>.from(shop['company_profile'] as Map)
+                : const <String, dynamic>{};
+            final shopLat =
+                _extractCoord(shop, ['latitude', 'lat']) ??
+                _extractCoord(companyProfile, ['latitude', 'lat']);
+            final shopLng =
+                _extractCoord(shop, ['longitude', 'lng', 'lon']) ??
+                _extractCoord(companyProfile, ['longitude', 'lng', 'lon']);
             if (shopLat == null || shopLng == null) continue;
 
             final distanceKm = _calculateDistanceKm(
