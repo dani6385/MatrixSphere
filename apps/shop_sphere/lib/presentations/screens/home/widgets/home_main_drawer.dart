@@ -184,10 +184,20 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                 borderRadius: BorderRadius.circular(18),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => AppNavigation.pushToCompanyProfile(
-                    context,
-                    readOnly: true,
-                  ),
+                  onTap: () {
+                    if (widget.onOpenCompanyProfile != null) {
+                      Navigator.of(context).pop();
+                      widget.onOpenCompanyProfile!();
+                      return;
+                    }
+                    Navigator.of(context).pop();
+                    unawaited(
+                      AppNavigation.pushToCompanyProfile<void>(
+                        context,
+                        readOnly: true,
+                      ),
+                    );
+                  },
                   child: SizedBox(
                     height: 168,
                     width: double.infinity,

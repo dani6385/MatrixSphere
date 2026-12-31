@@ -26,7 +26,7 @@ class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({
     super.key,
     this.appSource = MatrixAppSource.matrixSphere,
-    this.companyProfileRoute = '/company-profile',
+    this.companyProfileRoute = AppRoutes.companyProfile,
     this.loginRoute = '/login',
     this.onOpenWallet,
   });
@@ -56,11 +56,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   bool _isSaving = false;
   bool _isUploadingPhoto = false;
   bool _isUploadingBanner = false;
-  bool _canEditPersonal = true;
+  bool _canEditPersonal = false;
   bool _canEditOrganization = false;
   String? _primaryShopId;
   String? _employeeId;
   String? _errorMessage;
+
+  /// Edit profil pribadi hanya diizinkan pada Shop Sphere.
+  /// Aplikasi admin_mikrotik, seller_sphere, client_connectivity, dan
+  /// matrix_sphere bersifat read-only.
+  bool get _canEditPersonalProfile =>
+      widget.appSource == MatrixAppSource.shopSphere;
 
   @override
   void initState() {
@@ -181,7 +187,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         balance: resolvedBalance,
         currency: resolvedCurrency,
         balanceUpdatedAt: resolvedUpdatedAt,
-        canEditPersonal: true,
+        canEditPersonal: _canEditPersonalProfile,
         // Profil pribadi TIDAK boleh mengubah data pekerja (role/divisi).
         // Seluruh perubahan akses pekerja hanya dilakukan lewat WorkList / Management.
         canEditOrganization: false,
@@ -243,6 +249,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _toggleEditOrSave() async {
+    if (!_canEditPersonal) return;
     if (!_isEditing) {
       _syncControllers(_profile);
       setState(() => _isEditing = true);
@@ -622,11 +629,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     return Scaffold(
       appBar: ProfileAppBar(
         title: 'Profil Pengguna',
-        isEditing: _isEditing,
+        isEditing: _canEditPersonal && _isEditing,
         isBusy: isBusy,
-        canEditPersonal: _canEditPersonal,
+        canEditPersonal: _canEditPersonal && !_isLoading,
         canEditOrganization: _canEditOrganization,
         onToggleEdit: () {
+          if (!_canEditPersonal) return;
           if (_isEditing) {
             _syncControllers(_profile);
             setState(() => _isEditing = false);
@@ -638,7 +646,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         onRefresh: () => unawaited(_loadProfile()),
         onExportTelemetry: () => unawaited(_exportTelemetry()),
       ),
-      floatingActionButton: _isEditing
+      floatingActionButton: (_canEditPersonal && _isEditing)
           ? FloatingActionButton.extended(
               onPressed: _isSaving
                   ? null
@@ -675,7 +683,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           : UserProfileBody(
               profile: _profile,
               appSource: widget.appSource,
-              isEditing: _isEditing,
+              isEditing: _canEditPersonal && _isEditing,
               isUploadingPhoto: _isUploadingPhoto,
               isUploadingBanner: _isUploadingBanner,
               canEditPersonal: _canEditPersonal,

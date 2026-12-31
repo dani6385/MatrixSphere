@@ -39,6 +39,11 @@ class _WalletScreenState extends State<WalletScreen> {
   String? _errorMessage;
   String? _formError;
 
+  /// Top up saldo hanya diizinkan melalui Shop Sphere.
+  /// Aplikasi admin_mikrotik, seller_sphere, client_connectivity, dan
+  /// matrix_sphere bersifat read-only.
+  bool get _canTopup => widget.appSource == MatrixAppSource.shopSphere;
+
   int get _effectiveAmount {
     final customAmount = WalletData.parseAmountDigits(
       _customAmountController.text,
@@ -163,7 +168,7 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Future<void> _submitTopupRequest() async {
-    if (_isSubmitting) return;
+    if (!_canTopup || _isSubmitting) return;
 
     final amount = _effectiveAmount;
     final validationError = WalletData.validateTopupAmount(amount);
@@ -296,10 +301,12 @@ class _WalletScreenState extends State<WalletScreen> {
               noteController: _noteController,
               isSubmitting: _isSubmitting,
               formError: _formError,
+              canTopup: _canTopup,
               onToggleObscureBalance: () =>
                   setState(() => _obscureBalance = !_obscureBalance),
               onSelectPreset: (amount) {
-                _customAmountController.clear();
+                FocusScope.of(context).unfocus();
+                _customAmountController.value = TextEditingValue.empty;
                 setState(() {
                   _selectedPresetAmount = amount;
                   _formError = null;

@@ -49,21 +49,22 @@ class ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
           icon: const Icon(Icons.apartment_rounded),
         ),
 
-        Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: FilledButton.tonalIcon(
-            onPressed: isBusy ? null : onToggleEdit,
-            icon: Icon(
-              isEditing ? Icons.close_rounded : Icons.edit_rounded,
-              size: 18,
-            ),
-            label: Text('Batal'),
-            style: FilledButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+        if (canEditPersonal)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: FilledButton.tonalIcon(
+              onPressed: isBusy ? null : onToggleEdit,
+              icon: Icon(
+                isEditing ? Icons.close_rounded : Icons.edit_rounded,
+                size: 18,
+              ),
+              label: Text(isEditing ? 'Batal' : 'Edit'),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
             ),
           ),
-        ),
 
         PopupMenuButton<String>(
           enabled: !isBusy,

@@ -13,6 +13,7 @@ class WalletBody extends StatelessWidget {
   final TextEditingController noteController;
   final bool isSubmitting;
   final String? formError;
+  final bool canTopup;
   final VoidCallback onToggleObscureBalance;
   final ValueChanged<int> onSelectPreset;
   final ValueChanged<String> onCustomAmountChanged;
@@ -31,6 +32,7 @@ class WalletBody extends StatelessWidget {
     required this.noteController,
     required this.isSubmitting,
     this.formError,
+    this.canTopup = false,
     required this.onToggleObscureBalance,
     required this.onSelectPreset,
     required this.onCustomAmountChanged,
@@ -60,174 +62,211 @@ class WalletBody extends StatelessWidget {
           const SizedBox(height: 20),
 
           // ========================== MENU TOP UP ==========================
-          Text(
-            'Top Up Saldo',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Pengajuan top up akan tercatat sebagai menunggu verifikasi sebelum saldo UID bertambah.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          Card(
-            elevation: 0,
-            margin: EdgeInsets.zero,
-            color: colorScheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+          if (!canTopup)
+            Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              color: colorScheme.secondaryContainer.withValues(alpha: 0.45),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                ),
               ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Pilih Nominal Cepat',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: colorScheme.onSecondaryContainer,
+                      size: 20,
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final amount in WalletData.presetAmounts)
-                        ChoiceChip(
-                          label: Text(WalletData.formatRupiah(amount)),
-                          selected: selectedPresetAmount == amount,
-                          onSelected: isSubmitting
-                              ? null
-                              : (_) => onSelectPreset(amount),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Mode baca-saja. Pengajuan top up saldo hanya dapat '
+                        'dilakukan melalui aplikasi Shop Sphere.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w500,
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: customAmountController,
-                    enabled: !isSubmitting,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    onChanged: onCustomAmountChanged,
-                    decoration: InputDecoration(
-                      labelText: 'Atau Nominal Lain (Rp)',
-                      hintText:
-                          'Min. ${WalletData.formatRupiah(WalletData.minTopupAmount)}',
-                      prefixIcon: const Icon(Icons.payments_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Metode Pembayaran',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final method in WalletPaymentMethod.values)
-                    _PaymentMethodTile(
-                      method: method,
-                      selected: selectedMethod == method,
-                      enabled: !isSubmitting,
-                      onTap: () => onSelectMethod(method),
-                    ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: noteController,
-                    enabled: !isSubmitting,
-                    textInputAction: TextInputAction.done,
-                    decoration: InputDecoration(
-                      labelText: 'Catatan / Nama Pengirim (Opsional)',
-                      hintText: 'Contoh: Transfer dari BCA a.n. Budi',
-                      prefixIcon: const Icon(Icons.notes_rounded),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(
-                        alpha: 0.45,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        _SummaryRow(
-                          label: 'Nominal Top Up',
-                          value: effectiveAmount > 0
-                              ? WalletData.formatRupiah(effectiveAmount)
-                              : '-',
-                        ),
-                        const SizedBox(height: 6),
-                        _SummaryRow(
-                          label: 'Biaya Admin',
-                          value: adminFee == 0
-                              ? 'Gratis'
-                              : WalletData.formatRupiah(adminFee),
-                        ),
-                        const Divider(height: 18),
-                        _SummaryRow(
-                          label: 'Total Pembayaran',
-                          value: totalPay > 0
-                              ? WalletData.formatRupiah(totalPay)
-                              : '-',
-                          highlight: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (formError != null && formError!.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      formError!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.error,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton.icon(
-                      onPressed: isSubmitting ? null : onSubmitTopup,
-                      icon: isSubmitting
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.add_card_rounded),
-                      label: Text(
-                        isSubmitting
-                            ? 'Mengirim Pengajuan...'
-                            : 'Ajukan Top Up',
-                      ),
-                    ),
-                  ),
-                ],
+                ),
+              ),
+            )
+          else ...[
+            Text(
+              'Top Up Saldo',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
               ),
             ),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              'Pengajuan top up akan tercatat sebagai menunggu verifikasi sebelum saldo UID bertambah.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              color: colorScheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Pilih Nominal Cepat',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final amount in WalletData.presetAmounts)
+                          ChoiceChip(
+                            label: Text(WalletData.formatRupiah(amount)),
+                            selected: selectedPresetAmount == amount,
+                            onSelected: isSubmitting
+                                ? null
+                                : (_) => onSelectPreset(amount),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: customAmountController,
+                      enabled: !isSubmitting,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: onCustomAmountChanged,
+                      decoration: InputDecoration(
+                        labelText: 'Atau Nominal Lain (Rp)',
+                        hintText:
+                            'Min. ${WalletData.formatRupiah(WalletData.minTopupAmount)}',
+                        prefixIcon: const Icon(Icons.payments_outlined),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Metode Pembayaran',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final method in WalletPaymentMethod.values)
+                      _PaymentMethodTile(
+                        method: method,
+                        selected: selectedMethod == method,
+                        enabled: !isSubmitting,
+                        onTap: () => onSelectMethod(method),
+                      ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: noteController,
+                      enabled: !isSubmitting,
+                      textInputAction: TextInputAction.done,
+                      decoration: InputDecoration(
+                        labelText: 'Catatan / Nama Pengirim (Opsional)',
+                        hintText: 'Contoh: Transfer dari BCA a.n. Budi',
+                        prefixIcon: const Icon(Icons.notes_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.45,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        children: [
+                          _SummaryRow(
+                            label: 'Nominal Top Up',
+                            value: effectiveAmount > 0
+                                ? WalletData.formatRupiah(effectiveAmount)
+                                : '-',
+                          ),
+                          const SizedBox(height: 6),
+                          _SummaryRow(
+                            label: 'Biaya Admin',
+                            value: adminFee == 0
+                                ? 'Gratis'
+                                : WalletData.formatRupiah(adminFee),
+                          ),
+                          const Divider(height: 18),
+                          _SummaryRow(
+                            label: 'Total Pembayaran',
+                            value: totalPay > 0
+                                ? WalletData.formatRupiah(totalPay)
+                                : '-',
+                            highlight: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (formError != null && formError!.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        formError!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 48,
+                      child: FilledButton.icon(
+                        onPressed: isSubmitting ? null : onSubmitTopup,
+                        icon: isSubmitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.add_card_rounded),
+                        label: Text(
+                          isSubmitting
+                              ? 'Mengirim Pengajuan...'
+                              : 'Ajukan Top Up',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
 
           // ==================== RIWAYAT PENGAJUAN TOP UP ====================
           const SizedBox(height: 24),
