@@ -168,7 +168,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
         widget.onOpenManagement!();
         return;
       }
-      unawaited(AppNavigation.pushToManagementUser<void>(context));
+      unawaited(AppNavigation.pushToManagement<void>(context));
     });
   }
 
@@ -329,6 +329,9 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                       future: Future.wait<bool>([
                         hasDivisionAccess(DivisionAccess.userManagement),
                         hasDivisionAccess(DivisionAccess.approval),
+                        hasDivisionAccess(DivisionAccess.manager),
+                        hasDivisionAccess(DivisionAccess.owner),
+                        hasDivisionAccess(DivisionAccess.superAdmin),
                       ]).then((results) => results.any((ok) => ok)),
                       builder: (context, snapshot) {
                         final canManage = snapshot.data ?? false;
@@ -351,8 +354,9 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                             ),
                             ListTile(
                               dense: true,
-                              leading:
-                                  const Icon(Icons.manage_accounts_outlined),
+                              leading: const Icon(
+                                Icons.manage_accounts_outlined,
+                              ),
                               title: const Text('Kelola Akses & Role (UID)'),
                               subtitle: const Text(
                                 'Atur divisi, seller & hak akses pengguna',
@@ -363,7 +367,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                               ),
                               onTap: () => _closeAndRun(
                                 context,
-                                () => AppNavigation.pushToManagement(context),
+                                () => AppNavigation.pushToManagementUser(context),
                               ),
                             ),
                           ],

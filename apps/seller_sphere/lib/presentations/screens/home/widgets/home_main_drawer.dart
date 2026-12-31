@@ -231,6 +231,12 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     action();
   }
 
+  void _handleOpenManagement(BuildContext context) {
+    _closeAndRun(context, () {
+      unawaited(AppNavigation.pushToManagement<void>(context));
+    });
+  }
+
   void _openCompanyProfile(
     BuildContext context, {
     required bool isSellerStaff,
@@ -337,7 +343,11 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                           }
                         }),
                       ),
-                      if (session.hasDivision(SellerDivisionAccess.staffManage))
+                      if (session.hasAnyDivision(const [
+                        SellerDivisionAccess.staffManage,
+                        SellerDivisionAccess.manager,
+                        SellerDivisionAccess.owner,
+                      ])) ...[
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.badge_outlined),
@@ -352,6 +362,18 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                             () => AppNavigation.pushToManagementUser(context),
                           ),
                         ),
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.manage_accounts_outlined),
+                          title: const Text('Daftar Pekerja'),
+                          subtitle: const Text(
+                            'Kelola divisi, pekerja & akses toko (UID)',
+                          ),
+                          trailing:
+                              const Icon(Icons.chevron_right_rounded, size: 18),
+                          onTap: () => _handleOpenManagement(context),
+                        ),
+                      ],
                     ]
                     else ...[
                       ListTile(
