@@ -31,10 +31,11 @@ List<RouteBase> fullScreenRoutes({
       name: 'companyProfile',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) {
-        final shopId = (state.uri.queryParameters['shopId'] ??
-                matrixSessionAuth.shopId ??
-                '')
-            .trim();
+        final shopId =
+            (state.uri.queryParameters['shopId'] ??
+                    matrixSessionAuth.shopId ??
+                    '')
+                .trim();
         final isReadOnly =
             appSource == MatrixAppSource.shopSphere ||
             state.uri.queryParameters['readonly']?.toLowerCase() == 'true';
@@ -51,10 +52,11 @@ List<RouteBase> fullScreenRoutes({
       name: 'Attendance History',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) {
-        final shopId = (state.uri.queryParameters['shopId'] ??
-                matrixSessionAuth.shopId ??
-                '')
-            .trim();
+        final shopId =
+            (state.uri.queryParameters['shopId'] ??
+                    matrixSessionAuth.shopId ??
+                    '')
+                .trim();
         final isSeller = appSource == MatrixAppSource.sellerSphere;
         final attendancePath = (isSeller && shopId.isNotEmpty)
             ? 'attendance/shops/$shopId'
@@ -87,12 +89,6 @@ List<RouteBase> fullScreenRoutes({
       builder: (context, state) => const SettingScreen(),
     ),
     GoRoute(
-      path: AppRoutes.managementUser,
-      name: 'managementUser',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => WorkListScreen(appSource: appSource),
-    ),
-    GoRoute(
       path: AppRoutes.management,
       name: 'management',
       parentNavigatorKey: rootNavigatorKey,
@@ -101,6 +97,25 @@ List<RouteBase> fullScreenRoutes({
         initialTargetUid: state.uri.queryParameters['uid'],
         initialShopId: state.uri.queryParameters['shopId'],
       ),
+    ),
+    GoRoute(
+      path: AppRoutes.managementUser,
+      name: 'managementUser',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) {
+        final shopId =
+            (state.uri.queryParameters['shopId'] ??
+                    matrixSessionAuth.shopId ??
+                    '')
+                .trim();
+        return WorkListScreen(
+          appSource: appSource,
+          defaultShopId:
+              (appSource == MatrixAppSource.sellerSphere && shopId.isNotEmpty)
+              ? shopId
+              : null,
+        );
+      },
     ),
     GoRoute(
       path: AppRoutes.wallet,

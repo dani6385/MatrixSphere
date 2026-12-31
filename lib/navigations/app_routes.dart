@@ -135,7 +135,7 @@ class AppRoutes {
   // ===========================================================================
   static const String attendanceHistory = '/attendance-history';
   static const String attendanceCalendar = '/attendance-calendar';
-  static const String management = '/mangement';
+  static const String management = '/management';
   static const String managementUser = '/management-users';
   static const String reports = '/reports';
   static const String returns = '/returns';

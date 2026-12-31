@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_extractor.dart';
@@ -136,47 +137,139 @@ class _WorkListScreenState extends State<WorkListScreen> {
 
     try {
       final byKey = <String, WorkWorkerItem>{};
+      final isSellerPortal = widget.appSource == MatrixAppSource.sellerSphere;
+      final currentUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+      String loadedShopSummary = (widget.defaultShopId ?? '').trim();
 
-      final matrixEmployees = await rtdbService.getMap('matrix/employees');
-      if (matrixEmployees != null) {
-        for (final entry in matrixEmployees.entries) {
-          final value = entry.value;
-          if (value is! Map) continue;
-          final map = Map<String, dynamic>.from(value);
-          final empId = entry.key.toString().trim();
-          final uid = (map['uid'] ?? empId).toString().trim();
-          if (uid.isEmpty) continue;
+      if (!isSellerPortal) {
+        final matrixEmployees = await rtdbService.getMap('matrix/employees');
+        if (matrixEmployees != null) {
+          for (final entry in matrixEmployees.entries) {
+            final value = entry.value;
+            if (value is! Map) continue;
+            final map = Map<String, dynamic>.from(value);
+            final empId = entry.key.toString().trim();
+            final uid = (map['uid'] ?? empId).toString().trim();
+            if (uid.isEmpty) continue;
 
-          final role = MatrixManagementRole.fromRaw(map['role']?.toString());
-          final division = (map['division'] ?? map['department'] ?? 'Matrix')
-              .toString()
-              .trim();
-          final photoUrl = (map['photoUrl'] ?? map['photo_url'])
-              ?.toString()
-              .trim();
-          final bannerUrl = (map['bannerUrl'] ?? map['banner_url'])
-              ?.toString()
-              .trim();
+            final role = MatrixManagementRole.fromRaw(map['role']?.toString());
+            final division = (map['division'] ?? map['department'] ?? 'Matrix')
+                .toString()
+                .trim();
+            final photoUrl = (map['photoUrl'] ?? map['photo_url'])
+                ?.toString()
+                .trim();
+            final bannerUrl = (map['bannerUrl'] ?? map['banner_url'])
+                ?.toString()
+                .trim();
 
-          byKey['matrix:$empId'] = WorkWorkerItem(
-            uid: uid,
-            employeeId: empId,
-            name: (map['name'] ?? map['displayName'] ?? '').toString().trim(),
-            photoUrl: (photoUrl?.isNotEmpty ?? false) ? photoUrl : null,
-            bannerUrl: (bannerUrl?.isNotEmpty ?? false) ? bannerUrl : null,
-            roleLabel: role.label,
-            shopOrDivision: division.isEmpty ? 'Matrix' : division,
-            active: map['active'] == true,
-          );
+            byKey['matrix:$empId'] = WorkWorkerItem(
+              uid: uid,
+              employeeId: empId,
+              name: (map['name'] ?? map['displayName'] ?? '').toString().trim(),
+              photoUrl: (photoUrl?.isNotEmpty ?? false) ? photoUrl : null,
+              bannerUrl: (bannerUrl?.isNotEmpty ?? false) ? bannerUrl : null,
+              roleLabel: role.label,
+              shopOrDivision: division.isEmpty ? 'Matrix' : division,
+              active: map['active'] == true,
+            );
+          }
         }
       }
 
-      final shopId = (widget.defaultShopId ?? '').trim();
-      if (shopId.isNotEmpty) {
-        final sellerEmployees = await rtdbService.getMap(
-          'shopId/$shopId/employees',
-        );
-        if (sellerEmployees != null) {
+      final shopIds = <String>{};
+      final defaultShop = (widget.defaultShopId ?? '').trim();
+      if (defaultShop.isNotEmpty) {
+        shopIds.add(defaultShop);
+      }
+
+      if (isSellerPortal && currentUid.isNotEmpty) {
+        final accessMap = await rtdbService
+            .getMap('uid_access/$currentUid')
+            .catchError((_) => null);
+        final primaryShop = (accessMap?['primaryShopId'] ?? '')
+            .toString()
+            .trim();
+        if (primaryShop.isNotEmpty) shopIds.add(primaryShop);
+
+        for (final key in const ['ownedShops', 'sellerShops']) {
+          final rawShops = accessMap?[key];
+          if (rawShops is Map) {
+            for (final entry in rawShops.entries) {
+              final id = entry.key.toString().trim();
+              if (id.isNotEmpty && entry.value == true) {
+                shopIds.add(id);
+              }
+            }
+          }
+        }
+      }
+
+      final userProfileCache = <String, Map<String, dynamic>?>{};
+      Future<Map<String, dynamic>?> getUserProfileSafe(String uid) async {
+        if (uid.isEmpty) return null;
+        if (userProfileCache.containsKey(uid)) return userProfileCache[uid];
+        final profile = await rtdbService
+            .getMap('users/$uid')
+            .catchError((_) => null);
+        userProfileCache[uid] = profile;
+        return profile;
+      }
+
+      if (shopIds.isNotEmpty) {
+        loadedShopSummary = shopIds.join(',');
+      }
+
+      for (final shopId in shopIds) {
+        final shopMap = await rtdbService
+            .getMap('shopId/$shopId')
+            .catchError((_) => null);
+        if (shopMap == null || shopMap.isEmpty) continue;
+
+        final ownerUid = (shopMap['ownerUid'] ?? shopMap['ownerId'] ?? '')
+            .toString()
+            .trim();
+        final shopActive = shopMap['active'] != false;
+        final shopStatus = shopMap['status']?.toString().trim();
+        final seenUidsInShop = <String>{};
+
+        // Pemilik shopId juga ditampilkan sebagai pekerja agar dapat diatur
+        // divisinya sesuai aturan divisi yang diperbolehkan.
+        if (ownerUid.isNotEmpty) {
+          final ownerProfile = await getUserProfileSafe(ownerUid);
+          final ownerName =
+              (ownerProfile?['displayName'] ??
+                      ownerProfile?['name'] ??
+                      shopMap['ownerName'] ??
+                      shopMap['name'] ??
+                      '')
+                  .toString()
+                  .trim();
+          final ownerPhoto =
+              (ownerProfile?['photoUrl'] ?? ownerProfile?['photo_url'])
+                  ?.toString()
+                  .trim();
+          final ownerBanner =
+              (ownerProfile?['bannerUrl'] ?? ownerProfile?['banner_url'])
+                  ?.toString()
+                  .trim();
+
+          byKey['seller:$shopId:$ownerUid'] = WorkWorkerItem(
+            uid: ownerUid,
+            employeeId: 'OWNER_$shopId',
+            name: ownerName.isNotEmpty ? ownerName : 'Owner ($ownerUid)',
+            photoUrl: (ownerPhoto?.isNotEmpty ?? false) ? ownerPhoto : null,
+            bannerUrl: (ownerBanner?.isNotEmpty ?? false) ? ownerBanner : null,
+            roleLabel: 'Owner',
+            shopOrDivision: shopId,
+            active: shopActive,
+            sellerStatusLabel: shopStatus,
+          );
+          seenUidsInShop.add(ownerUid);
+        }
+
+        final sellerEmployees = shopMap['employees'];
+        if (sellerEmployees is Map) {
           for (final entry in sellerEmployees.entries) {
             final value = entry.value;
             if (value is! Map) continue;
@@ -185,15 +278,100 @@ class _WorkListScreenState extends State<WorkListScreen> {
             final uid = (map['uid'] ?? empId).toString().trim();
             if (uid.isEmpty) continue;
 
-            byKey['seller:$shopId:$empId'] = WorkWorkerItem(
+            final isOwner = ownerUid.isNotEmpty && uid == ownerUid;
+            final profile = await getUserProfileSafe(uid);
+            final name =
+                (map['name'] ??
+                        map['displayName'] ??
+                        profile?['displayName'] ??
+                        profile?['name'] ??
+                        '')
+                    .toString()
+                    .trim();
+            final photoUrl =
+                (map['photoUrl'] ??
+                        map['photo_url'] ??
+                        profile?['photoUrl'] ??
+                        profile?['photo_url'])
+                    ?.toString()
+                    .trim();
+            final bannerUrl =
+                (map['bannerUrl'] ??
+                        map['banner_url'] ??
+                        profile?['bannerUrl'] ??
+                        profile?['banner_url'])
+                    ?.toString()
+                    .trim();
+
+            byKey['seller:$shopId:$uid'] = WorkWorkerItem(
               uid: uid,
               employeeId: empId,
-              name: (map['name'] ?? map['displayName'] ?? '').toString().trim(),
-              roleLabel: (map['role'] ?? 'Seller Staff').toString().trim(),
+              name: name,
+              photoUrl: (photoUrl?.isNotEmpty ?? false) ? photoUrl : null,
+              bannerUrl: (bannerUrl?.isNotEmpty ?? false) ? bannerUrl : null,
+              roleLabel: isOwner
+                  ? 'Owner'
+                  : (map['role'] ?? 'Seller Staff').toString().trim(),
               shopOrDivision: shopId,
-              active: map['active'] == true,
-              sellerStatusLabel: map['status']?.toString().trim(),
+              active: map['active'] == true || isOwner,
+              sellerStatusLabel: map['status']?.toString().trim() ?? shopStatus,
             );
+            seenUidsInShop.add(uid);
+          }
+        }
+
+        final shopWorkers = shopMap['workers'];
+        if (shopWorkers is Map) {
+          for (final entry in shopWorkers.entries) {
+            final workerUid = entry.key.toString().trim();
+            if (workerUid.isEmpty || seenUidsInShop.contains(workerUid)) {
+              continue;
+            }
+            final rawVal = entry.value;
+            if (rawVal == false) continue;
+
+            final workerMap = rawVal is Map
+                ? Map<String, dynamic>.from(rawVal)
+                : const <String, dynamic>{};
+            final profile = await getUserProfileSafe(workerUid);
+            final name =
+                (workerMap['name'] ??
+                        workerMap['displayName'] ??
+                        profile?['displayName'] ??
+                        profile?['name'] ??
+                        '')
+                    .toString()
+                    .trim();
+            final photoUrl =
+                (workerMap['photoUrl'] ??
+                        workerMap['photo_url'] ??
+                        profile?['photoUrl'] ??
+                        profile?['photo_url'])
+                    ?.toString()
+                    .trim();
+            final bannerUrl =
+                (workerMap['bannerUrl'] ??
+                        workerMap['banner_url'] ??
+                        profile?['bannerUrl'] ??
+                        profile?['banner_url'])
+                    ?.toString()
+                    .trim();
+
+            byKey['seller:$shopId:$workerUid'] = WorkWorkerItem(
+              uid: workerUid,
+              employeeId: workerUid,
+              name: name.isNotEmpty ? name : 'Pekerja ($workerUid)',
+              photoUrl: (photoUrl?.isNotEmpty ?? false) ? photoUrl : null,
+              bannerUrl: (bannerUrl?.isNotEmpty ?? false) ? bannerUrl : null,
+              roleLabel: (workerMap['role'] ?? 'Seller Staff')
+                  .toString()
+                  .trim(),
+              shopOrDivision: shopId,
+              active: workerMap['active'] != false,
+              sellerStatusLabel:
+                  workerMap['status']?.toString().trim() ?? shopStatus,
+            );
+            seenUidsInShop.add(workerUid);
           }
         }
       }
@@ -219,7 +397,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
               eventName: 'work_list_loaded',
               params: <String, Object?>{
                 'count': list.length,
-                'shop_id': shopId,
+                'shop_id': loadedShopSummary,
               },
             )
             .catchError((_) {}),
@@ -277,17 +455,24 @@ class _WorkListScreenState extends State<WorkListScreen> {
     setState(() => _isBusy = true);
     try {
       final nowIso = DateTime.now().toIso8601String();
-      await rtdbService.updateData('uid_access/$uid', <String, Object?>{
-        'uid': uid,
-        if (name.isNotEmpty) 'displayName': name,
-        if (empId.isNotEmpty) 'matrixEmployeeId': empId,
-        if (shopId.isNotEmpty) 'sellerShops/$shopId': true,
-        'sellerApprovalStatus': SellerApprovalStatus.pending.key,
-        'updatedAt': nowIso,
-      });
+      if (widget.appSource == MatrixAppSource.sellerSphere) {
+        if (shopId.isNotEmpty) {
+          await rtdbService.setData('uid_access/$uid/sellerShops/$shopId', true);
+        }
+      } else {
+        await rtdbService.updateData('uid_access/$uid', <String, Object?>{
+          'uid': uid,
+          if (name.isNotEmpty) 'displayName': name,
+          if (empId.isNotEmpty) 'matrixEmployeeId': empId,
+          if (shopId.isNotEmpty) 'sellerShops/$shopId': true,
+          'sellerApprovalStatus': SellerApprovalStatus.pending.key,
+          'updatedAt': nowIso,
+        });
+      }
 
       if (shopId.isNotEmpty) {
         final workerKey = empId.isNotEmpty ? empId : uid;
+        await rtdbService.setData('shopId/$shopId/workers/$uid', true);
         await rtdbService.updateData(
           'shopId/$shopId/employees/$workerKey',
           <String, Object?>{
@@ -333,7 +518,11 @@ class _WorkListScreenState extends State<WorkListScreen> {
       await _loadWorkers();
 
       if (!mounted) return;
-      await AppNavigation.pushToManagement(context, targetUid: uid);
+      await AppNavigation.pushToManagement(
+        context,
+        targetUid: uid,
+        shopId: shopId.isNotEmpty ? shopId : null,
+      );
     } catch (e, st) {
       _recordError(
         e,
@@ -519,7 +708,13 @@ class _WorkListScreenState extends State<WorkListScreen> {
   }
 
   void _openWorkerManagement(WorkWorkerItem worker) {
-    AppNavigation.pushToManagement(context, targetUid: worker.uid);
+    AppNavigation.pushToManagement(
+      context,
+      targetUid: worker.uid,
+      shopId: widget.appSource == MatrixAppSource.sellerSphere
+          ? worker.shopOrDivision
+          : null,
+    );
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -540,7 +735,12 @@ class _WorkListScreenState extends State<WorkListScreen> {
         canAddWorker: canAddWorker,
         onRefresh: () => unawaited(_loadWorkers()),
         onScanQrAddWorker: () => unawaited(_handleScanQrAddWorker()),
-        onOpenManagement: () => AppNavigation.pushToManagement(context),
+        onOpenManagement: () => AppNavigation.pushToManagement(
+          context,
+          shopId: widget.appSource == MatrixAppSource.sellerSphere
+              ? widget.defaultShopId
+              : null,
+        ),
       ),
       body: WorkListBody(
         workers: _workers,

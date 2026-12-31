@@ -54,6 +54,8 @@ class ManagementForm extends StatelessWidget {
   final ValueChanged<String> onRemoveShopId;
   final ValueChanged<int> onToggleMatrixDivision;
   final void Function(String shopId, int division) onToggleSellerDivision;
+  final Set<int>? Function(String shopId)? allowedSellerDivisionsForShop;
+  final Set<int> Function(String shopId)? lockedSellerDivisionsForShop;
   final VoidCallback onApproveSeller;
   final VoidCallback onRejectSeller;
   final VoidCallback onRevokeSeller;
@@ -79,6 +81,8 @@ class ManagementForm extends StatelessWidget {
     required this.onRemoveShopId,
     required this.onToggleMatrixDivision,
     required this.onToggleSellerDivision,
+    this.allowedSellerDivisionsForShop,
+    this.lockedSellerDivisionsForShop,
     required this.onApproveSeller,
     required this.onRejectSeller,
     required this.onRevokeSeller,
@@ -321,7 +325,14 @@ class ManagementForm extends StatelessWidget {
                   builder: (context) {
                     final selected =
                         record.sellerDivisionsByShop[shopId] ?? const <int>{};
+                    final allowedDivs = allowedSellerDivisionsForShop?.call(
+                      shopId,
+                    );
+                    final lockedDivs =
+                        lockedSellerDivisionsForShop?.call(shopId) ??
+                        const <int>{};
                     final hasBypass =
+                        selected.contains(17) ||
                         selected.contains(18) ||
                         selected.contains(19) ||
                         selected.contains(20);
@@ -329,17 +340,25 @@ class ManagementForm extends StatelessWidget {
                         selected.isNotEmpty &&
                         !hasBypass &&
                         selected.length < minRequiredDivisionsPerUid;
+                    final ruleHint = allowedDivs == null
+                        ? null
+                        : 'Divisi yang boleh diatur: '
+                              '${(allowedDivs.toList()..sort()).join(', ')}'
+                              '${lockedDivs.isNotEmpty ? ' • Terkunci: ${(lockedDivs.toList()..sort()).join(', ')}' : ''}';
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _DivisionPickerCard(
                         title: 'Divisi Seller • $shopId',
                         selected: selected,
                         enabled: !isBusy && policy.canApproveSeller,
+                        allowedDivisions: allowedDivs,
+                        lockedDivisions: lockedDivs,
                         labels: _sellerDivisionShortLabels,
                         compact: true,
+                        helperText: ruleHint,
                         warningText: warn
                             ? 'Minimal $minRequiredDivisionsPerUid divisi unik '
-                                '(kecuali divisi 18, 19, atau 20).'
+                                '(kecuali divisi 17, 18, 19, atau 20).'
                             : null,
                         onToggle: (div) => onToggleSellerDivision(shopId, div),
                       ),
@@ -471,8 +490,11 @@ class _DivisionPickerCard extends StatelessWidget {
   final String title;
   final Set<int> selected;
   final bool enabled;
+  final Set<int>? allowedDivisions;
+  final Set<int> lockedDivisions;
   final Map<int, String> labels;
   final bool compact;
+  final String? helperText;
   final String? warningText;
   final ValueChanged<int> onToggle;
 
@@ -480,8 +502,11 @@ class _DivisionPickerCard extends StatelessWidget {
     required this.title,
     required this.selected,
     required this.enabled,
+    this.allowedDivisions,
+    this.lockedDivisions = const <int>{},
     required this.labels,
     required this.compact,
+    this.helperText,
     required this.warningText,
     required this.onToggle,
   });
@@ -522,6 +547,19 @@ class _DivisionPickerCard extends StatelessWidget {
           ),
         ),
         children: [
+          if (helperText != null && helperText!.trim().isNotEmpty) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                helperText!,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           if (warningText != null) ...[
             Align(
               alignment: Alignment.centerLeft,
@@ -551,7 +589,13 @@ class _DivisionPickerCard extends StatelessWidget {
                     ),
                     tooltip: labels[div] ?? 'Divisi $div',
                     selected: selected.contains(div),
-                    onSelected: enabled ? (_) => onToggle(div) : null,
+                    onSelected:
+                        (enabled &&
+                            !lockedDivisions.contains(div) &&
+                            (allowedDivisions == null ||
+                                allowedDivisions!.contains(div)))
+                        ? (_) => onToggle(div)
+                        : null,
                   ),
               ],
             ),

@@ -400,12 +400,18 @@ class AppNavigation {
   static Future<T?> pushToManagement<T extends Object?>(
     BuildContext context, {
     String? targetUid,
+    String? shopId,
   }) {
-    final location = (targetUid == null || targetUid.isEmpty)
+    final params = <String, String>{
+      if (targetUid != null && targetUid.trim().isNotEmpty)
+        'uid': targetUid.trim(),
+      if (shopId != null && shopId.trim().isNotEmpty) 'shopId': shopId.trim(),
+    };
+    final location = params.isEmpty
         ? AppRoutes.management
         : Uri(
             path: AppRoutes.management,
-            queryParameters: {'uid': targetUid},
+            queryParameters: params,
           ).toString();
 
     return GoRouter.of(context).push<T>(location);

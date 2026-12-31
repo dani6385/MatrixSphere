@@ -26,6 +26,8 @@ class ManagementBody extends StatelessWidget {
   final ValueChanged<String> onRemoveShopId;
   final ValueChanged<int> onToggleMatrixDivision;
   final void Function(String shopId, int division) onToggleSellerDivision;
+  final Set<int>? Function(String shopId)? allowedSellerDivisionsForShop;
+  final Set<int> Function(String shopId)? lockedSellerDivisionsForShop;
   final VoidCallback onApproveSeller;
   final VoidCallback onRejectSeller;
   final VoidCallback onRevokeSeller;
@@ -54,6 +56,8 @@ class ManagementBody extends StatelessWidget {
     required this.onRemoveShopId,
     required this.onToggleMatrixDivision,
     required this.onToggleSellerDivision,
+    this.allowedSellerDivisionsForShop,
+    this.lockedSellerDivisionsForShop,
     required this.onApproveSeller,
     required this.onRejectSeller,
     required this.onRevokeSeller,
@@ -175,6 +179,8 @@ class ManagementBody extends StatelessWidget {
             onRemoveShopId: onRemoveShopId,
             onToggleMatrixDivision: onToggleMatrixDivision,
             onToggleSellerDivision: onToggleSellerDivision,
+            allowedSellerDivisionsForShop: allowedSellerDivisionsForShop,
+            lockedSellerDivisionsForShop: lockedSellerDivisionsForShop,
             onApproveSeller: onApproveSeller,
             onRejectSeller: onRejectSeller,
             onRevokeSeller: onRevokeSeller,

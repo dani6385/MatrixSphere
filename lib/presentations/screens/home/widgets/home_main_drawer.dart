@@ -162,16 +162,6 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
     action();
   }
 
-  void _handleOpenManagement(BuildContext context) {
-    _closeAndRun(context, () {
-      if (widget.onOpenManagement != null) {
-        widget.onOpenManagement!();
-        return;
-      }
-      unawaited(AppNavigation.pushToManagement<void>(context));
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -350,7 +340,7 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                                 Icons.chevron_right_rounded,
                                 size: 18,
                               ),
-                              onTap: () => _handleOpenManagement(context),
+                              onTap: () => AppNavigation.pushToManagementUser(context),
                             ),
                             ListTile(
                               dense: true,
@@ -367,7 +357,8 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                               ),
                               onTap: () => _closeAndRun(
                                 context,
-                                () => AppNavigation.pushToManagementUser(context),
+                                () =>
+                                    AppNavigation.pushToManagementUser(context),
                               ),
                             ),
                           ],

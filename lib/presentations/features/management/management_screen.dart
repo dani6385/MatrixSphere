@@ -51,6 +51,10 @@ class _ManagementScreenState extends State<ManagementScreen> {
   bool _isLoading = false;
   bool _isSaving = false;
   String? _errorMessage;
+  Set<String> _actorOwnedShopIds = const <String>{};
+  Map<String, Set<int>> _actorSellerDivisionsByShop =
+      const <String, Set<int>>{};
+  Set<String> _targetOwnedShopIds = const <String>{};
 
   @override
   void initState() {
@@ -132,13 +136,42 @@ class _ManagementScreenState extends State<ManagementScreen> {
       final primaryShopId = (accessMap?['primaryShopId'] ?? '')
           .toString()
           .trim();
-      final isSellerOwner =
-          (ownedShops is Map && ownedShops.values.any((v) => v == true)) ||
-          (primaryShopId.isNotEmpty &&
-              (await rtdbService
-                      .getMap('shopId/$primaryShopId')
-                      .catchError((_) => null))?['ownerId'] ==
-                  currentUid);
+      final verifiedOwnedShops = <String>{};
+      final candidateShops = <String>{
+        if (primaryShopId.isNotEmpty) primaryShopId,
+        if (ownedShops is Map)
+          for (final entry in ownedShops.entries)
+            if (entry.value == true && entry.key.toString().trim().isNotEmpty)
+              entry.key.toString().trim(),
+      };
+      if (isSellerPortal) {
+        for (final shopId in candidateShops) {
+          final shopMap = await rtdbService
+              .getMap('shopId/$shopId')
+              .catchError((_) => null);
+          final ownerId = (shopMap?['ownerId'] ?? shopMap?['ownerUid'] ?? '')
+              .toString()
+              .trim();
+          final listedOwned =
+              ownedShops is Map && ownedShops[shopId] == true;
+          if (ownerId == currentUid || listedOwned) {
+            verifiedOwnedShops.add(shopId);
+          }
+        }
+      }
+      final actorSellerDivsByShop = <String, Set<int>>{};
+      final rawActorSellerDivs = accessMap?['sellerDivisions'];
+      if (rawActorSellerDivs is Map) {
+        for (final entry in rawActorSellerDivs.entries) {
+          final shopKey = entry.key.toString().trim();
+          if (shopKey.isEmpty) continue;
+          actorSellerDivsByShop[shopKey] = parseDivisionIds(entry.value);
+        }
+      }
+      final isSellerOwner = verifiedOwnedShops.isNotEmpty;
+      final isSellerManagerOrHr = actorSellerDivsByShop.values.any(
+        (divs) => divs.contains(18) || divs.contains(13),
+      );
 
       if (!isSellerPortal &&
           isActive &&
@@ -152,9 +185,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
               (hasMinDivs &&
                   divisions.contains(DivisionAccess.userManagement)))) {
         resolvedRole = MatrixManagementRole.admin;
-      } else if (isSellerPortal && isSellerOwner) {
-        // Owner toko Seller boleh approve/kelola pekerja & divisi Seller tokonya,
-        // tetapi TIDAK boleh mengubah keanggotaan/divisi Matrix.
+      } else if (isSellerPortal && (isSellerOwner || isSellerManagerOrHr)) {
+        // Owner toko / Manager Seller boleh kelola pekerja & divisi Seller
+        // sesuai batas divisi yang diperbolehkan, bukan akses Matrix.
         resolvedRole = MatrixManagementRole.admin;
       } else if (isActive &&
           hasMinDivs &&
@@ -167,6 +200,8 @@ class _ManagementScreenState extends State<ManagementScreen> {
       if (!mounted) return;
       setState(() {
         _policy = ManagementRolePolicy.fromRole(resolvedRole);
+        _actorOwnedShopIds = verifiedOwnedShops;
+        _actorSellerDivisionsByShop = actorSellerDivsByShop;
       });
     } catch (_) {
       // Fail-closed: biarkan kebijakan viewer bila gagal membaca uid_access.
@@ -224,6 +259,60 @@ class _ManagementScreenState extends State<ManagementScreen> {
     );
   }
 
+  static const Set<int> _sellerOwnerAssignableDivisions = <int>{
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+  };
+
+  static const Set<int> _sellerManagerAssignableDivisions = <int>{
+    1,
+    2,
+    10,
+    11,
+    13,
+  };
+
+  Set<int>? _allowedSellerDivisionsForShop(String shopId) {
+    if (_allowMatrixScope) return null;
+    if (_actorOwnedShopIds.contains(shopId)) {
+      return _sellerOwnerAssignableDivisions;
+    }
+    final actorDivs = _actorSellerDivisionsByShop[shopId] ?? const <int>{};
+    if (actorDivs.contains(18)) {
+      return _sellerManagerAssignableDivisions;
+    }
+    if (actorDivs.contains(13)) {
+      return _sellerOwnerAssignableDivisions.difference(const <int>{13});
+    }
+    return const <int>{};
+  }
+
+  Set<int> _lockedSellerDivisionsForShop(String shopId) {
+    final selected = _record.sellerDivisionsByShop[shopId] ?? const <int>{};
+    final locked = <int>{};
+    if (selected.any((d) => d >= 2 && d <= 20)) {
+      locked.add(1);
+    }
+    if (!_allowMatrixScope && _targetOwnedShopIds.contains(shopId)) {
+      locked.add(19);
+    }
+    return locked;
+  }
+
   Future<void> _loadRecord([String? overrideUid]) async {
     final uid = (overrideUid ?? _uidController.text).trim();
     if (uid.isEmpty) {
@@ -237,12 +326,70 @@ class _ManagementScreenState extends State<ManagementScreen> {
     });
 
     try {
-      final accessMap = await rtdbService.getMap('uid_access/$uid');
+      final isSellerPortal = !_allowMatrixScope;
+      Map<String, dynamic>? accessMap;
+      bool deniedUidAccess = false;
+      try {
+        accessMap = await rtdbService.getMap('uid_access/$uid');
+      } on FirebaseException catch (fe) {
+        if (isSellerPortal && fe.code == 'permission-denied') {
+          deniedUidAccess = true;
+        } else {
+          rethrow;
+        }
+      }
+
+      final initialShop = (widget.initialShopId ?? '').trim();
+      final shopsToInspect = <String>{
+        if (initialShop.isNotEmpty) initialShop,
+        ..._actorOwnedShopIds,
+      };
+      final targetOwnedShops = <String>{};
+      final targetMemberShops = <String>{};
+      if (isSellerPortal) {
+        for (final shopId in shopsToInspect) {
+          final shopMap = await rtdbService
+              .getMap('shopId/$shopId')
+              .catchError((_) => null);
+          if (shopMap == null) continue;
+          final ownerUid = (shopMap['ownerUid'] ?? shopMap['ownerId'] ?? '')
+              .toString()
+              .trim();
+          if (ownerUid == uid) {
+            targetOwnedShops.add(shopId);
+            targetMemberShops.add(shopId);
+          }
+          final workersMap = shopMap['workers'];
+          if (workersMap is Map && workersMap[uid] == true) {
+            targetMemberShops.add(shopId);
+          }
+          final employeesMap = shopMap['employees'];
+          if (employeesMap is Map) {
+            for (final entry in employeesMap.entries) {
+              final raw = entry.value;
+              if (raw is Map &&
+                  (raw['uid'] ?? entry.key).toString().trim() == uid) {
+                targetMemberShops.add(shopId);
+                break;
+              }
+            }
+          }
+        }
+
+        if (deniedUidAccess && targetMemberShops.isEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+            _errorMessage =
+                'Akses ditolak: UID ini bukan pekerja atau pemilik di toko Anda.';
+          });
+          return;
+        }
+      }
+
       final empId = accessMap?['matrixEmployeeId']?.toString().trim();
       final employeeMap =
-          (widget.appSource != MatrixAppSource.sellerSphere &&
-              empId != null &&
-              empId.isNotEmpty)
+          (!isSellerPortal && empId != null && empId.isNotEmpty)
           ? await rtdbService
                 .getMap('matrix/employees/$empId')
                 .catchError((_) => null)
@@ -254,14 +401,25 @@ class _ManagementScreenState extends State<ManagementScreen> {
         employeeMap: employeeMap,
       );
 
-      final initialShop = (widget.initialShopId ?? '').trim();
       final mergedShops = <String>{
         ...loaded.sellerShopIds,
+        ...targetMemberShops,
         if (initialShop.isNotEmpty) initialShop,
       }.toList();
 
-      final resolved = loaded.copyWith(sellerShopIds: mergedShops);
-      final suggestedScope = !_allowMatrixScope
+      final nextDivsByShop =
+          Map<String, Set<int>>.from(loaded.sellerDivisionsByShop);
+      for (final shopId in targetOwnedShops) {
+        final current = Set<int>.from(nextDivsByShop[shopId] ?? const <int>{});
+        current.add(19);
+        nextDivsByShop[shopId] = normalizeDivisionsWithBasic(current);
+      }
+
+      final resolved = loaded.copyWith(
+        sellerShopIds: mergedShops,
+        sellerDivisionsByShop: nextDivsByShop,
+      );
+      final suggestedScope = isSellerPortal
           ? ManagementWorkerScope.seller
           : (initialShop.isNotEmpty ||
                 (!resolved.isMatrixMember && resolved.sellerShopIds.isNotEmpty))
@@ -271,9 +429,13 @@ class _ManagementScreenState extends State<ManagementScreen> {
       if (!mounted) return;
       setState(() {
         _record = resolved;
+        _targetOwnedShopIds = targetOwnedShops;
         _activeScope = suggestedScope;
         _syncControllers(resolved);
         _isLoading = false;
+        _errorMessage = deniedUidAccess
+            ? 'Data uid_access pekerja belum dapat dibaca; Anda tetap dapat menetapkan divisi toko untuk UID ini.'
+            : null;
       });
 
       unawaited(
@@ -355,6 +517,11 @@ class _ManagementScreenState extends State<ManagementScreen> {
 
   void _toggleSellerDivision(String shopId, int division) {
     if (!_policy.canApproveSeller) return;
+    final allowed = _allowedSellerDivisionsForShop(shopId);
+    if (allowed != null && !allowed.contains(division)) return;
+    final locked = _lockedSellerDivisionsForShop(shopId);
+    if (locked.contains(division)) return;
+
     final nextByShop =
         Map<String, Set<int>>.from(_record.sellerDivisionsByShop);
     final current = Set<int>.from(nextByShop[shopId] ?? const <int>{});
@@ -362,6 +529,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
       final hasHigher = current.any((d) => d >= 2 && d <= 20);
       if (division == 1 && hasHigher) return;
       current.remove(division);
+    }
+    if (!_allowMatrixScope && _targetOwnedShopIds.contains(shopId)) {
+      current.add(19);
     }
     final normalized = normalizeDivisionsWithBasic(current);
     if (normalized.isEmpty) {
@@ -413,11 +583,19 @@ class _ManagementScreenState extends State<ManagementScreen> {
       final isSellerSave = effectiveScope == ManagementWorkerScope.seller;
 
       if (isSellerPortal) {
-        // Owner toko Seller hanya boleh menulis child path `sellerShops/$shopId`
-        // dan `sellerDivisions/$shopId` miliknya sendiri (bukan node Matrix).
+        // Owner toko / Manager Seller hanya boleh menulis child path
+        // `sellerShops/$shopId`, `sellerDivisions/$shopId`, dan `shopId/$shopId/workers/$uid`
+        // miliknya sendiri (bukan node Matrix).
         for (final shopId in nextShops) {
           await rtdbService.setData('uid_access/$uid/sellerShops/$shopId', true);
-          final divs = updated.sellerDivisionsByShop[shopId] ?? const <int>{};
+          await rtdbService.setData('shopId/$shopId/workers/$uid', true);
+          final divs = Set<int>.from(
+            updated.sellerDivisionsByShop[shopId] ?? const <int>{},
+          );
+          if (_targetOwnedShopIds.contains(shopId)) {
+            divs.add(19);
+          }
+          divs.remove(20);
           if (divs.isNotEmpty) {
             final normalizedDivs = normalizeDivisionsWithBasic(divs).toList()
               ..sort();
@@ -429,10 +607,12 @@ class _ManagementScreenState extends State<ManagementScreen> {
         }
         if (clearShopsOnRevoke) {
           for (final shopId in _record.sellerShopIds) {
+            if (_targetOwnedShopIds.contains(shopId)) continue;
             await rtdbService.removeData('uid_access/$uid/sellerShops/$shopId');
             await rtdbService.removeData(
               'uid_access/$uid/sellerDivisions/$shopId',
             );
+            await rtdbService.removeData('shopId/$shopId/workers/$uid');
           }
         }
       } else {
@@ -640,6 +820,8 @@ class _ManagementScreenState extends State<ManagementScreen> {
         onRemoveShopId: _removeShopId,
         onToggleMatrixDivision: _toggleMatrixDivision,
         onToggleSellerDivision: _toggleSellerDivision,
+        allowedSellerDivisionsForShop: _allowedSellerDivisionsForShop,
+        lockedSellerDivisionsForShop: _lockedSellerDivisionsForShop,
         onApproveSeller: () => unawaited(
           _applyDecision(
             status: SellerApprovalStatus.approved,

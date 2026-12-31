@@ -305,21 +305,24 @@
     },
     "uid_access": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
+        ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || (data.child('primaryShopId').val() != null && (root.child('shopId').child(data.child('primaryShopId').val()).child('ownerId').val() === auth.uid || root.child('shopId').child(data.child('primaryShopId').val()).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child(data.child('primaryShopId').val()).val() === true)) || (root.child('uid_access').child(auth.uid).child('primaryShopId').val() != null && (root.child('shopId').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('ownerId').val() === auth.uid || root.child('shopId').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).val() === true) && (data.child('sellerShops').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).exists() || root.child('shopId').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('workers').child($uid).exists() || root.child('shopId').child(root.child('uid_access').child(auth.uid).child('primaryShopId').val()).child('employees').child($uid).exists())))",
         ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)",
         "ownedShops": {
           "$shopId": {
-            ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true))"
+            ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true))"
           }
         },
         "sellerDivisions": {
           "$shopId": {
-            ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true))"
+            ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true))",
+            "$divId": {
+              ".validate": "newData.isBoolean() && (newData.val() === data.val() || $divId === '1' || ((root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).val() === true) && $divId !== '17' && $divId !== '18' && $divId !== '19' && $divId !== '20') || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true && $divId !== '20'))"
+            }
           }
         },
         "sellerShops": {
           "$shopId": {
-            ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true))"
+            ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).val() === true || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true))"
           }
         }
       }
