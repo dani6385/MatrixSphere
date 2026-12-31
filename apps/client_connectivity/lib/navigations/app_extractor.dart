@@ -12,7 +12,6 @@ export 'package:client_connectivity/presentations/features/profile/user_profile_
 export 'package:client_connectivity/presentations/features/company/company_profile_screen.dart';
 export 'package:client_connectivity/presentations/features/company/company_edit_screen.dart';
 export 'package:client_connectivity/presentations/features/management/management_screen.dart';
-export 'package:client_connectivity/presentations/features/management/widgets/management_roles.dart';
 export 'package:client_connectivity/presentations/features/work_list/work_list_screen.dart';
 export 'package:client_connectivity/presentations/features/chats/chat_screen.dart';
 export 'package:client_connectivity/presentations/features/notifications/notification_screen.dart';

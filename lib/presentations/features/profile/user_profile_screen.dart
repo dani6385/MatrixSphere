@@ -42,6 +42,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _roleController = TextEditingController();
   final TextEditingController _divisionController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -79,6 +80,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _roleController.dispose();
     _divisionController.dispose();
     _emailController.dispose();
@@ -89,6 +91,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   void _syncControllers(UserProfileData data) {
     _nameController.text = data.displayName;
+    _usernameController.text = data.username;
     _roleController.text = data.role;
     _divisionController.text = data.division;
     _emailController.text = data.email;
@@ -167,9 +170,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     user.displayName ??
                     '')
                 .toString(),
+        username: (userMap['username'] ?? userMap['usernameLower'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase(),
         email: (userMap['email'] ?? user.email ?? '').toString(),
-        role: (userMap['role'] ?? accessMap['matrixRole'] ?? 'Member')
-            .toString(),
+        role:
+            (userMap['role'] ??
+                    (divisionsList.isNotEmpty
+                        ? 'Divisi ${divisionsList.join(', ')}'
+                        : 'Member'))
+                .toString(),
         division: divisionsList.isNotEmpty
             ? 'Divisi: ${divisionsList.join(', ')}'
             : (userMap['division'] ?? '-').toString(),
@@ -335,6 +346,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               canEditOrganization: _canEditOrganization,
               formKey: _formKey,
               displayNameController: _nameController,
+              usernameController: _usernameController,
               roleController: _roleController,
               divisionController: _divisionController,
               emailController: _emailController,

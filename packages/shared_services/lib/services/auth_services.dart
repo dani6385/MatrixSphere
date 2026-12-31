@@ -59,13 +59,27 @@ class AuthService {
 
     final normalizedUsername = trimmed.toLowerCase();
 
-    // Cek node index usernames/<usernameLower> -> uid
+    // Cek node index usernames/<usernameLower> -> { uid, email } (atau legacy String uid)
     final usernameSnap = await _usernamesRef.child(normalizedUsername).get();
     if (usernameSnap.exists && usernameSnap.value != null) {
-      final uid = usernameSnap.value.toString();
-      final userSnap = await _usersRef.child(uid).child('email').get();
-      if (userSnap.exists && userSnap.value != null) {
-        return userSnap.value.toString().trim().toLowerCase();
+      final raw = usernameSnap.value;
+      String? uid;
+      String? indexedEmail;
+      if (raw is Map) {
+        uid = raw['uid']?.toString().trim();
+        indexedEmail = raw['email']?.toString().trim().toLowerCase();
+      } else {
+        uid = raw.toString().trim();
+      }
+      if (uid != null && uid.isNotEmpty) {
+        final userSnap = await _usersRef.child(uid).child('email').get();
+        if (userSnap.exists && userSnap.value != null) {
+          final email = userSnap.value.toString().trim().toLowerCase();
+          if (email.isNotEmpty) return email;
+        }
+      }
+      if (indexedEmail != null && indexedEmail.isNotEmpty) {
+        return indexedEmail;
       }
     }
 
@@ -171,7 +185,12 @@ class AuthService {
     });
 
     if (cleanUsernameLower.isNotEmpty) {
-      await _usernamesRef.child(cleanUsernameLower).set(uid);
+      await _usernamesRef.child(cleanUsernameLower).set({
+        'uid': uid,
+        'username': cleanUsernameLower,
+        'email': cleanEmail,
+        'updatedAt': ServerValue.timestamp,
+      });
     }
   }
 

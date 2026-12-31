@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 class ProfileForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController displayNameController;
+  final TextEditingController? usernameController;
   final TextEditingController roleController;
   final TextEditingController divisionController;
   final TextEditingController emailController;
@@ -16,6 +17,7 @@ class ProfileForm extends StatelessWidget {
     super.key,
     required this.formKey,
     required this.displayNameController,
+    this.usernameController,
     required this.roleController,
     required this.divisionController,
     required this.emailController,
@@ -107,6 +109,42 @@ class ProfileForm extends StatelessWidget {
                   : null;
             },
           ),
+          if (usernameController != null) ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: usernameController,
+              enabled: canEditName,
+              textInputAction: TextInputAction.next,
+              decoration: fieldDecoration(
+                label: 'Username Login',
+                icon: Icons.alternate_email_rounded,
+                editable: canEditName,
+                hint: 'contoh: dani.matrix',
+              ),
+              validator: (val) {
+                if (!canEditName) return null;
+                final cleaned = (val ?? '')
+                    .trim()
+                    .toLowerCase()
+                    .replaceFirst(RegExp(r'^@+'), '');
+                if (cleaned.isEmpty) return null;
+                if (cleaned.length < 3 || cleaned.length > 20) {
+                  return 'Username harus 3–20 karakter';
+                }
+                if (!RegExp(r'^[a-z0-9._]+$').hasMatch(cleaned)) {
+                  return 'Hanya huruf kecil, angka, titik (.), atau garis bawah (_)';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Digunakan untuk login pengganti UID (index: usernames/<username> → uid).',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [

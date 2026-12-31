@@ -152,13 +152,17 @@ class AttendanceScreenState extends State<AttendanceScreen>
         _readNonEmpty(currentUser?.displayName) ??
         _readNonEmpty(currentUser?.email) ??
         'Pengguna';
-    final roleLabel = isSeller
-        ? (_readNonEmpty(userMap?['sellerRole']) ??
-              _readNonEmpty(userMap?['role']) ??
-              'Seller')
-        : (_readNonEmpty(accessMap?['matrixRole']) ??
-              _readNonEmpty(userMap?['role']) ??
-              'Matrix');
+    final activeDivisions = isSeller
+        ? parseDivisionIds(
+            (accessMap?['sellerDivisions'] is Map && activeShopId.isNotEmpty)
+                ? (accessMap!['sellerDivisions'] as Map)[activeShopId]
+                : accessMap?['sellerDivisions'],
+          )
+        : parseDivisionIds(accessMap?['divisions']);
+    final sortedDivisions = activeDivisions.toList()..sort();
+    final roleLabel = sortedDivisions.isNotEmpty
+        ? 'Divisi ${sortedDivisions.join(', ')}'
+        : (_readNonEmpty(userMap?['role']) ?? (isSeller ? 'Seller' : 'Matrix'));
     final email =
         _readNonEmpty(userMap?['email']) ?? _readNonEmpty(currentUser?.email);
     final roleOrEmail = [

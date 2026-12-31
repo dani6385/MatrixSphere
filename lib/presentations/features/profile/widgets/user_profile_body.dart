@@ -4,6 +4,7 @@ import 'profile_form.dart';
 
 class UserProfileData {
   final String displayName;
+  final String username;
   final String email;
   final String role;
   final String division;
@@ -19,6 +20,7 @@ class UserProfileData {
 
   const UserProfileData({
     this.displayName = '',
+    this.username = '',
     this.email = '',
     this.role = 'Member',
     this.division = '-',
@@ -44,6 +46,7 @@ class UserProfileBody extends StatelessWidget {
   final bool canEditOrganization;
   final GlobalKey<FormState> formKey;
   final TextEditingController displayNameController;
+  final TextEditingController? usernameController;
   final TextEditingController roleController;
   final TextEditingController divisionController;
   final TextEditingController emailController;
@@ -66,6 +69,7 @@ class UserProfileBody extends StatelessWidget {
     this.canEditOrganization = false,
     required this.formKey,
     required this.displayNameController,
+    this.usernameController,
     required this.roleController,
     required this.divisionController,
     required this.emailController,
@@ -263,6 +267,16 @@ class UserProfileBody extends StatelessWidget {
                     letterSpacing: -0.3,
                   ),
                 ),
+                if (profile.username.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '@${profile.username.trim()}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -292,6 +306,7 @@ class UserProfileBody extends StatelessWidget {
                   ProfileForm(
                     formKey: formKey,
                     displayNameController: displayNameController,
+                    usernameController: usernameController,
                     roleController: roleController,
                     divisionController: divisionController,
                     emailController: emailController,
@@ -526,6 +541,13 @@ class _ReadOnlyProfileSection extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     final rows = [
+      (
+        Icons.alternate_email_rounded,
+        'Username Login',
+        profile.username.trim().isEmpty
+            ? 'Belum diatur'
+            : '@${profile.username.trim()}',
+      ),
       (
         Icons.mail_outline_rounded,
         'Email',
