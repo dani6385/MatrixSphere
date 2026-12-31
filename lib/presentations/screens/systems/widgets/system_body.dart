@@ -7,6 +7,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'shop_approval_detail_screen.dart';
 
@@ -619,14 +620,7 @@ class _SystemBodyState extends State<SystemBody> {
 
   void _showSnack(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-        ),
-      );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   double _bottomNavPadding(BuildContext context) {

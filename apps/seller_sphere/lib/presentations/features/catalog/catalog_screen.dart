@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/catalog_data.dart';
 import 'widgets/catalog_appbar.dart';
@@ -332,9 +333,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       widget.onSelectRoute!(route);
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Navigasi ke modul: $route')),
-    );
+    showCenterSnackBar(context, 'Navigasi ke modul: $route');
   }
 
   @override

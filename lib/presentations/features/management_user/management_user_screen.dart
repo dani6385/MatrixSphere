@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/presentations/features/managements/widgets/management_body.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/management_user_appbar.dart';
 import 'widgets/management_user_body.dart';
@@ -40,9 +41,7 @@ class _ManagementUserScreenState extends State<ManagementUserScreen> {
     );
     setState(() => _worker = updated);
     widget.onWorkerUpdated?.call(updated);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Status ${_worker.name} diperbarui')),
-    );
+    showCenterSnackBar(context, 'Status ${_worker.name} diperbarui');
   }
 
   @override
@@ -51,8 +50,9 @@ class _ManagementUserScreenState extends State<ManagementUserScreen> {
       appBar: ManagementUserAppBar(
         title: _worker.name,
         onEditPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Edit data ${_worker.name} belum terhubung')),
+          showCenterSnackBar(
+            context,
+            'Edit data ${_worker.name} belum terhubung',
           );
         },
         onDeletePressed: widget.onWorkerDeleted == null

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_extractor.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/setting_appbar.dart';
 import 'widgets/setting_body.dart';
@@ -416,12 +417,7 @@ class _SettingScreenState extends State<SettingScreen> {
 
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : null,
-      ),
-    );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   @override

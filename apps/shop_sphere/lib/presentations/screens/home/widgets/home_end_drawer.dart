@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class HomeEndFilterResult {
   final String category;
@@ -152,7 +153,6 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
     if (confirmed != true || !mounted) return;
 
     final router = GoRouter.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
 
     if (widget.onLogout != null) {
@@ -165,8 +165,11 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
       await FirebaseAuth.instance.signOut();
       router.go(AppRoutes.loginOption);
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Gagal keluar dari akun: $e')),
+      if (!mounted) return;
+      showCenterSnackBar(
+        context,
+        'Gagal keluar dari akun: $e',
+        isError: true,
       );
     }
   }

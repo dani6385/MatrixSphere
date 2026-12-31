@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/chat_appbar.dart';
 import 'widgets/chat_body.dart';
@@ -57,9 +58,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _openNewChatDialog() async {
     if (_myUid == 'guest_user') {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Silakan login terlebih dahulu.')),
-      );
+      showCenterSnackBar(context, 'Silakan login terlebih dahulu.');
       return;
     }
 
@@ -93,9 +92,7 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Semua pesan ditandai sudah dibaca')),
-      );
+      showCenterSnackBar(context, 'Semua pesan ditandai sudah dibaca');
     } catch (_) {}
   }
 

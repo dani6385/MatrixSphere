@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'chat_appbar.dart';
 import 'chat_room_body.dart';
@@ -149,8 +150,10 @@ class _ChatBodyState extends State<ChatBody> {
     } catch (e) {
       debugPrint('Gagal membuka percakapan $chatId:$e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal membuka percakapan: $e')),
+      showCenterSnackBar(
+        context,
+        'Gagal membuka percakapan: $e',
+        isError: true,
       );
     }
   }

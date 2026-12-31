@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/financial_appbar.dart';
 import 'widgets/financial_body.dart';
@@ -159,10 +160,10 @@ class _FinancialScreenState extends State<FinancialScreen> {
       );*/
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Akses matrix_cashflow ditolak atau koneksi gagal.'),
-        ),
+      showCenterSnackBar(
+        context,
+        'Akses matrix_cashflow ditolak atau koneksi gagal.',
+        isError: true,
       );
     } finally {
       if (mounted) {
@@ -203,9 +204,7 @@ class _FinancialScreenState extends State<FinancialScreen> {
         onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
         onOpenSettings: () => AppNavigation.pushToSettings(context),
         onLogout: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sesi keluar belum terhubung')),
-          );
+          showCenterSnackBar(context, 'Sesi keluar belum terhubung');
         },
       ),
       body: FinancialBody(

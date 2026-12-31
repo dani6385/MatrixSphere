@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/company_appbar.dart';
 import 'widgets/company_body.dart';
@@ -420,12 +421,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
 
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : null,
-      ),
-    );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   @override

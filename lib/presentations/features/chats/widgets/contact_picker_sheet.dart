@@ -192,8 +192,10 @@ Future<void> openDirectChat(
     });
   } catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Gagal membuat ruang obrolan: $e')),
+    showCenterSnackBar(
+      context,
+      'Gagal membuat ruang obrolan: $e',
+      isError: true,
     );
     return;
   }

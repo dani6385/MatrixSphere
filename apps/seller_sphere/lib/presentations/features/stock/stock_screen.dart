@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 import 'data/stock_data.dart';
 import 'widgets/stock_appbar.dart';
 import 'widgets/stock_body.dart';
@@ -296,9 +297,7 @@ class _StockScreenState extends State<StockScreen> {
       widget.onSelectRoute!(route);
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Navigasi ke modul: $route')),
-    );
+    showCenterSnackBar(context, 'Navigasi ke modul: $route');
   }
 
   @override

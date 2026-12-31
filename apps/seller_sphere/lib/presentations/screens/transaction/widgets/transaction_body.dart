@@ -1444,14 +1444,7 @@ class _TransactionBodyState extends State<TransactionBody>
 
   void _showSnack(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-        ),
-      );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   double _bottomPadding(BuildContext context) =>

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/presentations/screens/attendance/data/attendance_data.dart';
 import 'package:shared_core/core/sync_controller.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/attendance_list_appbar.dart';
 import 'widgets/attendance_list_body.dart';
@@ -74,15 +75,11 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
       });
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Gagal sinkronisasi UID: ${_syncController.lastError}',
-            ),
-          ),
-        );
+      showCenterSnackBar(
+        context,
+        'Gagal sinkronisasi UID: ${_syncController.lastError}',
+        isError: true,
+      );
     }
   }
 
@@ -107,17 +104,12 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
             );
     });
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            isCheckOut
-                ? 'Check-out ${record.workerName} (${record.workerId}) jam $formatted'
-                : 'Check-in ${record.workerName} (${record.workerId}) jam $formatted',
-          ),
-        ),
-      );
+    showCenterSnackBar(
+      context,
+      isCheckOut
+          ? 'Check-out ${record.workerName} (${record.workerId}) jam $formatted'
+          : 'Check-in ${record.workerName} (${record.workerId}) jam $formatted',
+    );
   }
 
   void _showRecordDetail(AttendanceRecord record) {
@@ -161,9 +153,7 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
       widget.onDrawerAction!(action);
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(fallbackMessage)));
+    showCenterSnackBar(context, fallbackMessage);
   }
 
   Future<void> _handleExportRekap() async {
@@ -172,15 +162,10 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
       return;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Rekap siap: $_checkedInUidCount/${_records.length} UID tercatat.',
-          ),
-        ),
-      );
+    showCenterSnackBar(
+      context,
+      'Rekap siap: $_checkedInUidCount/${_records.length} UID tercatat.',
+    );
   }
 
   @override

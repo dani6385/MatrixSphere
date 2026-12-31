@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class PhotoSearchResult {
   const PhotoSearchResult({
@@ -132,8 +133,9 @@ class _ShopSearchBarState extends State<ShopSearchBar> {
       if (filePath != null && filePath.isNotEmpty && mounted) {
         _focusNode.unfocus();
         // Arahkan ke halaman hasil pencarian visual lewat callback/route di parent
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Mencari produk dari foto ($source)...')),
+        showCenterSnackBar(
+          context,
+          'Mencari produk dari foto ($source)...',
         );
       }
     } finally {

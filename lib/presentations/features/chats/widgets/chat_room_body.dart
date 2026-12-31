@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class ChatRoomBody extends StatefulWidget {
   final String chatId;
@@ -148,22 +149,17 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
 
     if (!_canSendMessage) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Mode pantau: hanya pembeli dan pekerja pengambil order '
-            'yang dapat mengirim pesan.',
-          ),
-        ),
+      showCenterSnackBar(
+        context,
+        'Mode pantau: hanya pembeli dan pekerja pengambil order '
+        'yang dapat mengirim pesan.',
       );
       return;
     }
 
     if (_myUid == 'guest_user') {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Silakan login untuk mengirim pesan.')),
-      );
+      showCenterSnackBar(context, 'Silakan login untuk mengirim pesan.');
       return;
     }
 
@@ -268,9 +264,7 @@ class _ChatRoomBodyState extends State<ChatRoomBody> {
       _messageController.clear();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal mengirim pesan: $e')));
+      showCenterSnackBar(context, 'Gagal mengirim pesan: $e', isError: true);
     } finally {
       if (mounted) {
         setState(() => _isSending = false);

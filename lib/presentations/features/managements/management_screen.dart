@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/management_appbar.dart';
 import 'widgets/management_body.dart';
@@ -98,6 +99,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
     });
 
     String message;
+    bool isError = false;
     try {
       await _syncResultToDatabase(result);
       final noteSuffix =
@@ -108,13 +110,12 @@ class _ManagementScreenState extends State<ManagementScreen> {
           ? '${result.worker.name} dihapus (tersinkron ke matrix/employees).'
           : 'Tindak lanjut ${result.worker.name} tersimpan$noteSuffix';
     } on FirebaseException catch (e) {
+      isError = true;
       message = 'Perubahan lokal disimpan, gagal sync RTDB (${e.code}).';
     }
 
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   @override
@@ -140,11 +141,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
         },
         onSearchChanged: (value) => setState(() => _searchQuery = value),
         onAddWorker: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Form tambah pekerja belum terhubung'),
-            ),
-          );
+          showCenterSnackBar(context, 'Form tambah pekerja belum terhubung');
         },
       ),
       body: ManagementBody(

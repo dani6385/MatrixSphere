@@ -290,14 +290,7 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
 
   void _showCartSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Colors.red.shade700 : null,
-        ),
-      );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   void _toggleSelect(String itemId) {
@@ -382,8 +375,10 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
         _discountAmount = (subtotal * 0.10).round();
       } else {
         _discountAmount = 0;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Voucher "$normalized" tidak berlaku.')),
+        showCenterSnackBar(
+          context,
+          'Voucher "$normalized" tidak berlaku.',
+          isError: true,
         );
       }
     });
@@ -420,12 +415,9 @@ class _ShopCartScreenState extends State<ShopCartScreen> {
           .catchError((_) {}),
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Checkout ${selectedItems.length} item ($_selectedCourier) diproses.',
-        ),
-      ),
+    showCenterSnackBar(
+      context,
+      'Checkout ${selectedItems.length} item ($_selectedCourier) diproses.',
     );
   }
 

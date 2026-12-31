@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/topup_data.dart';
 import 'widgets/topup_app_bar.dart';
@@ -59,14 +60,12 @@ class _TopupScreenState extends State<TopupScreen> {
         setState(() => _balanceIdr += amount);
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isVoucher
-                ? 'Voucher ${_voucherController.text.trim().isEmpty ? "MikroTik" : _voucherController.text.trim()} diproses.'
-                : 'Topup ${formatRupiah(amount)} via ${paymentMethodLabel(_selectedMethod)} berhasil diajukan.',
-          ),
-        ),
+      showCenterSnackBar(
+        context,
+        isVoucher
+            ? 'Voucher ${_voucherController.text.trim().isEmpty ? "MikroTik" : _voucherController.text.trim()} diproses.'
+            : 'Topup ${formatRupiah(amount)} via ${paymentMethodLabel(_selectedMethod)} berhasil diajukan.',
+        isSuccess: !isVoucher,
       );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -104,9 +103,7 @@ class _TopupScreenState extends State<TopupScreen> {
         onProfileTap: () => context.push('/profile'),
         onSettingsTap: () => context.push('/settings'),
         onLogoutTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sesi keluar belum terhubung')),
-          );
+          showCenterSnackBar(context, 'Sesi keluar belum terhubung');
         },
       ),
       body: TopupBody(

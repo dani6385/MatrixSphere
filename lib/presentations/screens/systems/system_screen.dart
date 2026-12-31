@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/system_appbar.dart';
 import 'widgets/system_body.dart';
@@ -131,16 +132,12 @@ class _SystemScreenState extends State<SystemScreen>
       );
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label ditandai selesai')),
-    );
+    showCenterSnackBar(context, '$label ditandai selesai');
   }
 
   void _handleRefresh() {
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Data sistem diperbarui')),
-    );
+    showCenterSnackBar(context, 'Data sistem diperbarui');
   }
 
   void _handleApplyFilter(SystemFilterResult filter) {
@@ -149,10 +146,9 @@ class _SystemScreenState extends State<SystemScreen>
       _selectedStatus = filter.status;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Filter: Modul=${filter.module}, Status=${filter.status}'),
-      ),
+    showCenterSnackBar(
+      context,
+      'Filter: Modul=${filter.module}, Status=${filter.status}',
     );
   }
 

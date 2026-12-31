@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/history_attendance_appbar.dart';
 import 'widgets/history_attendance_body.dart';
@@ -333,12 +334,7 @@ class _HistoryAttendanceScreenState extends State<HistoryAttendanceScreen> {
 
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : null,
-      ),
-    );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   @override

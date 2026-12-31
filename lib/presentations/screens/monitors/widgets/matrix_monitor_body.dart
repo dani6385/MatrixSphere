@@ -7,6 +7,7 @@ import 'package:matrix_sphere/navigations/division_access.dart';
 
 import 'package:matrix_sphere/navigations/matrix_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 enum _MonitorMode { crashes, logs, analytics }
 
@@ -181,18 +182,15 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   }
 
   Future<bool> _ensureRepairDivisionAccess() async {
-    final messenger = ScaffoldMessenger.of(context);
     final allowed = await hasDivisionAccess(DivisionAccess.monitorView);
     if (!mounted) return false;
 
     if (!allowed) {
       setState(() => _canDeleteTelemetry = false);
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Akses ditolak: hanya Divisi 5 (perbaikan/hapus telemetri) yang dapat menindak perbaikan.',
-          ),
-        ),
+      showCenterSnackBar(
+        context,
+        'Akses ditolak: hanya Divisi 5 (perbaikan/hapus telemetri) yang dapat menindak perbaikan.',
+        isError: true,
       );
       return false;
     }
@@ -211,20 +209,19 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         isLog: isLog,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isLog
-                ? 'Log dihapus dari RTDB.'
-                : 'Error dihapus dari RTDB. Tutup issue di Firebase Console Crashlytics jika perlu.',
-          ),
-        ),
+      showCenterSnackBar(
+        context,
+        isLog
+            ? 'Log dihapus dari RTDB.'
+            : 'Error dihapus dari RTDB. Tutup issue di Firebase Console Crashlytics jika perlu.',
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showCenterSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus dari RTDB: $e')));
+        'Gagal menghapus dari RTDB: $e',
+        isError: true,
+      );
     }
   }
 
@@ -234,12 +231,9 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     }
     if (!mounted) return;
     if (_mode == _MonitorMode.analytics) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Pembersihan massal hanya tersedia untuk Crashes dan Logs.',
-          ),
-        ),
+      showCenterSnackBar(
+        context,
+        'Pembersihan massal hanya tersedia untuk Crashes dan Logs.',
       );
       return;
     }
@@ -274,18 +268,18 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     try {
       await _unifiedService.clearRecords(filterApp: filter, isLog: isLog);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Semua $jenis ($targetLabel) berhasil dihapus dari RTDB.',
-          ),
-        ),
+      showCenterSnackBar(
+        context,
+        'Semua $jenis ($targetLabel) berhasil dihapus dari RTDB.',
+        isSuccess: true,
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showCenterSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Gagal membersihkan RTDB: $e')));
+        'Gagal membersihkan RTDB: $e',
+        isError: true,
+      );
     }
   }
 
@@ -469,7 +463,6 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     required String recordId,
     required String content,
   }) async {
-    final messenger = ScaffoldMessenger.of(context);
     if (Navigator.of(dialogContext).canPop()) {
       Navigator.of(dialogContext).pop();
     }
@@ -477,12 +470,10 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     final canDownload = await hasDivisionAccess(DivisionAccess.basic);
     if (!canDownload) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Akses ditolak: Divisi 1 diperlukan untuk mengunduh/membagikan data.',
-          ),
-        ),
+      showCenterSnackBar(
+        context,
+        'Akses ditolak: Divisi 1 diperlukan untuk mengunduh/membagikan data.',
+        isError: true,
       );
       return;
     }
@@ -497,11 +488,13 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
         content: content,
       );
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(resultMsg)));
+      showCenterSnackBar(context, resultMsg);
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Gagal mengunduh/membagikan file: $e')),
+      showCenterSnackBar(
+        context,
+        'Gagal mengunduh/membagikan file: $e',
+        isError: true,
       );
     }
   }

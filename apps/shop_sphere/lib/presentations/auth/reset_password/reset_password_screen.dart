@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/reset_password_appbar.dart';
 import 'widgets/reset_password_body.dart';
@@ -22,8 +23,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       // Hubungkan ke MatrixSessionAuth / unifiedService di sini
       await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kata sandi berhasil diperbarui')),
+      showCenterSnackBar(
+        context,
+        'Kata sandi berhasil diperbarui',
+        isSuccess: true,
       );
       Navigator.of(context).pop();
     } finally {

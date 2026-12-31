@@ -5,6 +5,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/wallet_data.dart';
 import 'widgets/wallet_appbar.dart';
@@ -231,17 +232,12 @@ class _WalletScreenState extends State<WalletScreen> {
         _isSubmitting = false;
       });
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Pengajuan top up ${WalletData.formatRupiah(amount)} '
-              'melalui ${_selectedMethod.label} berhasil dikirim.',
-            ),
-            backgroundColor: Colors.green.shade700,
-          ),
-        );
+      showCenterSnackBar(
+        context,
+        'Pengajuan top up ${WalletData.formatRupiah(amount)} '
+        'melalui ${_selectedMethod.label} berhasil dikirim.',
+        isSuccess: true,
+      );
 
       await _loadWallet();
     } catch (e, st) {

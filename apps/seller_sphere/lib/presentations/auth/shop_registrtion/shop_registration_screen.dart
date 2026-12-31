@@ -7,6 +7,7 @@ import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/shop_registration_data.dart';
 import 'widgets/shop_registration_appbar.dart';
@@ -450,17 +451,13 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Pengajuan toko "${payload.shopName}" ($shopId) berhasil dikirim! '
-              'Menunggu approval Divisi 9 Matrix Sphere.',
-            ),
-            duration: const Duration(seconds: 5),
-          ),
-        );
+      showCenterSnackBar(
+        context,
+        'Pengajuan toko "${payload.shopName}" ($shopId) berhasil dikirim! '
+        'Menunggu approval Divisi 9 Matrix Sphere.',
+        isSuccess: true,
+        duration: const Duration(seconds: 5),
+      );
 
       if (widget.onSuccess != null) {
         widget.onSuccess!();

@@ -322,17 +322,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       });
       _syncControllers(updated);
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Profil berhasil disimpan.')),
-        );
+      showCenterSnackBar(
+        context,
+        'Profil berhasil disimpan.',
+        isSuccess: true,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Gagal menyimpan profil: $e')));
+      showCenterSnackBar(
+        context,
+        'Gagal menyimpan profil: $e',
+        isError: true,
+      );
     }
   }
 
@@ -482,17 +484,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              isBanner
-                  ? 'Banner profil berhasil diperbarui.'
-                  : 'Foto profil berhasil diperbarui.',
-            ),
-          ),
-        );
+      showCenterSnackBar(
+        context,
+        isBanner
+            ? 'Banner profil berhasil diperbarui.'
+            : 'Foto profil berhasil diperbarui.',
+        isSuccess: true,
+      );
     } catch (e, st) {
       unawaited(
         _unifiedService
@@ -506,9 +504,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             .catchError((_) {}),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Gagal mengunggah gambar: $e')));
+      showCenterSnackBar(
+        context,
+        'Gagal mengunggah gambar: $e',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -574,9 +574,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Gagal memperbarui gambar: $e')));
+      showCenterSnackBar(
+        context,
+        'Gagal memperbarui gambar: $e',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -588,7 +590,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _exportTelemetry() async {
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final uid = _auth.currentUser?.uid;
       final jsonStr = await _unifiedService.exportTelemetryJson(
@@ -612,11 +613,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       );
     } catch (e) {
       await Clipboard.setData(ClipboardData(text: e.toString()));
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Gagal mengekspor telemetri: $e')),
-        );
+      if (!mounted) return;
+      showCenterSnackBar(
+        context,
+        'Gagal mengekspor telemetri: $e',
+        isError: true,
+      );
     }
   }
 

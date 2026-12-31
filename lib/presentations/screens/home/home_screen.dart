@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/presentations/helpers/crash_free_calculator.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/home_data.dart';
 import 'widgets/home_appbar.dart';
@@ -53,9 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _handlePullToRefresh() async {
     await _refreshData();
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Ringkasan Home diperbarui')));
+    showCenterSnackBar(context, 'Ringkasan Home diperbarui');
   }
 
   Future<void> _loadCrashFreeMetrics() async {

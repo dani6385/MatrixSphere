@@ -524,12 +524,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
 
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : null,
-      ),
-    );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   @override

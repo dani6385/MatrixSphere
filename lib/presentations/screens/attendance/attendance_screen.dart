@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 import 'widgets/attendance_appbar.dart';
 import 'widgets/attendance_body.dart';
 import 'widgets/attendance_main_drawer.dart';
@@ -476,10 +477,10 @@ class AttendanceScreenState extends State<AttendanceScreen>
     if (_isProcessing) return;
     if (_appSource == MatrixAppSource.sellerSphere && _activeShopId.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Shop ID aktif tidak ditemukan untuk absensi Seller.'),
-        ),
+      showCenterSnackBar(
+        context,
+        'Shop ID aktif tidak ditemukan untuk absensi Seller.',
+        isError: true,
       );
       return;
     }

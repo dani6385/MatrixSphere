@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:matrix_sphere/presentations/screens/attendance/data/attendance_data.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class AttendanceBody extends StatefulWidget {
   final List<AttendanceRecord> records;
@@ -238,15 +239,10 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                                           ClipboardData(text: r.workerId),
                                         );
                                         if (!context.mounted) return;
-                                        ScaffoldMessenger.of(context)
-                                          ..hideCurrentSnackBar()
-                                          ..showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'UID ${r.workerId} disalin',
-                                              ),
-                                            ),
-                                          );
+                                        showCenterSnackBar(
+                                          context,
+                                          'UID ${r.workerId} disalin',
+                                        );
                                       },
                                       child: Text(
                                         'UID: ${r.workerId}',

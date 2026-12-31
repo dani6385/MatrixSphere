@@ -1,6 +1,7 @@
 import 'package:admin_mikrotik/presentations/features/configuration/data/mikrotik_config_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class MikrotikConfigBody extends StatefulWidget {
   final MikrotikRouterConfig config;
@@ -167,13 +168,10 @@ class _MikrotikConfigBodyState extends State<MikrotikConfigBody> {
                         ClipboardData(text: current.rtdbPath),
                       );
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text('Path RTDB disalin: ${current.rtdbPath}'),
-                          ),
-                        );
+                      showCenterSnackBar(
+                        context,
+                        'Path RTDB disalin: ${current.rtdbPath}',
+                      );
                     },
                     child: Container(
                       width: double.infinity,

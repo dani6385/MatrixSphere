@@ -1,6 +1,7 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 enum VoucherFilter { all, unused, active, expired }
 
@@ -216,26 +217,19 @@ class _VoucherBodyState extends State<VoucherBody> {
         setState(() => _syncedVoucherIds.add(voucher.id));
       }
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Produk "${result.name}" ditambahkan ke Seller Sphere '
-              '(${result.rtdbPath}).',
-            ),
-          ),
-        );
+      showCenterSnackBar(
+        context,
+        'Produk "${result.name}" ditambahkan ke Seller Sphere '
+        '(${result.rtdbPath}).',
+        isSuccess: true,
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Gagal menambah produk ke Seller Sphere: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+      showCenterSnackBar(
+        context,
+        'Gagal menambah produk ke Seller Sphere: $e',
+        isError: true,
+      );
     }
   }
 

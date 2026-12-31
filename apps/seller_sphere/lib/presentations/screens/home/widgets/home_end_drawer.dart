@@ -7,6 +7,7 @@ import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class HomeEndDrawer extends StatefulWidget {
   final VoidCallback? onOpenUserProfile;
@@ -147,7 +148,7 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
 
     if (confirmed != true || !context.mounted) return;
 
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final rootNav = Navigator.of(context, rootNavigator: true);
     final router = GoRouter.of(context);
     Navigator.pop(context);
 
@@ -159,16 +160,22 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
         matrixSessionAuth.signOutSession();
         SellerRoleGuard.instance.clearSession();
       }
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Berhasil logout.')),
+      if (rootNav.mounted) {
+        showCenterSnackBar(
+          rootNav.context,
+          'Berhasil logout.',
+          isSuccess: true,
         );
+      }
       router.go(AppRoutes.loginOption);
     } catch (e) {
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Gagal logout: $e')));
+      if (rootNav.mounted) {
+        showCenterSnackBar(
+          rootNav.context,
+          'Gagal logout: $e',
+          isError: true,
+        );
+      }
     }
   }
 

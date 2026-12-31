@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/live_streaming_appbar.dart';
 import 'widgets/live_streaming_body.dart';
@@ -211,9 +212,7 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
   Future<void> _copyStreamKey() async {
     await Clipboard.setData(const ClipboardData(text: _streamKey));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Stream key disalin ke clipboard.')),
-    );
+    showCenterSnackBar(context, 'Stream key disalin ke clipboard.');
   }
 
   @override
@@ -254,9 +253,7 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
         onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
         onOpenSettings: () => AppNavigation.pushToSettings(context),
         onLogout: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sesi keluar belum terhubung')),
-          );
+          showCenterSnackBar(context, 'Sesi keluar belum terhubung');
         },
       ),
       body: LiveStreamingBody(
@@ -272,9 +269,7 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
         onToggleMic: () => setState(() => _micEnabled = !_micEnabled),
         onToggleCamera: () => setState(() => _cameraEnabled = !_cameraEnabled),
         onFlipCamera: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Kamera depan/belakang ditukar.')),
-          );
+          showCenterSnackBar(context, 'Kamera depan/belakang ditukar.');
         },
         onSendChat: _sendSellerChat,
         onSelectChannel: (ch) => setState(() => _activeChannel = ch),

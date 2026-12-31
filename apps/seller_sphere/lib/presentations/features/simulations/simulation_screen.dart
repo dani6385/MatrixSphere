@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/simulation_appbar.dart';
 import 'widgets/simulation_body.dart';
@@ -113,9 +114,7 @@ class _SimulationScreenState extends State<SimulationScreen> {
 
     await Clipboard.setData(ClipboardData(text: summary));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Ringkasan batch produksi disalin.')),
-    );
+    showCenterSnackBar(context, 'Ringkasan batch produksi disalin.');
   }
 
   @override
@@ -144,9 +143,7 @@ class _SimulationScreenState extends State<SimulationScreen> {
         onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
         onOpenSettings: () => AppNavigation.pushToSettings(context),
         onLogout: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sesi keluar belum terhubung')),
-          );
+          showCenterSnackBar(context, 'Sesi keluar belum terhubung');
         },
       ),
       body: SimulationBody(

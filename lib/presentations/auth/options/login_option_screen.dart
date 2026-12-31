@@ -8,6 +8,7 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/presentations/auth/login/login_screen.dart'
     show LoginAccessResult;
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/login_option_appbar.dart';
 import 'widgets/login_option_body.dart';
@@ -288,7 +289,10 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
       if (!mounted) return;
       context.go(widget.successRoute);
     } catch (e) {
-      _showMessage('Gagal memuat bindings akun ($loginMethod): $e');
+      _showMessage(
+        'Gagal memuat bindings akun ($loginMethod): $e',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -296,11 +300,9 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
     }
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   @override

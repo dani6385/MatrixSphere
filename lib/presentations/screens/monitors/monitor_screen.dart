@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/monitor_data.dart';
 import 'widgets/monitor_appbar.dart';
@@ -92,13 +93,13 @@ class _MonitorScreenState extends State<MonitorScreen> {
         isLog: isLog,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Item ${target.id} dihapus dari RTDB.')),
-      );
+      showCenterSnackBar(context, 'Item ${target.id} dihapus dari RTDB.');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menghapus ${target.id}: $e')),
+      showCenterSnackBar(
+        context,
+        'Gagal menghapus ${target.id}: $e',
+        isError: true,
       );
     }
   }
@@ -111,17 +112,16 @@ class _MonitorScreenState extends State<MonitorScreen> {
         isLog: isLog,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isLog ? 'Log RTDB dibersihkan.' : 'Crash RTDB dibersihkan.',
-          ),
-        ),
+      showCenterSnackBar(
+        context,
+        isLog ? 'Log RTDB dibersihkan.' : 'Crash RTDB dibersihkan.',
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal membersihkan data RTDB: $e')),
+      showCenterSnackBar(
+        context,
+        'Gagal membersihkan data RTDB: $e',
+        isError: true,
       );
     }
   }
@@ -246,11 +246,7 @@ class _MonitorScreenState extends State<MonitorScreen> {
                     analyticsCount: analytics.length,
                     onResetSeedData: () {
                       setState(_loadSeedData);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Data seed lokal dipulihkan.'),
-                        ),
-                      );
+                      showCenterSnackBar(context, 'Data seed lokal dipulihkan.');
                     },
                     onOpenProfile: () => AppNavigation.pushToUserProfile(context),
                     onOpenSettings: () => AppNavigation.pushToSettings(context),

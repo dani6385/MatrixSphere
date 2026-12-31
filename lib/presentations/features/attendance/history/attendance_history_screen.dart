@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/attendance_history_appbar.dart';
 import 'widgets/attendance_history_body.dart';
@@ -134,10 +135,9 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     final total = _records.length;
     final hadir =
         _records.where((r) => r.status == AttendanceStatus.present).length;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Rekap siap: $hadir dari $total record hadir.'),
-      ),
+    showCenterSnackBar(
+      context,
+      'Rekap siap: $hadir dari $total record hadir.',
     );
   }
 

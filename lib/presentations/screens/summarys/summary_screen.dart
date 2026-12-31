@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/summary_appbar.dart';
 import 'widgets/summary_body.dart';
@@ -60,9 +61,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
   void _handleRefresh() {
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Grafik pendapatan diperbarui')),
-    );
+    showCenterSnackBar(context, 'Grafik pendapatan diperbarui');
   }
 
   void _handleApplyFilter(SummaryFilterResult result) {

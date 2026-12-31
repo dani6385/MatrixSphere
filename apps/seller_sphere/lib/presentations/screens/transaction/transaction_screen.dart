@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/transaction_appbar.dart';
 import 'widgets/transaction_body.dart';
@@ -267,9 +268,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
         onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
         onOpenSettings: () => AppNavigation.pushToSettings(context),
         onLogout: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sesi keluar belum terhubung')),
-          );
+          showCenterSnackBar(context, 'Sesi keluar belum terhubung');
         },
       ),
       body: TransactionBody(

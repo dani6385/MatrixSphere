@@ -1,6 +1,7 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_core/core/sync_controller.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/mikrotik_config_data.dart';
 import 'widgets/mikrotik_config_app_bar.dart';
@@ -98,14 +99,14 @@ class _MikrotikConfigScreenState extends State<MikrotikConfigScreen> {
       });
     } catch (_) {
       if (!mounted) return;
-      _showSnack('Gagal memuat RTDB: ${_syncController.lastError}');
+      _showSnack('Gagal memuat RTDB: ${_syncController.lastError}', isError: true);
     }
   }
 
   Future<void> _saveToRtdb(MikrotikRouterConfig config) async {
     final cleanShop = config.shopId.trim();
     if (cleanShop.isEmpty) {
-      _showSnack('Shop ID wajib diisi sebelum menyimpan.');
+      _showSnack('Shop ID wajib diisi sebelum menyimpan.', isError: true);
       return;
     }
 
@@ -126,11 +127,11 @@ class _MikrotikConfigScreenState extends State<MikrotikConfigScreen> {
           _savedSnapshot = payload;
           _hasUnsavedChanges = false;
         });
-        _showSnack('Tersimpan ke RTDB: ${payload.rtdbPath}');
+        _showSnack('Tersimpan ke RTDB: ${payload.rtdbPath}', isSuccess: true);
       });
     } catch (_) {
       if (!mounted) return;
-      _showSnack('Gagal menyimpan ke RTDB: ${_syncController.lastError}');
+      _showSnack('Gagal menyimpan ke RTDB: ${_syncController.lastError}', isError: true);
     }
   }
 
@@ -143,10 +144,18 @@ class _MikrotikConfigScreenState extends State<MikrotikConfigScreen> {
     _showSnack('Form direset ke default "${fallback.shopId}".');
   }
 
-  void _showSnack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _showSnack(
+    String message, {
+    bool isError = false,
+    bool isSuccess = false,
+  }) {
+    if (!mounted) return;
+    showCenterSnackBar(
+      context,
+      message,
+      isError: isError,
+      isSuccess: isSuccess,
+    );
   }
 
   @override

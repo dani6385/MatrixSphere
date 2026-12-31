@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:seller_sphere/navigations/division_access.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/product_data.dart';
 import 'widgets/product_appbar.dart';
@@ -283,14 +284,7 @@ class _ProductScreenState extends State<ProductScreen> {
 
   void _showSnack(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-        ),
-      );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   @override

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 import 'package:shop_sphere/navigations/app_router.dart'
     show confirmShopGuestAccess, setShopRegistrationInProgress;
 
@@ -87,12 +88,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   void _showSnackBar(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
-        behavior: SnackBarBehavior.floating,
-      ),
+    showCenterSnackBar(
+      context,
+      message,
+      isError: isError,
+      isSuccess: !isError,
     );
   }
 

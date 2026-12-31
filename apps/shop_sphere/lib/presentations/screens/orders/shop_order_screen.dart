@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 import 'package:shop_sphere/services/shop_order_repository.dart';
 
 import 'widgets/shop_appbar.dart';
@@ -177,8 +178,9 @@ class _OrderScreenState extends State<OrderScreen> {
           .catchError((_) {}),
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Item dari ${order.code} disiapkan ke keranjang.')),
+    showCenterSnackBar(
+      context,
+      'Item dari ${order.code} disiapkan ke keranjang.',
     );
     AppNavigation.pushToCart(context);
   }

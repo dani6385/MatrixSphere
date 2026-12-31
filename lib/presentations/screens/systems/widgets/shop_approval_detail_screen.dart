@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 /// Halaman detail toko & riwayat approval Matrix Sphere yang dibaca langsung
 /// dari Firebase RTDB berdasarkan [shopId] (mis. `SHOP_MATRIX_01`).
@@ -484,14 +485,7 @@ class _ShopApprovalDetailScreenState extends State<ShopApprovalDetailScreen> {
 
   void _showSnack(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-        ),
-      );
+    showCenterSnackBar(context, message, isError: isError);
   }
 
   String _formatHistoryTime(Object? raw) {

@@ -2,6 +2,7 @@ import 'dart:core';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 enum AttendanceActionType { checkIn, checkOut }
 
@@ -66,11 +67,11 @@ class _AttendanceBodyState extends State<AttendanceBody> {
       if (!context.mounted) return;
 
       if (controller == null || !controller.value.isInitialized) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Kamera gagal diinisialisasi.')),
-          );
+        showCenterSnackBar(
+          context,
+          'Kamera gagal diinisialisasi.',
+          isError: true,
+        );
         return;
       }
 
@@ -137,13 +138,11 @@ class _AttendanceBodyState extends State<AttendanceBody> {
                             } catch (e) {
                               setDialogState(() => isCapturing = false);
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                      content: Text('Gagal mengambil foto: $e'),
-                                    ),
-                                  );
+                                showCenterSnackBar(
+                                  context,
+                                  'Gagal mengambil foto: $e',
+                                  isError: true,
+                                );
                               }
                             }
                           },
@@ -168,14 +167,12 @@ class _AttendanceBodyState extends State<AttendanceBody> {
       }
     } on StateError catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(e.message),
-            duration: const Duration(seconds: 5),
-          ),
-        );
+      showCenterSnackBar(
+        context,
+        e.message,
+        isError: true,
+        duration: const Duration(seconds: 5),
+      );
     } on CameraException catch (e) {
       if (!context.mounted) return;
       final code = e.code.toLowerCase();
@@ -184,18 +181,19 @@ class _AttendanceBodyState extends State<AttendanceBody> {
           : code.contains('denied')
           ? 'Izin kamera belum diberikan. Izinkan akses kamera di pengaturan browser/perangkat.'
           : 'Gagal membuka kamera: ${e.description ?? e.code}';
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(msg), duration: const Duration(seconds: 5)),
-        );
+      showCenterSnackBar(
+        context,
+        msg,
+        isError: true,
+        duration: const Duration(seconds: 5),
+      );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('Kamera tidak dapat dibuka: $e')),
-        );
+      showCenterSnackBar(
+        context,
+        'Kamera tidak dapat dibuka: $e',
+        isError: true,
+      );
     } finally {
       if (widget.onReleaseCamera != null) {
         await widget.onReleaseCamera!.call(controller);
@@ -223,15 +221,10 @@ class _AttendanceBodyState extends State<AttendanceBody> {
           ? 'Check-In'
           : 'Check-Out';
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              '$label hari ini sudah tercatat. Status akan reset jam 00.00.',
-            ),
-          ),
-        );
+      showCenterSnackBar(
+        context,
+        '$label hari ini sudah tercatat. Status akan reset jam 00.00.',
+      );
       return;
     }
 
