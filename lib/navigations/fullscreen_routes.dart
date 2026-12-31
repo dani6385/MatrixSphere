@@ -19,6 +19,12 @@ List<RouteBase> fullScreenRoutes({
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => UserProfileScreen(appSource: appSource),
     ),
+    GoRoute(
+      path: AppRoutes.editUserProfile,
+      name: 'editUserProfile',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => EditProfileScreen(appSource: appSource),
+    ),
 
     GoRoute(
       path: AppRoutes.companyProfile,

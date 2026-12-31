@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -34,8 +33,6 @@ class CompanyProfileScreen extends StatefulWidget {
 
 class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   final UnifiedService _unifiedService = UnifiedService.instance;
-  final ImagePickerService _imagePickerService = imagePickerService;
-  final ImgbbService _imgbbService = imgbbService;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
@@ -54,8 +51,6 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   String _resolvedPath = 'company_profile';
   bool _isLoading = true;
   bool _isSaving = false;
-  bool _isUploadingLogo = false;
-  bool _isUploadingBanner = false;
   bool _isFetchingLocation = false;
   bool _isEditing = false;
   String? _errorMessage;
@@ -427,161 +422,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     }
   }
 
-  Future<String?> _uploadXFileToImgbb(
-    XFile xFile, {
-    required String fileName,
-  }) async {
-    final ImgbbUploadResult result = await _imgbbService.uploadXFile(
-      xFile,
-      fileName: fileName,
-    );
-    final url = result.displayUrl.trim().isNotEmpty
-        ? result.displayUrl.trim()
-        : result.url.trim();
-    return url.isEmpty ? null : url;
-  }
-
   bool get _canEditCompany =>
       widget.canEdit && widget.appSource != MatrixAppSource.shopSphere;
-
-  Future<void> _pickAndUploadMedia({required bool isBanner}) async {
-    if (!_canEditCompany ||
-        _isSaving ||
-        _isUploadingLogo ||
-        _isUploadingBanner) {
-      return;
-    }
-    final mediaType = isBanner ? 'banner' : 'logo';
-
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Pilih dari Galeri'),
-              onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Ambil Foto Kamera'),
-              onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (source == null || !mounted) return;
-
-    setState(() {
-      if (isBanner) {
-        _isUploadingBanner = true;
-      } else {
-        _isUploadingLogo = true;
-      }
-    });
-
-    try {
-      final XFile? pickedFile = await _imagePickerService.pickSingleXFile(
-        source: source,
-        imageQuality: 85,
-        maxWidth: isBanner ? 1600 : 900,
-        maxHeight: isBanner ? 900 : 900,
-      );
-      if (pickedFile == null) return;
-
-      final fileName =
-          'company_${mediaType}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final uploadedUrl = await _uploadXFileToImgbb(
-        pickedFile,
-        fileName: fileName,
-      );
-      if (uploadedUrl == null || uploadedUrl.trim().isEmpty) {
-        throw Exception('URL hasil unggahan ImgBB kosong');
-      }
-
-      final cleanUrl = uploadedUrl.trim();
-      final fieldKey = isBanner ? 'bannerUrl' : 'logoUrl';
-
-      await rtdbService.updateData(_resolvedPath, <String, Object?>{
-        fieldKey: cleanUrl,
-        'updatedAt': DateTime.now().toIso8601String(),
-      });
-
-      if (!mounted) return;
-      setState(() {
-        _company = _company.copyWith(
-          logoUrl: isBanner ? _company.logoUrl : cleanUrl,
-          bannerUrl: isBanner ? cleanUrl : _company.bannerUrl,
-        );
-      });
-
-      unawaited(
-        _unifiedService
-            .logEvent(
-              appKey: widget.appSource.key,
-              appLabel: widget.appSource.label,
-              eventName: isBanner
-                  ? 'company_banner_updated'
-                  : 'company_logo_updated',
-              params: <String, Object?>{
-                'path': _resolvedPath,
-                'source': source.name,
-              },
-            )
-            .then(
-              (_) => _unifiedService.logEdit(
-                app: widget.appSource,
-                entity: 'company_profile',
-                targetId: _resolvedPath,
-                summary: isBanner
-                    ? 'Update banner perusahaan'
-                    : 'Update logo perusahaan',
-                changes: <String, dynamic>{fieldKey: cleanUrl},
-              ),
-            )
-            .then(
-              (_) => _unifiedService.recordLog(
-                app: widget.appSource,
-                level: TelemetryLogLevel.info,
-                message:
-                    'Berhasil upload $mediaType perusahaan ke $_resolvedPath',
-              ),
-            )
-            .catchError((_) {}),
-      );
-
-      _showSnackBar(
-        isBanner
-            ? 'Banner perusahaan diperbarui.'
-            : 'Logo perusahaan diperbarui.',
-      );
-    } catch (e, st) {
-      final stack = st == StackTrace.empty ? StackTrace.current : st;
-      _recordError(
-        e,
-        stack,
-        isBanner
-            ? 'Gagal upload banner perusahaan'
-            : 'Gagal upload logo perusahaan',
-        eventName: 'company_media_upload_failed',
-      );
-      _showSnackBar('Gagal mengunggah gambar: $e', isError: true);
-    } finally {
-      if (mounted) {
-        setState(() {
-          if (isBanner) {
-            _isUploadingBanner = false;
-          } else {
-            _isUploadingLogo = false;
-          }
-        });
-      }
-    }
-  }
 
   Future<void> _saveCompany() async {
     if (!_canEditCompany) return;
@@ -797,8 +639,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isBusy =
-        _isSaving || _isUploadingLogo || _isUploadingBanner || _isFetchingLocation;
+    final isBusy = _isSaving || _isFetchingLocation;
 
     return Scaffold(
       appBar: CompanyAppBar(
@@ -850,8 +691,6 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
           : CompanyBody(
               company: _company,
               isEditing: _canEditCompany && _isEditing,
-              isUploadingLogo: _isUploadingLogo,
-              isUploadingBanner: _isUploadingBanner,
               isFetchingLocation: _isFetchingLocation,
               canEdit: _canEditCompany,
               formKey: _formKey,
@@ -866,9 +705,6 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
               latitudeController: _latitudeController,
               longitudeController: _longitudeController,
               radiusController: _radiusController,
-              onPickLogo: () => unawaited(_pickAndUploadMedia(isBanner: false)),
-              onPickBanner: () =>
-                  unawaited(_pickAndUploadMedia(isBanner: true)),
               onCaptureLocation: () => unawaited(_captureCurrentLocation()),
               onRefresh: _loadCompany,
             ),
@@ -883,8 +719,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                         onPressed: isBusy
                             ? null
                             : () => unawaited(_openFullEditScreen()),
-                        icon: const Icon(Icons.open_in_new_rounded),
-                        label: const Text('Form Penuh'),
+                        icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                        label: const Text('Logo, Banner & Form'),
                       ),
                     ),
                     const SizedBox(width: 12),

@@ -23,8 +23,8 @@ class CompanyBody extends StatelessWidget {
   final TextEditingController? latitudeController;
   final TextEditingController? longitudeController;
   final TextEditingController? radiusController;
-  final VoidCallback onPickLogo;
-  final VoidCallback onPickBanner;
+  final VoidCallback? onPickLogo;
+  final VoidCallback? onPickBanner;
   final VoidCallback? onCaptureLocation;
   final Future<void> Function() onRefresh;
 
@@ -32,8 +32,8 @@ class CompanyBody extends StatelessWidget {
     super.key,
     required this.company,
     required this.isEditing,
-    required this.isUploadingLogo,
-    required this.isUploadingBanner,
+    this.isUploadingLogo = false,
+    this.isUploadingBanner = false,
     this.isFetchingLocation = false,
     required this.canEdit,
     required this.formKey,
@@ -48,8 +48,8 @@ class CompanyBody extends StatelessWidget {
     this.latitudeController,
     this.longitudeController,
     this.radiusController,
-    required this.onPickLogo,
-    required this.onPickBanner,
+    this.onPickLogo,
+    this.onPickBanner,
     this.onCaptureLocation,
     required this.onRefresh,
   });
@@ -113,7 +113,7 @@ class CompanyBody extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (canEdit)
+                      if (canEdit && isEditing && onPickBanner != null)
                         Positioned(
                           right: 14,
                           bottom: 14,
@@ -201,7 +201,7 @@ class CompanyBody extends StatelessWidget {
                               )
                             : _logoFallback(colorScheme),
                       ),
-                      if (canEdit)
+                      if (canEdit && isEditing && onPickLogo != null)
                         Positioned(
                           right: 2,
                           bottom: 2,

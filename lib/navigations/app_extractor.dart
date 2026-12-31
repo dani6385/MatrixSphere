@@ -9,6 +9,7 @@ export 'package:matrix_sphere/presentations/screens/summarys/summary_screen.dart
 export 'package:matrix_sphere/presentations/screens/monitors/matrix_monitor_screen.dart';
 export 'package:matrix_sphere/presentations/screens/attendance/attendance_screen.dart';
 // features
+export 'package:matrix_sphere/presentations/features/profile/edit_profile_screen.dart';
 export 'package:matrix_sphere/presentations/features/profile/user_profile_screen.dart';
 export 'package:matrix_sphere/presentations/features/company/company_profile_screen.dart';
 export 'package:matrix_sphere/presentations/features/company/company_edit_screen.dart';

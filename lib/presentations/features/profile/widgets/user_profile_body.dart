@@ -49,8 +49,8 @@ class UserProfileBody extends StatelessWidget {
   final TextEditingController emailController;
   final TextEditingController phoneController;
   final TextEditingController bioController;
-  final VoidCallback onPickPhoto;
-  final VoidCallback onPickBanner;
+  final VoidCallback? onPickPhoto;
+  final VoidCallback? onPickBanner;
   final VoidCallback? onShowQr;
   final VoidCallback? onOpenWallet;
   final Future<void> Function() onRefresh;
@@ -60,8 +60,8 @@ class UserProfileBody extends StatelessWidget {
     required this.profile,
     this.appSource = MatrixAppSource.matrixSphere,
     required this.isEditing,
-    required this.isUploadingPhoto,
-    required this.isUploadingBanner,
+    this.isUploadingPhoto = false,
+    this.isUploadingBanner = false,
     this.canEditPersonal = false,
     this.canEditOrganization = false,
     required this.formKey,
@@ -71,8 +71,8 @@ class UserProfileBody extends StatelessWidget {
     required this.emailController,
     required this.phoneController,
     required this.bioController,
-    required this.onPickPhoto,
-    required this.onPickBanner,
+    this.onPickPhoto,
+    this.onPickBanner,
     this.onShowQr,
     this.onOpenWallet,
     required this.onRefresh,
@@ -146,7 +146,7 @@ class UserProfileBody extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (canEditPersonal)
+                      if (canEditPersonal && isEditing && onPickBanner != null)
                         Positioned(
                           right: 12,
                           bottom: 12,
@@ -213,7 +213,7 @@ class UserProfileBody extends StatelessWidget {
                               )
                             : _avatarFallback(colorScheme),
                       ),
-                      if (canEditPersonal)
+                      if (canEditPersonal && isEditing && onPickPhoto != null)
                         Positioned(
                           right: 2,
                           bottom: 2,

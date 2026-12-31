@@ -284,10 +284,24 @@
         ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).exists() || root.child('uid_access').child(auth.uid).child('sellerShops').child($shopId).exists() || root.child('shops').child($shopId).child('ownerUid').val() === auth.uid || root.child('shops').child($shopId).child('sellerUid').val() === auth.uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
       }
     },
-    "shop_sphere": {
+    "shop_carts": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)",
+        "items": {
+          "$itemId": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['id', 'name', 'price', 'quantity']) && newData.child('price').isNumber() && newData.child('price').val() >= 0 && newData.child('quantity').isNumber() && newData.child('quantity').val() >= 1)"
+          }
+        }
+      }
+    },
+    "shop_orders": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
-        ".write": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true)"
+        "$orderId": {
+          ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.child('status').val() === 'pending') || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'code', 'totalAmount', 'status']) && newData.child('totalAmount').isNumber() && newData.child('totalAmount').val() >= 0)"
+        }
       }
     },
     "shops": {

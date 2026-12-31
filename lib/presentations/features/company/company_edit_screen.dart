@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -30,7 +29,7 @@ class CompanyEditScreen extends StatefulWidget {
 class _CompanyEditScreenState extends State<CompanyEditScreen> {
   final UnifiedService _unifiedService = UnifiedService.instance;
   final ImagePickerService _imagePickerService = imagePickerService;
-  final ImgbbService _imgbbService = ImgbbService();
+  final ImgbbService _imgbbService = imgbbService;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
@@ -264,18 +263,18 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     );
   }
 
-  Future<String?> _uploadToImgbb(File file) async {
-    final dynamic service = _imgbbService;
-    final dynamic result = await service.uploadImage(file);
-    if (result is String) return result;
-    if (result is Map && result['url'] != null) {
-      return result['url'].toString();
-    }
-    try {
-      return result?.url?.toString();
-    } catch (_) {
-      return null;
-    }
+  Future<String?> _uploadXFileToImgbb(
+    XFile xFile, {
+    required String fileName,
+  }) async {
+    final ImgbbUploadResult result = await _imgbbService.uploadXFile(
+      xFile,
+      fileName: fileName,
+    );
+    final url = result.displayUrl.trim().isNotEmpty
+        ? result.displayUrl.trim()
+        : result.url.trim();
+    return url.isEmpty ? null : url;
   }
 
   Future<void> _pickAndUploadMedia({required bool isBanner}) async {
@@ -325,7 +324,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     });
 
     try {
-      final pickedFile = await _imagePickerService.pickSingleImage(
+      final XFile? pickedFile = await _imagePickerService.pickSingleXFile(
         source: source,
         imageQuality: 85,
         maxWidth: isBanner ? 1600 : 900,
@@ -333,7 +332,12 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
       );
       if (pickedFile == null) return;
 
-      final uploadedUrl = await _uploadToImgbb(pickedFile);
+      final fileName =
+          'company_${mediaType}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final uploadedUrl = await _uploadXFileToImgbb(
+        pickedFile,
+        fileName: fileName,
+      );
       if (uploadedUrl == null || uploadedUrl.trim().isEmpty) {
         throw Exception('URL hasil unggahan ImgBB kosong');
       }
@@ -348,15 +352,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
 
       if (!mounted) return;
       setState(() {
-        _company = CompanyProfileData(
-          name: _company.name,
-          tagline: _company.tagline,
-          industry: _company.industry,
-          email: _company.email,
-          phone: _company.phone,
-          website: _company.website,
-          address: _company.address,
-          about: _company.about,
+        _company = _company.copyWith(
           logoUrl: isBanner ? _company.logoUrl : cleanUrl,
           bannerUrl: isBanner ? cleanUrl : _company.bannerUrl,
         );
