@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shop_sphere/navigations/app_router.dart'
-    show setShopRegistrationInProgress;
+    show confirmShopGuestAccess, setShopRegistrationInProgress;
 
 import 'data/registration_data.dart';
 import 'widgets/registration_appbar.dart';
@@ -232,14 +233,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         phoneNumber: phone,
         linkedFromAnonymous: linkedFromAnonymous,
       );
+      try {
+        await user.reload();
+      } catch (_) {}
+      final refreshedUser = auth.currentUser ?? user;
       await matrixSessionAuth.syncWithFirebaseAuth(auth: auth);
+      final isAllowed = await confirmShopGuestAccess(refreshedUser.uid);
 
       _logEvent(
         '${widget.appSource.key}_registration_success',
         <String, Object?>{
-          'uid': user.uid,
+          'uid': refreshedUser.uid,
           'has_phone': phone.isNotEmpty,
           'linked_from_anonymous': linkedFromAnonymous,
+          'access_confirmed': isAllowed,
         },
       );
       unawaited(
@@ -248,22 +255,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               app: widget.appSource,
               level: TelemetryLogLevel.info,
               message: linkedFromAnonymous
-                  ? 'Upgrade akun tamu ke email berhasil (${user.uid})'
-                  : 'Registrasi akun Shop Sphere berhasil (${user.uid})',
+                  ? 'Upgrade akun tamu ke email berhasil (${refreshedUser.uid})'
+                  : 'Registrasi akun Shop Sphere berhasil (${refreshedUser.uid})',
             )
             .catchError((_) {}),
       );
 
       setShopRegistrationInProgress(false);
       if (!mounted) return true;
-      _showSnackBar('Akun Shop Sphere berhasil dibuat.');
 
       if (widget.onRegistrationSuccess != null) {
+        _showSnackBar('Akun Shop Sphere berhasil dibuat.');
         widget.onRegistrationSuccess!();
-      } else if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop(true);
+      } else if (isAllowed) {
+        _showSnackBar('Akun Shop Sphere berhasil dibuat.');
+        context.go(AppRoutes.home);
       } else {
-        AppNavigation.pushToLogin(context);
+        _showSnackBar(
+          'Akun berhasil dibuat, namun verifikasi akses belum selesai. Silakan masuk kembali.',
+          isError: true,
+        );
+        context.go(AppRoutes.login);
       }
       return true;
     } catch (e, st) {
