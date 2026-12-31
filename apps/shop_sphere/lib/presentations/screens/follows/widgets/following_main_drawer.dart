@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class FollowingDrawer extends StatelessWidget {
@@ -93,13 +92,13 @@ class FollowingDrawer extends StatelessWidget {
                         : 'Profil Matrix Sphere',
                   ),
                   onTap: () {
-                    Navigator.of(context).pop();
-                    final targetRoute = _isSellerStaff
-                        ? AppNavigation.pushToCompanySeller(context)
-                        : AppNavigation.pushToCompanyProfile(context);
-
-                    // Jika AppNavigation.* berisi path ('/seller-company', '/company/matrix-sphere'):
-                    context.push(targetRoute as String);
+                    final navigator = Navigator.of(context);
+                    navigator.pop();
+                    if (_isSellerStaff) {
+                      AppNavigation.pushToCompanySeller(context);
+                    } else {
+                      AppNavigation.pushToCompanyProfile(context);
+                    }
                   },
                 ),
               ],

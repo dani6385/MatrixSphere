@@ -1,5 +1,5 @@
 {
-    "name": "client_connectivity",
+    "name": "CC Client Connect",
     "short_name": "client_connectivity",
     "start_url": ".",
     "display": "standalone",
