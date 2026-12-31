@@ -57,6 +57,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
   Map<String, Set<int>> _actorSellerDivisionsByShop =
       const <String, Set<int>>{};
   Set<String> _targetOwnedShopIds = const <String>{};
+  Set<String> _initialSellerShopIds = const <String>{};
 
   static const Set<int> _operationalWorkDivisions = <int>{
     1,
@@ -485,6 +486,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
       setState(() {
         _record = resolved;
         _targetOwnedShopIds = targetOwnedShops;
+        _initialSellerShopIds = Set<String>.from(mergedShops);
         _activeScope = suggestedScope;
         _syncControllers(resolved);
         _isLoading = false;
@@ -601,25 +603,19 @@ class _ManagementScreenState extends State<ManagementScreen> {
     });
   }
 
-  Future<void> _applyDecision({
-    required SellerApprovalStatus status,
-    required String actionSummary,
-    bool clearShopsOnRevoke = false,
-  }) async {
+  Future<void> _saveWorker({required String actionSummary}) async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final uid = _uidController.text.trim();
     final empIdRaw = _matrixEmployeeIdController.text.trim();
     final note = _noteController.text.trim();
 
-    final nextShops = clearShopsOnRevoke
-        ? const <String>[]
-        : List<String>.from(_record.sellerShopIds);
+    final nextShops = List<String>.from(_record.sellerShopIds);
+    final removedShops = _initialSellerShopIds.difference(nextShops.toSet());
 
     final updated = _record.copyWith(
       uid: uid,
       matrixEmployeeId: empIdRaw.isEmpty ? null : empIdRaw,
-      sellerStatus: status,
       sellerShopIds: nextShops,
       note: note.isEmpty ? null : note,
       updatedAt: DateTime.now().toIso8601String(),
@@ -639,7 +635,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
       final isMatrixSave = effectiveScope == ManagementWorkerScope.matrix;
 
       if (isSellerPortal) {
-        // Owner shopId (Divisi 19) merekrut/mencabut pekerja; Manager shopId (Divisi 18)
+        // Owner shopId (Divisi 19) merekrut/mengeluarkan pekerja; Manager shopId (Divisi 18)
         // mengatur divisi pekerjaan (1–16) di `sellerDivisions/$shopId`.
         for (final shopId in nextShops) {
           if (_canRecruitSeller) {
@@ -659,18 +655,16 @@ class _ManagementScreenState extends State<ManagementScreen> {
               divs.add(19);
             }
             divs.remove(20);
-            if (divs.isNotEmpty) {
-              final normalizedDivs = normalizeDivisionsWithBasic(divs).toList()
-                ..sort();
-              await rtdbService.setData(
-                'uid_access/$uid/sellerDivisions/$shopId',
-                <String, bool>{for (final d in normalizedDivs) '$d': true},
-              );
-            }
+            final normalizedDivs = normalizeDivisionsWithBasic(divs).toList()
+              ..sort();
+            await rtdbService.setData(
+              'uid_access/$uid/sellerDivisions/$shopId',
+              <String, bool>{for (final d in normalizedDivs) '$d': true},
+            );
           }
         }
-        if (clearShopsOnRevoke && _canRecruitSeller) {
-          for (final shopId in _record.sellerShopIds) {
+        if (_canRecruitSeller && removedShops.isNotEmpty) {
+          for (final shopId in removedShops) {
             if (_targetOwnedShopIds.contains(shopId)) continue;
             await rtdbService.removeData('uid_access/$uid/sellerShops/$shopId');
             await rtdbService.removeData(
@@ -704,17 +698,20 @@ class _ManagementScreenState extends State<ManagementScreen> {
       }
 
       if (!mounted) return;
-      setState(() => _isSaving = false);
+      setState(() {
+        _isSaving = false;
+        _initialSellerShopIds = Set<String>.from(nextShops);
+      });
 
       unawaited(
         _unifiedService
             .logEvent(
               appKey: widget.appSource.key,
               appLabel: widget.appSource.label,
-              eventName: 'seller_approval_${status.key}',
+              eventName: 'worker_policy_saved',
               params: <String, Object?>{
                 'target_uid': uid,
-                'seller_status': status.key,
+                'scope': effectiveScope.name,
                 'shops_count': nextShops.length,
                 'actor_role': _policy.actorRole.key,
               },
@@ -726,7 +723,6 @@ class _ManagementScreenState extends State<ManagementScreen> {
                 targetId: uid,
                 summary: actionSummary,
                 changes: <String, dynamic>{
-                  'sellerStatus': status.key,
                   'matrixRole': updated.matrixRole.key,
                   'matrixActive': updated.matrixActive,
                   'sellerShops': nextShops,
@@ -742,7 +738,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
               (_) => _unifiedService.recordLog(
                 app: widget.appSource,
                 level: TelemetryLogLevel.info,
-                message: '$actionSummary untuk UID $uid (${status.key})',
+                message: '$actionSummary untuk UID $uid',
               ),
             )
             .catchError((_) {}),
@@ -835,7 +831,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
 
     return Scaffold(
       appBar: ManagementAppBar(
-        title: 'Approval & Akses UID',
+        title: _allowMatrixScope
+            ? 'Kelola Pekerja Matrix'
+            : 'Kelola Pekerja Toko',
         subtitle: 'Role: ${_policy.actorRole.label}',
         isBusy: isBusy,
         canExportTelemetry: _policy.canExportTelemetry,
@@ -867,9 +865,6 @@ class _ManagementScreenState extends State<ManagementScreen> {
           _record = _record.copyWith(matrixRole: role);
         }),
         onMatrixActiveChanged: _toggleMatrixActive,
-        onStatusChanged: (status) => setState(() {
-          _record = _record.copyWith(sellerStatus: status);
-        }),
         onAddShopId: _addShopId,
         onRemoveShopId: _removeShopId,
         onToggleMatrixDivision: _toggleMatrixDivision,
@@ -877,29 +872,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
         allowedSellerDivisionsForShop: _allowedSellerDivisionsForShop,
         lockedSellerDivisionsForShop: _lockedSellerDivisionsForShop,
         sellerDivisionHintForShop: _sellerDivisionHintForShop,
-        onApproveSeller: () => unawaited(
-          _applyDecision(
-            status: SellerApprovalStatus.approved,
-            actionSummary: 'Approve akses seller',
-          ),
-        ),
-        onRejectSeller: () => unawaited(
-          _applyDecision(
-            status: SellerApprovalStatus.rejected,
-            actionSummary: 'Reject akses seller',
-          ),
-        ),
-        onRevokeSeller: () => unawaited(
-          _applyDecision(
-            status: SellerApprovalStatus.revoked,
-            actionSummary: 'Revoke akses seller',
-            clearShopsOnRevoke: true,
-          ),
-        ),
         onSave: () => unawaited(
-          _applyDecision(
-            status: _record.sellerStatus,
-            actionSummary: _activeScope == ManagementWorkerScope.matrix
+          _saveWorker(
+            actionSummary: _allowMatrixScope
                 ? 'Simpan kebijakan pekerja Matrix'
                 : 'Simpan kebijakan pekerja Seller',
           ),

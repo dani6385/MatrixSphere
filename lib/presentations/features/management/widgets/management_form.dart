@@ -54,7 +54,6 @@ class ManagementForm extends StatelessWidget {
   final TextEditingController noteController;
   final ValueChanged<MatrixManagementRole> onRoleChanged;
   final ValueChanged<bool> onMatrixActiveChanged;
-  final ValueChanged<SellerApprovalStatus> onStatusChanged;
   final VoidCallback onAddShopId;
   final ValueChanged<String> onRemoveShopId;
   final ValueChanged<int> onToggleMatrixDivision;
@@ -62,9 +61,6 @@ class ManagementForm extends StatelessWidget {
   final Set<int>? Function(String shopId)? allowedSellerDivisionsForShop;
   final Set<int> Function(String shopId)? lockedSellerDivisionsForShop;
   final String? Function(String shopId)? sellerDivisionHintForShop;
-  final VoidCallback onApproveSeller;
-  final VoidCallback onRejectSeller;
-  final VoidCallback onRevokeSeller;
   final VoidCallback onSave;
 
   const ManagementForm({
@@ -87,7 +83,6 @@ class ManagementForm extends StatelessWidget {
     required this.noteController,
     required this.onRoleChanged,
     required this.onMatrixActiveChanged,
-    required this.onStatusChanged,
     required this.onAddShopId,
     required this.onRemoveShopId,
     required this.onToggleMatrixDivision,
@@ -95,9 +90,6 @@ class ManagementForm extends StatelessWidget {
     this.allowedSellerDivisionsForShop,
     this.lockedSellerDivisionsForShop,
     this.sellerDivisionHintForShop,
-    required this.onApproveSeller,
-    required this.onRejectSeller,
-    required this.onRevokeSeller,
     required this.onSave,
   });
 
@@ -247,26 +239,8 @@ class ManagementForm extends StatelessWidget {
               icon: Icons.storefront_rounded,
               title: 'Pengaturan Pekerja Seller (shopId)',
               subtitle:
-                  'Owner shopId (Divisi 19): merekrut & menerima/mencabut pekerja toko • Manager shopId (Divisi 18): memberi pekerjaan & mengatur divisi (1–16).',
+                  'Owner shopId (Divisi 19): merekrut & mengelola keanggotaan pekerja toko • Manager shopId (Divisi 18): memberi pekerjaan & mengatur divisi (1–16).',
               color: colorScheme.tertiary,
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<SellerApprovalStatus>(
-              initialValue: record.sellerStatus,
-              decoration: deco(
-                'Status Approval Seller',
-                Icons.verified_user_outlined,
-              ),
-              items: SellerApprovalStatus.values
-                  .map(
-                    (s) => DropdownMenuItem(value: s, child: Text(s.label)),
-                  )
-                  .toList(),
-              onChanged: (!isBusy && canRecruitWorker)
-                  ? (v) {
-                      if (v != null) onStatusChanged(v);
-                    }
-                  : null,
             ),
             const SizedBox(height: 12),
             Row(
@@ -361,37 +335,6 @@ class ManagementForm extends StatelessWidget {
                 ),
               ],
             ],
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: (!isBusy && canRecruitWorker)
-                      ? onApproveSeller
-                      : null,
-                  icon: const Icon(
-                    Icons.check_circle_outline_rounded,
-                    size: 18,
-                  ),
-                  label: const Text('Approve Seller'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: (!isBusy && canRecruitWorker)
-                      ? onRejectSeller
-                      : null,
-                  icon: const Icon(Icons.cancel_outlined, size: 18),
-                  label: const Text('Reject'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: (!isBusy && canRecruitWorker)
-                      ? onRevokeSeller
-                      : null,
-                  icon: const Icon(Icons.block_rounded, size: 18),
-                  label: const Text('Revoke Akses'),
-                ),
-              ],
-            ),
           ],
 
           const SizedBox(height: 14),
@@ -402,7 +345,7 @@ class ManagementForm extends StatelessWidget {
             decoration: deco(
               isMatrixScope
                   ? 'Catatan Pekerja Matrix'
-                  : 'Catatan Approval Seller',
+                  : 'Catatan Pekerja Seller',
               Icons.notes_rounded,
             ),
           ),

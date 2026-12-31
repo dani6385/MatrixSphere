@@ -351,9 +351,9 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.badge_outlined),
-                          title: const Text('Daftar Pekerja & Management'),
+                          title: const Text('Daftar Pekerja'),
                           subtitle: const Text(
-                            'Scan QR tambah pekerja & kelola akses toko',
+                            'Lihat daftar pekerja toko & scan QR tambah staf',
                           ),
                           trailing:
                               const Icon(Icons.chevron_right_rounded, size: 18),
@@ -365,9 +365,9 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.manage_accounts_outlined),
-                          title: const Text('Daftar Pekerja'),
+                          title: const Text('Kelola Akses & Divisi (UID)'),
                           subtitle: const Text(
-                            'Kelola divisi, pekerja & akses toko (UID)',
+                            'Buka form detail & divisi untuk 1 UID',
                           ),
                           trailing:
                               const Icon(Icons.chevron_right_rounded, size: 18),

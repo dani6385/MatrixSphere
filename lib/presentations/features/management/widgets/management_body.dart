@@ -26,7 +26,6 @@ class ManagementBody extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final ValueChanged<MatrixManagementRole> onRoleChanged;
   final ValueChanged<bool> onMatrixActiveChanged;
-  final ValueChanged<SellerApprovalStatus> onStatusChanged;
   final VoidCallback onAddShopId;
   final ValueChanged<String> onRemoveShopId;
   final ValueChanged<int> onToggleMatrixDivision;
@@ -34,9 +33,6 @@ class ManagementBody extends StatelessWidget {
   final Set<int>? Function(String shopId)? allowedSellerDivisionsForShop;
   final Set<int> Function(String shopId)? lockedSellerDivisionsForShop;
   final String? Function(String shopId)? sellerDivisionHintForShop;
-  final VoidCallback onApproveSeller;
-  final VoidCallback onRejectSeller;
-  final VoidCallback onRevokeSeller;
   final VoidCallback onSave;
 
   const ManagementBody({
@@ -62,7 +58,6 @@ class ManagementBody extends StatelessWidget {
     required this.onRefresh,
     required this.onRoleChanged,
     required this.onMatrixActiveChanged,
-    required this.onStatusChanged,
     required this.onAddShopId,
     required this.onRemoveShopId,
     required this.onToggleMatrixDivision,
@@ -70,9 +65,6 @@ class ManagementBody extends StatelessWidget {
     this.allowedSellerDivisionsForShop,
     this.lockedSellerDivisionsForShop,
     this.sellerDivisionHintForShop,
-    required this.onApproveSeller,
-    required this.onRejectSeller,
-    required this.onRevokeSeller,
     required this.onSave,
   });
 
@@ -133,20 +125,21 @@ class ManagementBody extends StatelessWidget {
                         textColor: colorScheme.onPrimaryContainer,
                       ),
                       _StatusChip(
-                        label: record.isMatrixMember
-                            ? 'Matrix Aktif'
-                            : 'Non-Matrix',
-                        color: record.isMatrixMember
-                            ? colorScheme.secondaryContainer
-                            : colorScheme.surfaceContainerHighest,
-                        textColor: record.isMatrixMember
-                            ? colorScheme.onSecondaryContainer
-                            : colorScheme.onSurfaceVariant,
-                      ),
-                      _StatusChip(
-                        label: 'Seller: ${record.sellerStatus.label}',
-                        color: colorScheme.tertiaryContainer,
-                        textColor: colorScheme.onTertiaryContainer,
+                        label: allowMatrixScope
+                            ? (record.isMatrixMember
+                                  ? 'Matrix Aktif'
+                                  : 'Non-Matrix')
+                            : 'Toko: ${record.sellerShopIds.length} shopId',
+                        color: allowMatrixScope
+                            ? (record.isMatrixMember
+                                  ? colorScheme.secondaryContainer
+                                  : colorScheme.surfaceContainerHighest)
+                            : colorScheme.tertiaryContainer,
+                        textColor: allowMatrixScope
+                            ? (record.isMatrixMember
+                                  ? colorScheme.onSecondaryContainer
+                                  : colorScheme.onSurfaceVariant)
+                            : colorScheme.onTertiaryContainer,
                       ),
                     ],
                   ),
@@ -191,7 +184,6 @@ class ManagementBody extends StatelessWidget {
             noteController: noteController,
             onRoleChanged: onRoleChanged,
             onMatrixActiveChanged: onMatrixActiveChanged,
-            onStatusChanged: onStatusChanged,
             onAddShopId: onAddShopId,
             onRemoveShopId: onRemoveShopId,
             onToggleMatrixDivision: onToggleMatrixDivision,
@@ -199,9 +191,6 @@ class ManagementBody extends StatelessWidget {
             allowedSellerDivisionsForShop: allowedSellerDivisionsForShop,
             lockedSellerDivisionsForShop: lockedSellerDivisionsForShop,
             sellerDivisionHintForShop: sellerDivisionHintForShop,
-            onApproveSeller: onApproveSeller,
-            onRejectSeller: onRejectSeller,
-            onRevokeSeller: onRevokeSeller,
             onSave: onSave,
           ),
         ],

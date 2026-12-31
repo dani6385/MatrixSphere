@@ -332,24 +332,9 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                             ListTile(
                               dense: true,
                               leading: const Icon(Icons.badge_outlined),
-                              title: const Text('Daftar Pekerja & Management'),
+                              title: const Text('Daftar Pekerja'),
                               subtitle: const Text(
-                                'Scan QR tambah pekerja & daftar staf',
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                              ),
-                              onTap: () => AppNavigation.pushToManagementUser(context),
-                            ),
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(
-                                Icons.manage_accounts_outlined,
-                              ),
-                              title: const Text('Kelola Akses & Role (UID)'),
-                              subtitle: const Text(
-                                'Atur divisi, seller & hak akses pengguna',
+                                'Lihat daftar pekerja & scan QR tambah staf',
                               ),
                               trailing: const Icon(
                                 Icons.chevron_right_rounded,
@@ -357,8 +342,27 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                               ),
                               onTap: () => _closeAndRun(
                                 context,
-                                () =>
-                                    AppNavigation.pushToManagement(context),
+                                () => AppNavigation.pushToManagementUser(
+                                  context,
+                                ),
+                              ),
+                            ),
+                            ListTile(
+                              dense: true,
+                              leading: const Icon(
+                                Icons.manage_accounts_outlined,
+                              ),
+                              title: const Text('Kelola Akses & Divisi (UID)'),
+                              subtitle: const Text(
+                                'Buka form detail & divisi untuk 1 UID',
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                              ),
+                              onTap: () => _closeAndRun(
+                                context,
+                                () => AppNavigation.pushToManagement(context),
                               ),
                             ),
                           ],
