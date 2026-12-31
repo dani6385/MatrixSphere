@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'data/live_data.dart';
@@ -124,7 +123,7 @@ class _ShopLiveScreenState extends State<ShopLiveScreen> {
           item: item,
           onOpenCart: () {
             Navigator.of(ctx).pop();
-            context.go(AppRoutes.cart);
+            AppNavigation.pushToCart(context);
           },
         ),
       ),
@@ -165,7 +164,7 @@ class _ShopLiveScreenState extends State<ShopLiveScreen> {
         },
         onFilterChanged: (value) => setState(() => _filter = value),
         onRefresh: _refresh,
-        onOpenFollow: () => context.go(AppRoutes.followStore),
+        onOpenFollow: () => AppNavigation.pushToFollowStore(context),
         onTapStream: _openStreamSheet,
         applyFilters: _applyFilters,
       ),

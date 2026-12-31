@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_services/shared_services.dart';
@@ -20,12 +21,14 @@ class UserProfileScreen extends StatefulWidget {
   final MatrixAppSource appSource;
   final String companyProfileRoute;
   final String loginRoute;
+  final VoidCallback? onOpenWallet;
 
   const UserProfileScreen({
     super.key,
     this.appSource = MatrixAppSource.matrixSphere,
     this.companyProfileRoute = '/company-profile',
     this.loginRoute = '/login',
+    this.onOpenWallet,
   });
 
   @override
@@ -111,6 +114,35 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _db.ref('uid_access/${user.uid}').get(),
       ]);
 
+      Map<String, dynamic> walletMap = const <String, dynamic>{};
+      try {
+        final walletSnap = await _db.ref('wallets/${user.uid}').get();
+        if (walletSnap.value is Map) {
+          walletMap = Map<String, dynamic>.from(walletSnap.value as Map);
+        }
+      } catch (_) {
+        // Node `wallets/$uid` opsional / rules mungkin belum di-deploy; fallback 0.
+      }
+
+      final rawBalance = walletMap['balance'] ?? walletMap['balanceIdr'];
+      final num resolvedBalance = switch (rawBalance) {
+        num n => n,
+        String s => num.tryParse(s.trim()) ?? 0,
+        _ => 0,
+      };
+      final rawCurrency = walletMap['currency']?.toString().trim();
+      final resolvedCurrency =
+          (rawCurrency != null && rawCurrency.isNotEmpty)
+              ? rawCurrency.toUpperCase()
+              : 'IDR';
+      final rawUpdatedAt = walletMap['updatedAt'];
+      final int? resolvedUpdatedAt = switch (rawUpdatedAt) {
+        int i => i,
+        num n => n.toInt(),
+        String s => int.tryParse(s.trim()),
+        _ => null,
+      };
+
       final userMap = results[0].value is Map
           ? Map<String, dynamic>.from(results[0].value as Map)
           : <String, dynamic>{};
@@ -146,6 +178,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         bio: (userMap['bio'] ?? '').toString(),
         photoUrl: (userMap['photoUrl'] ?? user.photoURL)?.toString(),
         bannerUrl: userMap['bannerUrl']?.toString(),
+        balance: resolvedBalance,
+        currency: resolvedCurrency,
+        balanceUpdatedAt: resolvedUpdatedAt,
         canEditPersonal: true,
         // Profil pribadi TIDAK boleh mengubah data pekerja (role/divisi).
         // Seluruh perubahan akses pekerja hanya dilakukan lewat WorkList / Management.
@@ -265,6 +300,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         bio: _canEditPersonal ? newBio : _profile.bio,
         photoUrl: _profile.photoUrl,
         bannerUrl: _profile.bannerUrl,
+        balance: _profile.balance,
+        currency: _profile.currency,
+        balanceUpdatedAt: _profile.balanceUpdatedAt,
         canEditPersonal: _canEditPersonal,
         canEditOrganization: false,
       );
@@ -332,6 +370,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         bio: _profile.bio,
         photoUrl: isBanner ? _profile.photoUrl : url,
         bannerUrl: isBanner ? url : _profile.bannerUrl,
+        balance: _profile.balance,
+        currency: _profile.currency,
+        balanceUpdatedAt: _profile.balanceUpdatedAt,
         canEditPersonal: _profile.canEditPersonal,
         canEditOrganization: _profile.canEditOrganization,
       );
@@ -649,6 +690,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               onPickPhoto: () => unawaited(_pickAndUploadMedia(isBanner: false)),
               onPickBanner: () => unawaited(_pickAndUploadMedia(isBanner: true)),
               onShowQr: _auth.currentUser != null ? _showMyQrDialog : null,
+              onOpenWallet: widget.onOpenWallet ??
+                  () => context.push(AppRoutes.wallet),
               onRefresh: _loadProfile,
             ),
     );

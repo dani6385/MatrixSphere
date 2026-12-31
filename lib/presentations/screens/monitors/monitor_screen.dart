@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'data/monitor_data.dart';
@@ -232,12 +232,12 @@ class _MonitorScreenState extends State<MonitorScreen> {
                     selectedAppKey: _selectedAppKey,
                     onSelectAppKey: (key) =>
                         setState(() => _selectedAppKey = key),
-                    onNavigateHome: () => context.go('/'),
-                    onNavigateStreaming: () => context.push('/streaming'),
-                    onNavigateFinancial: () => context.push('/financial'),
-                    onNavigateTransaction: () => context.push('/transaction'),
-                    onNavigateSimulation: () => context.push('/simulation'),
-                    onNavigateSettings: () => context.push('/settings'),
+                    onNavigateHome: () => AppNavigation.goToHome(context),
+                    onNavigateStreaming: () => AppNavigation.pushToLiveStreaming(context),
+                    onNavigateFinancial: () => AppNavigation.pushToFinancial(context),
+                    onNavigateTransaction: () => AppNavigation.pushToTransaction(context),
+                    onNavigateSimulation: () => AppNavigation.pushToSimulation(context),
+                    onNavigateSettings: () => AppNavigation.pushToSettings(context),
                   ),
                   endDrawer: MonitorEndDrawer(
                     user: user,
@@ -252,8 +252,8 @@ class _MonitorScreenState extends State<MonitorScreen> {
                         ),
                       );
                     },
-                    onOpenProfile: () => context.push('/profile'),
-                    onOpenSettings: () => context.push('/settings'),
+                    onOpenProfile: () => AppNavigation.pushToUserProfile(context),
+                    onOpenSettings: () => AppNavigation.pushToSettings(context),
                   ),
                   body: Padding(
                     padding: EdgeInsets.only(

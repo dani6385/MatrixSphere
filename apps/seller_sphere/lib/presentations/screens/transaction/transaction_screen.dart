@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
@@ -254,7 +253,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
         company: _company,
         activeFilter: _typeFilter,
         onSelectFilter: (next) => setState(() => _typeFilter = next),
-        onNavigateHome: () => context.go(AppRoutes.home),
+        onNavigateHome: () => AppNavigation.goToHome(context),
         onNavigateProduct: () => AppNavigation.pushToProduct(context),
         onNavigateFinancial: () => AppNavigation.pushToFinancial(context),
         onNavigateManagement: () => AppNavigation.pushToManagement(context),

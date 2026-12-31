@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -194,7 +195,7 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
       if (widget.onGuestReady != null) {
         await widget.onGuestReady!(user);
       } else {
-        context.go(AppRoutes.home);
+        AppNavigation.goToHome(context);
       }
     } catch (e, st) {
       if (createdAnonymousUser != null) {
@@ -246,7 +247,7 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
-      context.go(AppRoutes.loginOption);
+      AppNavigation.pushLoginOption(context);
     }
   }
 

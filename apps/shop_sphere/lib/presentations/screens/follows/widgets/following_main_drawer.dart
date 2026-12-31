@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class FollowingDrawer extends StatelessWidget {
   const FollowingDrawer({
@@ -81,21 +82,24 @@ class FollowingDrawer extends StatelessWidget {
                   title: const Text('Kembali ke Beranda'),
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.go('/home');
+                    AppNavigation.goToHome(context);
                   },
                 ),
                 ListTile(
                   leading: const Icon(Icons.apartment_rounded),
                   title: Text(
-                    _isSellerStaff ? 'Profil Company Seller' : 'Profil Matrix Sphere',
+                    _isSellerStaff
+                        ? 'Profil Company Seller'
+                        : 'Profil Matrix Sphere',
                   ),
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.push(
-                      _isSellerStaff
-                          ? '/seller-company'
-                          : '/company/matrix-sphere',
-                    );
+                    final targetRoute = _isSellerStaff
+                        ? AppNavigation.pushToCompanySeller(context)
+                        : AppNavigation.pushToCompanyProfile(context);
+
+                    // Jika AppNavigation.* berisi path ('/seller-company', '/company/matrix-sphere'):
+                    context.push(targetRoute as String);
                   },
                 ),
               ],

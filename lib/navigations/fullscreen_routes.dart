@@ -92,6 +92,12 @@ List<RouteBase> fullScreenRoutes({
         initialShopId: state.uri.queryParameters['shopId'],
       ),
     ),
+    GoRoute(
+      path: AppRoutes.wallet,
+      name: 'wallet',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => WalletScreen(appSource: appSource),
+    ),
     // =========================================================================
     // 3. RUTE TAMBAHAN (AKTIFKAN SAAT SCREEN SUDAH TERSEDIA)
     // =========================================================================

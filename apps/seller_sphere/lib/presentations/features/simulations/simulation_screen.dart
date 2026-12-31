@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 import 'widgets/simulation_appbar.dart';
 import 'widgets/simulation_body.dart';
@@ -131,18 +131,18 @@ class _SimulationScreenState extends State<SimulationScreen> {
       drawer: SimulationMainDrawer(
         company: _company,
         onSelectPreset: _applyPreset,
-        onNavigateHome: () => context.go('/'),
-        onNavigateFinancial: () => context.push('/financial'),
-        onNavigateTransaction: () => context.push('/transaction'),
-        onNavigateManagement: () => context.push('/management'),
-        onNavigateStreaming: () => context.push('/streaming'),
-        onNavigateSettings: () => context.push('/settings'),
+        onNavigateHome: () => AppNavigation.goToHome(context),
+        onNavigateFinancial: () => AppNavigation.pushToFinancial(context),
+        onNavigateTransaction: () => AppNavigation.pushToTransaction(context),
+        onNavigateManagement: () => AppNavigation.pushToManagement(context),
+        onNavigateStreaming: () => AppNavigation.pushToLiveStreaming(context),
+        onNavigateSettings: () => AppNavigation.pushToSettings(context),
       ),
       endDrawer: SimulationEndDrawer(
         user: _user,
-        onOpenProfile: () => context.push('/profile'),
-        onOpenCompanyProfile: () => context.push('/company-profile'),
-        onOpenSettings: () => context.push('/settings'),
+        onOpenProfile: () => AppNavigation.pushToUserProfile(context),
+        onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
+        onOpenSettings: () => AppNavigation.pushToSettings(context),
         onLogout: () {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Sesi keluar belum terhubung')),

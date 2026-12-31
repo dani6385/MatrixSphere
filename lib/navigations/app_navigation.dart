@@ -143,7 +143,7 @@ class AppNavigation {
   // ===========================================================================
   // 3. HALAMAN UTAMA & CABANG SHELL (SELLER SPHERE)
   // ===========================================================================
-  static Future<T?> pushToStreaming<T>(BuildContext context) {
+  static Future<T?> pushToLiveStreaming<T>(BuildContext context) {
     return context.push<T>(AppRoutes.streaming);
   }
 
@@ -177,8 +177,8 @@ class AppNavigation {
     return context.push<T>(AppRoutes.financial);
   }
 
-  static Future<T?> pushToLiveStreaming<T>(BuildContext context) {
-    return context.push<T>(AppRoutes.liveStreaming);
+  static Future<T?> pushToCompanySeller<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.financial);
   }
 
   // ===========================================================================
@@ -191,6 +191,13 @@ class AppNavigation {
     return context.push<T>(AppRoutes.transaction);
   }
 
+  static Future<T?> pushToExplore<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.explore);
+  }
+
+  static Future<T?> pushToAccount<T>(BuildContext context) {
+    return context.push<T>(AppRoutes.account);
+  }
   static Future<T?> pushToSearching<T extends Object?>(
     BuildContext context, {
     String? targetUid,

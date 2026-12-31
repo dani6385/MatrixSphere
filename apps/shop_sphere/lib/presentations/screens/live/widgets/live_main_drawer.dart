@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 
 class LiveMainDrawer extends StatelessWidget {
   const LiveMainDrawer({
@@ -69,7 +68,7 @@ class LiveMainDrawer extends StatelessWidget {
                   title: const Text('Home'),
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.go(AppRoutes.home);
+                    AppNavigation.goToHome(context);
                   },
                 ),
                 ListTile(
@@ -77,7 +76,7 @@ class LiveMainDrawer extends StatelessWidget {
                   title: const Text('Feed / Follow'),
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.go(AppRoutes.followStore);
+                    AppNavigation.pushToFollowStore(context);
                   },
                 ),
                 ListTile(
@@ -85,7 +84,7 @@ class LiveMainDrawer extends StatelessWidget {
                   title: const Text('Jelajah Produk'),
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.push(AppRoutes.explore);
+                    AppNavigation.pushToExplore(context);
                   },
                 ),
                 ListTile(
@@ -93,7 +92,7 @@ class LiveMainDrawer extends StatelessWidget {
                   title: const Text('Keranjang'),
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.go(AppRoutes.cart);
+                    AppNavigation.pushToCart(context);
                   },
                 ),
                 ListTile(
@@ -101,7 +100,7 @@ class LiveMainDrawer extends StatelessWidget {
                   title: const Text('Pesanan'),
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.go(AppRoutes.orders);
+                    AppNavigation.pushToOrders(context);
                   },
                 ),
                 const Divider(),
@@ -110,7 +109,7 @@ class LiveMainDrawer extends StatelessWidget {
                   title: const Text('Akun Saya'),
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.push(AppRoutes.account);
+                    AppNavigation.pushToAccount(context);
                   },
                 ),
                 ListTile(

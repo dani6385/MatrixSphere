@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
-import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:shared_core/shared_core.dart';
 
 import 'widgets/live_streaming_appbar.dart';
@@ -239,21 +238,21 @@ class _LiveStreamingScreenState extends State<LiveStreamingScreen> {
         channels: _channels,
         activeChannelId: _activeChannel.id,
         onSelectChannel: (ch) => setState(() => _activeChannel = ch),
-        onNavigateHome: () => context.go(AppRoutes.home),
-        onNavigateManagement: () => context.push('/management'),
-        onNavigateAttendanceHistory: () => context.push('/attendance-history'),
-        onNavigateTransaction: () => context.go(AppRoutes.transaction),
-        onNavigateFinancial: () => context.go(AppRoutes.financial),
-        onNavigateSimulation: () => context.push(AppRoutes.simulation),
-        onNavigateSettings: () => context.push(AppRoutes.settings),
+        onNavigateHome: () => AppNavigation.goToHome(context),
+        onNavigateManagement: () => AppNavigation.pushToManagement(context),
+        onNavigateAttendanceHistory: () => AppNavigation.pushToAttendanceHistory(context),
+        onNavigateTransaction: () => AppNavigation.pushToTransaction(context),
+        onNavigateFinancial: () => AppNavigation.pushToFinancial(context),
+        onNavigateSimulation: () => AppNavigation.pushToSimulation(context),
+        onNavigateSettings: () => AppNavigation.pushToSettings(context),
       ),
       endDrawer: LiveStreamingEndDrawer(
         seller: _seller,
         streamKeyMasked: 'live_seller_••••_9042',
         onCopyStreamKey: _copyStreamKey,
-        onOpenProfile: () => context.push('/profile'),
-        onOpenCompanyProfile: () => context.push('/company-profile'),
-        onOpenSettings: () => context.push('/settings'),
+        onOpenProfile: () => AppNavigation.pushToUserProfile(context),
+        onOpenCompanyProfile: () => AppNavigation.pushToCompanyProfile(context),
+        onOpenSettings: () => AppNavigation.pushToSettings(context),
         onLogout: () {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Sesi keluar belum terhubung')),

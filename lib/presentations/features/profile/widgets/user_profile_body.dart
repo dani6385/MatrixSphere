@@ -11,6 +11,9 @@ class UserProfileData {
   final String bio;
   final String? photoUrl;
   final String? bannerUrl;
+  final num balance;
+  final String currency;
+  final int? balanceUpdatedAt;
   final bool canEditPersonal;
   final bool canEditOrganization;
 
@@ -23,6 +26,9 @@ class UserProfileData {
     this.bio = '',
     this.photoUrl,
     this.bannerUrl,
+    this.balance = 0,
+    this.currency = 'IDR',
+    this.balanceUpdatedAt,
     this.canEditPersonal = false,
     this.canEditOrganization = false,
   });
@@ -46,6 +52,7 @@ class UserProfileBody extends StatelessWidget {
   final VoidCallback onPickPhoto;
   final VoidCallback onPickBanner;
   final VoidCallback? onShowQr;
+  final VoidCallback? onOpenWallet;
   final Future<void> Function() onRefresh;
 
   const UserProfileBody({
@@ -67,6 +74,7 @@ class UserProfileBody extends StatelessWidget {
     required this.onPickPhoto,
     required this.onPickBanner,
     this.onShowQr,
+    this.onOpenWallet,
     required this.onRefresh,
   });
 
@@ -272,6 +280,14 @@ class UserProfileBody extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 20),
+                if (!isEditing) ...[
+                  _WalletBalanceCard(
+                    balance: profile.balance,
+                    currency: profile.currency,
+                    onOpenWallet: onOpenWallet,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (isEditing)
                   ProfileForm(
                     formKey: formKey,
@@ -314,6 +330,153 @@ class UserProfileBody extends StatelessWidget {
         Icons.person_rounded,
         size: 48,
         color: colorScheme.onPrimaryContainer,
+      ),
+    );
+  }
+}
+
+class _WalletBalanceCard extends StatefulWidget {
+  final num balance;
+  final String currency;
+  final VoidCallback? onOpenWallet;
+
+  const _WalletBalanceCard({
+    required this.balance,
+    this.currency = 'IDR',
+    this.onOpenWallet,
+  });
+
+  @override
+  State<_WalletBalanceCard> createState() => _WalletBalanceCardState();
+}
+
+class _WalletBalanceCardState extends State<_WalletBalanceCard> {
+  bool _obscureBalance = false;
+
+  String _formatAmount(num value) {
+    final upperCurrency = widget.currency.trim().toUpperCase();
+    final isNegative = value < 0;
+    final absInt = value.abs().round();
+    final digits = absInt.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) {
+        buffer.write('.');
+      }
+      buffer.write(digits[i]);
+    }
+    final prefix = upperCurrency.isEmpty || upperCurrency == 'IDR'
+        ? 'Rp '
+        : '$upperCurrency ';
+    return '${isNegative ? '-' : ''}$prefix$buffer';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colorScheme.primaryContainer,
+            colorScheme.secondaryContainer.withValues(alpha: 0.85),
+          ],
+        ),
+        border: Border.all(
+          color: colorScheme.primary.withValues(alpha: 0.18),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.account_balance_wallet_rounded,
+                  size: 20,
+                  color: colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Saldo UID',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: _obscureBalance
+                    ? 'Tampilkan saldo'
+                    : 'Sembunyikan saldo',
+                icon: Icon(
+                  _obscureBalance
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                  color: colorScheme.onPrimaryContainer,
+                ),
+                onPressed: () =>
+                    setState(() => _obscureBalance = !_obscureBalance),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _obscureBalance ? 'Rp •••••••' : _formatAmount(widget.balance),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+              color: colorScheme.onPrimaryContainer,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 13,
+                color: colorScheme.onPrimaryContainer.withValues(alpha: 0.72),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  'Hanya baca • Dikelola sistem',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onPrimaryContainer.withValues(
+                      alpha: 0.78,
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.onOpenWallet != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  onPressed: widget.onOpenWallet,
+                  icon: const Icon(Icons.chevron_right_rounded, size: 16),
+                  label: const Text('Detail'),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

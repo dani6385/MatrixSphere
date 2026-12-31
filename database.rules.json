@@ -378,6 +378,36 @@
           ".write": "auth != null && root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true"
         }
       }
+    },
+    "wallets": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')",
+        "balance": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "transactions": {
+          ".indexOn": [
+            "createdAt",
+            "type",
+            "status"
+          ],
+          "$txId": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+            ".write": "auth != null && (root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+          }
+        },
+        "topup_requests": {
+          ".indexOn": [
+            "createdAt",
+            "status"
+          ],
+          "$requestId": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true || root.child('users').child(auth.uid).child('roles').child('isMatrixMember').val() === true)",
+            ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() >= 10000) || root.child('users').child(auth.uid).child('roles').child('isAdmin').val() === true || root.child('users').child(auth.uid).child('roles').child('isTreasurer').val() === true || root.child('users').child(auth.uid).child('roles').child('isFinanceManager').val() === true || root.child('uid_access').child(auth.uid).child('matrixRole').val() === 'matrix_admin')"
+          }
+        }
+      }
     }
   }
 }

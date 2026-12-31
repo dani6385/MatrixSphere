@@ -1,0 +1,321 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:shared_services/shared_services.dart';
+
+import 'data/wallet_data.dart';
+import 'widgets/wallet_appbar.dart';
+import 'widgets/wallet_body.dart';
+
+class WalletScreen extends StatefulWidget {
+  final MatrixAppSource appSource;
+
+  const WalletScreen({
+    super.key,
+    this.appSource = MatrixAppSource.matrixSphere,
+  });
+
+  @override
+  State<WalletScreen> createState() => _WalletScreenState();
+}
+
+class _WalletScreenState extends State<WalletScreen> {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseDatabase _db = FirebaseDatabase.instance;
+  final UnifiedService _unifiedService = UnifiedService.instance;
+
+  final TextEditingController _customAmountController = TextEditingController();
+  final TextEditingController _noteController = TextEditingController();
+
+  WalletData _wallet = const WalletData();
+  bool _isLoading = true;
+  bool _isSubmitting = false;
+  bool _obscureBalance = false;
+  int? _selectedPresetAmount = 50000;
+  WalletPaymentMethod _selectedMethod = WalletPaymentMethod.bankTransfer;
+  String? _errorMessage;
+  String? _formError;
+
+  int get _effectiveAmount {
+    final customAmount = WalletData.parseAmountDigits(
+      _customAmountController.text,
+    );
+    if (customAmount > 0) return customAmount;
+    return _selectedPresetAmount ?? 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _unifiedService.setCurrentRoute(AppRoutes.wallet);
+    unawaited(
+      _unifiedService
+          .logScreenView(
+            appKey: widget.appSource.key,
+            appLabel: widget.appSource.label,
+            screenName: 'wallet_screen',
+            screenClass: 'WalletScreen',
+          )
+          .catchError((_) {}),
+    );
+    unawaited(_loadWallet());
+  }
+
+  @override
+  void dispose() {
+    _customAmountController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  List<WalletTransactionItem> _parseHistory(
+    Object? rawNode, {
+    required bool isTopupRequest,
+  }) {
+    if (rawNode is! Map) return const <WalletTransactionItem>[];
+    final items = <WalletTransactionItem>[];
+    rawNode.forEach((key, value) {
+      if (value is Map) {
+        items.add(
+          WalletTransactionItem.fromMap(
+            id: key.toString(),
+            map: value,
+            isTopupRequest: isTopupRequest,
+          ),
+        );
+      }
+    });
+    items.sort((a, b) => (b.createdAtMs ?? 0).compareTo(a.createdAtMs ?? 0));
+    return items;
+  }
+
+  Future<void> _loadWallet() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final user = _auth.currentUser;
+      if (user == null) {
+        throw StateError('Sesi pengguna tidak ditemukan.');
+      }
+
+      Map<dynamic, dynamic> walletMap = const <dynamic, dynamic>{};
+      try {
+        final snapshot = await _db.ref('wallets/${user.uid}').get();
+        if (snapshot.value is Map) {
+          walletMap = snapshot.value as Map;
+        }
+      } catch (_) {
+        // Node `wallets/$uid` mungkin belum ada atau rules belum di-deploy.
+      }
+
+      final rawBalance = walletMap['balance'] ?? walletMap['balanceIdr'];
+      final num balance = switch (rawBalance) {
+        num n => n,
+        String s => num.tryParse(s.trim()) ?? 0,
+        _ => 0,
+      };
+      final rawCurrency = walletMap['currency']?.toString().trim();
+      final currency = (rawCurrency != null && rawCurrency.isNotEmpty)
+          ? rawCurrency.toUpperCase()
+          : 'IDR';
+      final rawUpdatedAt = walletMap['updatedAt'];
+      final int? updatedAtMs = switch (rawUpdatedAt) {
+        int i => i,
+        num n => n.toInt(),
+        String s => int.tryParse(s.trim()),
+        _ => null,
+      };
+
+      final transactions = _parseHistory(
+        walletMap['transactions'],
+        isTopupRequest: false,
+      );
+      final topupRequests = _parseHistory(
+        walletMap['topup_requests'],
+        isTopupRequest: true,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _wallet = WalletData(
+          uid: user.uid,
+          balance: balance,
+          currency: currency,
+          updatedAtMs: updatedAtMs,
+          transactions: transactions,
+          topupRequests: topupRequests,
+        );
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Gagal memuat saldo dompet: $e';
+      });
+    }
+  }
+
+  Future<void> _submitTopupRequest() async {
+    if (_isSubmitting) return;
+
+    final amount = _effectiveAmount;
+    final validationError = WalletData.validateTopupAmount(amount);
+    if (validationError != null) {
+      setState(() => _formError = validationError);
+      return;
+    }
+
+    final user = _auth.currentUser;
+    if (user == null) {
+      setState(() => _formError = 'Sesi pengguna tidak ditemukan.');
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isSubmitting = true;
+      _formError = null;
+    });
+
+    try {
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final payload = WalletTopupPayload(
+        uid: user.uid,
+        amount: amount,
+        method: _selectedMethod,
+        note: _noteController.text,
+        appSourceKey: widget.appSource.key,
+        createdAtMs: nowMs,
+      );
+
+      final requestRef = _db
+          .ref('wallets/${user.uid}/topup_requests')
+          .push();
+      await requestRef.set(payload.toRtdbMap());
+
+      unawaited(
+        _unifiedService
+            .logEvent(
+              appKey: widget.appSource.key,
+              appLabel: widget.appSource.label,
+              eventName: '${widget.appSource.key}_wallet_topup_requested',
+              route: AppRoutes.wallet,
+              params: <String, Object?>{
+                'uid': user.uid,
+                'request_id': requestRef.key ?? '',
+                'amount': amount,
+                'admin_fee': _selectedMethod.adminFee,
+                'method': _selectedMethod.key,
+              },
+            )
+            .catchError((_) {}),
+      );
+
+      if (!mounted) return;
+      _customAmountController.clear();
+      _noteController.clear();
+      setState(() {
+        _selectedPresetAmount = 50000;
+        _isSubmitting = false;
+      });
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Pengajuan top up ${WalletData.formatRupiah(amount)} '
+              'melalui ${_selectedMethod.label} berhasil dikirim.',
+            ),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+
+      await _loadWallet();
+    } catch (e, st) {
+      unawaited(
+        _unifiedService
+            .recordLog(
+              app: widget.appSource,
+              level: TelemetryLogLevel.error,
+              message: 'Gagal mengirim pengajuan top up: $e',
+              error: e,
+              stackTrace: st,
+            )
+            .catchError((_) {}),
+      );
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _formError = 'Gagal mengirim pengajuan top up: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: WalletAppBar(
+        portalLabel: widget.appSource.label,
+        isBusy: _isLoading || _isSubmitting,
+        onRefresh: () => unawaited(_loadWallet()),
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_errorMessage!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () => unawaited(_loadWallet()),
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : WalletBody(
+              wallet: _wallet,
+              obscureBalance: _obscureBalance,
+              selectedPresetAmount: _selectedPresetAmount,
+              effectiveAmount: _effectiveAmount,
+              selectedMethod: _selectedMethod,
+              customAmountController: _customAmountController,
+              noteController: _noteController,
+              isSubmitting: _isSubmitting,
+              formError: _formError,
+              onToggleObscureBalance: () =>
+                  setState(() => _obscureBalance = !_obscureBalance),
+              onSelectPreset: (amount) {
+                _customAmountController.clear();
+                setState(() {
+                  _selectedPresetAmount = amount;
+                  _formError = null;
+                });
+              },
+              onCustomAmountChanged: (_) {
+                setState(() {
+                  _selectedPresetAmount = null;
+                  _formError = null;
+                });
+              },
+              onSelectMethod: (method) =>
+                  setState(() => _selectedMethod = method),
+              onSubmitTopup: () => unawaited(_submitTopupRequest()),
+              onRefresh: _loadWallet,
+            ),
+    );
+  }
+}

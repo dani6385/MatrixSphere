@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
@@ -269,13 +268,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         widget.onRegistrationSuccess!();
       } else if (isAllowed) {
         _showSnackBar('Akun Shop Sphere berhasil dibuat.');
-        context.go(AppRoutes.home);
+        AppNavigation.goToHome(context);
       } else {
         _showSnackBar(
           'Akun berhasil dibuat, namun verifikasi akses belum selesai. Silakan masuk kembali.',
           isError: true,
         );
-        context.go(AppRoutes.login);
+        AppNavigation.goToLogin(context);
       }
       return true;
     } catch (e, st) {
