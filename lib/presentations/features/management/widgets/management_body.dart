@@ -7,6 +7,9 @@ import 'management_roles.dart';
 class ManagementBody extends StatelessWidget {
   final ManagedUserRecord record;
   final ManagementRolePolicy policy;
+  final ManagementWorkerScope activeScope;
+  final bool allowMatrixScope;
+  final ValueChanged<ManagementWorkerScope>? onScopeChanged;
   final bool isLoading;
   final bool isBusy;
   final String? errorMessage;
@@ -32,6 +35,9 @@ class ManagementBody extends StatelessWidget {
     super.key,
     required this.record,
     required this.policy,
+    this.activeScope = ManagementWorkerScope.matrix,
+    this.allowMatrixScope = true,
+    this.onScopeChanged,
     required this.isLoading,
     required this.isBusy,
     this.errorMessage,
@@ -154,6 +160,9 @@ class ManagementBody extends StatelessWidget {
             formKey: formKey,
             record: record,
             policy: policy,
+            activeScope: activeScope,
+            allowMatrixScope: allowMatrixScope,
+            onScopeChanged: onScopeChanged,
             isBusy: isBusy,
             uidController: uidController,
             shopIdController: shopIdController,

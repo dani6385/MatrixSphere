@@ -176,9 +176,6 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
 
       // Cek apakah UID benar-benar terdaftar di node terpusat `users/$uid`.
       final userNode = await _safeGetMap('users/$enteredUid');
-      final rawRoles = userNode?['roles'] is Map
-          ? Map<String, dynamic>.from(userNode!['roles'] as Map)
-          : const <String, dynamic>{};
       final userStatus = (userNode?['status'] ?? '').toString().trim().toLowerCase();
       final userRole = (userNode?['role'] ?? userNode?['userRole'] ?? '')
           .toString()
@@ -200,12 +197,9 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
 
       final isRegisteredInShopSphere =
           userStatus == 'buyer' ||
-          rawRoles['isBuyer'] == true ||
           userNode?['hasShopAccount'] == true ||
           userNode?['isShopMember'] == true ||
           userNode?['isShopRegistered'] == true ||
-          rawRoles['isShopMember'] == true ||
-          rawRoles['isSeller'] == true ||
           allowedShopRoles.contains(userRole);
 
       if (!isRegisteredInShopSphere) {

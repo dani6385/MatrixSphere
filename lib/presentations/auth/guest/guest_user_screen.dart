@@ -154,7 +154,6 @@ class _GuestUserScreenState extends State<GuestUserScreen> {
         // Hindari mengirim ulang field terkunci `!data.exists()` pada rules.
         const preserveKeys = <String>[
           'role',
-          'roles',
           'status',
           'isSellerStaff',
           'isMatrixMember',

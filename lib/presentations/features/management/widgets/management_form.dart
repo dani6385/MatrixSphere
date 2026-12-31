@@ -27,10 +27,21 @@ const Map<int, String> _sellerDivisionShortLabels = <int, String>{
   20: '20 - Super Admin',
 };
 
+enum ManagementWorkerScope {
+  matrix('Pekerja Matrix'),
+  seller('Pekerja Seller (shopId)');
+
+  final String label;
+  const ManagementWorkerScope(this.label);
+}
+
 class ManagementForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final ManagedUserRecord record;
   final ManagementRolePolicy policy;
+  final ManagementWorkerScope activeScope;
+  final bool allowMatrixScope;
+  final ValueChanged<ManagementWorkerScope>? onScopeChanged;
   final bool isBusy;
   final TextEditingController uidController;
   final TextEditingController shopIdController;
@@ -53,6 +64,9 @@ class ManagementForm extends StatelessWidget {
     required this.formKey,
     required this.record,
     required this.policy,
+    this.activeScope = ManagementWorkerScope.matrix,
+    this.allowMatrixScope = true,
+    this.onScopeChanged,
     required this.isBusy,
     required this.uidController,
     required this.shopIdController,
@@ -92,29 +106,16 @@ class ManagementForm extends StatelessWidget {
       );
     }
 
+    final effectiveScope = allowMatrixScope
+        ? activeScope
+        : ManagementWorkerScope.seller;
+    final isMatrixScope = effectiveScope == ManagementWorkerScope.matrix;
+
     return Form(
       key: formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (record.looksLikeSellerEmployeeId) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colorScheme.errorContainer.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: colorScheme.error.withValues(alpha: 0.4)),
-              ),
-              child: Text(
-                'ID pekerja Seller (EMP_... / SELLER_SPHERE) diblokir dari sesi MatrixSphere oleh role guard.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onErrorContainer,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
           TextFormField(
             controller: uidController,
             enabled: !isBusy,
@@ -122,191 +123,273 @@ class ManagementForm extends StatelessWidget {
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'UID wajib diisi' : null,
           ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<MatrixManagementRole>(
-            initialValue: record.matrixRole,
-            decoration: deco('Role Matrix', Icons.admin_panel_settings_outlined),
-            items: MatrixManagementRole.values
-                .map(
-                  (r) => DropdownMenuItem(value: r, child: Text(r.label)),
-                )
-                .toList(),
-            onChanged: (!isBusy && policy.canEditMatrixMembership)
-                ? (v) {
-                    if (v != null) onRoleChanged(v);
-                  }
-                : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: matrixEmployeeIdController,
-            enabled: !isBusy && policy.canEditMatrixMembership,
-            decoration: deco(
-              'Matrix Employee ID',
-              Icons.badge_outlined,
-              hint: 'Kosongkan untuk akun seller murni',
+          const SizedBox(height: 14),
+          if (allowMatrixScope) ...[
+            SegmentedButton<ManagementWorkerScope>(
+              segments: const [
+                ButtonSegment<ManagementWorkerScope>(
+                  value: ManagementWorkerScope.matrix,
+                  icon: Icon(Icons.hub_outlined, size: 18),
+                  label: Text('Pekerja Matrix'),
+                ),
+                ButtonSegment<ManagementWorkerScope>(
+                  value: ManagementWorkerScope.seller,
+                  icon: Icon(Icons.storefront_outlined, size: 18),
+                  label: Text('Seller (shopId)'),
+                ),
+              ],
+              selected: <ManagementWorkerScope>{effectiveScope},
+              onSelectionChanged: isBusy
+                  ? null
+                  : (selection) {
+                      if (selection.isNotEmpty) {
+                        onScopeChanged?.call(selection.first);
+                      }
+                    },
             ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            elevation: 0,
-            margin: EdgeInsets.zero,
-            color: colorScheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-              ),
+            const SizedBox(height: 14),
+          ],
+
+          // ====================== PEKERJA MATRIX ======================
+          if (isMatrixScope) ...[
+            _ScopeSectionHeader(
+              icon: Icons.hub_rounded,
+              title: 'Pengaturan Pekerja Matrix',
+              subtitle:
+                  'Disimpan ke uid_access (matrix*) dan matrix/employees tanpa mengubah akses shopId Seller.',
+              color: colorScheme.primary,
             ),
-            child: SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-              title: const Text(
-                'Status Pekerja Matrix (matrixActive)',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                record.matrixActive
-                    ? 'Aktif — divisi Matrix dapat digunakan'
-                    : 'Nonaktif — akses divisi Matrix dimatikan',
-                style: const TextStyle(fontSize: 12),
-              ),
-              value: record.matrixActive,
-              onChanged: (!isBusy && policy.canEditMatrixMembership)
-                  ? onMatrixActiveChanged
-                  : null,
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<SellerApprovalStatus>(
-            initialValue: record.sellerStatus,
-            decoration: deco('Status Approval Seller', Icons.verified_user_outlined),
-            items: SellerApprovalStatus.values
-                .map(
-                  (s) => DropdownMenuItem(value: s, child: Text(s.label)),
-                )
-                .toList(),
-            onChanged: (!isBusy && policy.canApproveSeller)
-                ? (v) {
-                    if (v != null) onStatusChanged(v);
-                  }
-                : null,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: shopIdController,
-                  enabled: !isBusy && policy.canApproveSeller,
-                  decoration: deco(
-                    'Shop ID Seller',
-                    Icons.storefront_outlined,
-                    hint: 'Contoh: SHOP_001',
+            const SizedBox(height: 10),
+            if (record.looksLikeSellerEmployeeId) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colorScheme.errorContainer.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: colorScheme.error.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Text(
+                  'ID pekerja Seller (EMP_... / SELLER_SPHERE) diblokir dari sesi MatrixSphere oleh role guard.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onErrorContainer,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              FilledButton.tonal(
-                onPressed: (!isBusy && policy.canApproveSeller) ? onAddShopId : null,
-                child: const Text('Tambah'),
-              ),
+              const SizedBox(height: 12),
             ],
-          ),
-          if (record.sellerShopIds.isNotEmpty) ...[
+            DropdownButtonFormField<MatrixManagementRole>(
+              initialValue: record.matrixRole,
+              decoration: deco(
+                'Role Matrix',
+                Icons.admin_panel_settings_outlined,
+              ),
+              items: MatrixManagementRole.values
+                  .map(
+                    (r) => DropdownMenuItem(value: r, child: Text(r.label)),
+                  )
+                  .toList(),
+              onChanged: (!isBusy && policy.canEditMatrixMembership)
+                  ? (v) {
+                      if (v != null) onRoleChanged(v);
+                    }
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: matrixEmployeeIdController,
+              enabled: !isBusy && policy.canEditMatrixMembership,
+              decoration: deco(
+                'Matrix Employee ID',
+                Icons.badge_outlined,
+                hint: 'Kosongkan untuk akun seller murni',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              color: colorScheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                ),
+              ),
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                title: const Text(
+                  'Status Pekerja Matrix (matrixActive)',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  record.matrixActive
+                      ? 'Aktif — divisi Matrix dapat digunakan'
+                      : 'Nonaktif — akses divisi Matrix dimatikan',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                value: record.matrixActive,
+                onChanged: (!isBusy && policy.canEditMatrixMembership)
+                    ? onMatrixActiveChanged
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _DivisionPickerCard(
+              title: 'Divisi Matrix (uid_access/divisions)',
+              selected: record.matrixDivisions,
+              enabled: !isBusy && policy.canEditMatrixMembership,
+              labels: DivisionAccess.labels,
+              compact: false,
+              warningText:
+                  record.matrixDivisions.isNotEmpty &&
+                      record.matrixDivisions.length < minRequiredDivisionsPerUid
+                  ? 'Minimal $minRequiredDivisionsPerUid divisi unik agar akses Matrix aktif.'
+                  : null,
+              onToggle: onToggleMatrixDivision,
+            ),
+          ] else ...[
+            // ==================== PEKERJA SELLER (shopId) ====================
+            _ScopeSectionHeader(
+              icon: Icons.storefront_rounded,
+              title: 'Pengaturan Pekerja Seller (shopId)',
+              subtitle:
+                  'Disimpan ke uid_access (sellerShops/sellerDivisions) dan approvals/users tanpa mengubah akses Matrix.',
+              color: colorScheme.tertiary,
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<SellerApprovalStatus>(
+              initialValue: record.sellerStatus,
+              decoration: deco(
+                'Status Approval Seller',
+                Icons.verified_user_outlined,
+              ),
+              items: SellerApprovalStatus.values
+                  .map(
+                    (s) => DropdownMenuItem(value: s, child: Text(s.label)),
+                  )
+                  .toList(),
+              onChanged: (!isBusy && policy.canApproveSeller)
+                  ? (v) {
+                      if (v != null) onStatusChanged(v);
+                    }
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: shopIdController,
+                    enabled: !isBusy && policy.canApproveSeller,
+                    decoration: deco(
+                      'Shop ID Seller',
+                      Icons.storefront_outlined,
+                      hint: 'Contoh: SHOP_001',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton.tonal(
+                  onPressed: (!isBusy && policy.canApproveSeller)
+                      ? onAddShopId
+                      : null,
+                  child: const Text('Tambah'),
+                ),
+              ],
+            ),
+            if (record.sellerShopIds.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final shopId in record.sellerShopIds)
+                    InputChip(
+                      label: Text(shopId),
+                      onDeleted: (!isBusy && policy.canRevokeSeller)
+                          ? () => onRemoveShopId(shopId)
+                          : null,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              for (final shopId in record.sellerShopIds) ...[
+                Builder(
+                  builder: (context) {
+                    final selected =
+                        record.sellerDivisionsByShop[shopId] ?? const <int>{};
+                    final hasBypass =
+                        selected.contains(18) ||
+                        selected.contains(19) ||
+                        selected.contains(20);
+                    final warn =
+                        selected.isNotEmpty &&
+                        !hasBypass &&
+                        selected.length < minRequiredDivisionsPerUid;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _DivisionPickerCard(
+                        title: 'Divisi Seller • $shopId',
+                        selected: selected,
+                        enabled: !isBusy && policy.canApproveSeller,
+                        labels: _sellerDivisionShortLabels,
+                        compact: true,
+                        warningText: warn
+                            ? 'Minimal $minRequiredDivisionsPerUid divisi unik '
+                                '(kecuali divisi 18, 19, atau 20).'
+                            : null,
+                        onToggle: (div) => onToggleSellerDivision(shopId, div),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
-              runSpacing: 6,
+              runSpacing: 8,
               children: [
-                for (final shopId in record.sellerShopIds)
-                  InputChip(
-                    label: Text(shopId),
-                    onDeleted: (!isBusy && policy.canRevokeSeller)
-                        ? () => onRemoveShopId(shopId)
-                        : null,
+                FilledButton.icon(
+                  onPressed: (!isBusy && policy.canApproveSeller)
+                      ? onApproveSeller
+                      : null,
+                  icon: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 18,
                   ),
+                  label: const Text('Approve Seller'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: (!isBusy && policy.canApproveSeller)
+                      ? onRejectSeller
+                      : null,
+                  icon: const Icon(Icons.cancel_outlined, size: 18),
+                  label: const Text('Reject'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: (!isBusy && policy.canRevokeSeller)
+                      ? onRevokeSeller
+                      : null,
+                  icon: const Icon(Icons.block_rounded, size: 18),
+                  label: const Text('Revoke Akses'),
+                ),
               ],
             ),
           ],
+
           const SizedBox(height: 14),
-          _DivisionPickerCard(
-            title: 'Divisi Matrix (uid_access/divisions)',
-            selected: record.matrixDivisions,
-            enabled: !isBusy && policy.canEditMatrixMembership,
-            labels: DivisionAccess.labels,
-            compact: false,
-            warningText: record.matrixDivisions.isNotEmpty &&
-                    record.matrixDivisions.length < minRequiredDivisionsPerUid
-                ? 'Minimal $minRequiredDivisionsPerUid divisi unik agar akses Matrix aktif.'
-                : null,
-            onToggle: onToggleMatrixDivision,
-          ),
-          if (record.sellerShopIds.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            for (final shopId in record.sellerShopIds) ...[
-              Builder(
-                builder: (context) {
-                  final selected =
-                      record.sellerDivisionsByShop[shopId] ?? const <int>{};
-                  final hasBypass = selected.contains(18) ||
-                      selected.contains(19) ||
-                      selected.contains(20);
-                  final warn = selected.isNotEmpty &&
-                      !hasBypass &&
-                      selected.length < minRequiredDivisionsPerUid;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _DivisionPickerCard(
-                      title: 'Divisi Seller • $shopId',
-                      selected: selected,
-                      enabled: !isBusy && policy.canApproveSeller,
-                      labels: _sellerDivisionShortLabels,
-                      compact: true,
-                      warningText: warn
-                          ? 'Minimal $minRequiredDivisionsPerUid divisi unik '
-                              '(kecuali divisi 18, 19, atau 20).'
-                          : null,
-                      onToggle: (div) => onToggleSellerDivision(shopId, div),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ],
-          const SizedBox(height: 12),
           TextFormField(
             controller: noteController,
             enabled: !isBusy,
             maxLines: 2,
-            decoration: deco('Catatan Approval', Icons.notes_rounded),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: (!isBusy && policy.canApproveSeller)
-                    ? onApproveSeller
-                    : null,
-                icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-                label: const Text('Approve Seller'),
-              ),
-              OutlinedButton.icon(
-                onPressed: (!isBusy && policy.canApproveSeller)
-                    ? onRejectSeller
-                    : null,
-                icon: const Icon(Icons.cancel_outlined, size: 18),
-                label: const Text('Reject'),
-              ),
-              OutlinedButton.icon(
-                onPressed: (!isBusy && policy.canRevokeSeller)
-                    ? onRevokeSeller
-                    : null,
-                icon: const Icon(Icons.block_rounded, size: 18),
-                label: const Text('Revoke Akses'),
-              ),
-            ],
+            decoration: deco(
+              isMatrixScope ? 'Catatan Pekerja Matrix' : 'Catatan Approval Seller',
+              Icons.notes_rounded,
+            ),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -314,7 +397,68 @@ class ManagementForm extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: isBusy ? null : onSave,
               icon: const Icon(Icons.save_rounded),
-              label: Text(isBusy ? 'Menyimpan...' : 'Simpan Kebijakan UID'),
+              label: Text(
+                isBusy
+                    ? 'Menyimpan...'
+                    : (isMatrixScope
+                          ? 'Simpan Pekerja Matrix'
+                          : 'Simpan Pekerja Seller'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScopeSectionHeader extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+
+  const _ScopeSectionHeader({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -371,8 +515,8 @@ class _DivisionPickerCard extends StatelessWidget {
         ),
         subtitle: Text(
           sorted.isEmpty
-              ? 'Belum diatur (Seller memakai fallback default pekerja)'
-              : 'Dipilih (${sorted.length}): ${sorted.join(', ')}',
+              ? 'Belum diatur (Divisi 1 otomatis ditambahkan saat memilih divisi 2–20)'
+              : 'Dipilih (${sorted.length}): ${sorted.join(', ')} • Divisi 1 wajib aktif untuk 2–20',
           style: theme.textTheme.bodySmall?.copyWith(
             color: warningText != null ? scheme.error : scheme.onSurfaceVariant,
           ),

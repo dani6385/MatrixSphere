@@ -155,27 +155,42 @@ class ManagedUserRecord {
   }
 
   Map<String, dynamic> toUidAccessPatch({
+    bool includeMatrixMeta = true,
     bool includeMatrixDivisions = true,
+    bool includeSellerMeta = true,
     bool includeSellerDivisions = true,
   }) {
     final shopsMap = <String, bool>{
       for (final shopId in sellerShopIds) shopId: true,
     };
-    final sortedMatrix = matrixDivisions.toList()..sort();
-    final sellerDivisionsMap = <String, List<int>>{
+    final normalizedMatrix = normalizeDivisionsWithBasic(matrixDivisions);
+    final sortedMatrix = normalizedMatrix.toList()..sort();
+    final matrixDivisionsMap = <String, bool>{
+      for (final div in sortedMatrix) '$div': true,
+    };
+    final sellerDivisionsMap = <String, Map<String, bool>>{
       for (final shopId in sellerShopIds)
         if ((sellerDivisionsByShop[shopId] ?? const <int>{}).isNotEmpty)
-          shopId: (sellerDivisionsByShop[shopId]!.toList()..sort()),
+          shopId: <String, bool>{
+            for (final div in (normalizeDivisionsWithBasic(
+              sellerDivisionsByShop[shopId]!,
+            ).toList()..sort()))
+              '$div': true,
+          },
     };
 
     return <String, dynamic>{
-      if (matrixEmployeeId != null) 'matrixEmployeeId': matrixEmployeeId,
-      'matrixRole': matrixRole.key,
-      'sellerApprovalStatus': sellerStatus.key,
-      'sellerShops': shopsMap,
+      if (includeMatrixMeta) ...{
+        if (matrixEmployeeId != null) 'matrixEmployeeId': matrixEmployeeId,
+        'matrixRole': matrixRole.key,
+      },
       if (includeMatrixDivisions) ...{
         'matrixActive': matrixActive,
-        'divisions': sortedMatrix,
+        'divisions': matrixDivisionsMap,
+      },
+      if (includeSellerMeta) ...{
+        'sellerApprovalStatus': sellerStatus.key,
+        'sellerShops': shopsMap,
       },
       if (includeSellerDivisions) 'sellerDivisions': sellerDivisionsMap,
       if (note != null && note!.isNotEmpty) 'approvalNote': note,

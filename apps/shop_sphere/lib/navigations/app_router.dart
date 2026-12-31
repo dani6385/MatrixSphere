@@ -107,9 +107,6 @@ class _ShopAccessNotifier extends ChangeNotifier {
         if (isBlocked) {
           _rejectMessage = 'Akun ini sedang dinonaktifkan atau diblokir.';
         } else {
-          final rolesMap = userMap['roles'] is Map
-              ? Map<String, dynamic>.from(userMap['roles'] as Map)
-              : const <String, dynamic>{};
           final role = (userMap['role'] ?? userMap['userRole'] ?? '')
               .toString()
               .trim()
@@ -120,12 +117,9 @@ class _ShopAccessNotifier extends ChangeNotifier {
 
           allowed =
               status == 'buyer' ||
-              rolesMap['isBuyer'] == true ||
               userMap['hasShopAccount'] == true ||
               userMap['isShopMember'] == true ||
               userMap['isShopRegistered'] == true ||
-              rolesMap['isShopMember'] == true ||
-              rolesMap['isSeller'] == true ||
               allowedRoles.contains(role) ||
               primaryShopId.isNotEmpty;
 

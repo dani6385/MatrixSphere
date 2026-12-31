@@ -33,12 +33,6 @@ class UserRegistrationPayload {
       'isShopMember': false,
       'isSellerStaff': false,
       'isMatrixMember': false,
-      'roles': <String, Object?>{
-        'isBuyer': true,
-        'isShopMember': false,
-        'isSeller': false,
-        'isMatrixMember': false,
-      },
       'joinedAt': createdAtIso,
       'updatedAt': createdAtIso,
       'createdAt': createdAtIso,

@@ -67,7 +67,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
     final canRepairAndDelete =
         result.isAllowed &&
         hasMinDivisions &&
-        divisions.contains(DivisionAccess.monitorView);
+        divisions.contains(DivisionAccess.monitorManage);
 
     String? deniedMessage;
     if (!result.isAllowed) {
@@ -182,7 +182,7 @@ class _MatrixMonitorBodyState extends State<MatrixMonitorBody> {
   }
 
   Future<bool> _ensureRepairDivisionAccess() async {
-    final allowed = await hasDivisionAccess(DivisionAccess.monitorView);
+    final allowed = await hasDivisionAccess(DivisionAccess.monitorManage);
     if (!mounted) return false;
 
     if (!allowed) {

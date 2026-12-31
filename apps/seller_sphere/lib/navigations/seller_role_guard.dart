@@ -69,15 +69,24 @@ class SellerRoleSession {
       shopId != null && shopId!.trim().isNotEmpty;
 
   /// Cek cepat sinkron apakah sesi aktif memiliki akses [division].
+  /// Tidak ada bypass akses penuh untuk Owner (19), Manager (18), maupun
+  /// Super Admin (20); setiap divisi 2–20 otomatis disertai Divisi 1.
   bool hasDivision(int division) {
     if (!canAccessSellerSphere) return false;
-    if (divisions.contains(SellerDivisionAccess.owner) ||
-        divisions.contains(SellerDivisionAccess.superAdmin) ||
-        divisions.contains(SellerDivisionAccess.manager)) {
+    final normalized = normalizeDivisionsWithBasic(divisions);
+    if (division == SellerDivisionAccess.basic && normalized.isNotEmpty) {
       return true;
     }
-    if (divisions.length < minRequiredSellerDivisionsPerUid) return false;
-    return divisions.contains(division);
+    if (normalized.contains(division)) {
+      if (division == SellerDivisionAccess.auditor ||
+          division == SellerDivisionAccess.manager ||
+          division == SellerDivisionAccess.owner ||
+          division == SellerDivisionAccess.superAdmin) {
+        return true;
+      }
+      return normalized.length >= minRequiredSellerDivisionsPerUid;
+    }
+    return false;
   }
 
   /// Cek apakah sesi aktif memiliki salah satu dari [required].
@@ -599,10 +608,6 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         ? Map<String, dynamic>.from(userMap!['shopSphere'] as Map)
         : const <String, dynamic>{};
 
-    final rawRoles = userMap?['roles'] is Map
-        ? Map<String, dynamic>.from(userMap!['roles'] as Map)
-        : const <String, dynamic>{};
-
     // Ambil shopUid eksplisit dari node RTDB bila tersedia.
     final explicitShopUid =
         _readNonEmpty(rawBindings['shopUid']) ??
@@ -626,13 +631,10 @@ extension SellerRoleGuardSync on SellerRoleGuard {
 
     final hasShopSphereFlag =
         userStatus == 'buyer' ||
-        rawRoles['isBuyer'] == true ||
         userMap?['hasShopAccount'] == true ||
         userMap?['isShopMember'] == true ||
         userMap?['isShopRegistered'] == true ||
         userMap?['shopSphereRegistered'] == true ||
-        rawRoles['isShopMember'] == true ||
-        rawRoles['isSeller'] == true ||
         allowedShopRoles.contains(rawRole) ||
         rawShopSphereInUser.isNotEmpty;
 
@@ -721,7 +723,6 @@ extension SellerRoleGuardSync on SellerRoleGuard {
         resolvedShopId.isNotEmpty ||
         rawRole == 'seller_staff' ||
         rawRole == 'seller' ||
-        rawRoles['isSeller'] == true ||
         userMap?['isSellerStaff'] == true ||
         bindings.sellerEmployeeId != null;
 

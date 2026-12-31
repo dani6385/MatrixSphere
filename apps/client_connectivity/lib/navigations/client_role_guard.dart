@@ -337,10 +337,6 @@ extension ClientRoleGuardSync on ClientRoleGuard {
         ? Map<String, dynamic>.from(userMap!['shopSphere'] as Map)
         : const <String, dynamic>{};
 
-    final rawRoles = userMap?['roles'] is Map
-        ? Map<String, dynamic>.from(userMap!['roles'] as Map)
-        : const <String, dynamic>{};
-
     final userStatus = _readNonEmpty(userMap?['status'])?.toLowerCase();
     final isBlocked =
         userMap?['isMatrixBlocked'] == true ||
@@ -370,13 +366,10 @@ extension ClientRoleGuardSync on ClientRoleGuard {
 
     final hasShopSphereFlag =
         userStatus == 'buyer' ||
-        rawRoles['isBuyer'] == true ||
         userMap?['hasShopAccount'] == true ||
         userMap?['isShopMember'] == true ||
         userMap?['isShopRegistered'] == true ||
         userMap?['shopSphereRegistered'] == true ||
-        rawRoles['isShopMember'] == true ||
-        rawRoles['isSeller'] == true ||
         allowedShopRoles.contains(rawRole) ||
         rawShopSphereInUser.isNotEmpty;
 
@@ -429,7 +422,6 @@ extension ClientRoleGuardSync on ClientRoleGuard {
     final isSeller =
         rawRole == 'seller_staff' ||
         rawRole == 'seller' ||
-        rawRoles['isSeller'] == true ||
         userMap?['isSellerStaff'] == true ||
         companyName != null;
 

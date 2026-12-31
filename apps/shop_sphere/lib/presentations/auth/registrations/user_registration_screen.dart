@@ -134,7 +134,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         // ditolak Permission denied oleh RTDB.
         const preserveIfExistsKeys = <String>[
           'role',
-          'roles',
           'status',
           'isSellerStaff',
           'isMatrixMember',

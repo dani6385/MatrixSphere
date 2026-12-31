@@ -5,8 +5,11 @@ export 'package:shared_services/auth/division_access_core.dart'
     show
         DivisionAccessService,
         DivisionScope,
+        canActorAssignDivision,
+        normalizeDivisionsWithBasic,
         parseDivisionIds,
-        resolveSellerDivisionsFromMaps;
+        resolveSellerDivisionsFromMaps,
+        sellerManagerAllowedDivisions;
 
 /// Daftar ID divisi (1–20) khusus ekosistem **Seller Sphere**, menggunakan
 /// engine bersama [DivisionAccessService] dengan scope [DivisionScope.seller].
@@ -86,10 +89,10 @@ class SellerDivisionAccess {
     14: 'Divisi 14 - Kelola Voucher & Akun Penjualan',
     15: 'Divisi 15 - Kelola Kontak & Pelanggan',
     16: 'Divisi 16 - Pantau Chat Pekerja ↔ Pembeli',
-    17: 'Divisi 17 - Auditor Toko',
-    18: 'Divisi 18 - Manager Toko',
-    19: 'Divisi 19 - Owner Toko',
-    20: 'Divisi 20 - Super Admin',
+    17: 'Divisi 17 - Auditor Toko (Ditunjuk Super Admin)',
+    18: 'Divisi 18 - Manager Toko (Khusus Kelola Pekerja & Keuangan)',
+    19: 'Divisi 19 - Owner Toko (Pemilik & Hak Voting Super Admin)',
+    20: 'Divisi 20 - Super Admin (Hanya Mengatur Akses Owner, Manager & Auditor; Jabatan 1 Tahun)',
   };
 
   static String labelOf(int division) => labels[division] ?? 'Divisi $division';

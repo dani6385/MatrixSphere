@@ -10,6 +10,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/management_appbar.dart';
 import 'widgets/management_body.dart';
+import 'widgets/management_form.dart' show ManagementWorkerScope;
 import 'data/management_data.dart';
 import 'widgets/management_roles.dart';
 
@@ -41,7 +42,11 @@ class _ManagementScreenState extends State<ManagementScreen> {
   late final TextEditingController _noteController;
 
   late ManagementRolePolicy _policy;
+  late ManagementWorkerScope _activeScope;
   ManagedUserRecord _record = const ManagedUserRecord(uid: '');
+
+  bool get _allowMatrixScope =>
+      widget.appSource != MatrixAppSource.sellerSphere;
 
   bool _isLoading = false;
   bool _isSaving = false;
@@ -56,6 +61,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
 
     final initialUid = (widget.initialTargetUid ?? '').trim();
     final initialShop = (widget.initialShopId ?? '').trim();
+    _activeScope = (!_allowMatrixScope || initialShop.isNotEmpty)
+        ? ManagementWorkerScope.seller
+        : ManagementWorkerScope.matrix;
 
     _uidController = TextEditingController(text: initialUid);
     _shopIdController = TextEditingController(text: initialShop);
@@ -253,10 +261,17 @@ class _ManagementScreenState extends State<ManagementScreen> {
       }.toList();
 
       final resolved = loaded.copyWith(sellerShopIds: mergedShops);
+      final suggestedScope = !_allowMatrixScope
+          ? ManagementWorkerScope.seller
+          : (initialShop.isNotEmpty ||
+                (!resolved.isMatrixMember && resolved.sellerShopIds.isNotEmpty))
+          ? ManagementWorkerScope.seller
+          : ManagementWorkerScope.matrix;
 
       if (!mounted) return;
       setState(() {
         _record = resolved;
+        _activeScope = suggestedScope;
         _syncControllers(resolved);
         _isLoading = false;
       });
@@ -326,10 +341,15 @@ class _ManagementScreenState extends State<ManagementScreen> {
     if (!_policy.canEditMatrixMembership) return;
     final next = Set<int>.from(_record.matrixDivisions);
     if (!next.add(division)) {
+      // Divisi 1 tidak dapat dihapus selama masih ada divisi 2–20 aktif.
+      final hasHigher = next.any((d) => d >= 2 && d <= 20);
+      if (division == 1 && hasHigher) return;
       next.remove(division);
     }
     setState(() {
-      _record = _record.copyWith(matrixDivisions: next);
+      _record = _record.copyWith(
+        matrixDivisions: normalizeDivisionsWithBasic(next),
+      );
     });
   }
 
@@ -339,12 +359,15 @@ class _ManagementScreenState extends State<ManagementScreen> {
         Map<String, Set<int>>.from(_record.sellerDivisionsByShop);
     final current = Set<int>.from(nextByShop[shopId] ?? const <int>{});
     if (!current.add(division)) {
+      final hasHigher = current.any((d) => d >= 2 && d <= 20);
+      if (division == 1 && hasHigher) return;
       current.remove(division);
     }
-    if (current.isEmpty) {
+    final normalized = normalizeDivisionsWithBasic(current);
+    if (normalized.isEmpty) {
       nextByShop.remove(shopId);
     } else {
-      nextByShop[shopId] = current;
+      nextByShop[shopId] = normalized;
     }
     setState(() {
       _record = _record.copyWith(sellerDivisionsByShop: nextByShop);
@@ -382,7 +405,13 @@ class _ManagementScreenState extends State<ManagementScreen> {
     });
 
     try {
-      final isSellerPortal = widget.appSource == MatrixAppSource.sellerSphere;
+      final isSellerPortal = !_allowMatrixScope;
+      final effectiveScope = isSellerPortal
+          ? ManagementWorkerScope.seller
+          : _activeScope;
+      final isMatrixSave = effectiveScope == ManagementWorkerScope.matrix;
+      final isSellerSave = effectiveScope == ManagementWorkerScope.seller;
+
       if (isSellerPortal) {
         // Owner toko Seller hanya boleh menulis child path `sellerShops/$shopId`
         // dan `sellerDivisions/$shopId` miliknya sendiri (bukan node Matrix).
@@ -390,9 +419,11 @@ class _ManagementScreenState extends State<ManagementScreen> {
           await rtdbService.setData('uid_access/$uid/sellerShops/$shopId', true);
           final divs = updated.sellerDivisionsByShop[shopId] ?? const <int>{};
           if (divs.isNotEmpty) {
+            final normalizedDivs = normalizeDivisionsWithBasic(divs).toList()
+              ..sort();
             await rtdbService.setData(
               'uid_access/$uid/sellerDivisions/$shopId',
-              divs.toList()..sort(),
+              <String, bool>{for (final d in normalizedDivs) '$d': true},
             );
           }
         }
@@ -408,22 +439,32 @@ class _ManagementScreenState extends State<ManagementScreen> {
         await rtdbService.updateData(
           'uid_access/$uid',
           updated.toUidAccessPatch(
-            includeMatrixDivisions: _policy.canEditMatrixMembership,
-            includeSellerDivisions: _policy.canApproveSeller,
+            includeMatrixMeta: isMatrixSave && _policy.canEditMatrixMembership,
+            includeMatrixDivisions:
+                isMatrixSave && _policy.canEditMatrixMembership,
+            includeSellerMeta: isSellerSave && _policy.canApproveSeller,
+            includeSellerDivisions: isSellerSave && _policy.canApproveSeller,
           ),
         );
 
-        await rtdbService.updateData('seller_approvals/$uid', <String, Object?>{
-          'uid': uid,
-          'status': status.key,
-          'shops': <String, bool>{for (final s in nextShops) s: true},
-          'note': note,
-          'actorRole': _policy.actorRole.key,
-          'updatedAt': DateTime.now().toIso8601String(),
-        });
+        if (isSellerSave) {
+          final actorUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+          final nowIso = DateTime.now().toIso8601String();
+          await rtdbService.updateData('approvals/users/$uid', <String, Object?>{
+            'uid': uid,
+            'status': status.key,
+            'shops': <String, bool>{for (final s in nextShops) s: true},
+            'note': note,
+            'actorRole': _policy.actorRole.key,
+            if (actorUid.isNotEmpty) 'approvedByUid': actorUid,
+            'approvedAt': nowIso,
+            'updatedAt': nowIso,
+          });
+        }
       }
 
-      if (_policy.canEditMatrixMembership &&
+      if (isMatrixSave &&
+          _policy.canEditMatrixMembership &&
           empIdRaw.isNotEmpty &&
           !updated.looksLikeSellerEmployeeId) {
         await rtdbService.updateData('matrix/employees/$empIdRaw', <String, Object?>{
@@ -576,6 +617,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
       body: ManagementBody(
         record: _record,
         policy: _policy,
+        activeScope: _activeScope,
+        allowMatrixScope: _allowMatrixScope,
+        onScopeChanged: (scope) => setState(() => _activeScope = scope),
         isLoading: _isLoading,
         isBusy: _isSaving,
         errorMessage: _errorMessage,
@@ -618,7 +662,9 @@ class _ManagementScreenState extends State<ManagementScreen> {
         onSave: () => unawaited(
           _applyDecision(
             status: _record.sellerStatus,
-            actionSummary: 'Simpan kebijakan UID',
+            actionSummary: _activeScope == ManagementWorkerScope.matrix
+                ? 'Simpan kebijakan pekerja Matrix'
+                : 'Simpan kebijakan pekerja Seller',
           ),
         ),
       ),
