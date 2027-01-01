@@ -1,6 +1,6 @@
 name: Get Android SHA1
 
-on:
+#on:
   #push:
     #branches: [ main, master ]
 
