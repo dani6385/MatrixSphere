@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final String _selectedCategory = HomeData.defaultCategory;
   final bool _showMetricsSummary = true;
   CrashFreeMetrics? _crashFreeMetrics;
+  int? _pendingApprovalCount;
 
   @override
   void initState() {
@@ -34,7 +35,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadData({bool logRefreshEvent = false}) async {
-    await _loadCrashFreeMetrics();
+    await Future.wait<void>([
+      _loadCrashFreeMetrics(),
+      _loadPendingApprovalCount(),
+    ]);
 
     if (logRefreshEvent) {
       unawaited(
@@ -80,6 +84,25 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _crashFreeMetrics = metrics);
     } catch (_) {
       // Biarkan fallback null / nilai sebelumnya jika gagal membaca telemetri.
+    }
+  }
+
+  Future<void> _loadPendingApprovalCount() async {
+    try {
+      final results = await Future.wait<Map<String, dynamic>?>([
+        rtdbService.getMap('shopId').catchError((_) => null),
+        rtdbService.getMap('approvals/shops').catchError((_) => null),
+      ]);
+
+      final count = HomeData.countPendingApprovals(
+        shopsMap: results[0],
+        approvalsMap: results[1],
+      );
+
+      if (!mounted) return;
+      setState(() => _pendingApprovalCount = count);
+    } catch (_) {
+      // Biarkan nilai sebelumnya jika pembacaan RTDB gagal.
     }
   }
 
@@ -157,13 +180,12 @@ class _HomeScreenState extends State<HomeScreen> {
       body: HomeBody(
         showMetricsSummary: _showMetricsSummary,
         selectedCategory: _selectedCategory,
-        quickStats: HomeData.quickStats,
         crashFreeMetrics: _crashFreeMetrics,
+        pendingApprovalCount: _pendingApprovalCount,
         onCrashFreeTap: _crashFreeMetrics == null
             ? null
             : _showCrashFreeDetails,
-        modules: HomeData.filteredModules(context, _selectedCategory),
-        recentActivities: HomeData.recentActivities,
+        onApprovalTap: () => AppNavigation.pushToSystem(context),
         onRefresh: _handlePullToRefresh,
       ),
     );

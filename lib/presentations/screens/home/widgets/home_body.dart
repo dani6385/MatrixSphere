@@ -72,22 +72,22 @@ class _CrashFreeStatCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           child: Column(
             children: [
               Icon(
                 Icons.health_and_safety_rounded,
                 color: accentColor,
-                size: 22,
+                size: 19,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 metrics.formatted,
-                style: theme.textTheme.titleMedium?.copyWith(
+                style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
               Text(
                 'Crash-Free',
                 style: theme.textTheme.labelSmall?.copyWith(
@@ -110,10 +110,12 @@ class HomeBody extends StatelessWidget {
   final String selectedCategory;
   final List<HomeQuickStatItem>? quickStats;
   final CrashFreeMetrics? crashFreeMetrics;
+  final int? pendingApprovalCount;
   final List<HomeModuleCardItem>? modules;
   final List<String>? recentActivities;
   final Future<void> Function() onRefresh;
   final VoidCallback? onCrashFreeTap;
+  final VoidCallback? onApprovalTap;
 
   const HomeBody({
     super.key,
@@ -124,7 +126,9 @@ class HomeBody extends StatelessWidget {
     this.recentActivities,
     required this.onRefresh,
     this.crashFreeMetrics,
+    this.pendingApprovalCount,
     this.onCrashFreeTap,
+    this.onApprovalTap,
   });
 
   @override
@@ -132,102 +136,135 @@ class HomeBody extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final resolvedActivities = recentActivities ?? HomeData.recentActivities;
+    final resolvedActivities =
+        recentActivities ??
+        HomeData.buildRecentActivities(
+          pendingApprovalCount: pendingApprovalCount,
+        );
     final resolvedModules =
-        modules ?? HomeData.filteredModules(context, selectedCategory);
-    final baseQuickStats = quickStats ?? HomeData.quickStats;
+        modules ??
+        HomeData.filteredModules(
+          context,
+          selectedCategory,
+          pendingApprovalCount: pendingApprovalCount,
+        );
+    final baseQuickStats =
+        quickStats ??
+        HomeData.buildQuickStats(pendingApprovalCount: pendingApprovalCount);
     final resolvedQuickStats = crashFreeMetrics != null
         ? baseQuickStats
-            .where((stat) => stat.label.toLowerCase() != 'crash-free')
-            .toList()
+              .where((stat) => stat.label.toLowerCase() != 'crash-free')
+              .toList()
         : baseQuickStats;
+
+    final bool isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          110 + MediaQuery.viewPaddingOf(context).bottom,
+          14,
+          12,
+          14,
+          (isLandscape ? 24 : 110) + MediaQuery.viewPaddingOf(context).bottom,
         ),
         children: [
-          const SizedBox(height: 22),
+          const SizedBox(height: 8),
           Text(
             'Aktivitas Terbaru',
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Card(
             elevation: 0,
             color: colorScheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               children: resolvedActivities.map((activity) {
                 return ListTile(
                   dense: true,
+                  visualDensity: VisualDensity.compact,
                   leading: Icon(
                     Icons.fiber_manual_record_rounded,
-                    size: 10,
+                    size: 9,
                     color: colorScheme.primary,
                   ),
-                  title: Text(activity),
+                  title: Text(
+                    activity,
+                    style: theme.textTheme.bodySmall,
+                  ),
                 );
               }).toList(),
             ),
           ),
+          const SizedBox(height: 12),
           if (showMetricsSummary) ...[
             Row(
               children: [
                 ...resolvedQuickStats.map((stat) {
+                  final bool isApproval =
+                      stat.label.toLowerCase() == 'approval';
+                  final VoidCallback? cardOnTap = isApproval
+                      ? onApprovalTap
+                      : null;
+                  final String displayValue =
+                      (isApproval && pendingApprovalCount != null)
+                      ? pendingApprovalCount.toString()
+                      : stat.value;
                   return Expanded(
                     child: Card(
                       elevation: 0,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      clipBehavior: Clip.antiAlias,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
                       color: colorScheme.surfaceContainerLow,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
                           color: colorScheme.outlineVariant.withValues(
                             alpha: 0.5,
                           ),
                         ),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 14,
-                          horizontal: 10,
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(
-                              stat.icon,
-                              color: colorScheme.primary,
-                              size: 22,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              stat.value,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                      child: InkWell(
+                        onTap: cardOnTap,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 8,
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                stat.icon,
+                                color: colorScheme.primary,
+                                size: 19,
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              stat.label,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
+                              const SizedBox(height: 4),
+                              Text(
+                                displayValue,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                              const SizedBox(height: 1),
+                              Text(
+                                stat.label,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -242,7 +279,7 @@ class HomeBody extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
           ],
 
           Row(
@@ -250,7 +287,7 @@ class HomeBody extends StatelessWidget {
             children: [
               Text(
                 'Modul Matrix Sphere',
-                style: theme.textTheme.titleMedium?.copyWith(
+                style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -260,91 +297,122 @@ class HomeBody extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: resolvedModules.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.18,
-            ),
-            itemBuilder: (context, index) {
-              final item = resolvedModules[index];
-              return Card(
-                elevation: 0,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                  ),
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final double maxWidth = constraints.maxWidth;
+              final int crossAxisCount;
+              final double childAspectRatio;
+
+              if (maxWidth >= 1200) {
+                crossAxisCount = 6;
+                childAspectRatio = 1.15;
+              } else if (maxWidth >= 900) {
+                crossAxisCount = 5;
+                childAspectRatio = 1.12;
+              } else if (maxWidth >= 600) {
+                crossAxisCount = 4;
+                childAspectRatio = 1.08;
+              } else {
+                // Mode potret: 3 kartu ringkas per baris
+                crossAxisCount = 3;
+                childAspectRatio = 0.92;
+              }
+
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: resolvedModules.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: childAspectRatio,
                 ),
-                child: InkWell(
-                  onTap: item.onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                itemBuilder: (context, index) {
+                  final item = resolvedModules[index];
+                  return Card(
+                    elevation: 0,
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.6,
+                        ),
+                      ),
+                    ),
+                    child: InkWell(
+                      onTap: item.onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: item.color.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                item.icon,
-                                color: item.color,
-                                size: 20,
-                              ),
-                            ),
-                            if (item.badgeCount != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.secondaryContainer,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  item.badgeCount!,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: item.color.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    item.icon,
+                                    color: item.color,
+                                    size: 18,
                                   ),
                                 ),
+                                if (item.badgeCount != null)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.secondaryContainer,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      item.badgeCount!,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const Spacer(),
+                            Text(
+                              item.title,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              item.subtitle,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 10,
+                                height: 1.2,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ),
-                        const Spacer(),
-                        Text(
-                          item.title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.subtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               );
             },
           ),

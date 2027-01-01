@@ -23,7 +23,7 @@ class HomeData {
     ),
     HomeQuickStatItem(
       label: 'Approval',
-      value: '2',
+      value: '-',
       icon: Icons.pending_actions,
     ),
     HomeQuickStatItem(
@@ -34,12 +34,119 @@ class HomeData {
   ];
 
   static const List<String> recentActivities = <String>[
-    '2 pengajuan approval menunggu tinjauan di System',
+    'Memeriksa pengajuan approval di System...',
     'Grafik pendapatan harian diperbarui pada modul Summary',
     'Pemantauan log & crashlytics aktif di Monitor',
   ];
 
-  static List<HomeModuleCardItem> modules(BuildContext context) {
+  /// Menghitung jumlah pengajuan approval toko berstatus Pending dari RTDB
+  /// (`shopId` & `approvals/shops`) menggunakan aturan status yang sama
+  /// dengan `SystemBody`.
+  static int countPendingApprovals({
+    Map<String, dynamic>? shopsMap,
+    Map<String, dynamic>? approvalsMap,
+  }) {
+    final sellerRoot = shopsMap ?? const <String, dynamic>{};
+    final approvalsRoot = approvalsMap ?? const <String, dynamic>{};
+
+    final shopIds = <String>{...sellerRoot.keys, ...approvalsRoot.keys}
+        .where((k) => k.trim().isNotEmpty);
+
+    const blockedStatuses = <String>{
+      'rejected',
+      'revoked',
+      'suspended',
+      'blocked',
+      'inactive',
+    };
+    const approvedStatuses = <String>{'approved', 'verified', 'active'};
+
+    int pendingCount = 0;
+    for (final shopId in shopIds) {
+      final sellerMap = sellerRoot[shopId] is Map
+          ? Map<String, dynamic>.from(sellerRoot[shopId] as Map)
+          : null;
+      final approvalWrapper = approvalsRoot[shopId] is Map
+          ? Map<String, dynamic>.from(approvalsRoot[shopId] as Map)
+          : null;
+      final latestApproval = approvalWrapper?['latestApproval'] is Map
+          ? Map<String, dynamic>.from(
+              approvalWrapper!['latestApproval'] as Map,
+            )
+          : null;
+
+      final latestStatus = _readNonEmptyLower(latestApproval?['status']);
+      final sellerStatus = _readNonEmptyLower(sellerMap?['status']);
+
+      final isExplicitPending =
+          latestStatus == 'pending' ||
+          (latestStatus == null && sellerStatus == 'pending');
+
+      final isRejected =
+          (latestStatus != null && blockedStatuses.contains(latestStatus)) ||
+          (sellerStatus != null && blockedStatuses.contains(sellerStatus)) ||
+          (!isExplicitPending && sellerMap?['active'] == false);
+
+      final isApproved =
+          !isRejected &&
+          ((latestStatus != null && approvedStatuses.contains(latestStatus)) ||
+              latestApproval?['approved'] == true ||
+              sellerMap?['verified'] == true);
+
+      if (!isRejected && !isApproved) {
+        pendingCount++;
+      }
+    }
+
+    return pendingCount;
+  }
+
+  static String? _readNonEmptyLower(Object? raw) {
+    final text = raw?.toString().trim().toLowerCase() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  static List<HomeQuickStatItem> buildQuickStats({int? pendingApprovalCount}) {
+    final approvalValue = pendingApprovalCount?.toString() ?? '-';
+    return quickStats.map((stat) {
+      if (stat.label.toLowerCase() == 'approval') {
+        return HomeQuickStatItem(
+          label: stat.label,
+          value: approvalValue,
+          icon: stat.icon,
+        );
+      }
+      return stat;
+    }).toList();
+  }
+
+  static List<String> buildRecentActivities({int? pendingApprovalCount}) {
+    final String approvalActivity;
+    if (pendingApprovalCount == null) {
+      approvalActivity = 'Memeriksa pengajuan approval di System...';
+    } else if (pendingApprovalCount == 0) {
+      approvalActivity = 'Tidak ada pengajuan approval yang menunggu di System';
+    } else {
+      approvalActivity =
+          '$pendingApprovalCount pengajuan approval menunggu tinjauan di System';
+    }
+
+    return <String>[
+      approvalActivity,
+      'Grafik pendapatan harian diperbarui pada modul Summary',
+      'Pemantauan log & crashlytics aktif di Monitor',
+    ];
+  }
+
+  static List<HomeModuleCardItem> modules(
+    BuildContext context, {
+    int? pendingApprovalCount,
+  }) {
+    final String? systemBadge =
+        (pendingApprovalCount != null && pendingApprovalCount > 0)
+            ? pendingApprovalCount.toString()
+            : null;
+
     return <HomeModuleCardItem>[
       HomeModuleCardItem(
         id: 'attendance',
@@ -75,7 +182,7 @@ class HomeData {
         category: 'Ekosistem',
         icon: Icons.admin_panel_settings,
         color: Colors.deepOrange,
-        badgeCount: '2',
+        badgeCount: systemBadge,
         onTap: () => AppNavigation.pushToSystem(context),
       ),
       HomeModuleCardItem(
@@ -101,9 +208,10 @@ class HomeData {
 
   static List<HomeModuleCardItem> filteredModules(
     BuildContext context,
-    String selectedCategory,
-  ) {
-    final items = modules(context);
+    String selectedCategory, {
+    int? pendingApprovalCount,
+  }) {
+    final items = modules(context, pendingApprovalCount: pendingApprovalCount);
     if (selectedCategory == defaultCategory) return items;
     return items.where((item) => item.category == selectedCategory).toList();
   }
