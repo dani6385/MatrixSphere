@@ -1,8 +1,8 @@
 name: Get Android SHA1
 
-#on:
-  #push:
-    #branches: [ main, master ]
+on:
+  push:
+    branches: [ main, master ]
 
 jobs:
   build:
