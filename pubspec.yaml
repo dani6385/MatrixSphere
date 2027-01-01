@@ -120,6 +120,7 @@ workspace:
   - apps/client_connectivity
   - apps/seller_sphere
   - apps/shop_sphere
+  - packages/shared_core
   - packages/shared_services
   - packages/shared_ui
 

@@ -11,6 +11,7 @@ import 'package:shop_sphere/navigations/app_router.dart'
     show confirmShopGuestAccess, setShopRegistrationInProgress;
 
 import 'data/registration_data.dart';
+import '../verifications/verification_screen.dart';
 import 'widgets/registration_appbar.dart';
 import 'widgets/registration_body.dart';
 
@@ -316,8 +317,29 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         _showSnackBar('Akun Shop Sphere berhasil dibuat.');
         widget.onRegistrationSuccess!();
       } else if (isAllowed) {
-        _showSnackBar('Akun Shop Sphere berhasil dibuat.');
-        AppNavigation.goToHome(context);
+        if (!refreshedUser.emailVerified) {
+          try {
+            await refreshedUser.sendEmailVerification();
+          } catch (_) {}
+          if (!mounted) return true;
+          _showSnackBar(
+            'Akun berhasil dibuat. Silakan verifikasi email atau tautkan Google.',
+          );
+          await Navigator.of(context).push<bool>(
+            MaterialPageRoute<bool>(
+              builder: (_) => VerificationScreen(
+                targetContact: refreshedUser.email ?? email,
+                method: VerificationMethod.emailLink,
+                autoSendEmail: false,
+                allowLinkGoogle: true,
+                onVerified: () => AppNavigation.goToHome(context),
+              ),
+            ),
+          );
+        } else {
+          _showSnackBar('Akun Shop Sphere berhasil dibuat.');
+          AppNavigation.goToHome(context);
+        }
       } else {
         _showSnackBar(
           'Akun berhasil dibuat, namun verifikasi akses belum selesai. Silakan masuk kembali.',

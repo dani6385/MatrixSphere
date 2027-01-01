@@ -197,10 +197,16 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
     final email =
         _firstNonEmpty([widget.email, _rtdbEmail, authUser?.email]) ?? '';
 
+    final bottomPadding = 110 + MediaQuery.viewPaddingOf(context).bottom;
+
     return Drawer(
       child: SafeArea(
-        child: Column(
-          children: [
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: bottomPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: Material(
@@ -341,111 +347,108 @@ class _HomeEndDrawerState extends State<HomeEndDrawer> {
                 ),
               ),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.tune_rounded),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Filter & Tampilan Home',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.tune_rounded),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Filter & Tampilan Home',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Kategori Modul',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Kategori Modul',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _categories.map((cat) {
-                        return ChoiceChip(
-                          label: Text(cat),
-                          selected: _category == cat,
-                          onSelected: (_) => setState(() => _category = cat),
-                        );
-                      }).toList(),
-                    ),
-                    const Divider(height: 24),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.settings_outlined),
-                      title: const Text('Pengaturan'),
-                      subtitle: const Text('Tema, sinkronisasi & telemetri'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: _handleOpenSettings,
-                    ),
-                    const SizedBox(height: 20),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Tampilkan Ringkasan Metrik'),
-                      subtitle: const Text('User aktif, approval & crash-free'),
-                      value: _showMetrics,
-                      onChanged: (val) => setState(() => _showMetrics = val),
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              setState(() {
-                                _category = 'Semua';
-                                _showMetrics = true;
-                              });
-                            },
-                            child: const Text('Reset'),
-                          ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _categories.map((cat) {
+                      return ChoiceChip(
+                        label: Text(cat),
+                        selected: _category == cat,
+                        onSelected: (_) => setState(() => _category = cat),
+                      );
+                    }).toList(),
+                  ),
+                  const Divider(height: 24),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.settings_outlined),
+                    title: const Text('Pengaturan'),
+                    subtitle: const Text('Tema, sinkronisasi & telemetri'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _handleOpenSettings,
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Tampilkan Ringkasan Metrik'),
+                    subtitle: const Text('User aktif, approval & crash-free'),
+                    value: _showMetrics,
+                    onChanged: (val) => setState(() => _showMetrics = val),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            setState(() {
+                              _category = 'Semua';
+                              _showMetrics = true;
+                            });
+                          },
+                          child: const Text('Reset'),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: () {
-                              widget.onApplyFilter?.call(
-                                HomeEndFilterResult(
-                                  category: _category,
-                                  showMetricsSummary: _showMetrics,
-                                ),
-                              );
-                              Navigator.of(context).pop();
-                            },
-                            child: const Text('Terapkan'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colorScheme.error,
-                          side: BorderSide(color: colorScheme.error),
-                        ),
-                        onPressed: () => unawaited(_handleLogout()),
-                        icon: const Icon(Icons.logout_rounded),
-                        label: const Text('Keluar'),
                       ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () {
+                            widget.onApplyFilter?.call(
+                              HomeEndFilterResult(
+                                category: _category,
+                                showMetricsSummary: _showMetrics,
+                              ),
+                            );
+                            Navigator.of(context).pop();
+                          },
+                          child: const Text('Terapkan'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colorScheme.error,
+                        side: BorderSide(color: colorScheme.error),
+                      ),
+                      onPressed: () => unawaited(_handleLogout()),
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Keluar'),
                     ),
-                    // Ruang aman agar tombol Keluar tidak tertutup BottomNavBar (extendBody: true).
-                    SizedBox(height: MediaQuery.viewPaddingOf(context).bottom + 88),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
+        ),
         ),
       ),
     );

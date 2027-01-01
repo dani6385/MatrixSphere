@@ -210,6 +210,39 @@ class AuthService {
     return result.user;
   }
 
+  /// Menautkan akun Google ke pengguna aktif tanpa mengganti UID,
+  /// lalu menyinkronkan status `googleLinked` & `emailVerified` ke RTDB `users/$uid`.
+  Future<({User user, String? email, bool alreadyLinked})> linkWithGoogle({
+    String? overrideWebClientId,
+  }) async {
+    final result = await google.linkWithCurrentUser(
+      overrideWebClientId: overrideWebClientId,
+    );
+    try {
+      await result.user.reload();
+    } catch (_) {}
+    final refreshed = _auth.currentUser ?? result.user;
+    try {
+      await refreshed.getIdToken(true);
+    } catch (_) {}
+
+    final updates = <String, Object?>{
+      'googleLinked': true,
+      if (result.email != null && result.email!.trim().isNotEmpty)
+        'googleEmail': result.email!.trim().toLowerCase(),
+      'emailVerified': refreshed.emailVerified,
+      if (refreshed.emailVerified) 'emailVerifiedAt': ServerValue.timestamp,
+      'updatedAt': ServerValue.timestamp,
+    };
+    await _usersRef.child(refreshed.uid).update(updates);
+    await _persistSession(refreshed, fallbackEmail: result.email);
+    return (
+      user: refreshed,
+      email: result.email,
+      alreadyLinked: result.alreadyLinked,
+    );
+  }
+
   Future<User> signInWithFacebook() async {
     final user = await facebook.signIn();
     await _persistSession(user);

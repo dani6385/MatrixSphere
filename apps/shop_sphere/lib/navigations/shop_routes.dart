@@ -16,15 +16,19 @@ List<RouteBase> shopRoutes({
     ),
     GoRoute(
       path: AppRoutes.forgotPassword,
-      name: 'Pencarian',
+      name: 'Lupa Sandi',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => ResetPasswordScreen(),
     ),
     GoRoute(
       path: AppRoutes.verifyEmail,
-      name: 'Pencarian',
+      name: 'Verifikasi Email',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => VerificationScreen(targetContact: ''),
+      builder: (context, state) => VerificationScreen(
+        targetContact: state.uri.queryParameters['email'] ?? '',
+        method: VerificationMethod.emailLink,
+        autoSendEmail: state.uri.queryParameters['autoSend'] == 'true',
+      ),
     ),
     // =========================================================================
     // 1. GRUP PROFIL & EDIT PROFIL (USER, COMPANY, SHOP)

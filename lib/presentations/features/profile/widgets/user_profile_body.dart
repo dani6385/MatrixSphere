@@ -15,6 +15,8 @@ class UserProfileData {
   final num balance;
   final String currency;
   final int? balanceUpdatedAt;
+  final bool emailVerified;
+  final bool googleLinked;
   final bool canEditPersonal;
   final bool canEditOrganization;
 
@@ -31,6 +33,8 @@ class UserProfileData {
     this.balance = 0,
     this.currency = 'IDR',
     this.balanceUpdatedAt,
+    this.emailVerified = false,
+    this.googleLinked = false,
     this.canEditPersonal = false,
     this.canEditOrganization = false,
   });
@@ -42,6 +46,8 @@ class UserProfileBody extends StatelessWidget {
   final bool isEditing;
   final bool isUploadingPhoto;
   final bool isUploadingBanner;
+  final bool isLinkingGoogle;
+  final bool isVerifyingEmail;
   final bool canEditPersonal;
   final bool canEditOrganization;
   final GlobalKey<FormState> formKey;
@@ -56,6 +62,8 @@ class UserProfileBody extends StatelessWidget {
   final VoidCallback? onPickBanner;
   final VoidCallback? onShowQr;
   final VoidCallback? onOpenWallet;
+  final VoidCallback? onLinkGoogle;
+  final VoidCallback? onVerifyEmail;
   final Future<void> Function() onRefresh;
 
   const UserProfileBody({
@@ -65,6 +73,8 @@ class UserProfileBody extends StatelessWidget {
     required this.isEditing,
     this.isUploadingPhoto = false,
     this.isUploadingBanner = false,
+    this.isLinkingGoogle = false,
+    this.isVerifyingEmail = false,
     this.canEditPersonal = false,
     this.canEditOrganization = false,
     required this.formKey,
@@ -79,6 +89,8 @@ class UserProfileBody extends StatelessWidget {
     this.onPickBanner,
     this.onShowQr,
     this.onOpenWallet,
+    this.onLinkGoogle,
+    this.onVerifyEmail,
     required this.onRefresh,
   });
 
@@ -318,6 +330,17 @@ class UserProfileBody extends StatelessWidget {
                   )
                 else ...[
                   _ReadOnlyProfileSection(profile: profile),
+                  if (onLinkGoogle != null || onVerifyEmail != null) ...[
+                    const SizedBox(height: 16),
+                    _AccountSecurityCard(
+                      emailVerified: profile.emailVerified,
+                      googleLinked: profile.googleLinked,
+                      isLinkingGoogle: isLinkingGoogle,
+                      isVerifyingEmail: isVerifyingEmail,
+                      onLinkGoogle: onLinkGoogle,
+                      onVerifyEmail: onVerifyEmail,
+                    ),
+                  ],
                   if (onShowQr != null) ...[
                     const SizedBox(height: 16),
                     SizedBox(
@@ -523,6 +546,116 @@ class _PillBadge extends StatelessWidget {
               color: colorScheme.onSecondaryContainer,
               fontWeight: FontWeight.w600,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountSecurityCard extends StatelessWidget {
+  final bool emailVerified;
+  final bool googleLinked;
+  final bool isLinkingGoogle;
+  final bool isVerifyingEmail;
+  final VoidCallback? onLinkGoogle;
+  final VoidCallback? onVerifyEmail;
+
+  const _AccountSecurityCard({
+    required this.emailVerified,
+    required this.googleLinked,
+    required this.isLinkingGoogle,
+    required this.isVerifyingEmail,
+    this.onLinkGoogle,
+    this.onVerifyEmail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+        ),
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            leading: Icon(
+              emailVerified
+                  ? Icons.mark_email_read_outlined
+                  : Icons.mark_email_unread_outlined,
+              color: emailVerified ? Colors.green : colorScheme.error,
+            ),
+            title: const Text(
+              'Verifikasi Email',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              emailVerified
+                  ? 'Email akun sudah terverifikasi'
+                  : 'Email belum terverifikasi',
+            ),
+            trailing: emailVerified
+                ? const Icon(Icons.check_circle_rounded, color: Colors.green)
+                : (onVerifyEmail != null
+                      ? FilledButton.tonal(
+                          onPressed: isVerifyingEmail ? null : onVerifyEmail,
+                          child: isVerifyingEmail
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Verifikasi'),
+                        )
+                      : null),
+          ),
+          Divider(
+            height: 1,
+            indent: 56,
+            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+          ListTile(
+            leading: Icon(
+              Icons.g_mobiledata_rounded,
+              size: 28,
+              color: googleLinked ? Colors.green : colorScheme.primary,
+            ),
+            title: const Text(
+              'Tautan Akun Google',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              googleLinked
+                  ? 'Terhubung ke Google (UID sama)'
+                  : 'Belum terhubung ke Google',
+            ),
+            trailing: googleLinked
+                ? const Icon(Icons.check_circle_rounded, color: Colors.green)
+                : (onLinkGoogle != null
+                      ? OutlinedButton(
+                          onPressed: isLinkingGoogle ? null : onLinkGoogle,
+                          child: isLinkingGoogle
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Tautkan'),
+                        )
+                      : null),
           ),
         ],
       ),

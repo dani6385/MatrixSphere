@@ -38,6 +38,7 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseDatabase _db = FirebaseDatabase.instance;
+  final AuthService _authService = AuthService();
   final UnifiedService _unifiedService = UnifiedService.instance;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
@@ -51,6 +52,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   UserProfileData _profile = const UserProfileData();
   bool _isLoading = true;
+  bool _isLinkingGoogle = false;
+  bool _isVerifyingEmail = false;
   bool _canEditPersonal = false;
   bool _canEditOrganization = false;
   String? _primaryShopId;
@@ -193,6 +196,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         balance: resolvedBalance,
         currency: resolvedCurrency,
         balanceUpdatedAt: resolvedUpdatedAt,
+        emailVerified: user.emailVerified || userMap['emailVerified'] == true,
+        googleLinked:
+            user.providerData.any((p) => p.providerId == 'google.com') ||
+            userMap['googleLinked'] == true,
         canEditPersonal: _canEditPersonalProfile,
         canEditOrganization: false,
       );
@@ -245,6 +252,118 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     } else {
       // Muat ulang bila banner/foto diperbarui meski form belum menekan Simpan.
       await _loadProfile();
+    }
+  }
+
+  Future<void> _handleLinkGoogle() async {
+    if (_isLinkingGoogle || !_canEditPersonalProfile) return;
+    setState(() => _isLinkingGoogle = true);
+    try {
+      final result = await _authService.linkWithGoogle();
+      if (!mounted) return;
+      showCenterSnackBar(
+        context,
+        result.alreadyLinked
+            ? 'Akun Google sudah terhubung.'
+            : 'Akun berhasil ditautkan ke Google (${result.email ?? '-'}).',
+        isSuccess: true,
+      );
+      await _loadProfile();
+    } catch (e) {
+      if (!mounted) return;
+      showCenterSnackBar(context, '$e', isError: true);
+    } finally {
+      if (mounted) setState(() => _isLinkingGoogle = false);
+    }
+  }
+
+  Future<void> _handleVerifyEmail() async {
+    if (_isVerifyingEmail || !_canEditPersonalProfile) return;
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    setState(() => _isVerifyingEmail = true);
+    try {
+      await user.reload();
+      final refreshed = _auth.currentUser ?? user;
+      if (refreshed.emailVerified) {
+        await _db.ref('users/${refreshed.uid}').update(<String, Object?>{
+          'emailVerified': true,
+          'emailVerifiedAt': ServerValue.timestamp,
+          'updatedAt': ServerValue.timestamp,
+        });
+        if (!mounted) return;
+        showCenterSnackBar(
+          context,
+          'Email Anda sudah terverifikasi!',
+          isSuccess: true,
+        );
+        await _loadProfile();
+        return;
+      }
+
+      await refreshed.sendEmailVerification();
+      if (!mounted) return;
+      showCenterSnackBar(
+        context,
+        'Tautan verifikasi dikirim ke ${refreshed.email ?? 'email Anda'}.',
+        isSuccess: true,
+      );
+
+      final checkNow = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Verifikasi Email'),
+          content: Text(
+            'Kami sudah mengirim tautan verifikasi ke ${refreshed.email ?? 'email Anda'}. '
+            'Klik tautan di Inbox/Spam, lalu tekan "Cek Status".',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Nanti'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              child: const Text('Cek Status'),
+            ),
+          ],
+        ),
+      );
+
+      if (checkNow == true) {
+        await refreshed.reload();
+        final after = _auth.currentUser ?? refreshed;
+        if (after.emailVerified) {
+          await _db.ref('users/${after.uid}').update(<String, Object?>{
+            'emailVerified': true,
+            'emailVerifiedAt': ServerValue.timestamp,
+            'updatedAt': ServerValue.timestamp,
+          });
+          if (!mounted) return;
+          showCenterSnackBar(
+            context,
+            'Email berhasil diverifikasi!',
+            isSuccess: true,
+          );
+          await _loadProfile();
+        } else if (mounted) {
+          showCenterSnackBar(
+            context,
+            'Email belum terverifikasi. Coba lagi setelah mengklik tautan.',
+            isError: true,
+          );
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      showCenterSnackBar(
+        context,
+        'Gagal verifikasi email: $e',
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _isVerifyingEmail = false);
     }
   }
 
@@ -342,6 +461,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               profile: _profile,
               appSource: widget.appSource,
               isEditing: false,
+              isLinkingGoogle: _isLinkingGoogle,
+              isVerifyingEmail: _isVerifyingEmail,
               canEditPersonal: _canEditPersonal,
               canEditOrganization: _canEditOrganization,
               formKey: _formKey,
@@ -355,6 +476,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               onShowQr: _auth.currentUser != null ? _showMyQrDialog : null,
               onOpenWallet: widget.onOpenWallet ??
                   () => context.push(AppRoutes.wallet),
+              onLinkGoogle: _canEditPersonalProfile ? _handleLinkGoogle : null,
+              onVerifyEmail:
+                  _canEditPersonalProfile ? _handleVerifyEmail : null,
               onRefresh: _loadProfile,
             ),
     );
