@@ -211,6 +211,11 @@ final GoRouter appRouter = GoRouter(
   ]),
   redirect: (BuildContext context, GoRouterState state) {
     final User? currentUser = FirebaseAuth.instance.currentUser;
+    if (state.uri.scheme == 'shopsphere' &&
+        (state.uri.host == 'user-registration' ||
+            state.uri.path == AppRoutes.userRegistration)) {
+      return AppRoutes.userRegistration;
+    }
     final String location = state.uri.path.isNotEmpty
         ? state.uri.path
         : state.matchedLocation;

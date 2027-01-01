@@ -13,6 +13,7 @@ export 'package:shared_services/services/search_history_service.dart';
 export 'package:shared_services/services/shop_sphere_bindings.dart';
 export 'package:shared_services/services/unified_services.dart';
 //export 'package:shared_services/utils/ecosystem_id_generator.dart';
+export 'package:shared_services/utils/app_deep_link_helper.dart';
 export 'package:shared_services/utils/telemetry/telemetry_download_helper.dart';
 export 'package:shared_services/helper/device_tracker.dart';
 

@@ -27,7 +27,7 @@ class ShopRegistrationScreen extends StatefulWidget {
 
 class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _ownerUidCtrl = TextEditingController();
+  final _authEmailCtrl = TextEditingController();
   final _shopNameCtrl = TextEditingController();
   final _shopIdCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
@@ -37,17 +37,20 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   final _taglineCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
+  final AuthService _authService = AuthService();
+
   String _selectedCategory = ShopRegistrationData.categories.first;
   bool _requestVoucherSalesAccount = true;
   bool _acceptedTerms = false;
   bool _isSubmitting = false;
-  bool _isCheckingUid = false;
-  bool _isUidVerified = false;
+  bool _isCheckingAccount = false;
+  bool _isAccountVerified = false;
   bool _obscurePassword = true;
   bool _shopIdManuallyEdited = false;
   String? _verifiedUid;
+  String? _verifiedEmail;
   String? _verifiedUserLabel;
-  String? _uidErrorMessage;
+  String? _accountErrorMessage;
   String? _errorMessage;
 
   @override
@@ -66,7 +69,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   @override
   void dispose() {
     _shopIdCtrl.removeListener(_onShopIdListener);
-    _ownerUidCtrl.dispose();
+    _authEmailCtrl.dispose();
     _shopNameCtrl.dispose();
     _shopIdCtrl.dispose();
     _emailCtrl.dispose();
@@ -80,13 +83,14 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
 
   Future<void> _prefillFromActiveUser() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null || user.isAnonymous) return;
 
-    _ownerUidCtrl.text = user.uid;
-    if ((user.email ?? '').isNotEmpty && _emailCtrl.text.isEmpty) {
-      _emailCtrl.text = user.email!;
+    final email = (user.email ?? '').trim();
+    if (email.isNotEmpty) {
+      _authEmailCtrl.text = email;
+      if (_emailCtrl.text.isEmpty) _emailCtrl.text = email;
+      await _verifyShopSphereAccount();
     }
-    await _verifyShopSphereUid();
   }
 
   Future<Map<String, dynamic>?> _safeGetMap(String path) async {
@@ -97,86 +101,116 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     }
   }
 
-  Future<void> _verifyShopSphereUid() async {
-    final enteredUid = _ownerUidCtrl.text.trim();
-    if (enteredUid.isEmpty) {
+  Future<void> _verifyShopSphereAccount() async {
+    final identifier = _authEmailCtrl.text.trim();
+    if (identifier.isEmpty) {
       setState(() {
-        _isUidVerified = false;
+        _isAccountVerified = false;
         _verifiedUid = null;
+        _verifiedEmail = null;
         _verifiedUserLabel = null;
-        _uidErrorMessage =
-            'Masukkan UID Shop Sphere Anda. Jika belum memiliki UID, '
-            'segera daftar di User Registration.';
+        _accountErrorMessage =
+            'Masukkan Email (atau Username) yang terdaftar di Shop Sphere. '
+            'Jika belum memiliki akun, segera daftar di User Registration.';
       });
       return;
     }
 
     setState(() {
-      _isCheckingUid = true;
-      _uidErrorMessage = null;
+      _isCheckingAccount = true;
+      _accountErrorMessage = null;
       _errorMessage = null;
     });
 
     try {
-      User? user = FirebaseAuth.instance.currentUser;
+      String? resolvedEmail = identifier.contains('@')
+          ? identifier.toLowerCase()
+          : await _authService.resolveEmailFromIdentifier(identifier);
 
-      // Bila belum login, autentikasi menggunakan Email & Password akun Shop Sphere
-      // agar rules RTDB mengizinkan pembacaan `users/$uid`.
-      if (user == null) {
-        final email = _emailCtrl.text.trim();
+      if (resolvedEmail == null ||
+          !ShopRegistrationData.isValidEmail(resolvedEmail)) {
+        if (!mounted) return;
+        setState(() {
+          _isCheckingAccount = false;
+          _isAccountVerified = false;
+          _verifiedUid = null;
+          _verifiedEmail = null;
+          _verifiedUserLabel = null;
+          _accountErrorMessage =
+              'Email atau username "$identifier" belum terdaftar di Shop Sphere. '
+              'Silakan periksa kembali atau daftar di User Registration.';
+        });
+        return;
+      }
+
+      User? user = FirebaseAuth.instance.currentUser;
+      final isMatchingActiveSession =
+          user != null &&
+          !user.isAnonymous &&
+          (user.email ?? '').trim().toLowerCase() == resolvedEmail;
+
+      // Bila belum login atau login dengan email berbeda, autentikasi memakai
+      // Email & Password akun Shop Sphere.
+      if (!isMatchingActiveSession) {
         final password = _passwordCtrl.text;
-        if (!ShopRegistrationData.isValidEmail(email) || password.length < 6) {
+        if (password.length < 6) {
           if (!mounted) return;
           setState(() {
-            _isCheckingUid = false;
-            _isUidVerified = false;
-            _uidErrorMessage =
-                'Untuk memverifikasi UID saat belum login, isi Email dan '
-                'Password akun Shop Sphere (min. 6 karakter).';
+            _isCheckingAccount = false;
+            _isAccountVerified = false;
+            _verifiedUid = null;
+            _verifiedEmail = null;
+            _accountErrorMessage =
+                'Masukkan Password akun Shop Sphere (min. 6 karakter) untuk '
+                'memverifikasi $resolvedEmail.';
           });
           return;
         }
 
         try {
           final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: email,
+            email: resolvedEmail,
             password: password,
           );
           user = cred.user;
         } on FirebaseAuthException catch (authError) {
           if (!mounted) return;
           setState(() {
-            _isCheckingUid = false;
-            _isUidVerified = false;
-            _uidErrorMessage = switch (authError.code) {
+            _isCheckingAccount = false;
+            _isAccountVerified = false;
+            _verifiedUid = null;
+            _verifiedEmail = null;
+            _accountErrorMessage = switch (authError.code) {
               'invalid-credential' ||
               'wrong-password' ||
               'user-not-found' =>
                 'Akun Shop Sphere tidak ditemukan atau password salah. '
-                    'Jika belum memiliki UID, segera daftar di User Registration.',
-              _ => authError.message ?? 'Verifikasi login gagal (${authError.code}).',
+                    'Jika belum memiliki akun, segera daftar di User Registration.',
+              _ =>
+                authError.message ??
+                    'Verifikasi login gagal (${authError.code}).',
             };
           });
           return;
         }
       }
 
-      if (user == null || user.uid != enteredUid) {
+      if (user == null) {
         if (!mounted) return;
         setState(() {
-          _isCheckingUid = false;
-          _isUidVerified = false;
-          _verifiedUid = null;
-          _verifiedUserLabel = null;
-          _uidErrorMessage =
-              'UID yang dimasukkan tidak cocok dengan akun Shop Sphere yang login.';
+          _isCheckingAccount = false;
+          _isAccountVerified = false;
+          _accountErrorMessage = 'Gagal mendapatkan sesi akun Shop Sphere.';
         });
         return;
       }
 
-      // Cek apakah UID benar-benar terdaftar di node terpusat `users/$uid`.
-      final userNode = await _safeGetMap('users/$enteredUid');
-      final userStatus = (userNode?['status'] ?? '').toString().trim().toLowerCase();
+      // Cek apakah akun benar-benar terdaftar di node terpusat `users/$uid`.
+      final userNode = await _safeGetMap('users/${user.uid}');
+      final userStatus = (userNode?['status'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
       final userRole = (userNode?['role'] ?? userNode?['userRole'] ?? '')
           .toString()
           .trim()
@@ -205,12 +239,13 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       if (!isRegisteredInShopSphere) {
         if (!mounted) return;
         setState(() {
-          _isCheckingUid = false;
-          _isUidVerified = false;
+          _isCheckingAccount = false;
+          _isAccountVerified = false;
           _verifiedUid = null;
+          _verifiedEmail = null;
           _verifiedUserLabel = null;
-          _uidErrorMessage =
-              'UID ($enteredUid) belum terdaftar di Shop Sphere. '
+          _accountErrorMessage =
+              'Email ($resolvedEmail) belum terdaftar di Shop Sphere. '
               'Segera daftar terlebih dahulu di User Registration.';
         });
         return;
@@ -222,19 +257,21 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
                   'Pengguna Shop Sphere')
               .toString()
               .trim();
-      final email = (userNode?['email'] ?? user.email ?? '').toString().trim();
+      final email = (userNode?['email'] ?? user.email ?? resolvedEmail)
+          .toString()
+          .trim();
       final phone = (userNode?['phoneNumber'] ?? '').toString().trim();
 
       if (!mounted) return;
       setState(() {
-        _isCheckingUid = false;
-        _isUidVerified = true;
-        _verifiedUid = enteredUid;
+        _isCheckingAccount = false;
+        _isAccountVerified = true;
+        _verifiedUid = user!.uid;
+        _verifiedEmail = email.toLowerCase();
         _verifiedUserLabel =
-            'UID terverifikasi: $displayName'
-            '${email.isNotEmpty ? ' ($email)' : ''}. '
+            'Akun terverifikasi: $displayName ($email). '
             'Silakan lanjutkan pendaftaran toko.';
-        _uidErrorMessage = null;
+        _accountErrorMessage = null;
         if (_emailCtrl.text.isEmpty && email.isNotEmpty) {
           _emailCtrl.text = email;
         }
@@ -245,14 +282,14 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _isCheckingUid = false;
-        _isUidVerified = false;
-        _uidErrorMessage = 'Gagal memverifikasi UID Shop Sphere: $e';
+        _isCheckingAccount = false;
+        _isAccountVerified = false;
+        _accountErrorMessage = 'Gagal memverifikasi akun Shop Sphere: $e';
       });
     }
   }
 
-  void _handleGoToUserRegistration() {
+  Future<void> _handleGoToUserRegistration() async {
     final router = GoRouter.of(context);
     final hasRoute = router.configuration.routes.any(
       (r) => r is GoRoute && r.path == AppRoutes.userRegistration,
@@ -262,24 +299,35 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       return;
     }
 
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Daftar User Registration'),
-        content: const Text(
-          'Halaman User Registration tersedia di aplikasi Shop Sphere '
-          '(rute /user-registration). Silakan buat akun Shop Sphere terlebih '
-          'dahulu untuk mendapatkan UID resmi, lalu kembali ke halaman ini '
-          'untuk melanjutkan pendaftaran toko.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Mengerti'),
-          ),
-        ],
-      ),
+    final result = await openShopSphereUserRegistration(
+      // Ganti ke `ShopSphereLinks.playStoreUrl` setelah listing Play Store aktif.
+      fallbackUrl: ShopSphereLinks.webUserRegistrationUrl,
     );
+
+    if (!mounted) return;
+    switch (result) {
+      case ShopSphereLaunchResult.openedApp:
+        break;
+      case ShopSphereLaunchResult.openedFallback:
+        showCenterSnackBar(
+          context,
+          'Membuka halaman User Registration Shop Sphere di browser. '
+          'Setelah akun selesai dibuat, kembali ke Seller Sphere untuk '
+          'memverifikasi email Anda.',
+          duration: const Duration(seconds: 4),
+        );
+        break;
+      case ShopSphereLaunchResult.failed:
+        showCenterSnackBar(
+          context,
+          'Tidak dapat membuka Shop Sphere ataupun halaman registrasi. '
+          'Silakan instal aplikasi Shop Sphere atau buka '
+          '${ShopSphereLinks.webUserRegistrationUrl}.',
+          isError: true,
+          duration: const Duration(seconds: 5),
+        );
+        break;
+    }
   }
 
   void _handleShopNameChanged(String value) {
@@ -298,10 +346,10 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Panduan Pendaftaran Toko'),
         content: const Text(
-          '1. Masukkan UID yang terdaftar di Shop Sphere lalu tekan Verifikasi.\n'
-          '2. Jika belum memiliki UID Shop Sphere, segera daftar di menu '
+          '1. Masukkan Email (atau Username) yang terdaftar di Shop Sphere lalu tekan Verifikasi.\n'
+          '2. Jika belum memiliki akun Shop Sphere, segera daftar di menu '
           'User Registration terlebih dahulu.\n'
-          '3. Setelah UID terverifikasi, lengkapi data toko dan ajukan '
+          '3. Setelah akun terverifikasi, lengkapi data toko dan ajukan '
           'untuk approval Divisi 9 Matrix Sphere.',
         ),
         actions: [
@@ -317,11 +365,11 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   Future<void> _handleSubmit() async {
     setState(() => _errorMessage = null);
 
-    if (!_isUidVerified || _verifiedUid == null) {
+    if (!_isAccountVerified || _verifiedUid == null) {
       setState(() {
         _errorMessage =
-            'Verifikasi UID Shop Sphere terlebih dahulu sebelum melanjutkan. '
-            'Jika belum memiliki UID, silakan daftar di User Registration.';
+            'Verifikasi email akun Shop Sphere terlebih dahulu sebelum melanjutkan. '
+            'Jika belum memiliki akun, silakan daftar di User Registration.';
       });
       return;
     }
@@ -329,9 +377,9 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.uid != _verifiedUid) {
       setState(() {
-        _isUidVerified = false;
+        _isAccountVerified = false;
         _errorMessage =
-            'Sesi UID tidak valid. Silakan verifikasi ulang UID Shop Sphere Anda.';
+            'Sesi akun tidak valid. Silakan verifikasi ulang email Shop Sphere Anda.';
       });
       return;
     }
@@ -470,14 +518,18 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    final isAuthenticated = user != null;
+    final isAuthenticated = user != null && !user.isAnonymous;
+    final needsPassword =
+        !isAuthenticated ||
+        (user.email ?? '').trim().toLowerCase() !=
+            _authEmailCtrl.text.trim().toLowerCase();
 
     return Scaffold(
       appBar: ShopRegistrationAppBar(onShowHelp: _showHelpDialog),
       body: SafeArea(
         child: ShopRegistrationBody(
           formKey: _formKey,
-          ownerUidController: _ownerUidCtrl,
+          authEmailController: _authEmailCtrl,
           shopNameController: _shopNameCtrl,
           shopIdController: _shopIdCtrl,
           emailController: _emailCtrl,
@@ -490,24 +542,28 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           requestVoucherSalesAccount: _requestVoucherSalesAccount,
           acceptedTerms: _acceptedTerms,
           isSubmitting: _isSubmitting,
-          isCheckingUid: _isCheckingUid,
+          isCheckingAccount: _isCheckingAccount,
           isAuthenticated: isAuthenticated,
-          isUidVerified: _isUidVerified,
+          needsPassword: needsPassword,
+          isAccountVerified: _isAccountVerified,
           obscurePassword: _obscurePassword,
           verifiedUserLabel: _verifiedUserLabel,
-          uidErrorMessage: _uidErrorMessage,
-          activeUid: user?.uid,
+          accountErrorMessage: _accountErrorMessage,
           errorMessage: _errorMessage,
-          onOwnerUidChanged: (val) {
-            if (_isUidVerified && val.trim() != _verifiedUid) {
+          onAuthEmailChanged: (val) {
+            if (_isAccountVerified &&
+                val.trim().toLowerCase() != (_verifiedEmail ?? '')) {
               setState(() {
-                _isUidVerified = false;
+                _isAccountVerified = false;
                 _verifiedUid = null;
+                _verifiedEmail = null;
                 _verifiedUserLabel = null;
               });
+            } else {
+              setState(() {});
             }
           },
-          onVerifyUid: _verifyShopSphereUid,
+          onVerifyAccount: _verifyShopSphereAccount,
           onGoToUserRegistration: _handleGoToUserRegistration,
           onShopNameChanged: _handleShopNameChanged,
           onShopIdChanged: (val) =>

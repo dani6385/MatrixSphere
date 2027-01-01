@@ -59,44 +59,63 @@ class AuthService {
 
     final normalizedUsername = trimmed.toLowerCase();
 
-    // Cek node index usernames/<usernameLower> -> { uid, email } (atau legacy String uid)
-    final usernameSnap = await _usernamesRef.child(normalizedUsername).get();
-    if (usernameSnap.exists && usernameSnap.value != null) {
-      final raw = usernameSnap.value;
-      String? uid;
-      String? indexedEmail;
-      if (raw is Map) {
-        uid = raw['uid']?.toString().trim();
-        indexedEmail = raw['email']?.toString().trim().toLowerCase();
-      } else {
-        uid = raw.toString().trim();
-      }
-      if (uid != null && uid.isNotEmpty) {
-        final userSnap = await _usersRef.child(uid).child('email').get();
-        if (userSnap.exists && userSnap.value != null) {
-          final email = userSnap.value.toString().trim().toLowerCase();
-          if (email.isNotEmpty) return email;
+    // Cek node index usernames/<usernameLower> -> { uid, email } (atau legacy String uid).
+    // Node `usernames` bersifat `.read: true`, sehingga aman dibaca sebelum login.
+    try {
+      final usernameSnap = await _usernamesRef.child(normalizedUsername).get();
+      if (usernameSnap.exists && usernameSnap.value != null) {
+        final raw = usernameSnap.value;
+        String? uid;
+        String? indexedEmail;
+        if (raw is Map) {
+          uid = raw['uid']?.toString().trim();
+          indexedEmail = raw['email']?.toString().trim().toLowerCase();
+        } else {
+          uid = raw.toString().trim();
+        }
+
+        // Prioritaskan email yang sudah terindeks agar tidak terkena
+        // permission-denied saat membaca `users/$uid/email`.
+        if (indexedEmail != null && indexedEmail.isNotEmpty) {
+          return indexedEmail;
+        }
+
+        // Fallback format legacy (hanya String uid) bila sesi berhak membaca `users/$uid`.
+        if (uid != null && uid.isNotEmpty) {
+          try {
+            final userSnap = await _usersRef.child(uid).child('email').get();
+            if (userSnap.exists && userSnap.value != null) {
+              final email = userSnap.value.toString().trim().toLowerCase();
+              if (email.isNotEmpty) return email;
+            }
+          } catch (_) {
+            // Dibatasi RTDB rules (bukan pemilik uid / bukan admin Matrix).
+          }
         }
       }
-      if (indexedEmail != null && indexedEmail.isNotEmpty) {
-        return indexedEmail;
-      }
+    } catch (_) {
+      // Lanjut ke fallback bila lookup node `usernames` gagal.
     }
 
-    // Fallback query ke node users berdasarkan usernameLower
-    final querySnap = await _usersRef
-        .orderByChild('usernameLower')
-        .equalTo(normalizedUsername)
-        .limitToFirst(1)
-        .get();
+    // Fallback query ke node users berdasarkan usernameLower.
+    // Dibungkus try/catch karena root `users` dibatasi oleh RTDB rules.
+    try {
+      final querySnap = await _usersRef
+          .orderByChild('usernameLower')
+          .equalTo(normalizedUsername)
+          .limitToFirst(1)
+          .get();
 
-    if (querySnap.exists && querySnap.value != null) {
-      final map = Map<dynamic, dynamic>.from(querySnap.value as Map);
-      final firstUser = Map<dynamic, dynamic>.from(map.values.first as Map);
-      final email = firstUser['email']?.toString().trim().toLowerCase();
-      if (email != null && email.isNotEmpty) {
-        return email;
+      if (querySnap.exists && querySnap.value != null) {
+        final map = Map<dynamic, dynamic>.from(querySnap.value as Map);
+        final firstUser = Map<dynamic, dynamic>.from(map.values.first as Map);
+        final email = firstUser['email']?.toString().trim().toLowerCase();
+        if (email != null && email.isNotEmpty) {
+          return email;
+        }
       }
+    } catch (_) {
+      // Dibatasi RTDB rules atau index `usernameLower` belum tersedia.
     }
 
     return null;

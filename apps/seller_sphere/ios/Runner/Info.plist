@@ -28,6 +28,10 @@
 	<string>Aplikasi memerlukan akses kamera untuk mengambil foto absensi dan fitur live streaming.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>shopsphere</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
