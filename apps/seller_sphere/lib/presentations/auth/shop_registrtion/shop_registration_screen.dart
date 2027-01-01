@@ -44,9 +44,12 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   bool _acceptedTerms = false;
   bool _isSubmitting = false;
   bool _isCheckingAccount = false;
+  bool _isFetchingLocation = false;
   bool _isAccountVerified = false;
   bool _obscurePassword = true;
   bool _shopIdManuallyEdited = false;
+  double? _latitude;
+  double? _longitude;
   String? _verifiedUid;
   String? _verifiedEmail;
   String? _verifiedUserLabel;
@@ -340,6 +343,53 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     }
   }
 
+  Future<void> _handleFetchLocation() async {
+    if (_isFetchingLocation) return;
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isFetchingLocation = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final result = await LocationService.getCurrentLocationWithAddress();
+      if (!mounted) return;
+
+      setState(() {
+        _latitude = result.latitude;
+        _longitude = result.longitude;
+        if (result.city != null && result.city!.trim().isNotEmpty) {
+          _cityCtrl.text = result.city!.trim();
+        }
+        if (result.address != null && result.address!.trim().isNotEmpty) {
+          _addressCtrl.text = result.address!.trim();
+        }
+        _isFetchingLocation = false;
+      });
+
+      final message = result.hasAddress
+          ? 'Koordinat & alamat berhasil diambil otomatis!'
+          : 'Koordinat berhasil diambil (${result.latitude.toStringAsFixed(5)}, '
+              '${result.longitude.toStringAsFixed(5)}). Silakan lengkapi alamat manual.';
+      showCenterSnackBar(
+        context,
+        message,
+        isSuccess: true,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isFetchingLocation = false);
+      showCenterSnackBar(
+        context,
+        e is StateError
+            ? e.message
+            : 'Gagal mengambil koordinat lokasi: $e',
+        isError: true,
+      );
+    }
+  }
+
   void _showHelpDialog() {
     showDialog<void>(
       context: context,
@@ -437,6 +487,8 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
         address: _addressCtrl.text.trim(),
         city: _cityCtrl.text.trim(),
         tagline: _taglineCtrl.text.trim(),
+        latitude: _latitude,
+        longitude: _longitude,
         requestVoucherSalesAccount: _requestVoucherSalesAccount,
         submittedAtIso: submittedAtIso,
       );
@@ -543,10 +595,13 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           acceptedTerms: _acceptedTerms,
           isSubmitting: _isSubmitting,
           isCheckingAccount: _isCheckingAccount,
+          isFetchingLocation: _isFetchingLocation,
           isAuthenticated: isAuthenticated,
           needsPassword: needsPassword,
           isAccountVerified: _isAccountVerified,
           obscurePassword: _obscurePassword,
+          latitude: _latitude,
+          longitude: _longitude,
           verifiedUserLabel: _verifiedUserLabel,
           accountErrorMessage: _accountErrorMessage,
           errorMessage: _errorMessage,
@@ -565,6 +620,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           },
           onVerifyAccount: _verifyShopSphereAccount,
           onGoToUserRegistration: _handleGoToUserRegistration,
+          onFetchLocation: _handleFetchLocation,
           onShopNameChanged: _handleShopNameChanged,
           onShopIdChanged: (val) =>
               _shopIdManuallyEdited = val.trim().isNotEmpty,

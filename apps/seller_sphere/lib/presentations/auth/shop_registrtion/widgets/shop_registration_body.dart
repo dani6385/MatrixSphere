@@ -18,10 +18,13 @@ class ShopRegistrationBody extends StatelessWidget {
   final bool acceptedTerms;
   final bool isSubmitting;
   final bool isCheckingAccount;
+  final bool isFetchingLocation;
   final bool isAuthenticated;
   final bool needsPassword;
   final bool isAccountVerified;
   final bool obscurePassword;
+  final double? latitude;
+  final double? longitude;
   final String? verifiedUserLabel;
   final String? accountErrorMessage;
   final String? errorMessage;
@@ -29,6 +32,7 @@ class ShopRegistrationBody extends StatelessWidget {
   final ValueChanged<String>? onAuthEmailChanged;
   final VoidCallback onVerifyAccount;
   final VoidCallback onGoToUserRegistration;
+  final VoidCallback? onFetchLocation;
   final ValueChanged<String> onShopNameChanged;
   final ValueChanged<String>? onShopIdChanged;
   final ValueChanged<String> onCategoryChanged;
@@ -56,16 +60,20 @@ class ShopRegistrationBody extends StatelessWidget {
     required this.acceptedTerms,
     required this.isSubmitting,
     this.isCheckingAccount = false,
+    this.isFetchingLocation = false,
     required this.isAuthenticated,
     this.needsPassword = false,
     this.isAccountVerified = false,
     this.obscurePassword = true,
+    this.latitude,
+    this.longitude,
     this.verifiedUserLabel,
     this.accountErrorMessage,
     this.errorMessage,
     this.onAuthEmailChanged,
     required this.onVerifyAccount,
     required this.onGoToUserRegistration,
+    this.onFetchLocation,
     required this.onShopNameChanged,
     this.onShopIdChanged,
     required this.onCategoryChanged,
@@ -411,6 +419,81 @@ class ShopRegistrationBody extends StatelessWidget {
                     }
                     return null;
                   },
+                ),
+                const SizedBox(height: 12),
+                // Tombol ambil titik koordinat GPS & isi otomatis alamat
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: (latitude != null && longitude != null)
+                          ? Colors.green.withValues(alpha: 0.5)
+                          : scheme.outlineVariant,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            (latitude != null && longitude != null)
+                                ? Icons.location_on_rounded
+                                : Icons.my_location_rounded,
+                            size: 18,
+                            color: (latitude != null && longitude != null)
+                                ? Colors.green
+                                : scheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              (latitude != null && longitude != null)
+                                  ? 'Koordinat: ${latitude!.toStringAsFixed(6)}, ${longitude!.toStringAsFixed(6)}'
+                                  : 'Titik Koordinat Toko (GPS)',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed:
+                            (canEditShopForm &&
+                                !isFetchingLocation &&
+                                onFetchLocation != null)
+                            ? onFetchLocation
+                            : null,
+                        icon: isFetchingLocation
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.gps_fixed_rounded, size: 18),
+                        label: Text(
+                          isFetchingLocation
+                              ? 'Mengambil Lokasi & Alamat...'
+                              : (latitude != null && longitude != null)
+                                  ? 'Perbarui Koordinat & Alamat'
+                                  : 'Ambil Koordinat & Isi Alamat Otomatis',
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Koordinat disimpan ke profil toko untuk absensi pekerja & pencarian toko terdekat.',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(

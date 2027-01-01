@@ -18,6 +18,8 @@ class ShopRegistrationPayload {
   final String address;
   final String city;
   final String tagline;
+  final double? latitude;
+  final double? longitude;
   final bool requestVoucherSalesAccount;
   final String submittedAtIso;
 
@@ -31,6 +33,8 @@ class ShopRegistrationPayload {
     required this.address,
     required this.city,
     this.tagline = '',
+    this.latitude,
+    this.longitude,
     this.requestVoucherSalesAccount = false,
     required this.submittedAtIso,
   });
@@ -54,6 +58,8 @@ class ShopRegistrationPayload {
       'phoneNumber': phoneNumber,
       'address': address,
       'city': city,
+      'latitude': ?latitude,
+      'longitude': ?longitude,
       if (tagline.isNotEmpty) 'tagline': tagline,
       if (requestVoucherSalesAccount) 'salesAccountId': salesAccountId,
       if (requestVoucherSalesAccount)
@@ -83,6 +89,8 @@ class ShopRegistrationPayload {
         'email': email,
         'phone': phoneNumber,
         'address': '$address, $city',
+        'latitude': ?latitude,
+        'longitude': ?longitude,
         'industry': category,
         'tagline': tagline,
         'updatedAt': submittedAtIso,

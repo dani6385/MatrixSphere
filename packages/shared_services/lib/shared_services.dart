@@ -9,6 +9,7 @@ export 'package:shared_services/services/auth_exceptions.dart';
 export 'package:shared_services/services/auth_services.dart';
 export 'package:shared_services/services/image_picker_service.dart';
 export 'package:shared_services/services/imgbb_service.dart';
+export 'package:shared_services/services/location_service.dart';
 export 'package:shared_services/services/saved_contacts_service.dart';
 export 'package:shared_services/services/search_history_service.dart';
 export 'package:shared_services/services/shop_sphere_bindings.dart';
