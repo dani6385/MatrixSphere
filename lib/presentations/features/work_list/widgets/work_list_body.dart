@@ -189,24 +189,34 @@ class WorkListBody extends StatelessWidget {
                     onTap: isBusy
                         ? null
                         : () => (onAvatarTap ?? onWorkerTap)(worker),
-                    child: CircleAvatar(
-                      radius: 22,
-                      backgroundColor: worker.active
-                          ? colorScheme.primaryContainer
-                          : colorScheme.surfaceContainerHighest,
-                      foregroundColor: worker.active
-                          ? colorScheme.onPrimaryContainer
-                          : colorScheme.onSurfaceVariant,
-                      backgroundImage:
-                          (worker.photoUrl != null &&
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: worker.active
+                            ? colorScheme.primaryContainer
+                            : colorScheme.surfaceContainerHighest,
+                      ),
+                      child: (worker.photoUrl != null &&
                               worker.photoUrl!.trim().isNotEmpty)
-                          ? NetworkImage(worker.photoUrl!.trim())
-                          : null,
-                      child:
-                          (worker.photoUrl == null ||
-                              worker.photoUrl!.trim().isEmpty)
-                          ? const Icon(Icons.person_rounded)
-                          : null,
+                          ? Image.network(
+                              worker.photoUrl!.trim(),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.person_rounded,
+                                color: worker.active
+                                    ? colorScheme.onPrimaryContainer
+                                    : colorScheme.onSurfaceVariant,
+                              ),
+                            )
+                          : Icon(
+                              Icons.person_rounded,
+                              color: worker.active
+                                  ? colorScheme.onPrimaryContainer
+                                  : colorScheme.onSurfaceVariant,
+                            ),
                     ),
                   ),
                   title: Text(

@@ -153,6 +153,17 @@ class _WorkListScreenState extends State<WorkListScreen> {
         }
       }
 
+      final userProfileCache = <String, Map<String, dynamic>?>{};
+      Future<Map<String, dynamic>?> getUserProfileSafe(String uid) async {
+        if (uid.isEmpty) return null;
+        if (userProfileCache.containsKey(uid)) return userProfileCache[uid];
+        final profile = await rtdbService
+            .getMap('users/$uid')
+            .catchError((_) => null);
+        userProfileCache[uid] = profile;
+        return profile;
+      }
+
       if (!isSellerPortal) {
         final matrixEmployees = await rtdbService.getMap('matrix/employees');
         if (matrixEmployees != null) {
@@ -164,21 +175,39 @@ class _WorkListScreenState extends State<WorkListScreen> {
             final uid = (map['uid'] ?? empId).toString().trim();
             if (uid.isEmpty) continue;
 
+            final profile = await getUserProfileSafe(uid);
             final division = (map['division'] ?? map['department'] ?? 'Matrix')
                 .toString()
                 .trim();
             final roleLabel = (map['role'] ?? 'Matrix Staff').toString().trim();
-            final photoUrl = (map['photoUrl'] ?? map['photo_url'])
+            final name = (map['name'] ??
+                    map['displayName'] ??
+                    profile?['displayName'] ??
+                    profile?['fullName'] ??
+                    profile?['name'] ??
+                    '')
+                .toString()
+                .trim();
+            final photoUrl = (map['photoUrl'] ??
+                    map['photo_url'] ??
+                    map['avatarUrl'] ??
+                    profile?['photoUrl'] ??
+                    profile?['photo_url'] ??
+                    profile?['avatarUrl'] ??
+                    profile?['photo'])
                 ?.toString()
                 .trim();
-            final bannerUrl = (map['bannerUrl'] ?? map['banner_url'])
+            final bannerUrl = (map['bannerUrl'] ??
+                    map['banner_url'] ??
+                    profile?['bannerUrl'] ??
+                    profile?['banner_url'])
                 ?.toString()
                 .trim();
 
             byKey['matrix:$empId'] = WorkWorkerItem(
               uid: uid,
               employeeId: empId,
-              name: (map['name'] ?? map['displayName'] ?? '').toString().trim(),
+              name: name,
               photoUrl: (photoUrl?.isNotEmpty ?? false) ? photoUrl : null,
               bannerUrl: (bannerUrl?.isNotEmpty ?? false) ? bannerUrl : null,
               roleLabel: roleLabel.isEmpty ? 'Matrix Staff' : roleLabel,
@@ -215,17 +244,6 @@ class _WorkListScreenState extends State<WorkListScreen> {
             }
           }
         }
-      }
-
-      final userProfileCache = <String, Map<String, dynamic>?>{};
-      Future<Map<String, dynamic>?> getUserProfileSafe(String uid) async {
-        if (uid.isEmpty) return null;
-        if (userProfileCache.containsKey(uid)) return userProfileCache[uid];
-        final profile = await rtdbService
-            .getMap('users/$uid')
-            .catchError((_) => null);
-        userProfileCache[uid] = profile;
-        return profile;
       }
 
       if (shopIds.isNotEmpty) {
