@@ -18,8 +18,14 @@ class AppNavDestination {
 
   NavigationRailDestination toRailDestination() {
     return NavigationRailDestination(
-      icon: Icon(icon, size: 22),
-      selectedIcon: Icon(selectedIcon, size: 22),
+      icon: Tooltip(
+        message: label,
+        child: Icon(icon, size: 22),
+      ),
+      selectedIcon: Tooltip(
+        message: label,
+        child: Icon(selectedIcon, size: 22),
+      ),
       label: Text(label),
     );
   }
@@ -101,35 +107,41 @@ class AppNavigationRail extends StatefulWidget {
 }
 
 class _AppNavigationRailState extends State<AppNavigationRail> {
-  bool? _manualExtended;
+  /// Default selalu kecil (ciut) agar hanya ikon yang tampil.
+  bool _manualExtended = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bool autoExtended =
-        MediaQuery.sizeOf(context).width >= widget.extendedBreakpoint;
-    final bool isExtended =
-        widget.extended ?? _manualExtended ?? autoExtended;
+    final bool isExtended = widget.extended ?? _manualExtended;
 
     final Color bgColor = widget.backgroundColor ?? kNeonCyan;
     final Color activeIndicator = widget.indicatorColor ?? kBrandWhite;
     final Color activeColor = widget.selectedColor ?? kBrandPrimary;
     final Color inactiveColor = widget.unselectedColor ?? kBrandBlack;
 
-    final Widget? resolvedLeading = widget.leading ??
+    final Widget? resolvedTrailing = widget.trailing ??
         (widget.showToggleButton && widget.extended == null
             ? Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 8),
-                child: IconButton(
-                  tooltip: isExtended ? 'Ciutkan menu' : 'Lebarkan menu',
-                  onPressed: () {
-                    setState(() => _manualExtended = !isExtended);
-                  },
-                  icon: Icon(
-                    isExtended
-                        ? Icons.menu_open_rounded
-                        : Icons.menu_rounded,
-                    color: inactiveColor,
+                padding: EdgeInsets.only(
+                  bottom: 12,
+                  right: isExtended ? 12 : 0,
+                ),
+                child: Align(
+                  alignment: isExtended
+                      ? Alignment.centerRight
+                      : Alignment.center,
+                  child: IconButton(
+                    tooltip: isExtended ? 'Perkecil menu' : 'Perbesar menu',
+                    onPressed: () {
+                      setState(() => _manualExtended = !isExtended);
+                    },
+                    icon: Icon(
+                      isExtended
+                          ? Icons.chevron_left_rounded
+                          : Icons.chevron_right_rounded,
+                      color: inactiveColor,
+                    ),
                   ),
                 ),
               )
@@ -140,55 +152,37 @@ class _AppNavigationRailState extends State<AppNavigationRail> {
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         right: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: NavigationRail(
-                    selectedIndex: widget.selectedIndex,
-                    onDestinationSelected: widget.onDestinationSelected,
-                    extended: isExtended,
-                    minWidth: widget.minWidth,
-                    minExtendedWidth: widget.minExtendedWidth,
-                    labelType: isExtended
-                        ? NavigationRailLabelType.none
-                        : NavigationRailLabelType.all,
-                    backgroundColor: Colors.transparent,
-                    indicatorColor: activeIndicator,
-                    indicatorShape: isExtended
-                        ? const StadiumBorder()
-                        : const CircleBorder(),
-                    selectedIconTheme: IconThemeData(
-                      color: activeColor,
-                      size: 22,
-                    ),
-                    unselectedIconTheme: IconThemeData(
-                      color: inactiveColor,
-                      size: 22,
-                    ),
-                    selectedLabelTextStyle: theme.textTheme.labelMedium
-                        ?.copyWith(
-                          color: activeColor,
-                          fontWeight: FontWeight.w700,
-                        ),
-                    unselectedLabelTextStyle: theme.textTheme.labelMedium
-                        ?.copyWith(
-                          color: inactiveColor,
-                          fontWeight: FontWeight.w500,
-                        ),
-                    leading: resolvedLeading,
-                    trailing: widget.trailing,
-                    destinations: [
-                      for (final item in widget.destinations)
-                        item.toRailDestination(),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+        child: NavigationRail(
+          selectedIndex: widget.selectedIndex,
+          onDestinationSelected: widget.onDestinationSelected,
+          extended: isExtended,
+          scrollable: true,
+          trailingAtBottom: true,
+          minWidth: widget.minWidth,
+          minExtendedWidth: widget.minExtendedWidth,
+          // `none` menyembunyikan nama saat kecil (ikon saja),
+          // dan tetap menampilkan nama di samping ikon saat `extended: true`.
+          labelType: NavigationRailLabelType.none,
+          backgroundColor: Colors.transparent,
+          indicatorColor: activeIndicator,
+          indicatorShape: isExtended
+              ? const StadiumBorder()
+              : const CircleBorder(),
+          selectedIconTheme: IconThemeData(color: activeColor, size: 22),
+          unselectedIconTheme: IconThemeData(color: inactiveColor, size: 22),
+          selectedLabelTextStyle: theme.textTheme.labelMedium?.copyWith(
+            color: activeColor,
+            fontWeight: FontWeight.w700,
+          ),
+          unselectedLabelTextStyle: theme.textTheme.labelMedium?.copyWith(
+            color: inactiveColor,
+            fontWeight: FontWeight.w500,
+          ),
+          leading: widget.leading,
+          trailing: resolvedTrailing,
+          destinations: [
+            for (final item in widget.destinations) item.toRailDestination(),
+          ],
         ),
       ),
     );
