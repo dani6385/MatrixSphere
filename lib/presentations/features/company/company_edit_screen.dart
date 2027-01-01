@@ -1,13 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-import 'widgets/company_appbar.dart';
-import 'widgets/company_body.dart';
+import 'widgets/company_profile_appbar.dart';
+import 'widgets/company_profile_body.dart';
 import 'widgets/company_profile_loader.dart';
 
 class CompanyEditScreen extends StatefulWidget {
@@ -114,53 +113,51 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     if (_isFetchingLocation) return;
     setState(() => _isFetchingLocation = true);
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        _showSnackBar(
-          'Layanan GPS tidak aktif. Aktifkan lokasi terlebih dahulu.',
-          isError: true,
-        );
-        return;
-      }
-
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        _showSnackBar(
-          permission == LocationPermission.deniedForever
-              ? 'Izin lokasi ditolak permanen. Aktifkan di pengaturan perangkat/browser.'
-              : 'Izin lokasi diperlukan untuk mengambil titik koordinat toko.',
-          isError: true,
-        );
-        return;
-      }
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      final result = await LocationService.getCurrentLocationWithAddress();
 
       if (!mounted) return;
-      _latitudeController.text = position.latitude.toStringAsFixed(6);
-      _longitudeController.text = position.longitude.toStringAsFixed(6);
+      _latitudeController.text = result.latitude.toStringAsFixed(6);
+      _longitudeController.text = result.longitude.toStringAsFixed(6);
       if (_radiusController.text.trim().isEmpty) {
         _radiusController.text = '100';
       }
+
+      final resolvedAddress = (result.address ?? '').trim();
+      final resolvedCity = (result.city ?? '').trim();
+      String? fullAddress;
+      if (resolvedAddress.isNotEmpty) {
+        fullAddress = (resolvedCity.isNotEmpty &&
+                !resolvedAddress.toLowerCase().contains(
+                  resolvedCity.toLowerCase(),
+                ))
+            ? '$resolvedAddress, $resolvedCity'
+            : resolvedAddress;
+      } else if (resolvedCity.isNotEmpty) {
+        fullAddress = resolvedCity;
+      }
+      if (fullAddress != null && fullAddress.isNotEmpty) {
+        _addressController.text = fullAddress;
+      }
+
       setState(() {
         _company = _company.copyWith(
-          latitude: position.latitude,
-          longitude: position.longitude,
+          latitude: result.latitude,
+          longitude: result.longitude,
           radiusMeters: _parseRadius(_radiusController.text) ?? 100,
+          address: fullAddress ?? _company.address,
         );
       });
       _showSnackBar(
-        'Koordinat berhasil diambil (${position.latitude.toStringAsFixed(6)}, '
-        '${position.longitude.toStringAsFixed(6)}). Jangan lupa Simpan Perubahan.',
+        result.hasAddress
+            ? 'Koordinat & alamat berhasil diambil '
+                '(${result.latitude.toStringAsFixed(6)}, '
+                '${result.longitude.toStringAsFixed(6)}). Jangan lupa Simpan Perubahan.'
+            : 'Koordinat berhasil diambil '
+                '(${result.latitude.toStringAsFixed(6)}, '
+                '${result.longitude.toStringAsFixed(6)}). Jangan lupa Simpan Perubahan.',
       );
+    } on StateError catch (e) {
+      _showSnackBar(e.message, isError: true);
     } catch (e, st) {
       _reportTelemetryError(
         error: e,
