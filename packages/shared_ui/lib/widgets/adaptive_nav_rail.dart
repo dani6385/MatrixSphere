@@ -128,11 +128,10 @@ class _AppNavigationRailState extends State<AppNavigationRail> {
                   right: isExtended ? 12 : 0,
                 ),
                 child: Align(
-                  alignment: isExtended
-                      ? Alignment.centerRight
-                      : Alignment.center,
+                  alignment:
+                      isExtended ? Alignment.centerRight : Alignment.center,
                   child: IconButton(
-                    tooltip: isExtended ? 'Perkecil menu' : 'Perbesar menu',
+                    tooltip: isExtended ? 'Sembunyikan menu' : 'Buka menu',
                     onPressed: () {
                       setState(() => _manualExtended = !isExtended);
                     },
@@ -165,9 +164,8 @@ class _AppNavigationRailState extends State<AppNavigationRail> {
           labelType: NavigationRailLabelType.none,
           backgroundColor: Colors.transparent,
           indicatorColor: activeIndicator,
-          indicatorShape: isExtended
-              ? const StadiumBorder()
-              : const CircleBorder(),
+          indicatorShape:
+              isExtended ? const StadiumBorder() : const CircleBorder(),
           selectedIconTheme: IconThemeData(color: activeColor, size: 22),
           unselectedIconTheme: IconThemeData(color: inactiveColor, size: 22),
           selectedLabelTextStyle: theme.textTheme.labelMedium?.copyWith(

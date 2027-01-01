@@ -9,7 +9,7 @@ import 'package:shared_ui/shared_ui.dart';
 ///
 /// - Default kecil (`_isExtended = false`, hanya ikon + tooltip).
 /// - Tombol aksi **Logout** (bukan tab `selectedIndex`) digabung rapi di bagian
-///   paling bawah bersama tombol **Perbesar / Perkecil** rail.
+///   paling bawah bersama tombol **Buka Menu / Sembunyikan** rail.
 class ButtonNavRail extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   final int currentIndex;
@@ -105,7 +105,7 @@ class _ButtonNavRailState extends State<ButtonNavRail> {
 
           const SizedBox(height: 2),
 
-          // Tombol Perbesar / Perkecil rail
+          // Tombol Buka Menu / Sembunyikan rail
           if (_isExtended)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -124,7 +124,7 @@ class _ButtonNavRailState extends State<ButtonNavRail> {
                   ),
                   icon: const Icon(Icons.chevron_left_rounded, size: 22),
                   label: const Text(
-                    'Perkecil',
+                    'Sembunyikan',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -132,7 +132,7 @@ class _ButtonNavRailState extends State<ButtonNavRail> {
             )
           else
             IconButton(
-              tooltip: 'Perbesar menu',
+              tooltip: 'Buka menu',
               onPressed: () => setState(() => _isExtended = true),
               icon: const Icon(
                 Icons.chevron_right_rounded,
