@@ -11,6 +11,7 @@ import 'package:matrix_sphere/navigations/auth_routes.dart';
 import 'package:matrix_sphere/navigations/context_navigation.dart';
 import 'package:matrix_sphere/navigations/fullscreen_routes.dart';
 import 'package:matrix_sphere/navigations/shell_route.dart';
+import 'package:matrix_sphere/navigations/telemetry_observer.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -204,6 +205,7 @@ final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.loginOption,
   debugLogDiagnostics: true,
   navigatorKey: rootNavigatorKey,
+  observers: <NavigatorObserver>[TelemetryObserver()],
   refreshListenable: Listenable.merge([
     RefreshStream(FirebaseAuth.instance.authStateChanges()),
     _shopAccessNotifier,

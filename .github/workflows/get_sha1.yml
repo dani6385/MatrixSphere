@@ -1,8 +1,8 @@
 name: Get Android SHA1
 
 on:
-  push:
-    branches: [ main, master ]
+  #push:
+    #branches: [ main, master ]
 
 jobs:
   build:
@@ -10,7 +10,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/shop_sphere
+        working-directory: apps/seller_sphere
 
     steps:
       - name: Checkout Repository

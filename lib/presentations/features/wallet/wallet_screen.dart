@@ -301,8 +301,11 @@ class _WalletScreenState extends State<WalletScreen> {
               onToggleObscureBalance: () =>
                   setState(() => _obscureBalance = !_obscureBalance),
               onSelectPreset: (amount) {
+                // Gunakan clear() (selection offset 0) sebelum unfocus()
+                // agar tidak memicu TextEditingValue.empty (offset -1) saat
+                // DOM input dilepas di Flutter Web.
+                _customAmountController.clear();
                 FocusScope.of(context).unfocus();
-                _customAmountController.value = TextEditingValue.empty;
                 setState(() {
                   _selectedPresetAmount = amount;
                   _formError = null;
