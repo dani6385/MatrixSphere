@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -73,6 +74,44 @@ class _ButtonNavRailState extends State<ButtonNavRail> {
               color: kBrandBlack.withValues(alpha: 0.22),
             ),
           ),
+          // Tombol Management User / Daftar Pekerja (aksi fullscreen)
+          if (_isExtended)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              child: SizedBox(
+                width: 184,
+                child: TextButton.icon(
+                  onPressed: () => AppNavigation.pushToManagementUser(context),
+                  style: TextButton.styleFrom(
+                    foregroundColor: kBrandBlack,
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.groups_rounded, size: 22),
+                  label: const Text(
+                    'Daftar Pekerja',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              tooltip: 'Daftar Pekerja',
+              onPressed: () => AppNavigation.pushToManagementUser(context),
+              icon: const Icon(
+                Icons.groups_rounded,
+                color: kBrandBlack,
+                size: 22,
+              ),
+            ),
+
+          const SizedBox(height: 2),
+
           // Tombol Logout (aksi, bukan tab selectedIndex)
           if (_isExtended)
             Padding(
