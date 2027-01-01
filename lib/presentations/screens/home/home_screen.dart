@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/presentations/helpers/crash_free_calculator.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -106,51 +107,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _showCrashFreeDetails() {
-    final metrics = _crashFreeMetrics;
-    if (metrics == null || !mounted) return;
-
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Ringkasan Crash-Free (7 Hari)',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text('Persentase: ${metrics.formatted}'),
-                Text('Total Sesi/Event: ${metrics.totalSessions}'),
-                Text('Sesi/Crash Fatal: ${metrics.crashedSessions}'),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      AppNavigation.pushToMonitor(context);
-                    },
-                    icon: const Icon(Icons.monitor_heart_outlined),
-                    label: const Text('Buka Monitor Telemetri'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Future<void> _handleLogout() async {
     try {
       await FirebaseAuth.instance.signOut();
@@ -182,10 +138,8 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedCategory: _selectedCategory,
         crashFreeMetrics: _crashFreeMetrics,
         pendingApprovalCount: _pendingApprovalCount,
-        onCrashFreeTap: _crashFreeMetrics == null
-            ? null
-            : _showCrashFreeDetails,
-        onApprovalTap: () => AppNavigation.pushToSystem(context),
+        onCrashFreeTap: () => context.go(AppRoutes.monitor),
+        onApprovalTap: () => context.go(AppRoutes.system),
         onRefresh: _handlePullToRefresh,
       ),
     );

@@ -210,9 +210,11 @@ class HomeBody extends StatelessWidget {
                 ...resolvedQuickStats.map((stat) {
                   final bool isApproval =
                       stat.label.toLowerCase() == 'approval';
+                  final bool isCrashFree =
+                      stat.label.toLowerCase() == 'crash-free';
                   final VoidCallback? cardOnTap = isApproval
                       ? onApprovalTap
-                      : null;
+                      : (isCrashFree ? onCrashFreeTap : null);
                   final String displayValue =
                       (isApproval && pendingApprovalCount != null)
                       ? pendingApprovalCount.toString()
