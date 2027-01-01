@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:shared_services/shared_services.dart';
 
 class SearchingBody extends StatefulWidget {
   final String? initialQuery;
@@ -14,10 +17,14 @@ class SearchingBody extends StatefulWidget {
 
 class _SearchingBodyState extends State<SearchingBody> {
   late final TextEditingController _searchController;
+  late final FocusNode _searchFocusNode;
 
   bool _isListOpen = true;
   bool _isSortPanelOpen = true;
+  bool _showRecentSearches = false;
   int _selectedSortIndex = 1; // 1: Paling sesuai
+  String _query = '';
+  List<String> _recentSearches = const <String>[];
 
   static const List<String> _sortOptions = [
     'Terdekat dari lokasi',
@@ -29,16 +36,80 @@ class _SearchingBodyState extends State<SearchingBody> {
     'Terlaris',
   ];
 
+  List<String> get _filteredRecentSearches {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _recentSearches;
+    return _recentSearches
+        .where((term) => term.toLowerCase().contains(q))
+        .toList(growable: false);
+  }
+
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController(text: widget.initialQuery ?? '');
+    final initial = widget.initialQuery ?? '';
+    _query = initial;
+    _searchController = TextEditingController(text: initial);
+    _searchFocusNode = FocusNode()..addListener(_handleFocusChange);
+    unawaited(_loadRecentSearches());
   }
 
   @override
   void dispose() {
+    _searchFocusNode
+      ..removeListener(_handleFocusChange)
+      ..dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (!mounted) return;
+    if (_searchFocusNode.hasFocus && !_showRecentSearches) {
+      setState(() => _showRecentSearches = true);
+    } else if (!_searchFocusNode.hasFocus && _showRecentSearches) {
+      setState(() => _showRecentSearches = false);
+    }
+  }
+
+  Future<void> _loadRecentSearches() async {
+    final loaded = await SearchHistoryService.load();
+    if (!mounted) return;
+    setState(() => _recentSearches = loaded);
+  }
+
+  Future<void> _submitSearch(String rawQuery) async {
+    final clean = rawQuery.trim();
+    setState(() {
+      _query = clean;
+      _showRecentSearches = false;
+    });
+    _searchFocusNode.unfocus();
+
+    if (clean.isEmpty) return;
+
+    if (_searchController.text != clean) {
+      _searchController.value = TextEditingValue(
+        text: clean,
+        selection: TextSelection.collapsed(offset: clean.length),
+      );
+    }
+
+    final updated = await SearchHistoryService.add(clean);
+    if (!mounted) return;
+    setState(() => _recentSearches = updated);
+  }
+
+  Future<void> _removeRecentSearch(String term) async {
+    final updated = await SearchHistoryService.remove(term);
+    if (!mounted) return;
+    setState(() => _recentSearches = updated);
+  }
+
+  Future<void> _clearRecentSearches() async {
+    await SearchHistoryService.clear();
+    if (!mounted) return;
+    setState(() => _recentSearches = const <String>[]);
   }
 
   void _toggleListOpen() {
@@ -53,77 +124,248 @@ class _SearchingBodyState extends State<SearchingBody> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final visibleRecent = _filteredRecentSearches;
 
     return SafeArea(
       child: CustomScrollView(
         slivers: [
-          // Kolom pencarian + tombol cari dengan gambar + tombol buka/tutup list
+          // Kolom pencarian + panel Pencarian Terakhir yang menempel di bawahnya
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             sliver: SliverToBoxAdapter(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: 'Cari produk di Shop Sphere...',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: IconButton(
-                          onPressed: _searchController.clear,
-                          icon: const Icon(Icons.close_rounded),
-                          tooltip: 'Hapus teks',
+              child: TapRegion(
+                onTapOutside: (_) {
+                  if (_showRecentSearches || _searchFocusNode.hasFocus) {
+                    _searchFocusNode.unfocus();
+                    setState(() => _showRecentSearches = false);
+                  }
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _searchController,
+                            focusNode: _searchFocusNode,
+                            textInputAction: TextInputAction.search,
+                            onTap: () {
+                              if (!_showRecentSearches) {
+                                setState(() => _showRecentSearches = true);
+                              }
+                            },
+                            onChanged: (value) {
+                              setState(() {
+                                _query = value;
+                                _showRecentSearches = true;
+                              });
+                            },
+                            onSubmitted: (value) =>
+                                unawaited(_submitSearch(value)),
+                            decoration: InputDecoration(
+                              hintText: 'Cari produk di Shop Sphere...',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: _query.isNotEmpty
+                                  ? IconButton(
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() {
+                                          _query = '';
+                                          _showRecentSearches = true;
+                                        });
+                                        _searchFocusNode.requestFocus();
+                                      },
+                                      icon: const Icon(Icons.close_rounded),
+                                      tooltip: 'Hapus teks',
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.45),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
                         ),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.45),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 48,
+                          width: 48,
+                          child: FilledButton.tonal(
+                            onPressed: () {},
+                            style: FilledButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: const Icon(Icons.image_search_rounded),
+                          ),
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 48,
+                          width: 48,
+                          child: IconButton.outlined(
+                            onPressed: _toggleListOpen,
+                            style: IconButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            tooltip: _isListOpen ? 'Tutup List' : 'Buka List',
+                            icon: AnimatedRotation(
+                              turns: _isListOpen ? 0.5 : 0.0,
+                              duration: const Duration(milliseconds: 240),
+                              child: const Icon(Icons.expand_more_rounded),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 48,
-                    width: 48,
-                    child: FilledButton.tonal(
-                      onPressed: () {},
-                      style: FilledButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Icon(Icons.image_search_rounded),
+
+                    // Panel dropdown Pencarian Terakhir (tampil saat kolom diketuk,
+                    // tertutup otomatis setelah mencari / kehilangan fokus).
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeInOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: _showRecentSearches
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Card(
+                                elevation: 2,
+                                margin: EdgeInsets.zero,
+                                clipBehavior: Clip.antiAlias,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: BorderSide(
+                                    color: colorScheme.outlineVariant,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        14,
+                                        6,
+                                        6,
+                                        4,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.history_rounded,
+                                            size: 18,
+                                            color: colorScheme.primary,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              'Pencarian Terakhir',
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                            ),
+                                          ),
+                                          if (_recentSearches.isNotEmpty)
+                                            TextButton(
+                                              onPressed: () => unawaited(
+                                                _clearRecentSearches(),
+                                              ),
+                                              child: const Text('Hapus Semua'),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (visibleRecent.isEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          14,
+                                          4,
+                                          14,
+                                          14,
+                                        ),
+                                        child: Text(
+                                          _recentSearches.isEmpty
+                                              ? 'Belum ada pencarian terakhir.'
+                                              : 'Tidak ada riwayat yang cocok.',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                      )
+                                    else
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxHeight: 240,
+                                        ),
+                                        child: ListView.separated(
+                                          shrinkWrap: true,
+                                          padding: const EdgeInsets.only(
+                                            bottom: 6,
+                                          ),
+                                          itemCount: visibleRecent.length,
+                                          separatorBuilder: (_, _) => Divider(
+                                            height: 1,
+                                            indent: 48,
+                                            endIndent: 12,
+                                            color: colorScheme.outlineVariant
+                                                .withValues(alpha: 0.45),
+                                          ),
+                                          itemBuilder: (context, index) {
+                                            final term = visibleRecent[index];
+                                            return ListTile(
+                                              dense: true,
+                                              leading: Icon(
+                                                Icons.history_rounded,
+                                                size: 18,
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                              title: Text(
+                                                term,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              trailing: IconButton(
+                                                tooltip: 'Hapus',
+                                                icon: const Icon(
+                                                  Icons.close_rounded,
+                                                  size: 18,
+                                                ),
+                                                onPressed: () => unawaited(
+                                                  _removeRecentSearch(term),
+                                                ),
+                                              ),
+                                              onTap: () => unawaited(
+                                                _submitSearch(term),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 48,
-                    width: 48,
-                    child: IconButton.outlined(
-                      onPressed: _toggleListOpen,
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      tooltip: _isListOpen ? 'Tutup List' : 'Buka List',
-                      icon: AnimatedRotation(
-                        turns: _isListOpen ? 0.5 : 0.0,
-                        duration: const Duration(milliseconds: 240),
-                        child: const Icon(Icons.expand_more_rounded),
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -225,51 +467,6 @@ class _SearchingBodyState extends State<SearchingBody> {
                     onSelected: (_) {},
                   );
                 },
-              ),
-            ),
-          ),
-
-          // Pencarian terakhir
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            sliver: SliverToBoxAdapter(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Pencarian Terakhir',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text('Hapus'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverToBoxAdapter(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  'Sepatu Lari',
-                  'Earphone Wireless',
-                  'Lampu LED',
-                  'Botol Minum',
-                ]
-                    .map(
-                      (term) => InputChip(
-                        label: Text(term),
-                        onPressed: () {},
-                        onDeleted: () {},
-                      ),
-                    )
-                    .toList(),
               ),
             ),
           ),
