@@ -21,67 +21,60 @@ class BottomNavBar extends StatelessWidget {
     this.destinations,
   });
 
+  /// Daftar tab default Matrix Sphere (selaras dengan `app_branches.dart`):
+  /// 0: Home, 1: Systems, 2: Analytics, 3: Monitor, 4: Attendance.
+  static const List<AppNavDestination> defaultDestinations =
+      <AppNavDestination>[
+        AppNavDestination(
+          label: 'Home',
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
+        ),
+        AppNavDestination(
+          label: 'Systems',
+          icon: Icons.settings_suggest_outlined,
+          selectedIcon: Icons.settings_suggest_rounded,
+        ),
+        AppNavDestination(
+          label: 'Analytics',
+          icon: Icons.analytics_outlined,
+          selectedIcon: Icons.analytics_rounded,
+        ),
+        AppNavDestination(
+          label: 'Monitor',
+          icon: Icons.monitor_heart_outlined,
+          selectedIcon: Icons.monitor_heart_rounded,
+        ),
+        AppNavDestination(
+          label: 'Attendance',
+          icon: Icons.access_time_outlined,
+          selectedIcon: Icons.access_time_rounded,
+        ),
+      ];
+
   Color? get selectedIconColor => null;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    // 1. Konfigurasi warna tab yang TIDAK TERPILIH (unselected)
     final Color unselectedColor = colorScheme.onSurfaceVariant;
-    // 2. Konfigurasi warna tab yang TERPILIH (selected)
-    // Menggunakan kBrandPrimary dari shared_ui agar selaras dengan tema aplikasi
     final Color selectedColor = kBrandPrimary;
-    // 3. Warna latar belakang khusus untuk tab yang sedang aktif (selected)
     final Color selectedBackgroundColor = kBrandPrimary.withValues(alpha: 0.14);
-    // Daftar tab harus sesuai urutan StatefulShellBranch pada app_branches.dart
-    final List<GButton> tabs = destinations != null && destinations!.isNotEmpty
-        ? [
-            for (final item in destinations!)
-              GButton(
-                icon: item.selectedIcon,
-                text: item.label,
-                iconColor: unselectedColor,
-                iconActiveColor: selectedColor,
-                backgroundColor: selectedBackgroundColor,
-              ),
-          ]
-        : [
-            GButton(
-              icon: Icons.home,
-              text: 'Home',
-              iconColor: unselectedColor,
-              iconActiveColor: selectedColor,
-              backgroundColor: selectedBackgroundColor,
-            ),
-            GButton(
-              icon: Icons.system_security_update,
-              text: 'Systems',
-              iconColor: unselectedColor,
-              iconActiveColor: selectedColor,
-              backgroundColor: selectedBackgroundColor,
-            ),
-            GButton(
-              icon: Icons.analytics,
-              text: 'Analytics',
-              iconColor: unselectedColor,
-              iconActiveColor: selectedColor,
-              backgroundColor: selectedBackgroundColor,
-            ),
-            GButton(
-              icon: Icons.receipt_long,
-              text: 'Transactions',
-              iconColor: unselectedColor,
-              iconActiveColor: selectedColor,
-              backgroundColor: selectedBackgroundColor,
-            ),
-            GButton(
-              icon: Icons.access_time,
-              text: 'Attendance',
-              iconColor: unselectedColor,
-              iconActiveColor: selectedColor,
-              backgroundColor: selectedBackgroundColor,
-            ),
-          ];
+    final List<AppNavDestination> resolved =
+        (destinations != null && destinations!.isNotEmpty)
+            ? destinations!
+            : defaultDestinations;
+
+    final List<GButton> tabs = [
+      for (final item in resolved)
+        GButton(
+          icon: item.selectedIcon,
+          text: item.label,
+          iconColor: unselectedColor,
+          iconActiveColor: selectedColor,
+          backgroundColor: selectedBackgroundColor,
+        ),
+    ];
 
     return CustomBottomNavBar(
       currentIndex: currentIndex,

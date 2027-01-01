@@ -28,33 +28,8 @@ class AppNavigator extends StatefulWidget {
 }
 
 class _AppNavigatorState extends State<AppNavigator> {
-  static const List<AppNavDestination> _destinations = <AppNavDestination>[
-    AppNavDestination(
-      label: 'Home',
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home,
-    ),
-    AppNavDestination(
-      label: 'Systems',
-      icon: Icons.system_security_update_outlined,
-      selectedIcon: Icons.system_security_update,
-    ),
-    AppNavDestination(
-      label: 'Analytics',
-      icon: Icons.analytics_outlined,
-      selectedIcon: Icons.analytics,
-    ),
-    AppNavDestination(
-      label: 'Transactions',
-      icon: Icons.receipt_long_outlined,
-      selectedIcon: Icons.receipt_long,
-    ),
-    AppNavDestination(
-      label: 'Attendance',
-      icon: Icons.access_time_outlined,
-      selectedIcon: Icons.access_time,
-    ),
-  ];
+  static const List<AppNavDestination> _destinations =
+      BottomNavBar.defaultDestinations;
 
   /// Fungsi yang dipanggil ketika salah satu item navigasi ditekan.
   /// - `index`: urutan tab yang dipilih (0 sampai jumlah branch - 1).

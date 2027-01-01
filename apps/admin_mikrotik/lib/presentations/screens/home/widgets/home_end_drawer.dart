@@ -70,13 +70,19 @@ class HomeEndDrawer extends StatelessWidget {
                               backgroundColor: Colors.white,
                               child: CircleAvatar(
                                 radius: 28,
+                                backgroundColor:
+                                    colorScheme.surfaceContainerHighest,
                                 backgroundImage: (userPhotoUrl != null &&
                                         userPhotoUrl!.isNotEmpty)
                                     ? NetworkImage(userPhotoUrl!)
                                     : null,
                                 child: (userPhotoUrl == null ||
                                         userPhotoUrl!.isEmpty)
-                                    ? const Icon(Icons.person, size: 30)
+                                    ? Icon(
+                                        Icons.person_rounded,
+                                        size: 30,
+                                        color: colorScheme.primary,
+                                      )
                                     : null,
                               ),
                             ),

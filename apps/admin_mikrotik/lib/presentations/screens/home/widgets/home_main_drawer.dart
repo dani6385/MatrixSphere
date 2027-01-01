@@ -70,7 +70,7 @@ class HomeMainDrawer extends StatelessWidget {
                               width: 54,
                               height: 54,
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: colorScheme.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: Colors.white.withValues(alpha: 0.8),
@@ -84,10 +84,17 @@ class HomeMainDrawer extends StatelessWidget {
                                   ? Image.network(
                                       companyLogoUrl!,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const Icon(Icons.router, size: 28),
+                                      errorBuilder: (_, _, _) => Icon(
+                                        Icons.router_rounded,
+                                        size: 28,
+                                        color: colorScheme.primary,
+                                      ),
                                     )
-                                  : const Icon(Icons.router, size: 28),
+                                  : Icon(
+                                      Icons.router_rounded,
+                                      size: 28,
+                                      color: colorScheme.primary,
+                                    ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(

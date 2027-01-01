@@ -5,9 +5,9 @@ import 'package:shared_ui/shared_ui.dart';
 
 import 'bottom_navbar.dart';
 
-/// Widget shell navigasi utama khusus aplikasi Seller Sphere.
+/// Widget shell navigasi utama khusus aplikasi Admin Mikrotik.
 /// Membungkus `StatefulNavigationShell` dari GoRouter dengan `Scaffold`:
-/// - Mode potret: `SellerBottomNavBar`
+/// - Mode potret: `AdminBottomNavBar`
 /// - Mode lanskap: `AppNavigationRail`
 class AppNavigator extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -19,33 +19,8 @@ class AppNavigator extends StatefulWidget {
 }
 
 class _AppNavigatorState extends State<AppNavigator> {
-  static const List<AppNavDestination> _destinations = <AppNavDestination>[
-    AppNavDestination(
-      label: 'Home',
-      icon: Icons.storefront_outlined,
-      selectedIcon: Icons.storefront_rounded,
-    ),
-    AppNavDestination(
-      label: 'Live',
-      icon: Icons.live_tv_outlined,
-      selectedIcon: Icons.live_tv_rounded,
-    ),
-    AppNavDestination(
-      label: 'Transaksi',
-      icon: Icons.receipt_long_outlined,
-      selectedIcon: Icons.receipt_long_rounded,
-    ),
-    AppNavDestination(
-      label: 'Keuangan',
-      icon: Icons.account_balance_wallet_outlined,
-      selectedIcon: Icons.account_balance_wallet_rounded,
-    ),
-    AppNavDestination(
-      label: 'Absensi',
-      icon: Icons.access_time_outlined,
-      selectedIcon: Icons.access_time_rounded,
-    ),
-  ];
+  static const List<AppNavDestination> _destinations =
+      AdminBottomNavBar.defaultDestinations;
 
   void _onItemTapped(int index) {
     AppGlobalScaffold.closeDrawer();
@@ -80,10 +55,11 @@ class _AppNavigatorState extends State<AppNavigator> {
           : widget.navigationShell,
       bottomNavigationBar: isLandscape
           ? null
-          : SellerBottomNavBar(
+          : AdminBottomNavBar(
               navigationShell: widget.navigationShell,
               currentIndex: currentIndex,
               onTap: _onItemTapped,
+              destinations: _destinations,
             ),
     );
   }

@@ -41,7 +41,7 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.monitor,
-        name: 'transactions',
+        name: 'Monitor',
         builder: (context, state) => const MatrixMonitorScreen(),
       ),
     ],
