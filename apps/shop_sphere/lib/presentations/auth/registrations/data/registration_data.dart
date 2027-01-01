@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 class UserRegistrationPayload {
   final String uid;
   final String email;
+  final String username;
   final String displayName;
   final String? phoneNumber;
   final String createdAtIso;
@@ -12,6 +13,7 @@ class UserRegistrationPayload {
   const UserRegistrationPayload({
     required this.uid,
     required this.email,
+    required this.username,
     required this.displayName,
     this.phoneNumber,
     required this.createdAtIso,
@@ -20,9 +22,12 @@ class UserRegistrationPayload {
   /// Payload terpusat untuk node `users/$uid` (tanpa menggandakan ke `shop_sphere/$uid`).
   Map<String, Object?> toRtdbMap() {
     final cleanPhone = phoneNumber?.trim() ?? '';
+    final cleanUsername = RegistrationData.normalizeUsername(username);
     return <String, Object?>{
       'uid': uid,
       'email': email,
+      if (cleanUsername.isNotEmpty) 'username': cleanUsername,
+      if (cleanUsername.isNotEmpty) 'usernameLower': cleanUsername,
       'displayName': displayName.trim(),
       if (cleanPhone.isNotEmpty) 'phoneNumber': cleanPhone,
       'isActive': true,
@@ -51,6 +56,26 @@ class RegistrationData {
       'Saya menyetujui syarat, ketentuan, dan kebijakan privasi akun.';
 
   static final RegExp _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+  static final RegExp _usernameRegex = RegExp(r'^[a-z0-9._]+$');
+
+  static String normalizeUsername(String? value) {
+    return (value ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceFirst(RegExp(r'^@+'), '');
+  }
+
+  static String? validateUsername(String? value) {
+    final username = normalizeUsername(value);
+    if (username.isEmpty) return 'Username wajib diisi';
+    if (username.length < 3 || username.length > 20) {
+      return 'Username harus 3–20 karakter';
+    }
+    if (!_usernameRegex.hasMatch(username)) {
+      return 'Hanya huruf kecil, angka, titik (.), atau garis bawah (_)';
+    }
+    return null;
+  }
 
   static String? validateName(String? value) {
     final text = value?.trim() ?? '';

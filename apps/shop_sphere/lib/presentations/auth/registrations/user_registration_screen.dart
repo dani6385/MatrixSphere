@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
@@ -36,6 +37,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -65,6 +67,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
@@ -106,9 +109,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
+  Future<bool> _isUsernameAvailable(
+    String usernameLower, {
+    String? currentUid,
+  }) async {
+    final snap = await FirebaseDatabase.instance
+        .ref('usernames/$usernameLower')
+        .get();
+    if (!snap.exists || snap.value == null) return true;
+    final val = snap.value;
+    final ownerUid = val is Map
+        ? val['uid']?.toString().trim()
+        : val.toString().trim();
+    return ownerUid == null || ownerUid.isEmpty || ownerUid == currentUid;
+  }
+
   Future<void> _syncUserProfileToRtdb(
     User user, {
     required String displayName,
+    required String usernameLower,
     String? phoneNumber,
     bool linkedFromAnonymous = false,
   }) async {
@@ -116,6 +135,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     final payload = UserRegistrationPayload(
       uid: user.uid,
       email: user.email ?? '',
+      username: usernameLower,
       displayName: displayName,
       phoneNumber: phoneNumber,
       createdAtIso: DateTime.now().toIso8601String(),
@@ -152,6 +172,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
 
     await rtdbService.updateData(userPath, payloadMap);
+    await FirebaseDatabase.instance
+        .ref('usernames/$usernameLower')
+        .set(<String, Object?>{
+          'uid': user.uid,
+          'username': usernameLower,
+          if ((user.email ?? '').trim().isNotEmpty)
+            'email': user.email!.trim().toLowerCase(),
+          'updatedAt': ServerValue.timestamp,
+        });
   }
 
   Future<void> _recordRegistrationError(
@@ -182,6 +211,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Future<bool> _handleRegistration() async {
     final fullName = _nameController.text.trim();
+    final usernameLower = RegistrationData.normalizeUsername(
+      _usernameController.text,
+    );
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
@@ -191,6 +223,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         (auth.currentUser != null && auth.currentUser!.isAnonymous)
             ? auth.currentUser
             : null;
+
+    // Pastikan username belum digunakan UID lain sebelum membuat akun Auth.
+    final available = await _isUsernameAvailable(
+      usernameLower,
+      currentUid: existingAnonymousUser?.uid,
+    );
+    if (!available) {
+      _logEvent(
+        '${widget.appSource.key}_registration_validation_failed',
+        const <String, Object?>{'reason': 'username_taken'},
+      );
+      _showSnackBar(
+        'Username @$usernameLower sudah digunakan. Pilih username lain.',
+        isError: true,
+      );
+      return false;
+    }
 
     setShopRegistrationInProgress(true);
     User? createdUser;
@@ -228,6 +277,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       await _syncUserProfileToRtdb(
         user,
         displayName: fullName,
+        usernameLower: usernameLower,
         phoneNumber: phone,
         linkedFromAnonymous: linkedFromAnonymous,
       );
@@ -289,7 +339,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         eventName: '${widget.appSource.key}_registration_rtdb_error',
       );
 
-      // Hapus user Auth yang baru dibuat agar tidak meninggalkan akun yatim.
+      // Hapus index username & user Auth yang baru dibuat agar tidak meninggalkan akun yatim.
+      try {
+        await FirebaseDatabase.instance
+            .ref('usernames/$usernameLower')
+            .remove();
+      } catch (_) {}
       try {
         await createdUser.delete();
       } catch (_) {
@@ -407,6 +462,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       body: RegistrationBody(
         formKey: _formKey,
         nameController: _nameController,
+        usernameController: _usernameController,
         emailController: _emailController,
         phoneController: _phoneController,
         passwordController: _passwordController,

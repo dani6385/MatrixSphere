@@ -5,6 +5,7 @@ import '../data/registration_data.dart';
 class RegistrationBody extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
+  final TextEditingController usernameController;
   final TextEditingController emailController;
   final TextEditingController phoneController;
   final TextEditingController passwordController;
@@ -23,6 +24,7 @@ class RegistrationBody extends StatelessWidget {
     super.key,
     required this.formKey,
     required this.nameController,
+    required this.usernameController,
     required this.emailController,
     required this.phoneController,
     required this.passwordController,
@@ -98,6 +100,23 @@ class RegistrationBody extends StatelessWidget {
                       border: OutlineInputBorder(),
                     ),
                     validator: RegistrationData.validateName,
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Username Login (index: usernames/<username> -> { uid })
+                  TextFormField(
+                    controller: usernameController,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.username],
+                    decoration: const InputDecoration(
+                      labelText: 'Username',
+                      hintText: 'contoh: budi.shop',
+                      helperText:
+                          'Dipakai untuk login (3–20 karakter: huruf kecil, angka, . atau _)',
+                      prefixIcon: Icon(Icons.alternate_email_rounded),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: RegistrationData.validateUsername,
                   ),
                   const SizedBox(height: 16),
 
