@@ -10,7 +10,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/client_connectivity
+        working-directory: '**'
 
     steps:
       - name: Checkout Repository
