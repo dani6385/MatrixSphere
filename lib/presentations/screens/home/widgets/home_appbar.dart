@@ -11,7 +11,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: const Text('Home'),
       leading: Builder(
         builder: (context) => IconButton(
-          icon: const Icon(Icons.shopping_cart_outlined),
+          icon: const Icon(Icons.menu_book_outlined),
           onPressed: () {
             Scaffold.of(context).openDrawer();
           },
@@ -27,7 +27,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         Builder(
           builder: (context) => IconButton(
-            icon: const Icon(Icons.shopping_cart_outlined),
+            icon: const Icon(Icons.notifications_outlined),
             onPressed: () {
               AppNavigation.pushToNotification(context);
             },

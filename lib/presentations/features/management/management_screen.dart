@@ -504,8 +504,8 @@ class _ManagementScreenState extends State<ManagementScreen> {
       showCenterSnackBar(context, 'Pekerja ($uid) berhasil ditambahkan.');
       await _loadWorkers();
       if (!mounted) return;
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
           builder: (_) => _ManagementDetailScreen(
             initialTargetUid: uid,
             initialShopId: _allowMatrixScope ? null : shopId,
@@ -513,6 +513,7 @@ class _ManagementScreenState extends State<ManagementScreen> {
           ),
         ),
       );
+      if (mounted) unawaited(_loadWorkers());
     } catch (e) {
       if (!mounted) return;
       showCenterSnackBar(context, 'Gagal menambah pekerja: $e', isError: true);
@@ -1151,7 +1152,14 @@ class _ManagementDetailScreenState extends State<_ManagementDetailScreen> {
             .catchError((_) {}),
       );
 
-      showCenterSnackBar(context, '$actionSummary berhasil disimpan.');
+      showCenterSnackBar(
+        context,
+        '$actionSummary berhasil disimpan.',
+        isSuccess: true,
+      );
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      }
     } catch (e, st) {
       unawaited(
         _unifiedService
