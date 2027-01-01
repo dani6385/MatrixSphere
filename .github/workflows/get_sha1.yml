@@ -10,7 +10,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/admin_mikrotik
+        working-directory: apps/client_connectivity
 
     steps:
       - name: Checkout Repository
