@@ -24,6 +24,34 @@ class BottomNavBar extends StatelessWidget {
     this.frosted = true,
     this.color,
   });
+  static const List<AppNavDestination> defaultDestinations =
+      <AppNavDestination>[
+        AppNavDestination(
+          label: 'Home',
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
+        ),
+        AppNavDestination(
+          label: 'Systems',
+          icon: Icons.settings_suggest_outlined,
+          selectedIcon: Icons.settings_suggest_rounded,
+        ),
+        AppNavDestination(
+          label: 'Analytics',
+          icon: Icons.analytics_outlined,
+          selectedIcon: Icons.analytics_rounded,
+        ),
+        AppNavDestination(
+          label: 'Monitor',
+          icon: Icons.monitor_heart_outlined,
+          selectedIcon: Icons.monitor_heart_rounded,
+        ),
+        AppNavDestination(
+          label: 'Attendance',
+          icon: Icons.access_time_outlined,
+          selectedIcon: Icons.access_time_rounded,
+        ),
+      ];
 
   Color? get selectedIconColor => null;
 

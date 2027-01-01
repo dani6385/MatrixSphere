@@ -3,11 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_ui/shared_ui.dart';
 import 'bottom_navbar.dart';
+import 'button_navrail.dart';
 
 /// Widget cangkang (shell) navigasi utama aplikasi Matrix Sphere.
 /// Membungkus `StatefulNavigationShell` dari GoRouter dengan `Scaffold`:
 /// - Mode potret: `BottomNavBar`
-/// - Mode lanskap: `AppNavigationRail`
+/// - Mode lanskap: `NavRail`
 class AppNavigator extends StatefulWidget {
   /// Pengontrol status dan perpindahan cabang (branch) dari GoRouter.
   final StatefulNavigationShell navigationShell;
@@ -64,10 +65,11 @@ class _AppNavigatorState extends State<AppNavigator> {
       body: isLandscape
           ? Row(
               children: [
-                AppNavigationRail(
+                ButtonNavRail(
+                  navigationShell: widget.navigationShell,
+                  currentIndex: currentIndex,
+                  onTap: _onItemTapped,
                   destinations: resolvedDestinations,
-                  selectedIndex: currentIndex,
-                  onDestinationSelected: _onItemTapped,
                 ),
                 const VerticalDivider(width: 1, thickness: 1),
                 Expanded(child: widget.navigationShell),
