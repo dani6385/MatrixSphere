@@ -5,7 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logger/logger.dart';
-import 'app_navigator.dart';
 
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/auth_routes.dart';
@@ -18,7 +17,7 @@ import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'app_branches.dart';
-
+import 'app_navigator.dart';
 import 'seller_role_guard.dart';
 import 'seller_routes.dart';
 

@@ -141,6 +141,29 @@ class _ShopAccessNotifier extends ChangeNotifier {
         logger.w('Akses toko ditolak untuk $targetUid: $_rejectMessage');
         notifyListeners();
         await _signOutRejectedSession();
+      } else {
+        final rawRole = (userMap?['role'] ?? userMap?['userRole'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+        final telemetryRole = user.isAnonymous
+            ? 'guest'
+            : (rawRole.isNotEmpty ? rawRole : 'buyer');
+        unawaited(
+          UnifiedService.instance
+              .setUserIdentifier(targetUid)
+              .catchError((_) {}),
+        );
+        unawaited(
+          UnifiedService.instance
+              .setUserContext(
+                appKey: MatrixAppSource.shopSphere.key,
+                appLabel: MatrixAppSource.shopSphere.label,
+                uid: targetUid,
+                role: telemetryRole,
+              )
+              .catchError((_) {}),
+        );
       }
     } catch (e, stack) {
       if (_checkedUid != targetUid) return;

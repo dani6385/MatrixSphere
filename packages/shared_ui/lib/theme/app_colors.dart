@@ -114,3 +114,44 @@ const Color kTransparent = Colors.transparent;
 const Color kVividOrchid = Color(0xFFD000C8);
 const Color kWarmOrange = Color(0xFFF57C00);
 const Color kGreyShade = Color(0xFFE0E0E0);
+
+// ==========================================
+// 6. TEMA GLOW: DARK (HITAM KEHIJAUAN) & LIGHT (PUTIH KEBIRUAN)
+// ==========================================
+// Dark Mode: Hitam kehijauan menyala (Neon Emerald Cyber)
+const Color kGlowDarkBackground = Color(0xFF050E0A);
+const Color kGlowDarkSurfaceLowest = Color(0xFF040B08);
+const Color kGlowDarkSurface = Color(0xFF0A1A13);
+const Color kGlowDarkSurfaceLow = Color(0xFF0D2118);
+const Color kGlowDarkSurfaceContainer = Color(0xFF112B1F);
+const Color kGlowDarkSurfaceHigh = Color(0xFF163628);
+const Color kGlowDarkSurfaceHighest = Color(0xFF1C4332);
+const Color kGlowDarkPrimary = Color(0xFF00FF9C);
+const Color kGlowDarkOnPrimary = Color(0xFF031A10);
+const Color kGlowDarkPrimaryContainer = Color(0xFF004D30);
+const Color kGlowDarkOnPrimaryContainer = Color(0xFF9FFFD3);
+const Color kGlowDarkSecondary = Color(0xFF34F5B5);
+const Color kGlowDarkTertiary = Color(0xFF00E5FF);
+const Color kGlowDarkBorder = Color(0xFF1F5C42);
+const Color kGlowDarkBorderSoft = Color(0xFF153D2C);
+const Color kGlowDarkTextPrimary = Color(0xFFE8FFF4);
+const Color kGlowDarkTextSecondary = Color(0xFF90C4AC);
+
+// Light Mode: Putih kebiruan menyala (Luminous Ice-Blue)
+const Color kGlowLightBackground = Color(0xFFF0F7FF);
+const Color kGlowLightSurfaceLowest = Color(0xFFFFFFFF);
+const Color kGlowLightSurface = Color(0xFFF7FBFF);
+const Color kGlowLightSurfaceLow = Color(0xFFE8F3FF);
+const Color kGlowLightSurfaceContainer = Color(0xFFDFEEFF);
+const Color kGlowLightSurfaceHigh = Color(0xFFD3E7FF);
+const Color kGlowLightSurfaceHighest = Color(0xFFC4DFFF);
+const Color kGlowLightPrimary = Color(0xFF0088FF);
+const Color kGlowLightOnPrimary = Color(0xFFFFFFFF);
+const Color kGlowLightPrimaryContainer = Color(0xFFCFE9FF);
+const Color kGlowLightOnPrimaryContainer = Color(0xFF002F5C);
+const Color kGlowLightSecondary = Color(0xFF00B8FF);
+const Color kGlowLightTertiary = Color(0xFF3B6BFF);
+const Color kGlowLightBorder = Color(0xFF8CC4F5);
+const Color kGlowLightBorderSoft = Color(0xFFC4DEF7);
+const Color kGlowLightTextPrimary = Color(0xFF071A2E);
+const Color kGlowLightTextSecondary = Color(0xFF3F6285);

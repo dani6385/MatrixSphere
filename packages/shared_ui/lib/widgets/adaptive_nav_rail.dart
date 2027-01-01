@@ -18,8 +18,8 @@ class AppNavDestination {
 
   NavigationRailDestination toRailDestination() {
     return NavigationRailDestination(
-      icon: Icon(icon),
-      selectedIcon: Icon(selectedIcon),
+      icon: Icon(icon, size: 22),
+      selectedIcon: Icon(selectedIcon, size: 22),
       label: Text(label),
     );
   }
@@ -32,14 +32,49 @@ bool isLandscapeNavigation(BuildContext context) {
 }
 
 /// `NavigationRail` seragam untuk seluruh aplikasi Matrix Sphere pada mode
-/// lanskap, diselaraskan dengan tema `kBrandPrimary` dan aman pada layar pendek
-/// (tidak overflow vertikal berkat `SingleChildScrollView`).
-class AppNavigationRail extends StatelessWidget {
+/// lanskap.
+///
+/// Warna diselaraskan dengan [CustomBottomNavBar]:
+/// - Latar rail: [kNeonCyan]
+/// - Indikator aktif: [kBrandWhite]
+/// - Ikon / label aktif: [kBrandPrimary]
+/// - Ikon / label tidak aktif: [kBrandBlack] (kontras tinggi di atas cyan)
+///
+/// Mendukung tombol ciutkan/lebarkan (`showToggleButton`) serta ukuran
+/// `minWidth` dan `minExtendedWidth` yang bisa disesuaikan.
+class AppNavigationRail extends StatefulWidget {
   final List<AppNavDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
+
+  /// Paksa status extended (`true`/`false`). Jika `null`, mengikuti tombol
+  /// toggle atau `extendedBreakpoint`.
   final bool? extended;
+
+  /// Lebar layar minimum agar rail otomatis terbuka saat pertama tampil.
   final double extendedBreakpoint;
+
+  /// Lebar rail saat mode kecil/ciut.
+  final double minWidth;
+
+  /// Lebar rail saat mode besar/extended.
+  final double minExtendedWidth;
+
+  /// Warna latar rail (default: [kNeonCyan] seperti `CustomBottomNavBar`).
+  final Color? backgroundColor;
+
+  /// Warna indikator item aktif (default: [kBrandWhite]).
+  final Color? indicatorColor;
+
+  /// Warna ikon & label item aktif (default: [kBrandPrimary]).
+  final Color? selectedColor;
+
+  /// Warna ikon & label item tidak aktif (default: [kBrandBlack]).
+  final Color? unselectedColor;
+
+  /// Tampilkan tombol ciutkan/lebarkan di bagian atas rail.
+  final bool showToggleButton;
+
   final Widget? leading;
   final Widget? trailing;
 
@@ -50,19 +85,58 @@ class AppNavigationRail extends StatelessWidget {
     required this.onDestinationSelected,
     this.extended,
     this.extendedBreakpoint = 1000,
+    this.minWidth = 64.0,
+    this.minExtendedWidth = 200.0,
+    this.backgroundColor,
+    this.indicatorColor,
+    this.selectedColor,
+    this.unselectedColor,
+    this.showToggleButton = true,
     this.leading,
     this.trailing,
   });
 
   @override
+  State<AppNavigationRail> createState() => _AppNavigationRailState();
+}
+
+class _AppNavigationRailState extends State<AppNavigationRail> {
+  bool? _manualExtended;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final bool autoExtended =
+        MediaQuery.sizeOf(context).width >= widget.extendedBreakpoint;
     final bool isExtended =
-        extended ?? MediaQuery.sizeOf(context).width >= extendedBreakpoint;
+        widget.extended ?? _manualExtended ?? autoExtended;
+
+    final Color bgColor = widget.backgroundColor ?? kNeonCyan;
+    final Color activeIndicator = widget.indicatorColor ?? kBrandWhite;
+    final Color activeColor = widget.selectedColor ?? kBrandPrimary;
+    final Color inactiveColor = widget.unselectedColor ?? kBrandBlack;
+
+    final Widget? resolvedLeading = widget.leading ??
+        (widget.showToggleButton && widget.extended == null
+            ? Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 8),
+                child: IconButton(
+                  tooltip: isExtended ? 'Ciutkan menu' : 'Lebarkan menu',
+                  onPressed: () {
+                    setState(() => _manualExtended = !isExtended);
+                  },
+                  icon: Icon(
+                    isExtended
+                        ? Icons.menu_open_rounded
+                        : Icons.menu_rounded,
+                    color: inactiveColor,
+                  ),
+                ),
+              )
+            : null);
 
     return Material(
-      color: colorScheme.surface,
+      color: bgColor,
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         right: false,
@@ -73,31 +147,42 @@ class AppNavigationRail extends StatelessWidget {
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: IntrinsicHeight(
                   child: NavigationRail(
-                    selectedIndex: selectedIndex,
-                    onDestinationSelected: onDestinationSelected,
+                    selectedIndex: widget.selectedIndex,
+                    onDestinationSelected: widget.onDestinationSelected,
                     extended: isExtended,
+                    minWidth: widget.minWidth,
+                    minExtendedWidth: widget.minExtendedWidth,
                     labelType: isExtended
                         ? NavigationRailLabelType.none
                         : NavigationRailLabelType.all,
                     backgroundColor: Colors.transparent,
-                    indicatorColor: kBrandPrimary.withValues(alpha: 0.14),
-                    selectedIconTheme: const IconThemeData(
-                      color: kBrandPrimary,
+                    indicatorColor: activeIndicator,
+                    indicatorShape: isExtended
+                        ? const StadiumBorder()
+                        : const CircleBorder(),
+                    selectedIconTheme: IconThemeData(
+                      color: activeColor,
+                      size: 22,
                     ),
                     unselectedIconTheme: IconThemeData(
-                      color: colorScheme.onSurfaceVariant,
+                      color: inactiveColor,
+                      size: 22,
                     ),
                     selectedLabelTextStyle: theme.textTheme.labelMedium
                         ?.copyWith(
-                          color: kBrandPrimary,
+                          color: activeColor,
                           fontWeight: FontWeight.w700,
                         ),
                     unselectedLabelTextStyle: theme.textTheme.labelMedium
-                        ?.copyWith(color: colorScheme.onSurfaceVariant),
-                    leading: leading,
-                    trailing: trailing,
+                        ?.copyWith(
+                          color: inactiveColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                    leading: resolvedLeading,
+                    trailing: widget.trailing,
                     destinations: [
-                      for (final item in destinations) item.toRailDestination(),
+                      for (final item in widget.destinations)
+                        item.toRailDestination(),
                     ],
                   ),
                 ),

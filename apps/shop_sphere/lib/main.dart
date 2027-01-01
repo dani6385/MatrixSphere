@@ -1,14 +1,13 @@
 // matrixsphere/apps/shop_sphere/lib/main.dart
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'navigations/app_router.dart';
-import 'navigations/shop_role_guard.dart';
 import 'services/firebase_options.dart';
 
 void main() {
@@ -46,17 +45,6 @@ void main() {
         } catch (e, st) {
           debugPrint('PreLoginDeviceTracker gagal: $e\n$st');
         }
-
-        // 4. Sinkronkan ShopRoleGuard saat auth berubah (dengan guard try/catch)
-        FirebaseAuth.instance.authStateChanges().listen((User? user) {
-          unawaited(
-            ShopRoleGuard.instance
-                .syncFromUid(user?.uid, bypassAuth: false)
-                .catchError((Object e, StackTrace st) {
-                  debugPrint('ShopRoleGuard.syncFromUid gagal: $e\n$st');
-                }),
-          );
-        });
       }
 
       // 5. Bungkus FlutterError.onError SETELAH initializeForApp agar tidak tertimpa
@@ -109,8 +97,8 @@ class ShopSphere extends StatelessWidget {
     return MaterialApp.router(
       title: 'SS Shop Sphere',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.light(),
-      darkTheme: ThemeData.dark(),
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
       routerConfig: appRouter,
     );
