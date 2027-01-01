@@ -123,11 +123,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "359008687014-fqet5k1vhp0rns0896bfc4qbpor11fca.apps.googleusercontent.com",
+          "client_id": "359008687014-6tjo9u3vrbqon57bfdnra7ii1ufouos8.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.seller.sphere",
-            "certificate_hash": "01f6ab12b0cdced69ac58aa9cf44aff0a8a04697"
+            "certificate_hash": "2a7ea330db985b8f9850a233e249b5b8225b7ae1"
           }
         },
         {
