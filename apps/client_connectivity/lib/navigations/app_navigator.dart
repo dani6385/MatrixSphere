@@ -4,11 +4,12 @@ import 'package:shared_core/shared_core.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import 'bottom_navbar.dart';
+import 'button_navrail.dart';
 
 /// Widget shell navigasi utama khusus aplikasi Client Connectivity.
 /// Membungkus `StatefulNavigationShell` dari GoRouter dengan `Scaffold`:
 /// - Mode potret: `ClientBottomNavBar`
-/// - Mode lanskap: `AppNavigationRail`
+/// - Mode lanskap: `ButtonNavRail`
 class AppNavigator extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
 
@@ -43,10 +44,11 @@ class _AppNavigatorState extends State<AppNavigator> {
       body: isLandscape
           ? Row(
               children: [
-                AppNavigationRail(
+                ButtonNavRail(
+                  navigationShell: widget.navigationShell,
+                  currentIndex: currentIndex,
+                  onTap: _onItemTapped,
                   destinations: _destinations,
-                  selectedIndex: currentIndex,
-                  onDestinationSelected: _onItemTapped,
                 ),
                 const VerticalDivider(width: 1, thickness: 1),
                 Expanded(child: widget.navigationShell),

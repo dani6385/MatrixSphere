@@ -3,13 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-import 'shop_bottom_navbar.dart';
+import 'bottom_navbar.dart';
 import 'button_navrail.dart';
 
 /// Widget cangkang (shell) navigasi utama aplikasi Shop Sphere.
 /// Membungkus `StatefulNavigationShell` dari GoRouter dengan `Scaffold`:
 /// - Mode potret: `ShopBottomNavbar`
-/// - Mode lanskap: `ShopNavRail`
+/// - Mode lanskap: `ButtonNavRail`
 class AppNavigator extends StatefulWidget {
   /// Pengontrol status dan perpindahan cabang (branch) dari GoRouter.
   final StatefulNavigationShell navigationShell;
@@ -21,33 +21,8 @@ class AppNavigator extends StatefulWidget {
 }
 
 class _AppNavigatorState extends State<AppNavigator> {
-  static const List<AppNavDestination> _destinations = <AppNavDestination>[
-    AppNavDestination(
-      label: 'Home',
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home_rounded,
-    ),
-    AppNavDestination(
-      label: 'Follow',
-      icon: Icons.dynamic_feed_outlined,
-      selectedIcon: Icons.dynamic_feed_rounded,
-    ),
-    AppNavDestination(
-      label: 'Live',
-      icon: Icons.live_tv_outlined,
-      selectedIcon: Icons.live_tv_rounded,
-    ),
-    AppNavDestination(
-      label: 'Keranjang',
-      icon: Icons.shopping_cart_outlined,
-      selectedIcon: Icons.shopping_cart_rounded,
-    ),
-    AppNavDestination(
-      label: 'Pesanan',
-      icon: Icons.receipt_long_outlined,
-      selectedIcon: Icons.receipt_long_rounded,
-    ),
-  ];
+  static const List<AppNavDestination> _destinations =
+      ShopBottomNavBar.defaultDestinations;
 
   /// Fungsi yang dipanggil ketika salah satu item navigasi ditekan.
   /// - `index`: urutan tab yang dipilih (0 sampai jumlah branch - 1).
@@ -93,7 +68,7 @@ class _AppNavigatorState extends State<AppNavigator> {
       // Bilah navigasi bawah hanya tampil pada mode potret.
       bottomNavigationBar: isLandscape
           ? null
-          : ShopBottomNavbar(
+          : ShopBottomNavBar(
               navigationShell: widget.navigationShell,
               currentIndex: currentIndex,
               onTap: _onItemTapped,

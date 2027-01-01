@@ -1,53 +1,50 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-/// Custom Bottom Navigation Bar for the main application shell.
+/// Custom Bottom Navigation Bar khusus aplikasi Seller Sphere.
 ///
-/// Menyediakan item navigasi utama dengan pemisahan warna yang jelas
-/// antara tab yang sedang aktif (selected) dan tidak aktif (unselected).
-class BottomNavBar extends StatelessWidget {
+/// Urutan tab harus selaras dengan `StatefulShellBranch` pada `app_branches.dart`:
+/// 0: Home, 1: Live, 2: Transaksi, 3: Keuangan, 4: Absensi.
+class ShopBottomNavBar extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
   final int currentIndex;
-  final Function(int) onTap;
-  final bool frosted;
-  final Color? color;
+  final ValueChanged<int> onTap;
+  final List<AppNavDestination>? destinations;
 
-  const BottomNavBar({
+  const ShopBottomNavBar({
     super.key,
     required this.navigationShell,
     required this.currentIndex,
     required this.onTap,
-    this.frosted = true,
-    this.color,
+    this.destinations,
   });
+
   static const List<AppNavDestination> defaultDestinations =
       <AppNavDestination>[
         AppNavDestination(
-          label: 'Home',
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home_rounded,
+          label: 'Shop_Home',
+          icon: Icons.storefront_outlined,
+          selectedIcon: Icons.storefront_rounded,
         ),
         AppNavDestination(
-          label: 'Systems',
-          icon: Icons.settings_suggest_outlined,
-          selectedIcon: Icons.settings_suggest_rounded,
+          label: 'shop_live',
+          icon: Icons.live_tv_outlined,
+          selectedIcon: Icons.live_tv_rounded,
         ),
         AppNavDestination(
-          label: 'Analytics',
-          icon: Icons.analytics_outlined,
-          selectedIcon: Icons.analytics_rounded,
+          label: 'shop_cart',
+          icon: Icons.receipt_long_outlined,
+          selectedIcon: Icons.receipt_long_rounded,
         ),
         AppNavDestination(
-          label: 'Monitor',
-          icon: Icons.monitor_heart_outlined,
-          selectedIcon: Icons.monitor_heart_rounded,
+          label: 'shop_follow',
+          icon: Icons.account_balance_wallet_outlined,
+          selectedIcon: Icons.account_balance_wallet_rounded,
         ),
         AppNavDestination(
-          label: 'Attendance',
+          label: 'shop_orders',
           icon: Icons.access_time_outlined,
           selectedIcon: Icons.access_time_rounded,
         ),
@@ -59,86 +56,32 @@ class BottomNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final Color unselectedColor = colorScheme.onSurfaceVariant;
-    final Color selectedColor = colorScheme.primary;
-    final Color selectedBackgroundColor = selectedColor.withValues(alpha: 0.14);
-    final Color overlayColor = color ?? Colors.transparent;
-    final double bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final Color selectedColor = kBrandPrimary;
+    final Color selectedBackgroundColor = kBrandPrimary.withValues(alpha: 0.14);
+    final List<AppNavDestination> resolved =
+        (destinations != null && destinations!.isNotEmpty)
+            ? destinations!
+            : defaultDestinations;
 
     final List<GButton> tabs = [
-      GButton(
-        icon: Icons.home,
-        text: 'Home',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
-      GButton(
-        icon: Icons.system_security_update,
-        text: 'Systems',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
-      GButton(
-        icon: Icons.analytics,
-        text: 'Analytics',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
-      GButton(
-        icon: Icons.receipt_long,
-        text: 'Transactions',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
-      GButton(
-        icon: Icons.access_time,
-        text: 'Attendance',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
+      for (final item in resolved)
+        GButton(
+          icon: item.selectedIcon,
+          text: item.label,
+          iconColor: unselectedColor,
+          iconActiveColor: selectedColor,
+          backgroundColor: selectedBackgroundColor,
+        ),
     ];
 
-    final Widget navContent = Theme(
-      data: Theme.of(context).copyWith(
-        canvasColor: Colors.transparent,
-        bottomAppBarTheme: const BottomAppBarThemeData(
-          color: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-        ),
-      ),
-      child: Material(
-        color: overlayColor,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: bottomInset),
-          child: CustomBottomNavBar(
-            currentIndex: currentIndex,
-            selectedIndex: currentIndex,
-            onTap: onTap,
-            tabs: tabs,
-            items: const [],
-            selectedIconColor: selectedIconColor,
-            unselectedIconColor: selectedIconColor,
-          ),
-        ),
-      ),
-    );
-
-    if (!frosted) {
-      return navContent;
-    }
-
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: navContent,
-      ),
+    return CustomBottomNavBar(
+      currentIndex: currentIndex,
+      selectedIndex: currentIndex,
+      onTap: onTap,
+      tabs: tabs,
+      items: const [],
+      selectedIconColor: selectedIconColor,
+      unselectedIconColor: selectedIconColor,
     );
   }
 }

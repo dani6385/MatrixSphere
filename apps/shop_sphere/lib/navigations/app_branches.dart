@@ -19,8 +19,8 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.followStore,
-        name: 'shop_follow',
+        path: AppRoutes.streaming,
+        name: 'shop_live',
         builder: (context, state) => const FollowingScreen(),
       ),
     ],
@@ -30,8 +30,8 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.streaming,
-        name: 'shop_live',
+        path: AppRoutes.cart,
+        name: 'shop_cart',
         builder: (context, state) => const ShopLiveScreen(),
       ),
     ],
@@ -41,8 +41,8 @@ final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
-        path: AppRoutes.cart,
-        name: 'shop_cart',
+        path: AppRoutes.followStore,
+        name: 'shop_follow',
         builder: (context, state) => const ShopCartScreen(),
       ),
     ],

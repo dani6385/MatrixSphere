@@ -7,58 +7,57 @@ import 'package:shared_services/shared_services.dart';
 import 'app_extractor.dart';
 import 'seller_role_guard.dart';
 
-
 final List<StatefulShellBranch> appBranches = <StatefulShellBranch>[
   // Branch 0: Beranda / Home (rute default di dalam shell)
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.home,
-        name: 'home',
+        name: 'seller_home',
         builder: (context, state) => const HomeScreen(),
       ),
     ],
   ),
 
-  // Branch 1: Persetujuan / Systems
+  // Branch 1: Live Streaming
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.liveStreaming,
-        name: 'Systems',
+        name: 'seller_live_streaming',
         builder: (context, state) => const LiveStreamingScreen(),
       ),
     ],
   ),
 
-  // Branch 2: Analitik / Analytics
+  // Branch 2: Transaksi
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.transaction,
-        name: 'summary',
+        name: 'seller_transaction',
         builder: (context, state) => const TransactionScreen(),
       ),
     ],
   ),
 
-  // Branch 3: Transaksi & Proyek / Transactions
+  // Branch 3: Keuangan
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.financial,
-        name: 'monitor',
+        name: 'seller_financial',
         builder: (context, state) => const FinancialScreen(),
       ),
     ],
   ),
 
-  // Branch 4: Kehadiran / Attendance
+  // Branch 4: Absensi / Kehadiran
   StatefulShellBranch(
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.attendance,
-        name: 'attendance',
+        name: 'seller_attendance',
         builder: (context, state) => ListenableBuilder(
           listenable: SellerRoleGuard.instance,
           builder: (context, _) {

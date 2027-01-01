@@ -11,13 +11,44 @@ class SellerBottomNavBar extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final List<AppNavDestination>? destinations;
 
   const SellerBottomNavBar({
     super.key,
     required this.navigationShell,
     required this.currentIndex,
     required this.onTap,
+    this.destinations,
   });
+
+  static const List<AppNavDestination> defaultDestinations =
+      <AppNavDestination>[
+        AppNavDestination(
+          label: 'Home',
+          icon: Icons.storefront_outlined,
+          selectedIcon: Icons.storefront_rounded,
+        ),
+        AppNavDestination(
+          label: 'Live',
+          icon: Icons.live_tv_outlined,
+          selectedIcon: Icons.live_tv_rounded,
+        ),
+        AppNavDestination(
+          label: 'Transaksi',
+          icon: Icons.receipt_long_outlined,
+          selectedIcon: Icons.receipt_long_rounded,
+        ),
+        AppNavDestination(
+          label: 'Keuangan',
+          icon: Icons.account_balance_wallet_outlined,
+          selectedIcon: Icons.account_balance_wallet_rounded,
+        ),
+        AppNavDestination(
+          label: 'Absensi',
+          icon: Icons.access_time_outlined,
+          selectedIcon: Icons.access_time_rounded,
+        ),
+      ];
 
   Color? get selectedIconColor => null;
 
@@ -27,43 +58,20 @@ class SellerBottomNavBar extends StatelessWidget {
     final Color unselectedColor = colorScheme.onSurfaceVariant;
     final Color selectedColor = kBrandPrimary;
     final Color selectedBackgroundColor = kBrandPrimary.withValues(alpha: 0.14);
+    final List<AppNavDestination> resolved =
+        (destinations != null && destinations!.isNotEmpty)
+            ? destinations!
+            : defaultDestinations;
 
     final List<GButton> tabs = [
-      GButton(
-        icon: Icons.storefront_rounded,
-        text: 'Home',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
-      GButton(
-        icon: Icons.live_tv_rounded,
-        text: 'Live',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
-      GButton(
-        icon: Icons.receipt_long_rounded,
-        text: 'Transaksi',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
-      GButton(
-        icon: Icons.account_balance_wallet_rounded,
-        text: 'Keuangan',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
-      GButton(
-        icon: Icons.access_time_rounded,
-        text: 'Absensi',
-        iconColor: unselectedColor,
-        iconActiveColor: selectedColor,
-        backgroundColor: selectedBackgroundColor,
-      ),
+      for (final item in resolved)
+        GButton(
+          icon: item.selectedIcon,
+          text: item.label,
+          iconColor: unselectedColor,
+          iconActiveColor: selectedColor,
+          backgroundColor: selectedBackgroundColor,
+        ),
     ];
 
     return CustomBottomNavBar(
