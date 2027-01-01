@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 
-enum LoginOptionType { emailPassword, otp, biometric, sso }
+enum LoginOptionType { emailPassword, google, otp, biometric, sso }
 
 class LoginOptionBody extends StatefulWidget {
   final MatrixAppSource? appSource;
@@ -188,14 +188,26 @@ class _LoginOptionBodyState extends State<LoginOptionBody> {
           ),
           const SizedBox(height: 10),
 
-          // Opsi OTP
+          // Opsi Google
+          _buildOptionCard(
+            context,
+            optionType: LoginOptionType.google,
+            icon: Icons.g_mobiledata_rounded,
+            title: 'Akun Google',
+            subtitle: 'Masuk cepat menggunakan akun Google Anda.',
+            enabled: !isLoading,
+            onTap: () => _handleSelectOption(LoginOptionType.google),
+          ),
+          const SizedBox(height: 10),
+
+          // Opsi Nomor HP (SMS OTP)
           _buildOptionCard(
             context,
             optionType: LoginOptionType.otp,
             icon: Icons.phonelink_lock_outlined,
-            title: 'Kode OTP (Email / SMS)',
+            title: 'Nomor HP (SMS OTP)',
             subtitle:
-                'Verifikasi cepat 6 digit tanpa perlu mengingat kata sandi.',
+                'Verifikasi cepat 6 digit via SMS tanpa perlu kata sandi.',
             enabled: !isLoading,
             onTap: () => _handleSelectOption(LoginOptionType.otp),
           ),

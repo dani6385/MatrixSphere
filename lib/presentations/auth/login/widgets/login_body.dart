@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class LoginBody extends StatefulWidget {
   final String portalLabel;
@@ -6,12 +7,21 @@ class LoginBody extends StatefulWidget {
   final String? errorMessage;
   final VoidCallback? onDismissError;
   final Future<void> Function(String identifier, String password) onSubmit;
+  final Future<void> Function(String phoneNumber)? onSendPhoneOtp;
+  final Future<void> Function(String smsCode)? onVerifyPhoneOtp;
+  final VoidCallback? onResetPhoneOtp;
+  final Future<void> Function()? onGoogleSignIn;
   final ValueChanged<String>? onSelectLoginMethod;
   final ValueChanged<String>? onOpenRoute;
   final VoidCallback? onSwitchPortal;
   final bool showLoginOptions;
   final bool showLoginMethods;
   final bool enableLogin;
+  final bool enableGoogleLogin;
+  final String initialMethod;
+  final bool isOtpSent;
+  final String? phoneVerificationTarget;
+  final int resendCountdown;
   final String? forgotPasswordRoute;
   final String? userRegisterRoute;
   final String? shopRegisterRoute;
@@ -24,12 +34,21 @@ class LoginBody extends StatefulWidget {
     required this.errorMessage,
     this.onDismissError,
     required this.onSubmit,
+    this.onSendPhoneOtp,
+    this.onVerifyPhoneOtp,
+    this.onResetPhoneOtp,
+    this.onGoogleSignIn,
     this.onSelectLoginMethod,
     this.onOpenRoute,
     this.onSwitchPortal,
     this.showLoginOptions = false,
-    this.showLoginMethods = false,
+    this.showLoginMethods = true,
     this.enableLogin = true,
+    this.enableGoogleLogin = true,
+    this.initialMethod = 'email',
+    this.isOtpSent = false,
+    this.phoneVerificationTarget,
+    this.resendCountdown = 0,
     this.forgotPasswordRoute,
     this.userRegisterRoute,
     this.shopRegisterRoute,
@@ -44,23 +63,57 @@ class _LoginBodyState extends State<LoginBody> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _otpController = TextEditingController();
   bool _obscurePassword = true;
-  String _selectedMethod = 'email';
+  late String _selectedMethod;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMethod = widget.initialMethod == 'phone' ? 'phone' : 'email';
+  }
+
+  @override
+  void didUpdateWidget(covariant LoginBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialMethod != widget.initialMethod &&
+        (widget.initialMethod == 'phone' || widget.initialMethod == 'email')) {
+      _selectedMethod = widget.initialMethod;
+    }
+    if (oldWidget.isOtpSent && !widget.isOtpSent) {
+      _otpController.clear();
+    }
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _phoneController.dispose();
+    _otpController.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _submitEmail() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
     await widget.onSubmit(
       _emailController.text.trim(),
       _passwordController.text,
     );
+  }
+
+  Future<void> _sendOtp() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    await widget.onSendPhoneOtp?.call(_phoneController.text.trim());
+  }
+
+  Future<void> _verifyOtp() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    await widget.onVerifyPhoneOtp?.call(_otpController.text.trim());
   }
 
   List<String> get _resolvedLoginNotes {
@@ -70,7 +123,7 @@ class _LoginBodyState extends State<LoginBody> {
     }
     return [
       'Akun Terdaftar ${widget.portalLabel}:',
-      '• Gunakan email dan password yang terdaftar di Firebase Auth',
+      '• Gunakan Email, akun Google, atau Nomor HP (SMS OTP)',
       '• Pastikan akun Anda memiliki izin akses ke ${widget.portalLabel}',
     ];
   }
@@ -82,6 +135,7 @@ class _LoginBodyState extends State<LoginBody> {
     final accent = colorScheme.primary;
     final hasError =
         widget.errorMessage != null && widget.errorMessage!.trim().isNotEmpty;
+    final isPhoneMethod = _selectedMethod == 'phone';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -118,7 +172,9 @@ class _LoginBodyState extends State<LoginBody> {
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              Icons.person_rounded,
+                              isPhoneMethod
+                                  ? Icons.phone_android_rounded
+                                  : Icons.person_rounded,
                               size: 26,
                               color: accent.withValues(alpha: 0.92),
                             ),
@@ -188,7 +244,7 @@ class _LoginBodyState extends State<LoginBody> {
                 ),
                 const SizedBox(height: 16),
 
-                // Metode masuk (opsional)
+                // Metode masuk: Email / Nomor HP (OTP)
                 if (widget.showLoginMethods) ...[
                   SegmentedButton<String>(
                     segments: const [
@@ -198,9 +254,9 @@ class _LoginBodyState extends State<LoginBody> {
                         icon: Icon(Icons.mail_outline_rounded, size: 18),
                       ),
                       ButtonSegment(
-                        value: 'sso',
-                        label: Text('SSO / ID'),
-                        icon: Icon(Icons.badge_outlined, size: 18),
+                        value: 'phone',
+                        label: Text('No. HP'),
+                        icon: Icon(Icons.phone_android_rounded, size: 18),
                       ),
                     ],
                     selected: {_selectedMethod},
@@ -215,7 +271,7 @@ class _LoginBodyState extends State<LoginBody> {
                   const SizedBox(height: 16),
                 ],
 
-                // Banner error tepat di atas TextField email
+                // Banner error
                 if (hasError) ...[
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -264,91 +320,243 @@ class _LoginBodyState extends State<LoginBody> {
                   const SizedBox(height: 14),
                 ],
 
-                // Field Email / Username
-                TextFormField(
-                  controller: _emailController,
-                  enabled: !widget.isLoading,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => widget.onDismissError?.call(),
-                  decoration: InputDecoration(
-                    labelText: _selectedMethod == 'email'
-                        ? 'Email / Username'
-                        : 'ID / Username Portal',
-                    prefixIcon: const Icon(Icons.person_outline_rounded),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  validator: (value) {
-                    final text = (value ?? '').trim();
-                    if (text.isEmpty) return 'Identifier wajib diisi.';
-                    if (_selectedMethod == 'email' && !text.contains('@')) {
-                      return 'Gunakan alamat email yang valid.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Field Password
-                TextFormField(
-                  controller: _passwordController,
-                  enabled: !widget.isLoading,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) => widget.onDismissError?.call(),
-                  onFieldSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      onPressed: widget.isLoading
-                          ? null
-                          : () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+                if (!isPhoneMethod) ...[
+                  // ======================= EMAIL & PASSWORD =======================
+                  TextFormField(
+                    controller: _emailController,
+                    enabled: !widget.isLoading,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => widget.onDismissError?.call(),
+                    decoration: InputDecoration(
+                      labelText: 'Email',
+                      prefixIcon: const Icon(Icons.person_outline_rounded),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                    validator: (value) {
+                      final text = (value ?? '').trim();
+                      if (text.isEmpty) return 'Email wajib diisi.';
+                      if (!text.contains('@')) {
+                        return 'Gunakan alamat email yang valid.';
+                      }
+                      return null;
+                    },
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Password wajib diisi.';
-                    }
-                    return null;
-                  },
-                ),
+                  const SizedBox(height: 14),
 
-                // Lupa Password
-                if (widget.forgotPasswordRoute != null) ...[
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: widget.isLoading
-                          ? null
-                          : () => widget.onOpenRoute?.call(
-                              widget.forgotPasswordRoute!,
+                  TextFormField(
+                    controller: _passwordController,
+                    enabled: !widget.isLoading,
+                    obscureText: _obscurePassword,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => widget.onDismissError?.call(),
+                    onFieldSubmitted: (_) => _submitEmail(),
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: IconButton(
+                        onPressed: widget.isLoading
+                            ? null
+                            : () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Password wajib diisi.';
+                      }
+                      return null;
+                    },
+                  ),
+
+                  if (widget.forgotPasswordRoute != null) ...[
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: widget.isLoading
+                            ? null
+                            : () => widget.onOpenRoute?.call(
+                                widget.forgotPasswordRoute!,
+                              ),
+                        child: const Text('Lupa Password?'),
+                      ),
+                    ),
+                  ] else
+                    const SizedBox(height: 22),
+
+                  if (widget.enableLogin)
+                    SizedBox(
+                      height: 50,
+                      child: FilledButton(
+                        onPressed: widget.isLoading ? null : _submitEmail,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: colorScheme.onPrimary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: widget.isLoading
+                            ? SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                  color: colorScheme.onPrimary,
+                                ),
+                              )
+                            : const Text(
+                                'Masuk',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                    ),
+                ] else ...[
+                  // ======================= PHONE NUMBER OTP =======================
+                  TextFormField(
+                    controller: _phoneController,
+                    enabled: !widget.isLoading && !widget.isOtpSent,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: widget.isOtpSent
+                        ? TextInputAction.next
+                        : TextInputAction.done,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s]')),
+                    ],
+                    onChanged: (_) => widget.onDismissError?.call(),
+                    onFieldSubmitted: widget.isOtpSent ? null : (_) => _sendOtp(),
+                    decoration: InputDecoration(
+                      labelText: 'Nomor HP (SMS OTP)',
+                      hintText: 'Contoh: 081234567890 atau +6281234567890',
+                      helperText:
+                          'Nomor awalan 08 otomatis diubah ke format +62.',
+                      prefixIcon: const Icon(Icons.phone_outlined),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    validator: (value) {
+                      final digits = (value ?? '').replaceAll(
+                        RegExp(r'[^0-9]'),
+                        '',
+                      );
+                      if (digits.length < 9 || digits.length > 15) {
+                        return 'Masukkan nomor HP yang valid (9-15 digit).';
+                      }
+                      return null;
+                    },
+                  ),
+                  if (widget.isOtpSent) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.green.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Colors.green.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.sms_outlined,
+                            color: Colors.green.shade700,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Kode OTP telah dikirim ke '
+                              '${widget.phoneVerificationTarget ?? _phoneController.text.trim()}.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.green.shade800,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                      child: const Text('Lupa Password?'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ] else
-                  const SizedBox(height: 22),
-
-                // Tombol Masuk
-                if (widget.enableLogin)
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _otpController,
+                      enabled: !widget.isLoading,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      maxLength: 6,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) => widget.onDismissError?.call(),
+                      onFieldSubmitted: (_) => _verifyOtp(),
+                      decoration: InputDecoration(
+                        labelText: 'Kode OTP (6 digit)',
+                        hintText: '123456',
+                        prefixIcon: const Icon(Icons.pin_outlined),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      validator: (value) {
+                        if (!widget.isOtpSent) return null;
+                        final code = (value ?? '').trim();
+                        if (code.length != 6) {
+                          return 'Masukkan 6 digit kode OTP.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton.icon(
+                          onPressed: widget.isLoading
+                              ? null
+                              : widget.onResetPhoneOtp,
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Ganti Nomor'),
+                        ),
+                        TextButton(
+                          onPressed:
+                              (widget.isLoading || widget.resendCountdown > 0)
+                              ? null
+                              : () => widget.onSendPhoneOtp?.call(
+                                  _phoneController.text.trim(),
+                                ),
+                          child: Text(
+                            widget.resendCountdown > 0
+                                ? 'Kirim Ulang (${widget.resendCountdown}d)'
+                                : 'Kirim Ulang OTP',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                   SizedBox(
                     height: 50,
-                    child: FilledButton(
-                      onPressed: widget.isLoading ? null : _submit,
+                    child: FilledButton.icon(
+                      onPressed: widget.isLoading
+                          ? null
+                          : (widget.isOtpSent ? _verifyOtp : _sendOtp),
                       style: FilledButton.styleFrom(
                         backgroundColor: accent,
                         foregroundColor: colorScheme.onPrimary,
@@ -356,24 +564,76 @@ class _LoginBodyState extends State<LoginBody> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: widget.isLoading
+                      icon: widget.isLoading
                           ? SizedBox(
-                              width: 22,
-                              height: 22,
+                              width: 20,
+                              height: 20,
                               child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
+                                strokeWidth: 2.2,
                                 color: colorScheme.onPrimary,
                               ),
                             )
-                          : const Text(
-                              'Masuk',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          : Icon(
+                              widget.isOtpSent
+                                  ? Icons.verified_user_outlined
+                                  : Icons.sms_outlined,
                             ),
+                      label: Text(
+                        widget.isOtpSent
+                            ? 'Verifikasi & Masuk'
+                            : 'Kirim Kode OTP',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
+                ],
+
+                // ======================= GOOGLE SIGN-IN =======================
+                if (widget.enableGoogleLogin &&
+                    widget.onGoogleSignIn != null) ...[
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'atau',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 50,
+                    child: OutlinedButton.icon(
+                      onPressed: widget.isLoading
+                          ? null
+                          : () => widget.onGoogleSignIn?.call(),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: colorScheme.outlineVariant),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const _GoogleBadge(),
+                      label: const Text(
+                        'Lanjutkan dengan Google',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
 
                 // Registrasi User
                 if (widget.userRegisterRoute != null) ...[
@@ -412,6 +672,33 @@ class _LoginBodyState extends State<LoginBody> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleBadge extends StatelessWidget {
+  const _GoogleBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: const Text(
+        'G',
+        style: TextStyle(
+          color: Color(0xFF4285F4),
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+          height: 1,
         ),
       ),
     );

@@ -45,6 +45,8 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
   bool _isLoading = false;
   bool _isInitializingGuest = false;
   String? _guestUid;
+  LoginOptionType? _selectedOption;
+  final AuthService _authService = AuthService();
 
   @override
   void initState() {
@@ -158,16 +160,64 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         if (!context.mounted) return;
         await _finalizeLoginFlow(loginMethod: 'emailPassword', result: result);
 
+      case LoginOptionType.google:
+        await _handleGoogleLogin();
+
       case LoginOptionType.otp:
-        final result = await context.push('/verification');
+        final result = await context.push('${AppRoutes.login}?method=phone');
         if (!context.mounted) return;
-        await _finalizeLoginFlow(loginMethod: 'otp', result: result);
+        await _finalizeLoginFlow(loginMethod: 'phoneOtp', result: result);
 
       case LoginOptionType.biometric:
         await _handleBiometricLogin();
 
       case LoginOptionType.sso:
         await _handleSsoLogin();
+    }
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    setState(() {
+      _isLoading = true;
+      _selectedOption = LoginOptionType.google;
+    });
+
+    try {
+      final user = await _authService.signInWithGoogle();
+      if (!mounted) return;
+      await _bindAndVerifyShopUid(
+        shopUid: user.uid,
+        email: user.email,
+        loginMethod: 'google',
+      );
+    } on AuthCancelledException {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _selectedOption = null;
+        });
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _selectedOption = null;
+        });
+      }
+      _showMessage(
+        e.message?.trim().isNotEmpty == true
+            ? e.message!.trim()
+            : 'Gagal masuk dengan Google (${e.code}).',
+        isError: true,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _selectedOption = null;
+        });
+      }
+      _showMessage('Gagal masuk dengan Google: $e', isError: true);
     }
   }
 
@@ -344,6 +394,7 @@ class _LoginOptionScreenState extends State<LoginOptionScreen> {
         appName: _resolvedPortalLabel,
         activeSessionHint: _resolvedSessionHint,
         isLoading: _isLoading,
+        selectedOption: _selectedOption,
         showBiometric: true,
         isBiometricAvailable: true,
         onSelectOption: (option) => _handleOption(context, option),

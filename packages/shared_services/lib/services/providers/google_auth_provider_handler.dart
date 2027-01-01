@@ -17,22 +17,38 @@ class GoogleAuthProviderHandler {
   Future<({User user, String? email})> signIn({
     String? overrideWebClientId,
   }) async {
-    const String envClientId =
-        String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
-
-    final String webClientId = (overrideWebClientId?.trim().isNotEmpty ?? false)
-        ? overrideWebClientId!.trim()
-        : envClientId.trim().isNotEmpty
-            ? envClientId.trim()
-            : defaultWebClientId.trim();
-
-    if (webClientId.isEmpty) {
-      throw Exception(
-        'serverClientId belum diisi. Masukkan Web client ID (client_type 3).',
-      );
-    }
-
     try {
+      // Pada Flutter Web, gunakan signInWithPopup bawaan Firebase Auth agar
+      // tidak bergantung pada GIS One Tap button dari google_sign_in v7.
+      if (kIsWeb) {
+        final provider = GoogleAuthProvider()
+          ..addScope('email')
+          ..addScope('profile');
+        final UserCredential userCredential =
+            await _auth.signInWithPopup(provider);
+        final User? user = userCredential.user;
+        if (user == null) {
+          throw Exception('Gagal mendapatkan data pengguna dari Google.');
+        }
+        return (user: user, email: user.email);
+      }
+
+      const String envClientId =
+          String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+
+      final String webClientId =
+          (overrideWebClientId?.trim().isNotEmpty ?? false)
+              ? overrideWebClientId!.trim()
+              : envClientId.trim().isNotEmpty
+                  ? envClientId.trim()
+                  : defaultWebClientId.trim();
+
+      if (webClientId.isEmpty) {
+        throw Exception(
+          'serverClientId belum diisi. Masukkan Web client ID (client_type 3).',
+        );
+      }
+
       final GoogleSignIn signIn = GoogleSignIn.instance;
       await signIn.initialize(serverClientId: webClientId);
 
@@ -57,6 +73,12 @@ class GoogleAuthProviderHandler {
         throw const AuthCancelledException();
       }
       throw Exception('Login Google gagal (${e.code}): ${e.description ?? e}');
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'popup-closed-by-user' ||
+          e.code == 'cancelled-popup-request') {
+        throw const AuthCancelledException();
+      }
+      rethrow;
     }
   }
 

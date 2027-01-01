@@ -68,6 +68,7 @@ List<RouteBase> authRoutes({
         portalLabel: portalLabel,
         successRoute: successRoute,
         loginNotes: loginNotes,
+        initialMethod: state.uri.queryParameters['method'] ?? 'email',
         onValidateAccess: onValidateAccess,
         forgotPasswordRoute: forgotPasswordRoute,
         userRegisterRoute: userRegisterRoute,
