@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
+import 'package:matrix_sphere/presentations/features/management/data/management_data.dart';
 
-import '../data/management_data.dart';
+
 
 const Map<int, String> _sellerDivisionShortLabels = <int, String>{
   1: '1 - Umum',

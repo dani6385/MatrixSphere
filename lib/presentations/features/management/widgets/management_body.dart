@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/features/management/data/management_data.dart';
 
-import '../data/management_data.dart';
+
 import 'management_form.dart';
 
 /// Tampilan modular **Daftar Pekerja** dengan pilihan mode **List** atau **Grid**

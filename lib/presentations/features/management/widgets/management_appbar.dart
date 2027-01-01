@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/features/management/data/management_data.dart';
 
-import '../data/management_data.dart';
+
 
 class ManagementAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
