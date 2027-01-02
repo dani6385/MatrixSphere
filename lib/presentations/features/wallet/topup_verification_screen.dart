@@ -127,10 +127,12 @@ class _TopupVerificationScreenState extends State<TopupVerificationScreen> {
       final fetched = await Future.wait<Map<String, dynamic>?>([
         _safeGetMap('wallets'),
         _safeGetMap('users'),
+        _safeGetMap('finance_notifications'),
       ]);
 
       final walletsRoot = fetched[0] ?? const <String, dynamic>{};
       final usersRoot = fetched[1] ?? const <String, dynamic>{};
+      final financeAlertsRoot = fetched[2] ?? const <String, dynamic>{};
       final parsed = <_TopupQueueItem>[];
 
       walletsRoot.forEach((uid, walletRaw) {
@@ -201,6 +203,49 @@ class _TopupVerificationScreenState extends State<TopupVerificationScreen> {
           );
         });
       });
+
+      // Fallback read-only untuk pekerja biasa (non-keuangan) yang tidak
+      // memiliki izin baca root `wallets`, dari `finance_notifications`.
+      if (parsed.isEmpty && financeAlertsRoot.isNotEmpty) {
+        financeAlertsRoot.forEach((key, raw) {
+          final alert = SafeParse.asStringMap(raw);
+          if (alert.isEmpty) return;
+          final uid = SafeParse.asString(alert['uid']);
+          final requestId = SafeParse.asString(
+            alert['requestId'],
+            fallback: key,
+          );
+          final userMap = SafeParse.asStringMap(usersRoot[uid]);
+          final username = SafeParse.asString(
+            userMap['username'],
+          ).replaceFirst(RegExp(r'^@+'), '');
+          final name = SafeParse.asString(
+            alert['actorName'] ?? userMap['displayName'] ?? userMap['name'],
+            fallback: username.isNotEmpty ? '@$username' : 'Pengguna',
+          );
+          final proofUrl = SafeParse.asString(alert['proofUrl']);
+          parsed.add(
+            _TopupQueueItem(
+              requestId: requestId,
+              uid: uid,
+              userName: name,
+              userUsername: username.isNotEmpty ? username : null,
+              userEmail: SafeParse.asString(userMap['email']).isNotEmpty
+                  ? SafeParse.asString(userMap['email'])
+                  : null,
+              amount: SafeParse.asInt(alert['amount']),
+              adminFee: 0,
+              methodLabel: 'Transfer Bank',
+              status: SafeParse.asString(
+                alert['status'],
+                fallback: 'pending',
+              ).toLowerCase(),
+              proofUrl: proofUrl.isNotEmpty ? proofUrl : null,
+              createdAtMs: SafeParse.asTimestampMs(alert['createdAt']) ?? 0,
+            ),
+          );
+        });
+      }
 
       parsed.sort((a, b) {
         if (a.isPending != b.isPending) return a.isPending ? -1 : 1;
