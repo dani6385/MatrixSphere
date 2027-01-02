@@ -199,8 +199,18 @@ class ShopRegistrationBody extends StatelessWidget {
                           controller: authEmailController,
                           enabled: !isSubmitting && !isCheckingAccount,
                           keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
+                          textInputAction: needsPassword
+                              ? TextInputAction.next
+                              : TextInputAction.done,
                           onChanged: onAuthEmailChanged,
+                          onFieldSubmitted: (_) {
+                            if (!needsPassword &&
+                                !isCheckingAccount &&
+                                !isSubmitting) {
+                              FocusScope.of(context).unfocus();
+                              onVerifyAccount();
+                            }
+                          },
                           decoration: const InputDecoration(
                             labelText: 'Email / Username Shop Sphere *',
                             hintText: 'contoh: nama@email.com atau budi.shop',
@@ -215,7 +225,14 @@ class ShopRegistrationBody extends StatelessWidget {
                             controller: passwordController,
                             enabled: !isSubmitting && !isCheckingAccount,
                             obscureText: obscurePassword,
+                            textInputAction: TextInputAction.done,
                             onChanged: onPasswordChanged,
+                            onFieldSubmitted: (_) {
+                              if (!isCheckingAccount && !isSubmitting) {
+                                FocusScope.of(context).unfocus();
+                                onVerifyAccount();
+                              }
+                            },
                             decoration: InputDecoration(
                               labelText: 'Password Akun Shop Sphere *',
                               prefixIcon: const Icon(Icons.lock_outline_rounded),
@@ -268,19 +285,6 @@ class ShopRegistrationBody extends StatelessWidget {
                                 )
                               : Icon(verifyIcon, size: 18),
                           label: Text(verifyLabel),
-                        ),
-                        const SizedBox(height: 6),
-                        OutlinedButton.icon(
-                          onPressed: isSubmitting
-                              ? null
-                              : onGoToUserRegistration,
-                          icon: const Icon(
-                            Icons.person_add_alt_1_outlined,
-                            size: 18,
-                          ),
-                          label: const Text(
-                            'Belum Punya Akun? Daftar User Registration',
-                          ),
                         ),
                       ],
                     ),
@@ -387,13 +391,32 @@ class ShopRegistrationBody extends StatelessWidget {
                           .contains(selectedCategory)
                       ? selectedCategory
                       : ShopRegistrationData.categories.first,
-                  decoration: const InputDecoration(
+                  isExpanded: true,
+                  menuMaxHeight: 320,
+                  dropdownColor: scheme.surfaceContainerHigh,
+                  disabledHint: Text(
+                    ShopRegistrationData.categories.contains(selectedCategory)
+                        ? selectedCategory
+                        : ShopRegistrationData.categories.first,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: scheme.onSurface.withValues(alpha: 0.45)),
+                  ),
+                  decoration: InputDecoration(
                     labelText: 'Kategori Usaha *',
-                    prefixIcon: Icon(Icons.category_outlined),
-                    border: OutlineInputBorder(),
+                    enabled: canEditShopForm,
+                    helperText: canEditShopForm
+                        ? null
+                        : 'Verifikasi email Shop Sphere terlebih dahulu untuk memilih kategori.',
+                    prefixIcon: const Icon(Icons.category_outlined),
+                    border: const OutlineInputBorder(),
                   ),
                   items: ShopRegistrationData.categories
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .map(
+                        (c) => DropdownMenuItem<String>(
+                          value: c,
+                          child: Text(c, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
                       .toList(),
                   onChanged: canEditShopForm
                       ? (val) {
