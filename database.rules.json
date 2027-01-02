@@ -470,7 +470,7 @@
           ".indexOn": ["createdAt", "status"],
           "$requestId": {
             ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
-            ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() >= 10000) || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true)))"
+            ".write": "auth != null && ((!data.exists() && auth.uid === $uid && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() >= 10000) || (data.exists() && auth.uid === $uid && data.child('uid').val() === auth.uid && data.child('status').val() === 'pending' && newData.child('status').val() === 'pending' && newData.child('amount').val() === data.child('amount').val() && newData.child('uid').val() === auth.uid) || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true)))"
           }
         },
         "transactions": {

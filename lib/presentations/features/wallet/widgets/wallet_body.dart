@@ -15,13 +15,17 @@ class WalletBody extends StatelessWidget {
   final TextEditingController customAmountController;
   final TextEditingController noteController;
   final bool isSubmitting;
+  final bool isUploadingProof;
   final String? formError;
   final bool canTopup;
+  final String? activeProofRequestId;
   final Uint8List? proofBytes;
   final String? proofFileName;
   final VoidCallback? onPickProofGallery;
   final VoidCallback? onPickProofCamera;
   final VoidCallback? onRemoveProof;
+  final ValueChanged<String>? onSelectProofRequest;
+  final VoidCallback? onSubmitProof;
   final VoidCallback? onOpenVerification;
   final VoidCallback onToggleObscureBalance;
   final ValueChanged<int> onSelectPreset;
@@ -41,13 +45,17 @@ class WalletBody extends StatelessWidget {
     required this.customAmountController,
     required this.noteController,
     required this.isSubmitting,
+    this.isUploadingProof = false,
     this.formError,
     this.canTopup = false,
+    this.activeProofRequestId,
     this.proofBytes,
     this.proofFileName,
     this.onPickProofGallery,
     this.onPickProofCamera,
     this.onRemoveProof,
+    this.onSelectProofRequest,
+    this.onSubmitProof,
     this.onOpenVerification,
     required this.onToggleObscureBalance,
     required this.onSelectPreset,
@@ -198,7 +206,7 @@ class WalletBody extends StatelessWidget {
                     const SizedBox(height: 14),
                     TextField(
                       controller: customAmountController,
-                      enabled: !isSubmitting,
+                      enabled: !isSubmitting && selectedPresetAmount == null,
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       onChanged: onCustomAmountChanged,
@@ -206,6 +214,9 @@ class WalletBody extends StatelessWidget {
                         labelText: 'Atau Nominal Lain (Rp)',
                         hintText:
                             'Min. ${WalletData.formatRupiah(WalletData.minTopupAmount)}',
+                        helperText: selectedPresetAmount != null
+                            ? 'Input manual nonaktif karena nominal cepat dipilih. Ketuk ulang chip untuk membuka.'
+                            : null,
                         prefixIcon: const Icon(Icons.payments_outlined),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -239,130 +250,6 @@ class WalletBody extends StatelessWidget {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    // Bukti Transfer Bank (wajib untuk Transfer Bank)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest.withValues(
-                          alpha: 0.35,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: proofBytes != null
-                              ? Colors.green.withValues(alpha: 0.6)
-                              : colorScheme.outlineVariant,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                proofBytes != null
-                                    ? Icons.check_circle_rounded
-                                    : Icons.receipt_long_outlined,
-                                size: 18,
-                                color: proofBytes != null
-                                    ? Colors.green.shade700
-                                    : colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  selectedMethod ==
-                                          WalletPaymentMethod.bankTransfer
-                                      ? 'Bukti Transfer Bank *'
-                                      : 'Bukti Transfer (Opsional)',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              if (proofBytes != null && onRemoveProof != null)
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: 'Hapus bukti',
-                                  onPressed: isSubmitting
-                                      ? null
-                                      : onRemoveProof,
-                                  icon: Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 18,
-                                    color: colorScheme.error,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          if (proofBytes != null) ...[
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.memory(
-                                proofBytes!,
-                                height: 160,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            if (proofFileName != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                proofFileName!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 8),
-                          ],
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: isSubmitting
-                                      ? null
-                                      : onPickProofGallery,
-                                  icon: const Icon(
-                                    Icons.photo_library_outlined,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    proofBytes != null
-                                        ? 'Ganti Galeri'
-                                        : 'Pilih Galeri',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: isSubmitting
-                                      ? null
-                                      : onPickProofCamera,
-                                  icon: const Icon(
-                                    Icons.photo_camera_outlined,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Kamera'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Foto/screenshot bukti akan dicek manual oleh tim '
-                            'Keuangan Matrix sebelum saldo ditambahkan.',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -426,9 +313,7 @@ class WalletBody extends StatelessWidget {
                               )
                             : const Icon(Icons.add_card_rounded),
                         label: Text(
-                          isSubmitting
-                              ? 'Mengirim Pengajuan...'
-                              : 'Ajukan Top Up',
+                          isSubmitting ? 'Memproses Top Up...' : 'Top Up',
                         ),
                       ),
                     ),
@@ -436,6 +321,145 @@ class WalletBody extends StatelessWidget {
                 ),
               ),
             ),
+
+            // Langkah 2: Kirim Bukti Transfer untuk pengajuan pending tanpa bukti
+            if (activeProofRequestId != null) ...[
+              const SizedBox(height: 16),
+              Builder(
+                builder: (_) {
+                  WalletTransactionItem? target;
+                  for (final req in wallet.topupRequests) {
+                    if (req.id == activeProofRequestId) {
+                      target = req;
+                      break;
+                    }
+                  }
+                  if (target == null) return const SizedBox.shrink();
+
+                  return Card(
+                    elevation: 0,
+                    margin: EdgeInsets.zero,
+                    color: Colors.orange.withValues(alpha: 0.08),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(
+                        color: Colors.orange.shade700.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.upload_file_rounded,
+                                color: Colors.orange.shade800,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Kirim Bukti Transfer',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Silakan transfer ${WalletData.formatRupiah(target.amount)} '
+                            'melalui ${target.methodLabel ?? 'Transfer Bank'}, '
+                            'lalu kirimkan foto/screenshot bukti transfer di bawah ini.',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 10),
+                          if (proofBytes != null) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.memory(
+                                proofBytes!,
+                                height: 160,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            if (proofFileName != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                proofFileName!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                          ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: isUploadingProof
+                                      ? null
+                                      : onPickProofGallery,
+                                  icon: const Icon(
+                                    Icons.photo_library_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    proofBytes != null
+                                        ? 'Ganti Galeri'
+                                        : 'Pilih Galeri',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: isUploadingProof
+                                      ? null
+                                      : onPickProofCamera,
+                                  icon: const Icon(
+                                    Icons.photo_camera_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Kamera'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          FilledButton.icon(
+                            onPressed: (proofBytes != null && !isUploadingProof)
+                                ? onSubmitProof
+                                : null,
+                            icon: isUploadingProof
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.send_rounded, size: 18),
+                            label: Text(
+                              isUploadingProof
+                                  ? 'Mengirim Bukti...'
+                                  : 'Kirim Bukti Transfer',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
           ],
 
           // ==================== RIWAYAT PENGAJUAN TOP UP ====================
@@ -456,6 +480,7 @@ class WalletBody extends StatelessWidget {
             _HistoryCard(
               items: wallet.topupRequests,
               currency: wallet.currency,
+              onSelectProofRequest: canTopup ? onSelectProofRequest : null,
             ),
 
           // ====================== RIWAYAT MUTASI SALDO ======================
@@ -850,8 +875,13 @@ class _SummaryRow extends StatelessWidget {
 class _HistoryCard extends StatelessWidget {
   final List<WalletTransactionItem> items;
   final String currency;
+  final ValueChanged<String>? onSelectProofRequest;
 
-  const _HistoryCard({required this.items, required this.currency});
+  const _HistoryCard({
+    required this.items,
+    required this.currency,
+    this.onSelectProofRequest,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -953,6 +983,10 @@ class _HistoryCard extends StatelessWidget {
                             ),
                           ),
                         )
+                      : (item.isTopupRequest &&
+                            item.status == 'pending' &&
+                            onSelectProofRequest != null)
+                      ? () => onSelectProofRequest!(item.id)
                       : null,
                   trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -967,7 +1001,11 @@ class _HistoryCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        WalletData.statusLabel(item.status),
+                        item.isTopupRequest &&
+                                item.status == 'pending' &&
+                                item.proofUrl == null
+                            ? 'Perlu Bukti'
+                            : WalletData.statusLabel(item.status),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: badgeColor,
                           fontWeight: FontWeight.w700,

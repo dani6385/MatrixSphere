@@ -41,9 +41,11 @@ class _WalletScreenState extends State<WalletScreen> {
   UserCoinSnapshot _coinSnapshot = const UserCoinSnapshot();
   bool _isLoading = true;
   bool _isSubmitting = false;
+  bool _isUploadingProof = false;
   bool _obscureBalance = false;
   int? _selectedPresetAmount = 50000;
   WalletPaymentMethod _selectedMethod = WalletPaymentMethod.bankTransfer;
+  String? _activeProofRequestId;
   XFile? _proofFile;
   Uint8List? _proofBytes;
   String? _errorMessage;
@@ -161,6 +163,23 @@ class _WalletScreenState extends State<WalletScreen> {
         coinSnapshot = await CoinService.loadSnapshot(user.uid);
       } catch (_) {}
 
+      String? nextActiveProofId = _activeProofRequestId;
+      final stillNeedsProof = nextActiveProofId != null &&
+          topupRequests.any(
+            (r) =>
+                r.id == nextActiveProofId &&
+                r.status == 'pending' &&
+                r.proofUrl == null,
+          );
+      if (!stillNeedsProof) {
+        final firstAwaiting = topupRequests.where(
+          (r) => r.status == 'pending' && r.proofUrl == null,
+        );
+        nextActiveProofId = firstAwaiting.isNotEmpty
+            ? firstAwaiting.first.id
+            : null;
+      }
+
       if (!mounted) return;
       setState(() {
         _wallet = WalletData(
@@ -172,6 +191,7 @@ class _WalletScreenState extends State<WalletScreen> {
           topupRequests: topupRequests,
         );
         _coinSnapshot = coinSnapshot;
+        _activeProofRequestId = nextActiveProofId;
         _isLoading = false;
       });
     } catch (e) {
@@ -218,15 +238,6 @@ class _WalletScreenState extends State<WalletScreen> {
       return;
     }
 
-    if (_selectedMethod == WalletPaymentMethod.bankTransfer &&
-        _proofFile == null) {
-      setState(() {
-        _formError =
-            'Unggah foto/screenshot bukti transfer bank terlebih dahulu.';
-      });
-      return;
-    }
-
     final user = _auth.currentUser;
     if (user == null) {
       setState(() => _formError = 'Sesi pengguna tidak ditemukan.');
@@ -234,28 +245,52 @@ class _WalletScreenState extends State<WalletScreen> {
     }
 
     FocusScope.of(context).unfocus();
+    final totalPay = amount + _selectedMethod.adminFee;
+
+    // Konfirmasi pihak user sebelum memproses pengajuan top up
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Konfirmasi Top Up'),
+        content: Text(
+          'Nominal: ${WalletData.formatRupiah(amount)}\n'
+          'Metode: ${_selectedMethod.label}\n'
+          'Biaya Admin: ${_selectedMethod.adminFee == 0 ? 'Gratis' : WalletData.formatRupiah(_selectedMethod.adminFee)}\n'
+          'Total Transfer: ${WalletData.formatRupiah(totalPay)}\n\n'
+          'Setelah dikonfirmasi, silakan transfer sesuai nominal lalu '
+          'kirimkan bukti transfer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Konfirmasi & Proses'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    showCenterSnackBar(
+      context,
+      'Konfirmasi diterima. Memproses pengajuan top up...',
+    );
+
     setState(() {
       _isSubmitting = true;
       _formError = null;
     });
 
     try {
-      String? proofUrl;
-      if (_proofFile != null) {
-        final upload = await _imgbbService.uploadXFile(
-          _proofFile!,
-          fileName: 'topup_${user.uid}_${DateTime.now().millisecondsSinceEpoch}',
-        );
-        proofUrl = upload.displayUrl.isNotEmpty ? upload.displayUrl : upload.url;
-      }
-
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       final payload = WalletTopupPayload(
         uid: user.uid,
         amount: amount,
         method: _selectedMethod,
         note: _noteController.text,
-        proofUrl: proofUrl,
         appSourceKey: widget.appSource.key,
         createdAtMs: nowMs,
       );
@@ -264,6 +299,7 @@ class _WalletScreenState extends State<WalletScreen> {
           .ref('wallets/${user.uid}/topup_requests')
           .push();
       await requestRef.set(payload.toRtdbMap());
+      final createdId = requestRef.key;
 
       unawaited(
         _unifiedService
@@ -274,11 +310,10 @@ class _WalletScreenState extends State<WalletScreen> {
               route: AppRoutes.wallet,
               params: <String, Object?>{
                 'uid': user.uid,
-                'request_id': requestRef.key ?? '',
+                'request_id': createdId ?? '',
                 'amount': amount,
                 'admin_fee': _selectedMethod.adminFee,
                 'method': _selectedMethod.key,
-                'has_proof': proofUrl != null && proofUrl.isNotEmpty,
               },
             )
             .catchError((_) {}),
@@ -289,6 +324,7 @@ class _WalletScreenState extends State<WalletScreen> {
       _noteController.clear();
       setState(() {
         _selectedPresetAmount = 50000;
+        _activeProofRequestId = createdId;
         _proofFile = null;
         _proofBytes = null;
         _isSubmitting = false;
@@ -296,9 +332,10 @@ class _WalletScreenState extends State<WalletScreen> {
 
       showCenterSnackBar(
         context,
-        'Pengajuan top up ${WalletData.formatRupiah(amount)} beserta bukti '
-        'transfer berhasil dikirim. Menunggu verifikasi tim Keuangan.',
+        'Pengajuan top up ${WalletData.formatRupiah(amount)} diproses! '
+        'Silakan transfer lalu kirim bukti transfer di bawah.',
         isSuccess: true,
+        duration: const Duration(seconds: 4),
       );
 
       await _loadWallet();
@@ -319,6 +356,55 @@ class _WalletScreenState extends State<WalletScreen> {
         _isSubmitting = false;
         _formError = 'Gagal mengirim pengajuan top up: $e';
       });
+    }
+  }
+
+  Future<void> _submitProofForRequest() async {
+    final requestId = _activeProofRequestId?.trim() ?? '';
+    final user = _auth.currentUser;
+    if (requestId.isEmpty || user == null || _proofFile == null) return;
+    if (_isUploadingProof) return;
+
+    setState(() => _isUploadingProof = true);
+    try {
+      final upload = await _imgbbService.uploadXFile(
+        _proofFile!,
+        fileName: 'topup_${user.uid}_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      final proofUrl = upload.displayUrl.isNotEmpty
+          ? upload.displayUrl
+          : upload.url;
+
+      await _db
+          .ref('wallets/${user.uid}/topup_requests/$requestId')
+          .update(<String, Object?>{
+            'proofUrl': proofUrl,
+            'proofStatus': 'uploaded',
+            'proofUploadedAt': ServerValue.timestamp,
+          });
+
+      if (!mounted) return;
+      setState(() {
+        _proofFile = null;
+        _proofBytes = null;
+        _activeProofRequestId = null;
+        _isUploadingProof = false;
+      });
+      showCenterSnackBar(
+        context,
+        'Bukti transfer berhasil dikirim! Menunggu verifikasi Divisi Keuangan.',
+        isSuccess: true,
+        duration: const Duration(seconds: 4),
+      );
+      await _loadWallet();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingProof = false);
+      showCenterSnackBar(
+        context,
+        'Gagal mengirim bukti transfer: $e',
+        isError: true,
+      );
     }
   }
 
@@ -359,8 +445,10 @@ class _WalletScreenState extends State<WalletScreen> {
               customAmountController: _customAmountController,
               noteController: _noteController,
               isSubmitting: _isSubmitting,
+              isUploadingProof: _isUploadingProof,
               formError: _formError,
               canTopup: _canTopup,
+              activeProofRequestId: _activeProofRequestId,
               proofBytes: _proofBytes,
               proofFileName: _proofFile?.name,
               onPickProofGallery: () =>
@@ -371,6 +459,12 @@ class _WalletScreenState extends State<WalletScreen> {
                 _proofFile = null;
                 _proofBytes = null;
               }),
+              onSelectProofRequest: (reqId) => setState(() {
+                _activeProofRequestId = reqId;
+                _proofFile = null;
+                _proofBytes = null;
+              }),
+              onSubmitProof: () => unawaited(_submitProofForRequest()),
               onOpenVerification:
                   widget.appSource == MatrixAppSource.matrixSphere
                   ? () => unawaited(
@@ -390,7 +484,10 @@ class _WalletScreenState extends State<WalletScreen> {
                 _customAmountController.clear();
                 FocusScope.of(context).unfocus();
                 setState(() {
-                  _selectedPresetAmount = amount;
+                  // Tap ulang chip yang aktif untuk membuka input nominal manual.
+                  _selectedPresetAmount = _selectedPresetAmount == amount
+                      ? null
+                      : amount;
                   _formError = null;
                 });
               },
