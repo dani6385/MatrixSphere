@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/features/chats/widgets/contact_picker_sheet.dart';
 import 'package:matrix_sphere/presentations/screens/systems/widgets/shop_id_approval_detail_screen.dart';
 import 'package:shared_core/shared_core.dart';
-import 'package:shared_ui/shared_ui.dart';
 
 import '../data/logger_service.dart';
 
@@ -56,13 +57,32 @@ class _LoggerBodyState extends State<LoggerBody> {
 
   bool _matchesQuery(LoggerEntry entry, String q) {
     if (q.isEmpty) return true;
-    return entry.actorUid.toLowerCase().contains(q) ||
-        entry.actorName.toLowerCase().contains(q) ||
+    return entry.actorName.toLowerCase().contains(q) ||
+        (entry.actorUsername ?? '').toLowerCase().contains(q) ||
+        entry.actorUid.toLowerCase().contains(q) ||
         (entry.actorEmail ?? '').toLowerCase().contains(q) ||
         entry.shopName.toLowerCase().contains(q) ||
         (entry.shopId ?? '').toLowerCase().contains(q) ||
         entry.summary.toLowerCase().contains(q) ||
         (entry.note ?? '').toLowerCase().contains(q);
+  }
+
+  void _startChat(String peerUid, String peerName) {
+    final user = FirebaseAuth.instance.currentUser;
+    final myUid = user?.uid.trim() ?? '';
+    if (myUid.isEmpty || peerUid == 'unassigned' || peerUid == myUid) return;
+    final myName = (user?.displayName?.trim().isNotEmpty == true)
+        ? user!.displayName!.trim()
+        : (user?.email?.trim() ?? 'Pengguna');
+    unawaited(
+      openDirectChat(
+        context,
+        currentUserId: myUid,
+        currentUserName: myName,
+        peerId: peerUid,
+        peerName: peerName,
+      ),
+    );
   }
 
   void _openShopDetail(LoggerEntry entry) {
@@ -123,8 +143,9 @@ class _LoggerBodyState extends State<LoggerBody> {
             return false;
           }
           if (q.isEmpty) return true;
-          return s.uid.toLowerCase().contains(q) ||
-              s.name.toLowerCase().contains(q) ||
+          return s.name.toLowerCase().contains(q) ||
+              (s.username ?? '').toLowerCase().contains(q) ||
+              s.uid.toLowerCase().contains(q) ||
               (s.email ?? '').toLowerCase().contains(q) ||
               s.entries.any((e) => _matchesQuery(e, q));
         }).toList();
@@ -258,7 +279,7 @@ class _LoggerBodyState extends State<LoggerBody> {
             controller: _searchCtrl,
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search_rounded),
-              hintText: 'Cari UID, nama, toko / shopId, alasan...',
+              hintText: 'Cari nama, @username, toko / shopId, alasan...',
               isDense: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -284,7 +305,7 @@ class _LoggerBodyState extends State<LoggerBody> {
               children: [
                 ChoiceChip(
                   avatar: const Icon(Icons.people_outline_rounded, size: 16),
-                  label: const Text('Per UID'),
+                  label: const Text('Per Pekerja'),
                   selected: _viewMode == _LoggerViewMode.byUid,
                   onSelected: (_) =>
                       setState(() => _viewMode = _LoggerViewMode.byUid),
@@ -328,7 +349,7 @@ class _LoggerBodyState extends State<LoggerBody> {
           if (_viewMode == _LoggerViewMode.byUid) ...[
             if (filteredSummaries.isEmpty)
               const _EmptyState(
-                message: 'Belum ada interaksi UID untuk filter ini.',
+                message: 'Belum ada aktivitas pekerja untuk filter ini.',
               )
             else
               ...filteredSummaries.map(
@@ -397,31 +418,33 @@ class _LoggerBodyState extends State<LoggerBody> {
               children: [
                 Expanded(
                   child: Text(
-                    'UID: ${summary.uid}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontFamily: 'monospace',
+                    summary.handle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (summary.uid != 'unassigned')
-                  InkWell(
-                    onTap: () => unawaited(
-                      ClipboardHelper.copy(
-                        context,
-                        summary.uid,
-                        successMessage: 'UID disalin',
-                      ),
+                if (summary.uid != 'unassigned' &&
+                    summary.uid !=
+                        FirebaseAuth.instance.currentUser?.uid.trim())
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    tooltip: 'Chat ${summary.name}',
+                    icon: Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 16,
+                      color: scheme.primary,
                     ),
-                    child: const Padding(
-                      padding: EdgeInsets.all(2),
-                      child: Icon(Icons.copy_rounded, size: 14),
-                    ),
+                    onPressed: () => _startChat(summary.uid, summary.name),
                   ),
               ],
             ),
-            if (summary.email != null)
+            if (summary.email != null && summary.username != null)
               Text(
                 summary.email!,
                 style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
@@ -563,27 +586,32 @@ class _LoggerBodyState extends State<LoggerBody> {
                 children: [
                   Expanded(
                     child: Text(
-                      'UID: ${entry.actorUid} (${entry.actorName})',
+                      entry.actorUid == 'unassigned'
+                          ? entry.actorName
+                          : '${entry.actorName}'
+                                '${entry.actorUsername != null ? ' (@${entry.actorUsername})' : ''}',
                       style: const TextStyle(
-                        fontSize: 11,
-                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (entry.actorUid != 'unassigned')
-                    InkWell(
-                      onTap: () => unawaited(
-                        ClipboardHelper.copy(
-                          context,
-                          entry.actorUid,
-                          successMessage: 'UID disalin',
-                        ),
+                  if (entry.actorUid != 'unassigned' &&
+                      entry.actorUid !=
+                          FirebaseAuth.instance.currentUser?.uid.trim())
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(2),
-                        child: Icon(Icons.copy_rounded, size: 14),
+                      onPressed: () =>
+                          _startChat(entry.actorUid, entry.actorName),
+                      icon: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 14,
                       ),
+                      label: const Text('Chat', style: TextStyle(fontSize: 11)),
                     ),
                 ],
               ),

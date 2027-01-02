@@ -1,10 +1,11 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
+import 'package:matrix_sphere/presentations/features/chats/widgets/contact_picker_sheet.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
-import 'package:shared_ui/shared_ui.dart';
 
 import 'shop_id_approval_detail_screen.dart';
 
@@ -15,6 +16,7 @@ class ApprovalLogEntry {
   final String shopName;
   final String approverUid;
   final String approverName;
+  final String? approverUsername;
   final String? approverEmail;
   final String? approverPhotoUrl;
   final List<int> approverDivisions;
@@ -28,6 +30,7 @@ class ApprovalLogEntry {
     required this.shopName,
     required this.approverUid,
     required this.approverName,
+    this.approverUsername,
     this.approverEmail,
     this.approverPhotoUrl,
     this.approverDivisions = const <int>[],
@@ -35,6 +38,16 @@ class ApprovalLogEntry {
     required this.timestampMs,
     this.note,
   });
+
+  String get approverHandle {
+    if (approverUsername != null && approverUsername!.isNotEmpty) {
+      return '@$approverUsername';
+    }
+    if (approverEmail != null && approverEmail!.isNotEmpty) {
+      return approverEmail!;
+    }
+    return approverName;
+  }
 
   bool get isApproved =>
       status == 'approved' || status == 'verified' || status == 'active';
@@ -49,6 +62,7 @@ class ApprovalLogEntry {
 class _ApproverSummary {
   final String uid;
   final String name;
+  final String? username;
   final String? email;
   final String? photoUrl;
   final List<int> divisions;
@@ -61,6 +75,7 @@ class _ApproverSummary {
   const _ApproverSummary({
     required this.uid,
     required this.name,
+    this.username,
     this.email,
     this.photoUrl,
     required this.divisions,
@@ -70,6 +85,12 @@ class _ApproverSummary {
     required this.lastTimestampMs,
     required this.entries,
   });
+
+  String get handle {
+    if (username != null && username!.isNotEmpty) return '@$username';
+    if (email != null && email!.isNotEmpty) return email!;
+    return name;
+  }
 }
 
 enum _LogViewMode { workers, timeline }
@@ -165,11 +186,14 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
         final divisions = parseDivisionIds(accessMap['divisions']).toList()
           ..sort();
 
+        final username = SafeParse.asString(
+          userMap['username'],
+        ).replaceFirst(RegExp(r'^@+'), '');
         final displayName = SafeParse.asString(
           userMap['displayName'] ??
               userMap['name'] ??
-              userMap['username'],
-          fallback: approverUid.isNotEmpty ? approverUid : 'Tidak diketahui',
+              (username.isNotEmpty ? username : null),
+          fallback: 'Pekerja Matrix',
         );
         final email = SafeParse.asString(userMap['email']);
         final photoUrl = SafeParse.asString(
@@ -193,6 +217,7 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
           shopName: resolveShopName(shopId),
           approverUid: approverUid,
           approverName: displayName,
+          approverUsername: username.isNotEmpty ? username : null,
           approverEmail: email.isNotEmpty ? email : null,
           approverPhotoUrl: photoUrl.isNotEmpty ? photoUrl : null,
           approverDivisions: divisions,
@@ -279,6 +304,7 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
         return _ApproverSummary(
           uid: group.key,
           name: first.approverName,
+          username: first.approverUsername,
           email: first.approverEmail,
           photoUrl: first.approverPhotoUrl,
           divisions: first.approverDivisions,
@@ -354,6 +380,7 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
       }
       if (q.isEmpty) return true;
       return e.approverName.toLowerCase().contains(q) ||
+          (e.approverUsername ?? '').toLowerCase().contains(q) ||
           e.approverUid.toLowerCase().contains(q) ||
           (e.approverEmail ?? '').toLowerCase().contains(q) ||
           e.shopName.toLowerCase().contains(q) ||
@@ -368,6 +395,7 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
       if (_statusFilter == 'Ditolak' && w.rejectedCount == 0) return false;
       if (q.isEmpty) return true;
       return w.name.toLowerCase().contains(q) ||
+          (w.username ?? '').toLowerCase().contains(q) ||
           w.uid.toLowerCase().contains(q) ||
           (w.email ?? '').toLowerCase().contains(q) ||
           w.entries.any(
@@ -376,6 +404,24 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
                 e.shopId.toLowerCase().contains(q),
           );
     }).toList();
+  }
+
+  void _startChat(String peerUid, String peerName) {
+    final user = FirebaseAuth.instance.currentUser;
+    final myUid = user?.uid.trim() ?? '';
+    if (myUid.isEmpty || peerUid.isEmpty || peerUid == myUid) return;
+    final myName = (user?.displayName?.trim().isNotEmpty == true)
+        ? user!.displayName!.trim()
+        : (user?.email?.trim() ?? 'Pengguna');
+    unawaited(
+      openDirectChat(
+        context,
+        currentUserId: myUid,
+        currentUserName: myName,
+        peerId: peerUid,
+        peerName: peerName,
+      ),
+    );
   }
 
   Future<void> _openShopDetail(ApprovalLogEntry entry) async {
@@ -456,7 +502,7 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
                     controller: _searchCtrl,
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search_rounded),
-                      hintText: 'Cari nama pekerja, UID, nama toko / shopId...',
+                      hintText: 'Cari nama pekerja, @username, nama toko / shopId...',
                       isDense: true,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -513,7 +559,9 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: InputChip(
-                        label: Text('Filter UID: $_selectedWorkerUid'),
+                        label: Text(
+                          'Filter: ${_workers.where((w) => w.uid == _selectedWorkerUid).map((w) => w.name).firstOrNull ?? _selectedWorkerUid}',
+                        ),
                         onDeleted: () =>
                             setState(() => _selectedWorkerUid = null),
                       ),
@@ -585,30 +633,31 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'UID: ${worker.uid}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontFamily: 'monospace',
+                      worker.handle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  InkWell(
-                    onTap: () => unawaited(
-                      ClipboardHelper.copy(
-                        context,
-                        worker.uid,
-                        successMessage: 'UID Approver disalin',
+                  if (worker.uid !=
+                      FirebaseAuth.instance.currentUser?.uid.trim())
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      tooltip: 'Chat ${worker.name}',
+                      icon: Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 16,
+                        color: scheme.primary,
                       ),
+                      onPressed: () => _startChat(worker.uid, worker.name),
                     ),
-                    child: const Padding(
-                      padding: EdgeInsets.all(2),
-                      child: Icon(Icons.copy_rounded, size: 14),
-                    ),
-                  ),
                 ],
               ),
-              if (worker.email != null)
+              if (worker.email != null && worker.username != null)
                 Text(
                   worker.email!,
                   style: TextStyle(
@@ -748,23 +797,29 @@ class _ApprovalWorkerLogScreenState extends State<ApprovalWorkerLogScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Approver: ${entry.approverName} • UID: ${entry.approverUid}',
+                        'Approver: ${entry.approverName}'
+                        '${entry.approverUsername != null ? ' (@${entry.approverUsername})' : ''}',
                         style: const TextStyle(fontSize: 12),
                       ),
                     ),
-                    InkWell(
-                      onTap: () => unawaited(
-                        ClipboardHelper.copy(
-                          context,
-                          entry.approverUid,
-                          successMessage: 'UID Approver disalin',
+                    if (entry.approverUid !=
+                        FirebaseAuth.instance.currentUser?.uid.trim())
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () =>
+                            _startChat(entry.approverUid, entry.approverName),
+                        icon: const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 14,
+                        ),
+                        label: const Text(
+                          'Chat',
+                          style: TextStyle(fontSize: 11),
                         ),
                       ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(2),
-                        child: Icon(Icons.copy_rounded, size: 15),
-                      ),
-                    ),
                   ],
                 ),
                 if (entry.note != null) ...[

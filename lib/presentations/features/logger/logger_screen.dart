@@ -79,12 +79,12 @@ class _LoggerScreenState extends State<LoggerScreen> {
 
     return Scaffold(
       appBar: LoggerAppBar(
-        title: isSeller ? 'Logger Order & Komplain' : 'Logger Aktivitas UID',
+        title: isSeller ? 'Logger Order & Komplain' : 'Logger Aktivitas',
         subtitle: _data == null
             ? 'Memuat data RTDB...'
             : isSeller && shopLabel.isNotEmpty
-            ? 'Toko: $shopLabel • $totalUids UID • $totalLogs aktivitas'
-            : '$totalUids UID • $totalLogs aktivitas',
+            ? 'Toko: $shopLabel • $totalUids pekerja • $totalLogs aktivitas'
+            : '$totalUids pengguna • $totalLogs aktivitas',
         isBusy: _isLoading,
         onRefresh: () => unawaited(_loadData()),
       ),

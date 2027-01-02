@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
+import 'package:matrix_sphere/presentations/features/chats/widgets/contact_picker_sheet.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -59,10 +60,12 @@ class ModuleUserUsage {
 class _ShopApprovalRecord {
   final String shopId;
   final String? ownerUid;
+  final String? ownerLabel;
   final String shopName;
-  final String status; // Pending, Disetujui, Ditolak
+  final String status; // Pending, Disetujui, Ditolak, Banned
   final String rawStatus;
   final String? verifiedBy;
+  final String? verifiedByLabel;
   final String? verifiedAt;
   final String? salesAccountId;
   final bool hasSellerNode;
@@ -71,10 +74,12 @@ class _ShopApprovalRecord {
   const _ShopApprovalRecord({
     required this.shopId,
     this.ownerUid,
+    this.ownerLabel,
     required this.shopName,
     required this.status,
     required this.rawStatus,
     this.verifiedBy,
+    this.verifiedByLabel,
     this.verifiedAt,
     this.salesAccountId,
     this.hasSellerNode = false,
@@ -84,14 +89,15 @@ class _ShopApprovalRecord {
   bool get isPending => status.toLowerCase() == 'pending';
 
   SystemCaseItem toCaseItem() {
-    final ownerLabel = (ownerUid != null && ownerUid!.isNotEmpty)
-        ? 'Owner UID: $ownerUid'
-        : 'Owner UID: belum tercatat';
+    final ownerText = (ownerLabel != null && ownerLabel!.isNotEmpty)
+        ? 'Pemilik: $ownerLabel'
+        : 'Pemilik: belum tercatat';
     final salesLabel = (salesAccountId != null && salesAccountId!.isNotEmpty)
         ? ' • Sales: $salesAccountId'
         : '';
-    final verifierLabel = (verifiedBy != null && verifiedBy!.isNotEmpty)
-        ? ' • Oleh: $verifiedBy'
+    final verifierLabel =
+        (verifiedByLabel != null && verifiedByLabel!.isNotEmpty)
+        ? ' • Oleh: $verifiedByLabel'
         : '';
     final ts = (verifiedAt != null && verifiedAt!.isNotEmpty)
         ? verifiedAt!
@@ -100,7 +106,7 @@ class _ShopApprovalRecord {
     return SystemCaseItem(
       id: shopId,
       title: '$shopName ($shopId)',
-      subtitle: '$ownerLabel$salesLabel$verifierLabel',
+      subtitle: '$ownerText$salesLabel$verifierLabel',
       module: 'Seller Sphere',
       status: status,
       timestamp: ts,
@@ -156,6 +162,7 @@ class _SystemBodyState extends State<SystemBody> {
   bool _canApproveShops = false;
   Set<int> _userDivisions = const <int>{};
   List<_ShopApprovalRecord> _rtdbApprovals = const <_ShopApprovalRecord>[];
+  Map<String, dynamic> _usersDirectory = const <String, dynamic>{};
 
   StreamSubscription<DatabaseEvent>? _sellerSub;
   StreamSubscription<DatabaseEvent>? _sphereSub;
@@ -256,11 +263,31 @@ class _SystemBodyState extends State<SystemBody> {
       final results = await Future.wait<Map<String, dynamic>?>([
         _safeGetMap('shopId'),
         _safeGetMap('approvals/shops'),
+        _safeGetMap('users'),
       ]);
 
       final sellerRoot = results[0] ?? const <String, dynamic>{};
       final sphereRoot = sellerRoot;
       final approvalsRoot = results[1] ?? const <String, dynamic>{};
+      final usersRoot = results[2] ?? const <String, dynamic>{};
+
+      String? formatUser(String? uid) {
+        final clean = uid?.trim() ?? '';
+        if (clean.isEmpty) return null;
+        final raw = usersRoot[clean];
+        if (raw is Map) {
+          final map = Map<String, dynamic>.from(raw);
+          final name = _readNonEmpty(map['displayName']) ?? _readNonEmpty(map['name']);
+          final username = _readNonEmpty(map['username'])
+              ?.replaceFirst(RegExp(r'^@+'), '');
+          if (name != null && username != null) return '$name (@$username)';
+          if (name != null) return name;
+          if (username != null) return '@$username';
+          final email = _readNonEmpty(map['email']);
+          if (email != null) return email;
+        }
+        return 'Pengguna';
+      }
 
       final shopIds = <String>{
         ...sellerRoot.keys,
@@ -379,10 +406,12 @@ class _SystemBodyState extends State<SystemBody> {
           _ShopApprovalRecord(
             shopId: shopId,
             ownerUid: ownerUid,
+            ownerLabel: formatUser(ownerUid),
             shopName: shopName,
             status: displayStatus,
             rawStatus: rawStatus,
             verifiedBy: verifiedBy,
+            verifiedByLabel: formatUser(verifiedBy),
             verifiedAt: verifiedAt,
             salesAccountId: salesAccountId,
             hasSellerNode: sellerMap != null,
@@ -405,6 +434,7 @@ class _SystemBodyState extends State<SystemBody> {
       if (!mounted) return;
       setState(() {
         _rtdbApprovals = records;
+        _usersDirectory = usersRoot;
         _rtdbLoaded = true;
         _isLoadingApprovals = false;
         _rtdbError = null;
@@ -652,6 +682,22 @@ class _SystemBodyState extends State<SystemBody> {
     showCenterSnackBar(context, message, isError: isError);
   }
 
+  String _formatActionBy(String uid) {
+    final raw = _usersDirectory[uid];
+    if (raw is Map) {
+      final map = Map<String, dynamic>.from(raw);
+      final name = _readNonEmpty(map['displayName']) ?? _readNonEmpty(map['name']);
+      final username = _readNonEmpty(map['username'])
+          ?.replaceFirst(RegExp(r'^@+'), '');
+      if (name != null && username != null) return '$name (@$username)';
+      if (name != null) return name;
+      if (username != null) return '@$username';
+      final email = _readNonEmpty(map['email']);
+      if (email != null) return email;
+    }
+    return 'Pekerja Matrix';
+  }
+
   double _bottomNavPadding(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     return bottomInset + 96.0;
@@ -837,7 +883,7 @@ class _SystemBodyState extends State<SystemBody> {
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               ),
               subtitle: const Text(
-                'Daftar pekerja Divisi 9 & UID approver untuk tiap toko',
+                'Daftar pekerja Divisi 9 & approver untuk tiap toko',
                 style: TextStyle(fontSize: 11),
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -1242,15 +1288,56 @@ class _SystemBodyState extends State<SystemBody> {
                           color: Colors.red.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(
-                          'Ditindak Banned'
-                          '${item.actionByUid != null ? ' • UID: ${item.actionByUid}' : ''}'
-                          '${item.actionReason != null ? '\nAlasan: ${item.actionReason}' : ''}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.red.shade900,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Ditindak Banned'
+                                '${item.actionByUid != null ? ' • Oleh: ${_formatActionBy(item.actionByUid!)}' : ''}'
+                                '${item.actionReason != null ? '\nAlasan: ${item.actionReason}' : ''}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.red.shade900,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (item.actionByUid != null &&
+                                item.actionByUid !=
+                                    FirebaseAuth.instance.currentUser?.uid
+                                        .trim())
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Chat penindak',
+                                icon: Icon(
+                                  Icons.chat_bubble_outline_rounded,
+                                  size: 16,
+                                  color: Colors.red.shade900,
+                                ),
+                                onPressed: () {
+                                  final user =
+                                      FirebaseAuth.instance.currentUser;
+                                  final myUid = user?.uid.trim() ?? '';
+                                  if (myUid.isEmpty) return;
+                                  final myName =
+                                      (user?.displayName?.trim().isNotEmpty ==
+                                          true)
+                                      ? user!.displayName!.trim()
+                                      : (user?.email?.trim() ?? 'Pengguna');
+                                  unawaited(
+                                    openDirectChat(
+                                      context,
+                                      currentUserId: myUid,
+                                      currentUserName: myName,
+                                      peerId: item.actionByUid!,
+                                      peerName: _formatActionBy(
+                                        item.actionByUid!,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
                         ),
                       ),
                     ],

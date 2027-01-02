@@ -6,6 +6,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
+import 'package:matrix_sphere/presentations/features/chats/widgets/contact_picker_sheet.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -41,6 +42,7 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
   Map<String, dynamic>? _ownerUserMap;
   Map<String, dynamic>? _approverUserMap;
   Map<String, dynamic>? _approverAccessMap;
+  Map<String, dynamic>? _usersDirectory;
   Map<String, dynamic>? _salesAccountMap;
   List<Map<String, dynamic>> _approvalHistory = const <Map<String, dynamic>>[];
   int _productCount = 0;
@@ -254,6 +256,7 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
         approverUid != null
             ? _safeGetMap('uid_access/$approverUid')
             : Future.value(null),
+        _safeGetMap('users'),
       ]);
 
       final historyList = <Map<String, dynamic>>[];
@@ -283,6 +286,7 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
         _salesAccountMap = embeddedSalesAccount;
         _approverUserMap = extraResults[1];
         _approverAccessMap = extraResults[2];
+        _usersDirectory = extraResults[3];
         _approvalHistory = historyList;
         _productCount = productsMap?.length ?? 0;
         _isLoading = false;
@@ -504,6 +508,40 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
     _showSnack('$label disalin.');
   }
 
+  String _formatUserLabel(String? uid, {Map<String, dynamic>? fallbackMap}) {
+    final cleanUid = uid?.trim() ?? '';
+    final map = fallbackMap ??
+        (cleanUid.isNotEmpty && _usersDirectory?[cleanUid] is Map
+            ? Map<String, dynamic>.from(_usersDirectory![cleanUid] as Map)
+            : null);
+    final name = _readNonEmpty(map?['displayName']) ?? _readNonEmpty(map?['name']);
+    final username = _readNonEmpty(map?['username'])
+        ?.replaceFirst(RegExp(r'^@+'), '');
+    if (name != null && username != null) return '$name (@$username)';
+    if (name != null) return name;
+    if (username != null) return '@$username';
+    return _readNonEmpty(map?['email']) ?? (cleanUid.isNotEmpty ? 'Pengguna' : '-');
+  }
+
+  void _startChat(String? peerUid, String peerLabel) {
+    final target = peerUid?.trim() ?? '';
+    final currentUser = FirebaseAuth.instance.currentUser;
+    final myUid = currentUser?.uid.trim() ?? '';
+    if (myUid.isEmpty || target.isEmpty || target == myUid) return;
+    final myName = (currentUser?.displayName?.trim().isNotEmpty == true)
+        ? currentUser!.displayName!.trim()
+        : (currentUser?.email?.trim() ?? 'Pengguna');
+    unawaited(
+      openDirectChat(
+        context,
+        currentUserId: myUid,
+        currentUserName: myName,
+        peerId: target,
+        peerName: peerLabel,
+      ),
+    );
+  }
+
   void _showSnack(String message, {bool isError = false}) {
     if (!mounted) return;
     showCenterSnackBar(context, message, isError: isError);
@@ -539,7 +577,22 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
               .join(', ')
         : '-';
     final approverName = _readNonEmpty(_approverUserMap?['displayName']);
+    final approverUsername = _readNonEmpty(
+      _approverUserMap?['username'],
+    )?.replaceFirst(RegExp(r'^@+'), '');
     final approverEmail = _readNonEmpty(_approverUserMap?['email']);
+    final approverDisplay = _formatUserLabel(
+      _resolvedVerifiedBy,
+      fallbackMap: _approverUserMap,
+    );
+    final ownerDisplay = _formatUserLabel(
+      _resolvedOwnerUid,
+      fallbackMap: _ownerUserMap,
+    );
+    final actorDisplay = _formatUserLabel(currentActorUid);
+    final bannerUid =
+        _readNonEmpty(_sellerMap?['bannedByUid']) ?? _resolvedVerifiedBy;
+    final bannerDisplay = _formatUserLabel(bannerUid);
 
     return Scaffold(
       appBar: AppBar(
@@ -691,40 +744,42 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
                     icon: Icons.people_outline,
                     children: [
                       _InfoRow(
-                        label: 'Owner UID',
-                        value: _resolvedOwnerUid ?? '-',
-                        onCopy: _resolvedOwnerUid != null
-                            ? () => _copyValue('Owner UID', _resolvedOwnerUid!)
+                        label: 'Pemilik Toko',
+                        value: ownerDisplay,
+                        onChat:
+                            (_resolvedOwnerUid != null &&
+                                _resolvedOwnerUid != currentActorUid)
+                            ? () => _startChat(_resolvedOwnerUid, ownerDisplay)
                             : null,
                       ),
                       if (_ownerUserMap != null) ...[
-                        _InfoRow(
-                          label: 'Nama Owner',
-                          value:
-                              _readNonEmpty(_ownerUserMap?['displayName']) ??
-                              '-',
-                        ),
-                        _InfoRow(
-                          label: 'Email Owner',
-                          value: _readNonEmpty(_ownerUserMap?['email']) ?? '-',
-                        ),
-                        _InfoRow(
-                          label: 'Role Owner',
-                          value: _readNonEmpty(_ownerUserMap?['role']) ?? '-',
-                        ),
+                        if (_readNonEmpty(_ownerUserMap?['email']) != null)
+                          _InfoRow(
+                            label: 'Email Owner',
+                            value: _readNonEmpty(_ownerUserMap?['email'])!,
+                          ),
+                        if (_readNonEmpty(_ownerUserMap?['role']) != null)
+                          _InfoRow(
+                            label: 'Role Owner',
+                            value: _readNonEmpty(_ownerUserMap?['role'])!,
+                          ),
                       ],
                       if (_resolvedAdminUid != null)
                         _InfoRow(
-                          label: 'Admin UID',
-                          value: _resolvedAdminUid!,
-                          onCopy: () =>
-                              _copyValue('Admin UID', _resolvedAdminUid!),
+                          label: 'Admin Toko',
+                          value: _formatUserLabel(_resolvedAdminUid),
+                          onChat: _resolvedAdminUid != currentActorUid
+                              ? () => _startChat(
+                                    _resolvedAdminUid,
+                                    _formatUserLabel(_resolvedAdminUid),
+                                  )
+                              : null,
                         ),
                       _InfoRow(
-                        label: 'Workers',
+                        label: 'Pekerja',
                         value: _workerUids.isEmpty
                             ? '-'
-                            : _workerUids.join(', '),
+                            : _workerUids.map(_formatUserLabel).join(', '),
                       ),
                     ],
                   ),
@@ -768,25 +823,29 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
                     const SizedBox(height: 12),
                   ],
 
-                  // Informasi Approval oleh Matrix Sphere (UID Approver)
+                  // Informasi Approval oleh Matrix Sphere
                   _SectionCard(
                     title: 'Approval Matrix Sphere',
                     icon: Icons.how_to_reg_outlined,
                     children: [
                       _InfoRow(
-                        label: 'UID Approver',
-                        value: _resolvedVerifiedBy ?? 'Belum ada approval',
-                        onCopy: _resolvedVerifiedBy != null
-                            ? () => _copyValue(
-                                  'UID Approver',
-                                  _resolvedVerifiedBy!,
+                        label: 'Approver',
+                        value: _resolvedVerifiedBy != null
+                            ? approverDisplay
+                            : 'Belum ada approval',
+                        onChat:
+                            (_resolvedVerifiedBy != null &&
+                                _resolvedVerifiedBy != currentActorUid)
+                            ? () => _startChat(
+                                  _resolvedVerifiedBy,
+                                  approverDisplay,
                                 )
                             : null,
                       ),
-                      if (approverName != null)
+                      if (approverUsername != null)
                         _InfoRow(
-                          label: 'Nama Approver',
-                          value: approverName,
+                          label: 'Username',
+                          value: '@$approverUsername',
                         ),
                       if (approverEmail != null)
                         _InfoRow(
@@ -858,20 +917,19 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
                               ),
                               const SizedBox(height: 10),
                               _InfoRow(
-                                label: 'UID Approver',
-                                value: _resolvedVerifiedBy ?? '-',
-                                onCopy: _resolvedVerifiedBy != null
-                                    ? () => _copyValue(
-                                          'UID Approver',
-                                          _resolvedVerifiedBy!,
+                                label: 'Disetujui Oleh',
+                                value: _resolvedVerifiedBy != null
+                                    ? approverDisplay
+                                    : '-',
+                                onChat:
+                                    (_resolvedVerifiedBy != null &&
+                                        _resolvedVerifiedBy != currentActorUid)
+                                    ? () => _startChat(
+                                          _resolvedVerifiedBy,
+                                          approverDisplay,
                                         )
                                     : null,
                               ),
-                              if (approverName != null)
-                                _InfoRow(
-                                  label: 'Nama Approver',
-                                  value: approverName,
-                                ),
                               if (approverEmail != null)
                                 _InfoRow(
                                   label: 'Email Approver',
@@ -929,24 +987,12 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
                               ),
                               const SizedBox(height: 8),
                               _InfoRow(
-                                label: 'Ditindak Oleh UID',
-                                value:
-                                    _readNonEmpty(_sellerMap?['bannedByUid']) ??
-                                    _resolvedVerifiedBy ??
-                                    '-',
-                                onCopy:
-                                    (_readNonEmpty(
-                                              _sellerMap?['bannedByUid'],
-                                            ) ??
-                                            _resolvedVerifiedBy) !=
-                                        null
-                                    ? () => _copyValue(
-                                          'UID Penindak',
-                                          _readNonEmpty(
-                                                _sellerMap?['bannedByUid'],
-                                              ) ??
-                                              _resolvedVerifiedBy!,
-                                        )
+                                label: 'Ditindak Oleh',
+                                value: bannerUid != null ? bannerDisplay : '-',
+                                onChat:
+                                    (bannerUid != null &&
+                                        bannerUid != currentActorUid)
+                                    ? () => _startChat(bannerUid, bannerDisplay)
                                     : null,
                               ),
                               if (_readNonEmpty(_sellerMap?['banReason']) !=
@@ -970,15 +1016,8 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
                         ),
                       ] else ...[
                         _InfoRow(
-                          label: 'UID Anda (Aktor)',
-                          value: (currentActorUid != null &&
-                                  currentActorUid.isNotEmpty)
-                              ? currentActorUid
-                              : '-',
-                          onCopy: (currentActorUid != null &&
-                                  currentActorUid.isNotEmpty)
-                              ? () => _copyValue('UID Anda', currentActorUid)
-                              : null,
+                          label: 'Akun Anda',
+                          value: actorDisplay,
                         ),
                         Text(
                           _canApproveShops
@@ -1071,22 +1110,25 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        'UID Approver: $by'
-                                        '${by == _resolvedVerifiedBy && approverName != null ? ' ($approverName)' : ''}',
+                                        'Approver: ${by == '-' ? '-' : _formatUserLabel(by)}'
+                                        '${by == _resolvedVerifiedBy && approverName != null && !approverDisplay.contains(approverName) ? ' ($approverName)' : ''}',
                                         style: const TextStyle(fontSize: 12),
                                       ),
                                     ),
-                                    if (by != '-')
-                                      InkWell(
-                                        onTap: () =>
-                                            _copyValue('UID Approver', by),
-                                        borderRadius: BorderRadius.circular(6),
-                                        child: const Padding(
-                                          padding: EdgeInsets.all(2),
-                                          child: Icon(
-                                            Icons.copy_outlined,
-                                            size: 14,
-                                          ),
+                                    if (by != '-' && by != currentActorUid)
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        tooltip: 'Chat Approver',
+                                        icon: Icon(
+                                          Icons.chat_bubble_outline_rounded,
+                                          size: 16,
+                                          color: scheme.primary,
+                                        ),
+                                        onPressed: () => _startChat(
+                                          by,
+                                          _formatUserLabel(by),
                                         ),
                                       ),
                                   ],
@@ -1158,11 +1200,13 @@ class _InfoRow extends StatelessWidget {
   final String label;
   final String value;
   final VoidCallback? onCopy;
+  final VoidCallback? onChat;
 
   const _InfoRow({
     required this.label,
     required this.value,
     this.onCopy,
+    this.onChat,
   });
 
   @override
@@ -1188,6 +1232,19 @@ class _InfoRow extends StatelessWidget {
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ),
+          if (onChat != null)
+            InkWell(
+              onTap: onChat,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
           if (onCopy != null)
             InkWell(
               onTap: onCopy,

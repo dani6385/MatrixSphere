@@ -8,7 +8,7 @@ class LoggerAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   const LoggerAppBar({
     super.key,
-    this.title = 'Logger Aktivitas UID',
+    this.title = 'Logger Aktivitas',
     this.subtitle,
     this.isBusy = false,
     this.onRefresh,

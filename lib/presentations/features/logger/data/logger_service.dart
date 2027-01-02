@@ -45,6 +45,7 @@ class LoggerEntry {
   final LoggerCategory category;
   final String actorUid;
   final String actorName;
+  final String? actorUsername;
   final String? actorEmail;
   final String? actorPhotoUrl;
   final List<int> actorDivisions;
@@ -61,6 +62,7 @@ class LoggerEntry {
     required this.category,
     required this.actorUid,
     required this.actorName,
+    this.actorUsername,
     this.actorEmail,
     this.actorPhotoUrl,
     this.actorDivisions = const <int>[],
@@ -72,6 +74,17 @@ class LoggerEntry {
     required this.timestampMs,
     this.isUnhandled = false,
   });
+
+  /// Label tampilan singkat tanpa menampilkan UID mentah (prioritas: `@username`,
+  /// lalu email, lalu nama).
+  String get actorHandle {
+    if (actorUid == 'unassigned') return 'Belum ditugaskan';
+    if (actorUsername != null && actorUsername!.isNotEmpty) {
+      return '@$actorUsername';
+    }
+    if (actorEmail != null && actorEmail!.isNotEmpty) return actorEmail!;
+    return actorName;
+  }
 
   String get timeLabel {
     final dt = DateFormatter.fromTimestampMs(timestampMs);
@@ -90,6 +103,7 @@ class LoggerEntry {
 class LoggerUidSummary {
   final String uid;
   final String name;
+  final String? username;
   final String? email;
   final String? photoUrl;
   final List<int> divisions;
@@ -103,6 +117,7 @@ class LoggerUidSummary {
   const LoggerUidSummary({
     required this.uid,
     required this.name,
+    this.username,
     this.email,
     this.photoUrl,
     required this.divisions,
@@ -113,6 +128,13 @@ class LoggerUidSummary {
     required this.lastTimestampMs,
     required this.entries,
   });
+
+  String get handle {
+    if (uid == 'unassigned') return 'Belum ditugaskan';
+    if (username != null && username!.isNotEmpty) return '@$username';
+    if (email != null && email!.isNotEmpty) return email!;
+    return name;
+  }
 
   int get totalCount => entries.length;
 }
@@ -186,6 +208,7 @@ class LoggerService {
       return LoggerUidSummary(
         uid: group.key,
         name: first.actorName,
+        username: first.actorUsername,
         email: first.actorEmail,
         photoUrl: first.actorPhotoUrl,
         divisions: first.actorDivisions,
@@ -275,7 +298,15 @@ class LoggerService {
 
     // Bangun lookup pekerja toko dari `employees` dan `workers`.
     final workerProfiles =
-        <String, ({String name, String? photoUrl, List<int> divisions})>{};
+        <
+          String,
+          ({
+            String name,
+            String? username,
+            String? photoUrl,
+            List<int> divisions,
+          })
+        >{};
 
     void indexStaffMap(Map<String, dynamic> source) {
       source.forEach((key, raw) {
@@ -286,6 +317,9 @@ class LoggerService {
         final name = SafeParse.asString(
           map['displayName'] ?? map['name'] ?? map['workerName'],
         );
+        final username = SafeParse.asString(
+          map['username'] ?? map['handle'],
+        ).replaceFirst(RegExp(r'^@+'), '');
         final photoUrl = SafeParse.asString(
           map['photoUrl'] ?? map['photoURL'],
         );
@@ -293,6 +327,7 @@ class LoggerService {
         final existing = workerProfiles[uid];
         workerProfiles[uid] = (
           name: name.isNotEmpty ? name : (existing?.name ?? ''),
+          username: username.isNotEmpty ? username : existing?.username,
           photoUrl: photoUrl.isNotEmpty ? photoUrl : existing?.photoUrl,
           divisions: divisions.isNotEmpty
               ? divisions
@@ -337,6 +372,9 @@ class LoggerService {
           category: LoggerCategory.orderHandled,
           actorUid: cleanUid,
           actorName: resolvedName,
+          actorUsername: cleanUid == 'unassigned'
+              ? null
+              : profileInfo?.username,
           actorPhotoUrl: cleanUid == 'unassigned'
               ? null
               : profileInfo?.photoUrl,
@@ -468,7 +506,10 @@ class LoggerService {
               ? 'Belum Ditugaskan'
               : (profileInfo?.name.isNotEmpty == true
                     ? profileInfo!.name
-                    : cleanUid),
+                    : 'Pekerja Toko'),
+          actorUsername: cleanUid == 'unassigned'
+              ? null
+              : profileInfo?.username,
           actorPhotoUrl: cleanUid == 'unassigned'
               ? null
               : profileInfo?.photoUrl,
@@ -539,6 +580,7 @@ class LoggerService {
 
     ({
       String name,
+      String? username,
       String? email,
       String? photoUrl,
       List<int> divisions,
@@ -547,9 +589,14 @@ class LoggerService {
       final accessMap = SafeParse.asStringMap(accessRoot[uid]);
       final divisions = parseDivisionIds(accessMap['divisions']).toList()
         ..sort();
+      final username = SafeParse.asString(
+        userMap['username'],
+      ).replaceFirst(RegExp(r'^@+'), '');
       final name = SafeParse.asString(
-        userMap['displayName'] ?? userMap['name'] ?? userMap['username'],
-        fallback: uid.isNotEmpty ? uid : 'Tanpa UID',
+        userMap['displayName'] ??
+            userMap['name'] ??
+            (username.isNotEmpty ? username : null),
+        fallback: 'Pengguna',
       );
       final email = SafeParse.asString(userMap['email']);
       final photoUrl = SafeParse.asString(
@@ -557,6 +604,7 @@ class LoggerService {
       );
       return (
         name: name,
+        username: username.isNotEmpty ? username : null,
         email: email.isNotEmpty ? email : null,
         photoUrl: photoUrl.isNotEmpty ? photoUrl : null,
         divisions: divisions,
@@ -588,6 +636,7 @@ class LoggerService {
           actorName: cleanUid == 'unassigned'
               ? 'Belum Ditugaskan / Tidak Tercatat'
               : user.name,
+          actorUsername: cleanUid == 'unassigned' ? null : user.username,
           actorEmail: cleanUid == 'unassigned' ? null : user.email,
           actorPhotoUrl: cleanUid == 'unassigned' ? null : user.photoUrl,
           actorDivisions: cleanUid == 'unassigned'
