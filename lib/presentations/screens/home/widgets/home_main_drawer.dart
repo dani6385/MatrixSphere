@@ -314,11 +314,23 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                     trailing: const Icon(Icons.chevron_right_rounded, size: 18),
                     onTap: () => _handleOpenCompanyProfile(context),
                   ),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.badge_outlined),
+                    title: const Text('Daftar Pekerja'),
+                    subtitle: const Text('Lihat direktori pekerja'),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                    ),
+                    onTap: () => _closeAndRun(
+                      context,
+                      () => AppNavigation.pushToManagementUser(context),
+                    ),
+                  ),
                   if (widget.showManagementMenu) ...[
                     FutureBuilder<bool>(
                       future: Future.wait<bool>([
-                        hasDivisionAccess(DivisionAccess.userManagement),
-                        hasDivisionAccess(DivisionAccess.approval),
                         hasDivisionAccess(DivisionAccess.manager),
                         hasDivisionAccess(DivisionAccess.owner),
                         hasDivisionAccess(DivisionAccess.superAdmin),
@@ -326,46 +338,21 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                       builder: (context, snapshot) {
                         final canManage = snapshot.data ?? false;
                         if (!canManage) return const SizedBox.shrink();
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(Icons.badge_outlined),
-                              title: const Text('Daftar Pekerja'),
-                              subtitle: const Text(
-                                'Lihat daftar pekerja & scan QR tambah staf',
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                              ),
-                              onTap: () => _closeAndRun(
-                                context,
-                                () => AppNavigation.pushToManagementUser(
-                                  context,
-                                ),
-                              ),
-                            ),
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(
-                                Icons.manage_accounts_outlined,
-                              ),
-                              title: const Text('Kelola Akses & Divisi (UID)'),
-                              subtitle: const Text(
-                                'Buka form detail & divisi untuk 1 UID',
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                              ),
-                              onTap: () => _closeAndRun(
-                                context,
-                                () => AppNavigation.pushToManagement(context),
-                              ),
-                            ),
-                          ],
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.manage_accounts_outlined),
+                          title: const Text('Kelola Akses & Divisi (UID)'),
+                          subtitle: const Text(
+                            'Buka form detail & divisi untuk 1 UID',
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                          ),
+                          onTap: () => _closeAndRun(
+                            context,
+                            () => AppNavigation.pushToManagement(context),
+                          ),
                         );
                       },
                     ),

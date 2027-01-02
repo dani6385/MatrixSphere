@@ -40,6 +40,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
   bool _isLoading = true;
   bool _isBusy = false;
   bool _canRecruitWorker = false;
+  bool _canManageDivisions = false;
   String _actorLabel = 'Divisi 1';
   String? _errorMessage;
 
@@ -136,6 +137,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
       final currentUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
       String loadedShopSummary = (widget.defaultShopId ?? '').trim();
       bool canRecruit = false;
+      bool canManageDivisions = false;
 
       if (currentUid.isNotEmpty) {
         final actorAccess = await rtdbService
@@ -143,12 +145,25 @@ class _WorkListScreenState extends State<WorkListScreen> {
             .catchError((_) => null);
         if (!isSellerPortal) {
           final actorDivs = parseDivisionIds(actorAccess?['divisions']);
-          canRecruit =
-              actorAccess?['matrixActive'] == true && actorDivs.contains(19);
+          final isMatrixActive = actorAccess?['matrixActive'] == true;
+          canRecruit = isMatrixActive && actorDivs.contains(19);
+          canManageDivisions =
+              isMatrixActive &&
+              (actorDivs.contains(18) || actorDivs.contains(20));
         } else {
           final ownedMap = actorAccess?['ownedShops'];
           if (ownedMap is Map && ownedMap.values.any((v) => v == true)) {
             canRecruit = true;
+          }
+          final sellerDivsMap = actorAccess?['sellerDivisions'];
+          if (sellerDivsMap is Map) {
+            for (final rawShopDivs in sellerDivsMap.values) {
+              final divs = parseDivisionIds(rawShopDivs);
+              if (divs.contains(18) || divs.contains(20)) {
+                canManageDivisions = true;
+                break;
+              }
+            }
           }
         }
       }
@@ -420,6 +435,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
       setState(() {
         _workers = list;
         _canRecruitWorker = canRecruit;
+        _canManageDivisions = canManageDivisions;
         _actorLabel = canRecruit
             ? 'Owner (D19)'
             : (isSellerPortal ? 'Seller Staff' : 'Matrix Staff');
@@ -719,17 +735,19 @@ class _WorkListScreenState extends State<WorkListScreen> {
                             label: const Text('User Profile'),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () {
-                              Navigator.of(dialogContext).pop();
-                              _openWorkerManagement(worker);
-                            },
-                            icon: const Icon(Icons.edit_rounded),
-                            label: const Text('Kelola Divisi'),
+                        if (_canManageDivisions) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () {
+                                Navigator.of(dialogContext).pop();
+                                _openWorkerManagement(worker);
+                              },
+                              icon: const Icon(Icons.edit_rounded),
+                              label: const Text('Kelola Divisi'),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ],
@@ -769,12 +787,14 @@ class _WorkListScreenState extends State<WorkListScreen> {
         canAddWorker: canAddWorker,
         onRefresh: () => unawaited(_loadWorkers()),
         onScanQrAddWorker: () => unawaited(_handleScanQrAddWorker()),
-        onOpenManagement: () => AppNavigation.pushToManagement(
-          context,
-          shopId: widget.appSource == MatrixAppSource.sellerSphere
-              ? widget.defaultShopId
-              : null,
-        ),
+        onOpenManagement: _canManageDivisions
+            ? () => AppNavigation.pushToManagement(
+                context,
+                shopId: widget.appSource == MatrixAppSource.sellerSphere
+                    ? widget.defaultShopId
+                    : null,
+              )
+            : null,
       ),
       body: WorkListBody(
         workers: _workers,
@@ -788,7 +808,9 @@ class _WorkListScreenState extends State<WorkListScreen> {
         onRefresh: _loadWorkers,
         onScanQrAddWorker: () => unawaited(_handleScanQrAddWorker()),
         onAvatarTap: _showWorkerBannerPreview,
-        onWorkerTap: _openWorkerManagement,
+        onWorkerTap: _canManageDivisions
+            ? _openWorkerManagement
+            : _showWorkerBannerPreview,
       ),
     );
   }
