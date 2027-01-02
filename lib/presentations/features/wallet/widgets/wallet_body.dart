@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_core/shared_core.dart';
 
+import '../data/coin_service.dart';
 import '../data/wallet_data.dart';
 
 class WalletBody extends StatelessWidget {
   final WalletData wallet;
+  final UserCoinSnapshot coinSnapshot;
   final bool obscureBalance;
   final int? selectedPresetAmount;
   final int effectiveAmount;
@@ -14,6 +17,12 @@ class WalletBody extends StatelessWidget {
   final bool isSubmitting;
   final String? formError;
   final bool canTopup;
+  final Uint8List? proofBytes;
+  final String? proofFileName;
+  final VoidCallback? onPickProofGallery;
+  final VoidCallback? onPickProofCamera;
+  final VoidCallback? onRemoveProof;
+  final VoidCallback? onOpenVerification;
   final VoidCallback onToggleObscureBalance;
   final ValueChanged<int> onSelectPreset;
   final ValueChanged<String> onCustomAmountChanged;
@@ -24,6 +33,7 @@ class WalletBody extends StatelessWidget {
   const WalletBody({
     super.key,
     required this.wallet,
+    this.coinSnapshot = const UserCoinSnapshot(),
     required this.obscureBalance,
     required this.selectedPresetAmount,
     required this.effectiveAmount,
@@ -33,6 +43,12 @@ class WalletBody extends StatelessWidget {
     required this.isSubmitting,
     this.formError,
     this.canTopup = false,
+    this.proofBytes,
+    this.proofFileName,
+    this.onPickProofGallery,
+    this.onPickProofCamera,
+    this.onRemoveProof,
+    this.onOpenVerification,
     required this.onToggleObscureBalance,
     required this.onSelectPreset,
     required this.onCustomAmountChanged,
@@ -56,12 +72,42 @@ class WalletBody extends StatelessWidget {
         children: [
           _BalanceHeroCard(
             wallet: wallet,
+            coinBalance: coinSnapshot.balance,
             obscureBalance: obscureBalance,
             onToggleObscure: onToggleObscureBalance,
           ),
           const SizedBox(height: 20),
 
           // ========================== MENU TOP UP ==========================
+          if (onOpenVerification != null) ...[
+            Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: 12),
+              color: colorScheme.primaryContainer.withValues(alpha: 0.45),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: colorScheme.primary.withValues(alpha: 0.4),
+                ),
+              ),
+              child: ListTile(
+                leading: Icon(
+                  Icons.fact_check_outlined,
+                  color: colorScheme.primary,
+                ),
+                title: const Text(
+                  'Verifikasi Top Up (Divisi Keuangan)',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+                subtitle: const Text(
+                  'Cek bukti transfer bank & eksekusi penambahan saldo user',
+                  style: TextStyle(fontSize: 11),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: onOpenVerification,
+              ),
+            ),
+          ],
           if (!canTopup)
             Card(
               elevation: 0,
@@ -195,6 +241,130 @@ class WalletBody extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    // Bukti Transfer Bank (wajib untuk Transfer Bank)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(
+                          alpha: 0.35,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: proofBytes != null
+                              ? Colors.green.withValues(alpha: 0.6)
+                              : colorScheme.outlineVariant,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                proofBytes != null
+                                    ? Icons.check_circle_rounded
+                                    : Icons.receipt_long_outlined,
+                                size: 18,
+                                color: proofBytes != null
+                                    ? Colors.green.shade700
+                                    : colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  selectedMethod ==
+                                          WalletPaymentMethod.bankTransfer
+                                      ? 'Bukti Transfer Bank *'
+                                      : 'Bukti Transfer (Opsional)',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (proofBytes != null && onRemoveProof != null)
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Hapus bukti',
+                                  onPressed: isSubmitting
+                                      ? null
+                                      : onRemoveProof,
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                    color: colorScheme.error,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          if (proofBytes != null) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.memory(
+                                proofBytes!,
+                                height: 160,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            if (proofFileName != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                proofFileName!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                          ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: isSubmitting
+                                      ? null
+                                      : onPickProofGallery,
+                                  icon: const Icon(
+                                    Icons.photo_library_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    proofBytes != null
+                                        ? 'Ganti Galeri'
+                                        : 'Pilih Galeri',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: isSubmitting
+                                      ? null
+                                      : onPickProofCamera,
+                                  icon: const Icon(
+                                    Icons.photo_camera_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Kamera'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Foto/screenshot bukti akan dicek manual oleh tim '
+                            'Keuangan Matrix sebelum saldo ditambahkan.',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(14),
@@ -307,6 +477,77 @@ class WalletBody extends StatelessWidget {
               items: wallet.transactions,
               currency: wallet.currency,
             ),
+
+          // ====================== RIWAYAT PEROLEHAN KOIN ======================
+          if (coinSnapshot.balance > 0 || coinSnapshot.history.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Riwayat Koin Iklan (${CurrencyFormatter.formatNumber(coinSnapshot.balance)} Koin)',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (coinSnapshot.history.isEmpty)
+              const _EmptyHistoryCard(
+                icon: Icons.monetization_on_outlined,
+                message: 'Belum ada riwayat perolehan koin.',
+              )
+            else
+              Card(
+                elevation: 0,
+                margin: EdgeInsets.zero,
+                color: colorScheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    for (int i = 0; i < coinSnapshot.history.length; i++) ...[
+                      Builder(
+                        builder: (_) {
+                          final item = coinSnapshot.history[i];
+                          final dt = DateFormatter.fromTimestampMs(
+                            item.createdAtMs,
+                          );
+                          return ListTile(
+                            dense: true,
+                            leading: Icon(
+                              Icons.monetization_on_rounded,
+                              color: Colors.amber.shade800,
+                            ),
+                            title: Text(
+                              item.adTitle,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              dt != null
+                                  ? DateFormatter.formatDateTime(dt)
+                                  : item.dateKey,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            trailing: Text(
+                              '+${item.coins} Koin',
+                              style: TextStyle(
+                                color: Colors.green.shade700,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      if (i < coinSnapshot.history.length - 1)
+                        const Divider(height: 1, indent: 56),
+                    ],
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );
@@ -315,11 +556,13 @@ class WalletBody extends StatelessWidget {
 
 class _BalanceHeroCard extends StatelessWidget {
   final WalletData wallet;
+  final int coinBalance;
   final bool obscureBalance;
   final VoidCallback onToggleObscure;
 
   const _BalanceHeroCard({
     required this.wallet,
+    this.coinBalance = 0,
     required this.obscureBalance,
     required this.onToggleObscure,
   });
@@ -421,6 +664,35 @@ class _BalanceHeroCard extends StatelessWidget {
                   ),
                 ),
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.monetization_on_rounded,
+                      color: Colors.amberAccent,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${CurrencyFormatter.formatNumber(coinBalance)} Koin',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -630,12 +902,58 @@ class _HistoryCard extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  subtitle: Text(
-                    WalletData.formatTimestamp(item.createdAtMs),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        WalletData.formatTimestamp(item.createdAtMs),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (item.processNote != null)
+                        Text(
+                          item.processNote!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: badgeColor,
+                          ),
+                        ),
+                    ],
                   ),
+                  onTap: item.proofUrl != null
+                      ? () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => Dialog(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppBar(
+                                  title: const Text('Bukti Transfer'),
+                                  automaticallyImplyLeading: false,
+                                  actions: [
+                                    IconButton(
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () => Navigator.of(ctx).pop(),
+                                    ),
+                                  ],
+                                ),
+                                InteractiveViewer(
+                                  child: Image.network(
+                                    item.proofUrl!,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => const Padding(
+                                      padding: EdgeInsets.all(24),
+                                      child: Text('Gagal memuat gambar bukti.'),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : null,
                   trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,

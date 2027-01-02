@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import 'data/coin_service.dart';
 import 'data/wallet_data.dart';
+import 'topup_verification_screen.dart';
 import 'widgets/wallet_appbar.dart';
 import 'widgets/wallet_body.dart';
 
@@ -27,16 +31,21 @@ class _WalletScreenState extends State<WalletScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseDatabase _db = FirebaseDatabase.instance;
   final UnifiedService _unifiedService = UnifiedService.instance;
+  final ImagePickerService _pickerService = ImagePickerService();
+  final ImgbbService _imgbbService = ImgbbService();
 
   final TextEditingController _customAmountController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
 
   WalletData _wallet = const WalletData();
+  UserCoinSnapshot _coinSnapshot = const UserCoinSnapshot();
   bool _isLoading = true;
   bool _isSubmitting = false;
   bool _obscureBalance = false;
   int? _selectedPresetAmount = 50000;
   WalletPaymentMethod _selectedMethod = WalletPaymentMethod.bankTransfer;
+  XFile? _proofFile;
+  Uint8List? _proofBytes;
   String? _errorMessage;
   String? _formError;
 
@@ -147,6 +156,11 @@ class _WalletScreenState extends State<WalletScreen> {
         isTopupRequest: true,
       );
 
+      UserCoinSnapshot coinSnapshot = const UserCoinSnapshot();
+      try {
+        coinSnapshot = await CoinService.loadSnapshot(user.uid);
+      } catch (_) {}
+
       if (!mounted) return;
       setState(() {
         _wallet = WalletData(
@@ -157,6 +171,7 @@ class _WalletScreenState extends State<WalletScreen> {
           transactions: transactions,
           topupRequests: topupRequests,
         );
+        _coinSnapshot = coinSnapshot;
         _isLoading = false;
       });
     } catch (e) {
@@ -168,6 +183,31 @@ class _WalletScreenState extends State<WalletScreen> {
     }
   }
 
+  Future<void> _pickProofImage(ImageSource source) async {
+    try {
+      final picked = await _pickerService.pickSingleXFile(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _proofFile = picked;
+        _proofBytes = bytes;
+        _formError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      showCenterSnackBar(
+        context,
+        'Gagal memilih bukti transfer: $e',
+        isError: true,
+      );
+    }
+  }
+
   Future<void> _submitTopupRequest() async {
     if (!_canTopup || _isSubmitting) return;
 
@@ -175,6 +215,15 @@ class _WalletScreenState extends State<WalletScreen> {
     final validationError = WalletData.validateTopupAmount(amount);
     if (validationError != null) {
       setState(() => _formError = validationError);
+      return;
+    }
+
+    if (_selectedMethod == WalletPaymentMethod.bankTransfer &&
+        _proofFile == null) {
+      setState(() {
+        _formError =
+            'Unggah foto/screenshot bukti transfer bank terlebih dahulu.';
+      });
       return;
     }
 
@@ -191,12 +240,22 @@ class _WalletScreenState extends State<WalletScreen> {
     });
 
     try {
+      String? proofUrl;
+      if (_proofFile != null) {
+        final upload = await _imgbbService.uploadXFile(
+          _proofFile!,
+          fileName: 'topup_${user.uid}_${DateTime.now().millisecondsSinceEpoch}',
+        );
+        proofUrl = upload.displayUrl.isNotEmpty ? upload.displayUrl : upload.url;
+      }
+
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       final payload = WalletTopupPayload(
         uid: user.uid,
         amount: amount,
         method: _selectedMethod,
         note: _noteController.text,
+        proofUrl: proofUrl,
         appSourceKey: widget.appSource.key,
         createdAtMs: nowMs,
       );
@@ -219,6 +278,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 'amount': amount,
                 'admin_fee': _selectedMethod.adminFee,
                 'method': _selectedMethod.key,
+                'has_proof': proofUrl != null && proofUrl.isNotEmpty,
               },
             )
             .catchError((_) {}),
@@ -229,13 +289,15 @@ class _WalletScreenState extends State<WalletScreen> {
       _noteController.clear();
       setState(() {
         _selectedPresetAmount = 50000;
+        _proofFile = null;
+        _proofBytes = null;
         _isSubmitting = false;
       });
 
       showCenterSnackBar(
         context,
-        'Pengajuan top up ${WalletData.formatRupiah(amount)} '
-        'melalui ${_selectedMethod.label} berhasil dikirim.',
+        'Pengajuan top up ${WalletData.formatRupiah(amount)} beserta bukti '
+        'transfer berhasil dikirim. Menunggu verifikasi tim Keuangan.',
         isSuccess: true,
       );
 
@@ -289,6 +351,7 @@ class _WalletScreenState extends State<WalletScreen> {
             )
           : WalletBody(
               wallet: _wallet,
+              coinSnapshot: _coinSnapshot,
               obscureBalance: _obscureBalance,
               selectedPresetAmount: _selectedPresetAmount,
               effectiveAmount: _effectiveAmount,
@@ -298,6 +361,26 @@ class _WalletScreenState extends State<WalletScreen> {
               isSubmitting: _isSubmitting,
               formError: _formError,
               canTopup: _canTopup,
+              proofBytes: _proofBytes,
+              proofFileName: _proofFile?.name,
+              onPickProofGallery: () =>
+                  unawaited(_pickProofImage(ImageSource.gallery)),
+              onPickProofCamera: () =>
+                  unawaited(_pickProofImage(ImageSource.camera)),
+              onRemoveProof: () => setState(() {
+                _proofFile = null;
+                _proofBytes = null;
+              }),
+              onOpenVerification:
+                  widget.appSource == MatrixAppSource.matrixSphere
+                  ? () => unawaited(
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const TopupVerificationScreen(),
+                        ),
+                      ),
+                    )
+                  : null,
               onToggleObscureBalance: () =>
                   setState(() => _obscureBalance = !_obscureBalance),
               onSelectPreset: (amount) {

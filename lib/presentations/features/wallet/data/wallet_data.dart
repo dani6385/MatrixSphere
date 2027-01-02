@@ -61,6 +61,9 @@ class WalletTransactionItem {
   final String status;
   final String description;
   final String? methodLabel;
+  final String? proofUrl;
+  final String? processedByUid;
+  final String? processNote;
   final int? createdAtMs;
   final bool isTopupRequest;
 
@@ -71,6 +74,9 @@ class WalletTransactionItem {
     required this.status,
     required this.description,
     this.methodLabel,
+    this.proofUrl,
+    this.processedByUid,
+    this.processNote,
     this.createdAtMs,
     this.isTopupRequest = false,
   });
@@ -119,6 +125,16 @@ class WalletTransactionItem {
             _ => 'Mutasi Saldo',
           };
 
+    final rawProof = (map['proofUrl'] ?? map['receiptUrl'] ?? '')
+        .toString()
+        .trim();
+    final rawProcessedBy = (map['processedByUid'] ?? '')
+        .toString()
+        .trim();
+    final rawProcessNote = (map['rejectReason'] ?? map['processNote'] ?? '')
+        .toString()
+        .trim();
+
     return WalletTransactionItem(
       id: id,
       type: (map['type'] ?? (isTopupRequest ? 'topup' : 'adjustment'))
@@ -132,6 +148,9 @@ class WalletTransactionItem {
           .toLowerCase(),
       description: rawDesc.isNotEmpty ? rawDesc : defaultDesc,
       methodLabel: resolvedMethodLabel,
+      proofUrl: rawProof.isNotEmpty ? rawProof : null,
+      processedByUid: rawProcessedBy.isNotEmpty ? rawProcessedBy : null,
+      processNote: rawProcessNote.isNotEmpty ? rawProcessNote : null,
       createdAtMs: parsedCreatedAt,
       isTopupRequest: isTopupRequest,
     );
@@ -144,6 +163,7 @@ class WalletTopupPayload {
   final int amount;
   final WalletPaymentMethod method;
   final String note;
+  final String? proofUrl;
   final String appSourceKey;
   final int createdAtMs;
 
@@ -152,6 +172,7 @@ class WalletTopupPayload {
     required this.amount,
     required this.method,
     this.note = '',
+    this.proofUrl,
     required this.appSourceKey,
     required this.createdAtMs,
   });
@@ -161,6 +182,7 @@ class WalletTopupPayload {
 
   Map<String, Object?> toRtdbMap() {
     final cleanNote = note.trim();
+    final cleanProof = proofUrl?.trim() ?? '';
     return <String, Object?>{
       'uid': uid,
       'type': 'topup',
@@ -171,6 +193,7 @@ class WalletTopupPayload {
       'method': method.key,
       'methodLabel': method.label,
       if (cleanNote.isNotEmpty) 'note': cleanNote,
+      if (cleanProof.isNotEmpty) 'proofUrl': cleanProof,
       'status': 'pending',
       'appSource': appSourceKey,
       'createdAt': createdAtMs,

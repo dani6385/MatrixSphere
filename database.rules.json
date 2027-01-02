@@ -2,6 +2,10 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "ads_promos": {
+      ".read": true,
+      ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('6').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)"
+    },
     "app_errors": {
       ".read": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true",
       ".write": "auth != null"
@@ -225,7 +229,7 @@
       "$uid": {
         ".indexOn": ["createdAt", "isRead"],
         ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
-        ".write": "auth != null && (auth.uid === $uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true))",
+        ".write": "auth != null && (auth.uid === $uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true)))",
         "$notifId": {
           ".validate": "!newData.exists() || newData.hasChildren(['title', 'createdAt'])"
         }
@@ -371,6 +375,30 @@
         }
       }
     },
+    "user_coins": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
+        "balance": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true)))",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && ((!data.exists() && newData.val() <= 10) || (data.exists() && newData.val() === data.val() + 10) || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true)))"
+        },
+        "daily": {
+          "$dateKey": {
+            "count": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10 && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+            }
+          }
+        },
+        "history": {
+          ".indexOn": ["createdAt", "dateKey"],
+          "$entryId": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists()",
+            ".validate": "newData.hasChildren(['adId', 'coins', 'dateKey', 'createdAt']) && newData.child('coins').val() === 10 && newData.child('createdAt').isNumber()"
+          }
+        }
+      }
+    },
     "usernames": {
       ".indexOn": ["email", "uid"],
       "$username": {
@@ -431,6 +459,7 @@
       }
     },
     "wallets": {
+      ".read": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('17').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)",
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
         ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true)",

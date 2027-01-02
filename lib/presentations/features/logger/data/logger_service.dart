@@ -13,6 +13,7 @@ enum LoggerCategory {
   violation,
   unhandledComplaint,
   orderHandled,
+  topup,
 }
 
 extension LoggerCategoryX on LoggerCategory {
@@ -21,6 +22,7 @@ extension LoggerCategoryX on LoggerCategory {
         LoggerCategory.violation => 'Pelanggaran',
         LoggerCategory.unhandledComplaint => 'Komplain Tak Ditindak',
         LoggerCategory.orderHandled => 'Order Diambil',
+        LoggerCategory.topup => 'Top Up',
       };
 
   Color get color => switch (this) {
@@ -28,6 +30,7 @@ extension LoggerCategoryX on LoggerCategory {
         LoggerCategory.violation => Colors.red.shade800,
         LoggerCategory.unhandledComplaint => Colors.orange.shade800,
         LoggerCategory.orderHandled => Colors.teal,
+        LoggerCategory.topup => Colors.blue.shade700,
       };
 
   IconData get icon => switch (this) {
@@ -35,6 +38,7 @@ extension LoggerCategoryX on LoggerCategory {
         LoggerCategory.violation => Icons.gavel_rounded,
         LoggerCategory.unhandledComplaint => Icons.report_problem_outlined,
         LoggerCategory.orderHandled => Icons.shopping_bag_outlined,
+        LoggerCategory.topup => Icons.account_balance_wallet_outlined,
       };
 }
 
@@ -111,6 +115,7 @@ class LoggerUidSummary {
   final int violationCount;
   final int unhandledComplaintCount;
   final int orderCount;
+  final int topupCount;
   final int lastTimestampMs;
   final List<LoggerEntry> entries;
 
@@ -125,6 +130,7 @@ class LoggerUidSummary {
     required this.violationCount,
     required this.unhandledComplaintCount,
     this.orderCount = 0,
+    this.topupCount = 0,
     required this.lastTimestampMs,
     required this.entries,
   });
@@ -147,6 +153,7 @@ class LoggerLoadResult {
   final int unhandledComplaintTotal;
   final int orderTotal;
   final int unassignedOrderTotal;
+  final int topupTotal;
 
   const LoggerLoadResult({
     required this.entries,
@@ -156,6 +163,7 @@ class LoggerLoadResult {
     required this.unhandledComplaintTotal,
     this.orderTotal = 0,
     this.unassignedOrderTotal = 0,
+    this.topupTotal = 0,
   });
 }
 
@@ -224,6 +232,9 @@ class LoggerService {
         orderCount: list
             .where((e) => e.category == LoggerCategory.orderHandled)
             .length,
+        topupCount: list
+            .where((e) => e.category == LoggerCategory.topup)
+            .length,
         lastTimestampMs: first.timestampMs,
         entries: list,
       );
@@ -256,6 +267,9 @@ class LoggerService {
                 e.category == LoggerCategory.orderHandled &&
                 e.actorUid == 'unassigned',
           )
+          .length,
+      topupTotal: entries
+          .where((e) => e.category == LoggerCategory.topup)
           .length,
     );
   }
@@ -552,6 +566,7 @@ class LoggerService {
       _safeGetMap('shopId'),
       _safeGetMap('users'),
       _safeGetMap('uid_access'),
+      _safeGetMap('matrix_cashflow'),
     ]);
 
     final approvalsRoot = results[0] ?? const <String, dynamic>{};
@@ -561,6 +576,7 @@ class LoggerService {
     final shopsRoot = results[4] ?? const <String, dynamic>{};
     final usersRoot = results[5] ?? const <String, dynamic>{};
     final accessRoot = results[6] ?? const <String, dynamic>{};
+    final cashflowRoot = results[7] ?? const <String, dynamic>{};
 
     final entries = <LoggerEntry>[];
     final seenKeys = <String>{};
@@ -883,6 +899,44 @@ class LoggerService {
     genericComplaintsRoot.forEach((key, raw) {
       if (key == 'shops') return;
       parseComplaintMap(key, raw);
+    });
+
+    // 4. Verifikasi Top Up Saldo (Divisi Keuangan 10/11)
+    cashflowRoot.forEach((txId, raw) {
+      final map = SafeParse.asStringMap(raw);
+      if (map.isEmpty) return;
+      final type = SafeParse.asString(map['type']).toLowerCase();
+      if (!type.contains('topup')) return;
+      final status = SafeParse.asString(
+        map['status'],
+        fallback: 'approved',
+      ).toLowerCase();
+      final actorUid = SafeParse.asString(map['processedByUid']);
+      final targetUid = SafeParse.asString(map['uid']);
+      final targetName = SafeParse.asString(
+        map['userName'],
+        fallback: resolveUser(targetUid).name,
+      );
+      final nominal = SafeParse.asNum(map['nominal'] ?? map['amount']);
+      final method = SafeParse.asString(map['methodLabel']);
+      final verb = status == 'rejected' ? 'Menolak top up' : 'Menyetujui top up';
+
+      addEntry(
+        uniqueKey: 'topup::$txId',
+        id: txId,
+        category: LoggerCategory.topup,
+        actorUid: actorUid,
+        shopId: null,
+        status: status,
+        summary:
+            '$verb $targetName • ${CurrencyFormatter.formatRupiah(nominal)}',
+        note: [
+          if (method.isNotEmpty) method,
+          if (SafeParse.asString(map['note']).isNotEmpty)
+            SafeParse.asString(map['note']),
+        ].join(' • '),
+        timestampMs: SafeParse.asTimestampMs(map['createdAt']) ?? 0,
+      );
     });
 
     return _buildResult(entries);

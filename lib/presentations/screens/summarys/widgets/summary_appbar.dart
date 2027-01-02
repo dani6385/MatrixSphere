@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 class SummaryAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final VoidCallback? onRefresh;
+  final VoidCallback? onOpenTopupVerification;
 
   const SummaryAppBar({
     super.key,
     this.title = 'Ringkasan Pendapatan',
     this.onRefresh,
+    this.onOpenTopupVerification,
   });
 
   @override
@@ -27,6 +29,12 @@ class SummaryAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ),
       actions: [
+        if (onOpenTopupVerification != null)
+          IconButton(
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            tooltip: 'Verifikasi Top Up Saldo',
+            onPressed: onOpenTopupVerification,
+          ),
         if (onRefresh != null)
           IconButton(
             icon: const Icon(Icons.refresh),

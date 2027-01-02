@@ -47,6 +47,7 @@ class _LoggerBodyState extends State<LoggerBody> {
           LoggerCategory.approval,
           LoggerCategory.violation,
           LoggerCategory.unhandledComplaint,
+          LoggerCategory.topup,
         ];
 
   @override
@@ -136,6 +137,9 @@ class _LoggerBodyState extends State<LoggerBody> {
           }
           if (_selectedCategory == LoggerCategory.orderHandled &&
               s.orderCount == 0) {
+            return false;
+          }
+          if (_selectedCategory == LoggerCategory.topup && s.topupCount == 0) {
             return false;
           }
           if (_selectedCategory == LoggerCategory.unhandledComplaint &&
@@ -461,6 +465,11 @@ class _LoggerBodyState extends State<LoggerBody> {
                   _Tag(
                     label: '${summary.orderCount} order',
                     color: LoggerCategory.orderHandled.color,
+                  ),
+                if (summary.topupCount > 0)
+                  _Tag(
+                    label: '${summary.topupCount} top up',
+                    color: LoggerCategory.topup.color,
                   ),
                 if (summary.approvalCount > 0)
                   _Tag(

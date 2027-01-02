@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/presentations/features/wallet/topup_verification_screen.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/summary_appbar.dart';
@@ -76,6 +77,13 @@ class _SummaryScreenState extends State<SummaryScreen> {
     return Scaffold(
       appBar: SummaryAppBar(
         onRefresh: _handleRefresh,
+        onOpenTopupVerification: () {
+          Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => const TopupVerificationScreen(),
+            ),
+          );
+        },
       ),
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,

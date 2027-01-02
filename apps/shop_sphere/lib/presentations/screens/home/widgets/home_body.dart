@@ -2,10 +2,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/presentations/features/wallet/data/coin_service.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shop_sphere/navigations/app_extractor.dart';
+import 'package:shop_sphere/presentations/features/coins/coin_ads_screen.dart';
 
 
 class ShopBody extends StatefulWidget {
@@ -24,6 +30,14 @@ class _ShopBodyState extends State<ShopBody> {
   static const double _maxRadiusKm = 5.0;
 
   late final Stream<List<Map<String, dynamic>>> _shopsStream;
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<DatabaseEvent>? _walletSub;
+  StreamSubscription<int>? _coinSub;
+  String? _subscribedWalletUid;
+  num _walletBalance = 0;
+  int _coinBalance = 0;
+  bool _obscureBalance = false;
+  bool _isWalletLoading = false;
 
   Position? _currentPosition;
   String? _locationStatus;
@@ -48,7 +62,229 @@ class _ShopBodyState extends State<ShopBody> {
       'shopId',
       fromMap: (json, key) => <String, dynamic>{...json, 'id': key},
     );
+    _bindWalletStream(FirebaseAuth.instance.currentUser?.uid);
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+      _bindWalletStream(user?.uid);
+    });
     unawaited(_initLocation());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_authSub?.cancel());
+    unawaited(_walletSub?.cancel());
+    unawaited(_coinSub?.cancel());
+    super.dispose();
+  }
+
+  void _bindWalletStream(String? rawUid) {
+    final uid = rawUid?.trim() ?? '';
+    if (_subscribedWalletUid == uid) return;
+    _subscribedWalletUid = uid;
+
+    unawaited(_walletSub?.cancel());
+    unawaited(_coinSub?.cancel());
+    _walletSub = null;
+    _coinSub = null;
+
+    if (uid.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _walletBalance = 0;
+          _coinBalance = 0;
+          _isWalletLoading = false;
+        });
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() => _isWalletLoading = true);
+    }
+
+    _walletSub = FirebaseDatabase.instance.ref('wallets/$uid').onValue.listen(
+      (event) {
+        final raw = event.snapshot.value;
+        final map = SafeParse.asStringMap(raw);
+        final balance = SafeParse.asNum(map['balance'] ?? map['balanceIdr']);
+        if (!mounted || _subscribedWalletUid != uid) return;
+        setState(() {
+          _walletBalance = balance;
+          _isWalletLoading = false;
+        });
+      },
+      onError: (_) {
+        if (!mounted || _subscribedWalletUid != uid) return;
+        setState(() {
+          _walletBalance = 0;
+          _isWalletLoading = false;
+        });
+      },
+    );
+
+    _coinSub = CoinService.watchBalance(uid).listen(
+      (coins) {
+        if (!mounted || _subscribedWalletUid != uid) return;
+        setState(() => _coinBalance = coins);
+      },
+      onError: (_) {
+        if (!mounted || _subscribedWalletUid != uid) return;
+        setState(() => _coinBalance = 0);
+      },
+    );
+  }
+
+  Widget _buildWalletCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final user = FirebaseAuth.instance.currentUser;
+    final isSignedIn = user != null && !user.isAnonymous;
+    final balanceText = _isWalletLoading
+        ? 'Memuat...'
+        : !isSignedIn
+        ? 'Ketuk untuk lihat saldo'
+        : _obscureBalance
+        ? 'Rp ••••••'
+        : CurrencyFormatter.formatRupiah(_walletBalance);
+
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      sliver: SliverToBoxAdapter(
+        child: Card(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
+          ),
+          child: InkWell(
+            onTap: () => unawaited(AppNavigation.pushToWallet(context)),
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    scheme.primary.withValues(alpha: 0.16),
+                    scheme.primaryContainer.withValues(alpha: 0.45),
+                  ],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.account_balance_wallet_rounded,
+                        color: scheme.primary,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Saldo Wallet',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            balanceText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () => unawaited(
+                              Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const CoinAdsScreen(),
+                                ),
+                              ),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: Colors.amber.shade700.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.monetization_on_rounded,
+                                    size: 14,
+                                    color: Colors.amber.shade800,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${CurrencyFormatter.formatNumber(_coinBalance)} Koin • Tonton Iklan',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: Colors.amber.shade900,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 10.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isSignedIn)
+                      IconButton(
+                        tooltip: _obscureBalance
+                            ? 'Tampilkan saldo'
+                            : 'Sembunyikan saldo',
+                        onPressed: () =>
+                            setState(() => _obscureBalance = !_obscureBalance),
+                        icon: Icon(
+                          _obscureBalance
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 20,
+                        ),
+                      ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _initLocation() async {
@@ -496,6 +732,9 @@ class _ShopBodyState extends State<ShopBody> {
         return SafeArea(
           child: CustomScrollView(
             slivers: [
+              // Kartu Saldo Wallet (ketuk untuk membuka WalletScreen)
+              _buildWalletCard(context),
+
               // Bagian Rekomendasi Toko Pilihan (Horizontal)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
