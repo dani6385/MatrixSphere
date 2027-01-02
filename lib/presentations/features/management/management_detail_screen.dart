@@ -106,10 +106,10 @@ class _ManagementDetailScreenState extends State<ManagementDetailScreen> {
   String get _matrixDivisionHint {
     final allowed = _allowedMatrixDivisions;
     if (allowed.isEmpty) {
-      return 'Pembagian pekerjaan/divisi operasional (1–16) diatur oleh Manager (Divisi 18). Penunjukan 17/18/19 oleh Super Admin (Divisi 20).';
+      return 'Divisi 1 aktif otomatis (Read-Only). Pembagian pekerjaan/divisi operasional (2–16) diatur oleh Manager (Divisi 18). Penunjukan 17/18/19 oleh Super Admin (Divisi 20).';
     }
     final sorted = allowed.toList()..sort();
-    return 'Divisi yang boleh diatur: ${sorted.join(', ')} • Terkunci: 1';
+    return 'Divisi yang boleh diatur: ${sorted.join(', ')} • Aktif otomatis: 1 (Read-Only)';
   }
 
   bool get _canSaveForm {
@@ -265,7 +265,7 @@ class _ManagementDetailScreenState extends State<ManagementDetailScreen> {
     final locked = _lockedSellerDivisionsForShop(shopId);
     final sorted = allowed.toList()..sort();
     return 'Manager (Divisi 18) boleh mengatur divisi: ${sorted.join(', ')}'
-        '${locked.isNotEmpty ? ' • Terkunci: ${(locked.toList()..sort()).join(', ')}' : ''}';
+        '${locked.isNotEmpty ? ' • Aktif otomatis: ${(locked.toList()..sort()).join(', ')}' : ''}';
   }
 
   void _syncControllers(ManagedUserRecord data) {
@@ -353,10 +353,10 @@ class _ManagementDetailScreenState extends State<ManagementDetailScreen> {
       }
 
       final empId = accessMap?['matrixEmployeeId']?.toString().trim();
-      final employeeMap =
-          (!isSellerPortal && empId != null && empId.isNotEmpty)
+      final empLookupKey = (empId != null && empId.isNotEmpty) ? empId : uid;
+      final employeeMap = (!isSellerPortal && empLookupKey.isNotEmpty)
           ? await rtdbService
-                .getMap('matrix/employees/$empId')
+                .getMap('matrix/employees/$empLookupKey')
                 .catchError((_) => null)
           : null;
 

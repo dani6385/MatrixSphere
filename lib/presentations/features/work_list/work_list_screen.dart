@@ -191,6 +191,9 @@ class _WorkListScreenState extends State<WorkListScreen> {
             if (uid.isEmpty) continue;
 
             final profile = await getUserProfileSafe(uid);
+            final access = await rtdbService
+                .getMap('uid_access/$uid')
+                .catchError((_) => null);
             final division = (map['division'] ?? map['department'] ?? 'Matrix')
                 .toString()
                 .trim();
@@ -200,6 +203,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
                     profile?['displayName'] ??
                     profile?['fullName'] ??
                     profile?['name'] ??
+                    access?['displayName'] ??
                     '')
                 .toString()
                 .trim();
@@ -227,7 +231,7 @@ class _WorkListScreenState extends State<WorkListScreen> {
               bannerUrl: (bannerUrl?.isNotEmpty ?? false) ? bannerUrl : null,
               roleLabel: roleLabel.isEmpty ? 'Matrix Staff' : roleLabel,
               shopOrDivision: division.isEmpty ? 'Matrix' : division,
-              active: map['active'] == true,
+              active: map['active'] == true || access?['matrixActive'] == true,
             );
           }
         }
@@ -518,14 +522,41 @@ class _WorkListScreenState extends State<WorkListScreen> {
           );
         }
       } else {
+        final empKey = empId.isNotEmpty ? empId : uid;
+        final userMap = await rtdbService
+            .getMap('users/$uid')
+            .catchError((_) => null);
+        final resolvedName = name.isNotEmpty
+            ? name
+            : (userMap?['displayName'] ?? userMap?['name'] ?? '')
+                  .toString()
+                  .trim();
+        final resolvedEmail = (userMap?['email'] ?? '').toString().trim();
+
         await rtdbService.updateData('uid_access/$uid', <String, Object?>{
           'uid': uid,
-          if (name.isNotEmpty) 'displayName': name,
-          if (empId.isNotEmpty) 'matrixEmployeeId': empId,
+          if (resolvedName.isNotEmpty) 'displayName': resolvedName,
+          'matrixEmployeeId': empKey,
+          'matrixActive': true,
           if (shopId.isNotEmpty) 'sellerShops/$shopId': true,
           'divisions/1': true,
           'updatedAt': nowIso,
         });
+
+        await rtdbService.updateData(
+          'matrix/employees/$empKey',
+          <String, Object?>{
+            'uid': uid,
+            'employeeId': empKey,
+            if (resolvedName.isNotEmpty) ...{
+              'displayName': resolvedName,
+              'name': resolvedName,
+            },
+            if (resolvedEmail.isNotEmpty) 'email': resolvedEmail,
+            'active': true,
+            'updatedAt': nowIso,
+          },
+        );
       }
 
       if (shopId.isNotEmpty) {

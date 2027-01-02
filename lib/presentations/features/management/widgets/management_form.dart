@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:matrix_sphere/presentations/features/management/data/management_data.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 
 
@@ -290,7 +291,7 @@ class ManagementForm extends StatelessWidget {
                             ? 'Pembagian pekerjaan/divisi operasional (1–16) diatur oleh Manager toko (Divisi 18).'
                             : 'Divisi yang boleh diatur: '
                                   '${(allowedDivs.toList()..sort()).join(', ')}'
-                                  '${lockedDivs.isNotEmpty ? ' • Terkunci: ${(lockedDivs.toList()..sort()).join(', ')}' : ''}');
+                                  '${lockedDivs.isNotEmpty ? ' • Aktif otomatis: ${(lockedDivs.toList()..sort()).join(', ')}' : ''}');
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _DivisionPickerCard(
@@ -498,21 +499,66 @@ class _DivisionPickerCard extends StatelessWidget {
               runSpacing: 6,
               children: [
                 for (int div = 1; div <= 20; div++)
-                  FilterChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(
-                      compact ? (labels[div] ?? '$div') : 'D$div',
-                      style: const TextStyle(fontSize: 11.5),
-                    ),
-                    tooltip: labels[div] ?? 'Divisi $div',
-                    selected: selected.contains(div),
-                    onSelected:
-                        (enabled &&
-                            !lockedDivisions.contains(div) &&
-                            (allowedDivisions == null ||
-                                allowedDivisions!.contains(div)))
-                        ? (_) => onToggle(div)
-                        : null,
+                  Builder(
+                    builder: (context) {
+                      final isSelected = selected.contains(div);
+                      final isLocked = lockedDivisions.contains(div);
+                      final isBasic = div == DivisionAccess.basic;
+                      final isLockedActive = isLocked && (isSelected || isBasic);
+                      final canToggle =
+                          enabled &&
+                          !isLocked &&
+                          (allowedDivisions == null ||
+                              allowedDivisions!.contains(div));
+
+                      final chipLabel = isBasic
+                          ? (compact
+                                ? '${labels[div] ?? '1 - Umum'} (Aktif)'
+                                : 'D1 • Aktif')
+                          : (compact ? (labels[div] ?? '$div') : 'D$div');
+
+                      return FilterChip(
+                        visualDensity: VisualDensity.compact,
+                        showCheckmark: true,
+                        selectedColor: isLockedActive
+                            ? scheme.primaryContainer
+                            : null,
+                        checkmarkColor: isLockedActive
+                            ? scheme.onPrimaryContainer
+                            : null,
+                        side: isLockedActive
+                            ? BorderSide(
+                                color: scheme.primary.withValues(alpha: 0.65),
+                              )
+                            : null,
+                        label: Text(
+                          chipLabel,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: isLockedActive
+                                ? FontWeight.w700
+                                : null,
+                            color: isLockedActive
+                                ? scheme.onPrimaryContainer
+                                : null,
+                          ),
+                        ),
+                        tooltip: isBasic
+                            ? 'Divisi 1 selalu aktif otomatis (Read-Only).'
+                            : (labels[div] ?? 'Divisi $div'),
+                        selected: isBasic ? true : isSelected,
+                        onSelected: canToggle
+                            ? (_) => onToggle(div)
+                            : (isLockedActive
+                                  ? (_) => showCenterSnackBar(
+                                      context,
+                                      isBasic
+                                          ? 'Divisi 1 (Read-Only) selalu aktif otomatis untuk semua pekerja.'
+                                          : 'Divisi $div aktif otomatis dan dikunci untuk akun ini.',
+                                    )
+                                  : null),
+                      );
+                    },
                   ),
               ],
             ),

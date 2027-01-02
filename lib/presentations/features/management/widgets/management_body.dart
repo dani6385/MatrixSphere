@@ -194,8 +194,11 @@ class ManagementDirectoryBody extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       query.isEmpty
-                          ? 'Belum ada pekerja terdaftar'
+                          ? (onlyActive && workers.isNotEmpty
+                                ? '${workers.length} pekerja nonaktif disembunyikan — matikan filter "Hanya Aktif"'
+                                : 'Belum ada pekerja terdaftar')
                           : 'Pekerja tidak ditemukan',
+                      textAlign: TextAlign.center,
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
