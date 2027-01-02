@@ -81,6 +81,43 @@ class _ButtonNavRailState extends State<ButtonNavRail> {
               child: SizedBox(
                 width: 184,
                 child: TextButton.icon(
+                  onPressed: () => AppNavigation.pushToProduct(context),
+                  style: TextButton.styleFrom(
+                    foregroundColor: kBrandBlack,
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.groups_rounded, size: 22),
+                  label: const Text(
+                    'Daftar Pekerja',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            )
+          else
+            IconButton(
+              tooltip: 'Daftar Pekerja',
+              onPressed: () => AppNavigation.pushToProductDetail(context),
+              icon: const Icon(
+                Icons.groups_rounded,
+                color: kBrandBlack,
+                size: 22,
+              ),
+            ),
+
+          const SizedBox(height: 2),
+          // Tombol Management User / Daftar Pekerja (aksi fullscreen)
+          if (_isExtended)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              child: SizedBox(
+                width: 184,
+                child: TextButton.icon(
                   onPressed: () => AppNavigation.pushToManagementUser(context),
                   style: TextButton.styleFrom(
                     foregroundColor: kBrandBlack,

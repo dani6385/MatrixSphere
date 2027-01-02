@@ -153,7 +153,12 @@ class AppNavigation {
   }) {
     return context.push<T>(AppRoutes.product);
   }
-
+static Future<T?> pushToProductDetail<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.productDetail);
+  }
   static Future<T?> pushToTransaction<T extends Object?>(
     BuildContext context, {
     String? targetUid,
