@@ -179,7 +179,7 @@
       "divisions": {
         "$division": {
           ".read": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true",
-          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('15').val() === true)"
+          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)"
         }
       },
       "employees": {
@@ -420,10 +420,10 @@
         ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
         ".write": "auth != null && (auth.uid === $uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true))",
         "division": {
-          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true"
+          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('20').val() === true)"
         },
         "divisions": {
-          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true"
+          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('20').val() === true)"
         },
         "isMatrixBlocked": {
           ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('8').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true)"

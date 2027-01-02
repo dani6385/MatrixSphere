@@ -34,8 +34,6 @@ class ProfileForm extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final canEditName = enabled && canEditPersonal;
     // Role & Divisi tidak pernah boleh diedit dari profil pribadi (read-only).
-    const canEditRole = false;
-    const canEditDivision = false;
     final canEditEmail = enabled && canEditPersonal;
     final canEditPhone = enabled && canEditPersonal;
     final canEditBio = enabled && canEditPersonal;
@@ -146,40 +144,66 @@ class ProfileForm extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: roleController,
-                  enabled: canEditRole,
-                  textInputAction: TextInputAction.next,
-                  decoration: fieldDecoration(
-                    label: 'Role',
-                    icon: Icons.badge_outlined,
-                    editable: canEditRole,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Informasi Akses (Hanya Baca)',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Chip(
+                      avatar: const Icon(Icons.badge_outlined, size: 16),
+                      label: Text(
+                        'Role: ${roleController.text.trim().isEmpty ? '-' : roleController.text.trim()}',
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    Chip(
+                      avatar: const Icon(Icons.groups_outlined, size: 16),
+                      label: Text(
+                        divisionController.text.trim().isEmpty
+                            ? 'Divisi: -'
+                            : divisionController.text.trim(),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Role & divisi dikelola khusus oleh Divisi 18 (Manager) melalui halaman Work List / Management.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: divisionController,
-                  enabled: canEditDivision,
-                  textInputAction: TextInputAction.next,
-                  decoration: fieldDecoration(
-                    label: 'Divisi',
-                    icon: Icons.groups_outlined,
-                    editable: canEditDivision,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Role & divisi dikelola khusus melalui halaman Work List / Management.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+              ],
             ),
           ),
           const SizedBox(height: 12),
