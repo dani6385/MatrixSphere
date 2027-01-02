@@ -9,6 +9,7 @@ import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'data/home_data.dart';
 import 'widgets/home_appbar.dart';
@@ -24,31 +25,30 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late List<SellerProduct> _products;
+  final String _selectedCategory = HomeData.defaultCategory;
+  final bool _showMetricsSummary = true;
 
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DatabaseEvent>? _chatsSub;
   StreamSubscription<DatabaseEvent>? _notificationsSub;
   String? _subscribedUid;
+  String? _loadedShopId;
   int _unreadChats = 0;
   int _unreadNotifications = 0;
+  SellerHomeMetrics? _metrics;
 
-  String _selectedCategory = 'Semua';
-  final String _stockFilter = 'all'; // 'all' | 'low' | 'out'
-  String _searchQuery = '';
-  final bool _showSearchBar = false;
   String? _lastPromptedNoShopUid;
   bool _isForcingLogout = false;
 
   @override
   void initState() {
     super.initState();
-    _products = List<SellerProduct>.from(HomeData.initialProducts);
-    SellerRoleGuard.instance.addListener(_checkMissingShopIdPrompt);
+    SellerRoleGuard.instance.addListener(_onGuardChanged);
     _bindBadgeStreams(FirebaseAuth.instance.currentUser?.uid);
     _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
       _bindBadgeStreams(user?.uid);
     });
+    unawaited(_loadMetrics());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkMissingShopIdPrompt();
     });
@@ -56,11 +56,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    SellerRoleGuard.instance.removeListener(_checkMissingShopIdPrompt);
+    SellerRoleGuard.instance.removeListener(_onGuardChanged);
     unawaited(_authSub?.cancel());
     unawaited(_chatsSub?.cancel());
     unawaited(_notificationsSub?.cancel());
     super.dispose();
+  }
+
+  void _onGuardChanged() {
+    _checkMissingShopIdPrompt();
+    final currentShopId = SellerRoleGuard.instance.session.shopId?.trim() ?? '';
+    if (currentShopId.isNotEmpty && currentShopId != _loadedShopId) {
+      unawaited(_loadMetrics());
+    }
   }
 
   void _bindBadgeStreams(String? rawUid) {
@@ -140,6 +148,36 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _loadMetrics() async {
+    final shopId = SellerRoleGuard.instance.session.shopId?.trim() ?? '';
+    if (shopId.isEmpty) {
+      if (mounted) setState(() => _metrics = const SellerHomeMetrics());
+      return;
+    }
+    _loadedShopId = shopId;
+
+    try {
+      final results = await Future.wait<Map<String, dynamic>?>([
+        rtdbService.getMap('orders/$shopId').catchError((_) => null),
+        rtdbService.getMap('products/$shopId').catchError((_) => null),
+      ]);
+      final computed = HomeData.computeMetrics(
+        ordersMap: results[0],
+        productsMap: results[1],
+      );
+      if (!mounted || _loadedShopId != shopId) return;
+      setState(() => _metrics = computed);
+    } catch (_) {
+      // Biarkan nilai sebelumnya jika pembacaan RTDB gagal.
+    }
+  }
+
+  Future<void> _handlePullToRefresh() async {
+    await _loadMetrics();
+    if (!mounted) return;
+    showCenterSnackBar(context, 'Ringkasan Home diperbarui');
+  }
+
   void _checkMissingShopIdPrompt() {
     if (!mounted || _isForcingLogout) return;
     final guard = SellerRoleGuard.instance;
@@ -191,182 +229,6 @@ class _HomeScreenState extends State<HomeScreen> {
     router?.go(AppRoutes.loginOption);
   }
 
-  List<SellerProduct> get _visibleProducts {
-    return _products.where((product) {
-      switch (_stockFilter) {
-        case 'low':
-          return product.stock > 0 && product.stock <= 5;
-        case 'out':
-          return product.stock == 0;
-        case 'all':
-        default:
-          return true;
-      }
-    }).toList();
-  }
-
-  void _toggleProductActive(SellerProduct product, bool isActive) {
-    setState(() {
-      final index = _products.indexWhere((p) => p.id == product.id);
-      if (index == -1) return;
-      _products[index] = SellerProduct(
-        id: product.id,
-        name: product.name,
-        category: product.category,
-        price: product.price,
-        stock: product.stock,
-        sold: product.sold,
-        isActive: isActive,
-        imageUrl: product.imageUrl,
-      );
-    });
-  }
-
-  Future<void> _openProductForm({SellerProduct? existing}) async {
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final priceCtrl = TextEditingController(
-      text: existing != null ? existing.price.toString() : '',
-    );
-    final stockCtrl = TextEditingController(
-      text: existing != null ? existing.stock.toString() : '10',
-    );
-
-    final availableCategories = HomeData.categories
-        .where((c) => c != 'Semua')
-        .toList();
-    String selectedCat =
-        existing?.category ??
-        (availableCategories.isNotEmpty ? availableCategories.first : 'Umum');
-
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    existing == null ? 'Tambah Produk' : 'Edit Produk',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Produk',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: availableCategories.contains(selectedCat)
-                        ? selectedCat
-                        : availableCategories.first,
-                    decoration: const InputDecoration(
-                      labelText: 'Kategori',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: availableCategories
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setModalState(() => selectedCat = val);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: priceCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Harga (IDR)',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: stockCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Stok',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(sheetContext, true),
-                    child: const Text('Simpan'),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    if (saved != true) return;
-
-    final name = nameCtrl.text.trim();
-    final price = int.tryParse(priceCtrl.text.trim()) ?? 0;
-    final stock = int.tryParse(stockCtrl.text.trim()) ?? 0;
-    if (name.isEmpty) return;
-
-    setState(() {
-      if (existing == null) {
-        final nextId =
-            'PRD-${(_products.length + 1).toString().padLeft(3, '0')}';
-        _products.insert(
-          0,
-          SellerProduct(
-            id: nextId,
-            name: name,
-            category: selectedCat,
-            price: price,
-            stock: stock,
-            sold: 0,
-            isActive: stock > 0,
-          ),
-        );
-      } else {
-        final idx = _products.indexWhere((p) => p.id == existing.id);
-        if (idx != -1) {
-          _products[idx] = SellerProduct(
-            id: existing.id,
-            name: name,
-            category: selectedCat,
-            price: price,
-            stock: stock,
-            sold: existing.sold,
-            isActive: existing.isActive,
-            imageUrl: existing.imageUrl,
-          );
-        }
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -377,26 +239,21 @@ class _HomeScreenState extends State<HomeScreen> {
         onOpenNotifications: () => AppNavigation.pushToNotification(context),
       ),
       drawerEnableOpenDragGesture: false,
-      drawer: const HomeMainDrawer(
-        currentUid: null,
-      ),
+      drawer: const HomeMainDrawer(currentUid: null),
       endDrawerEnableOpenDragGesture: false,
       endDrawer: HomeEndDrawer(
         onOpenUserProfile: () => AppNavigation.pushToUserProfile(context),
       ),
       body: HomeBody(
-        products: _visibleProducts,
+        showMetricsSummary: _showMetricsSummary,
         selectedCategory: _selectedCategory,
-        searchQuery: _searchQuery,
-        showSearchBar: _showSearchBar,
-        onCategoryChanged: (category) {
-          setState(() => _selectedCategory = category);
-        },
-        onSearchChanged: (query) {
-          setState(() => _searchQuery = query);
-        },
-        onToggleProductActive: _toggleProductActive,
-        onEditProduct: (product) => _openProductForm(existing: product),
+        metrics: _metrics,
+        unreadChats: _unreadChats,
+        unreadNotifications: _unreadNotifications,
+        onRefresh: _handlePullToRefresh,
+        onPendingOrdersTap: () => context.go(AppRoutes.transaction),
+        onLowStockTap: () => AppNavigation.pushToProduct(context),
+        onRevenueTap: () => context.go(AppRoutes.financial),
       ),
     );
   }
