@@ -185,7 +185,7 @@
       "employees": {
         ".read": "auth != null",
         "$matrixEmployeeId": {
-          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('12').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true)"
+          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('12').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)"
         }
       }
     },

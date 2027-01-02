@@ -556,24 +556,51 @@ class _ManagementDetailScreenState extends State<ManagementDetailScreen> {
           }
         }
       } else {
-        await rtdbService.updateData(
-          'uid_access/$uid',
-          updated.toUidAccessPatch(
+        final nowIso = DateTime.now().toIso8601String();
+        final empKey = (empIdRaw.isNotEmpty &&
+                !updated.looksLikeSellerEmployeeId)
+            ? empIdRaw
+            : uid;
+
+        if (_canAssignMatrixDivisions) {
+          final patch = updated.toUidAccessPatch(
             includeMatrixMeta: _canRecruitMatrix,
-            includeMatrixDivisions:
-                _canRecruitMatrix || _canAssignMatrixDivisions,
+            includeMatrixDivisions: true,
             includeSellerMeta: false,
             includeSellerDivisions: false,
-          ),
-        );
-        if (_canRecruitMatrix &&
-            empIdRaw.isNotEmpty &&
-            !updated.looksLikeSellerEmployeeId) {
+          );
+          if (_canRecruitMatrix) {
+            patch['uid'] = uid;
+            patch['matrixEmployeeId'] = empKey;
+          }
+          await rtdbService.updateData('uid_access/$uid', patch);
+        } else if (_canRecruitMatrix) {
+          // Owner (Divisi 19): rekrut/aktifkan pekerja dengan Divisi 1 dasar
+          // tanpa menimpa divisi operasional yang sudah diberikan Divisi 18.
+          await rtdbService.updateData('uid_access/$uid', <String, Object?>{
+            'uid': uid,
+            'matrixEmployeeId': empKey,
+            'matrixActive': updated.matrixActive,
+            'divisions/1': true,
+            if (note.isNotEmpty) 'approvalNote': note,
+            'updatedAt': nowIso,
+          });
+        }
+
+        if (_canRecruitMatrix || _canAssignMatrixDivisions) {
           await rtdbService.updateData(
-            'matrix/employees/$empIdRaw',
+            'matrix/employees/$empKey',
             <String, Object?>{
+              'uid': uid,
+              'employeeId': empKey,
+              if (updated.displayName.trim().isNotEmpty) ...{
+                'displayName': updated.displayName.trim(),
+                'name': updated.displayName.trim(),
+              },
+              if (updated.email.trim().isNotEmpty)
+                'email': updated.email.trim(),
               'active': updated.matrixActive,
-              'updatedAt': DateTime.now().toIso8601String(),
+              'updatedAt': nowIso,
             },
           );
         }

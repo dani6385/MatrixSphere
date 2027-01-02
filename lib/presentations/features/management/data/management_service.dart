@@ -328,10 +328,33 @@ class ManagementService {
   }) async {
     final nowIso = DateTime.now().toIso8601String();
     if (allowMatrixScope) {
+      final userMap = await rtdbService
+          .getMap('users/$uid')
+          .catchError((_) => null);
+      final displayName = _pickNonEmpty([
+        userMap?['displayName'],
+        userMap?['name'],
+        userMap?['username'],
+      ]);
+      final email = _pickNonEmpty([userMap?['email']]);
+
       await rtdbService.updateData('uid_access/$uid', <String, Object?>{
         'uid': uid,
+        'matrixEmployeeId': uid,
         'matrixActive': true,
         'divisions/1': true,
+        'updatedAt': nowIso,
+      });
+
+      // Pastikan pekerja baru langsung tercatat di `matrix/employees`
+      // agar langsung muncul di Daftar Pekerja & bisa diberi tugas Divisi 18.
+      await rtdbService.updateData('matrix/employees/$uid', <String, Object?>{
+        'uid': uid,
+        'employeeId': uid,
+        'displayName': ?displayName,
+        'name': ?displayName,
+        'email': ?email,
+        'active': true,
         'updatedAt': nowIso,
       });
     } else if (shopId.isNotEmpty) {
