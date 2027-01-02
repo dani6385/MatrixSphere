@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
-import 'package:matrix_sphere/presentations/helpers/crash_free_calculator.dart';
+import 'package:matrix_sphere/presentations/helpers/telemetry/crash_free_calculator.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 

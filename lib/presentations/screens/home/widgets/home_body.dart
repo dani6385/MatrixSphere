@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:matrix_sphere/presentations/helpers/crash_free_calculator.dart';
+import 'package:matrix_sphere/presentations/helpers/telemetry/crash_free_calculator.dart';
 
 import 'package:matrix_sphere/presentations/screens/home/data/home_data.dart';
 
