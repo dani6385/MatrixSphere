@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:seller_sphere/navigations/seller_role_guard.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
 
 import 'data/home_data.dart';
@@ -23,7 +25,13 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late List<SellerProduct> _products;
-  late List<SellerNotificationItem> _notifications;
+
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<DatabaseEvent>? _chatsSub;
+  StreamSubscription<DatabaseEvent>? _notificationsSub;
+  String? _subscribedUid;
+  int _unreadChats = 0;
+  int _unreadNotifications = 0;
 
   String _selectedCategory = 'Semua';
   final String _stockFilter = 'all'; // 'all' | 'low' | 'out'
@@ -36,8 +44,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _products = List<SellerProduct>.from(HomeData.initialProducts);
-    _notifications = List<SellerNotificationItem>.from(HomeData.notifications);
     SellerRoleGuard.instance.addListener(_checkMissingShopIdPrompt);
+    _bindBadgeStreams(FirebaseAuth.instance.currentUser?.uid);
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+      _bindBadgeStreams(user?.uid);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkMissingShopIdPrompt();
     });
@@ -46,7 +57,87 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     SellerRoleGuard.instance.removeListener(_checkMissingShopIdPrompt);
+    unawaited(_authSub?.cancel());
+    unawaited(_chatsSub?.cancel());
+    unawaited(_notificationsSub?.cancel());
     super.dispose();
+  }
+
+  void _bindBadgeStreams(String? rawUid) {
+    final uid = rawUid?.trim() ?? '';
+    if (_subscribedUid == uid) return;
+    _subscribedUid = uid;
+
+    unawaited(_chatsSub?.cancel());
+    unawaited(_notificationsSub?.cancel());
+    _chatsSub = null;
+    _notificationsSub = null;
+
+    if (uid.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _unreadChats = 0;
+          _unreadNotifications = 0;
+        });
+      } else {
+        _unreadChats = 0;
+        _unreadNotifications = 0;
+      }
+      return;
+    }
+
+    final db = FirebaseDatabase.instance;
+
+    _chatsSub = db.ref('chats/user_chats/$uid').onValue.listen(
+      (event) {
+        final raw = event.snapshot.value;
+        var unread = 0;
+        if (raw is Map) {
+          for (final value in raw.values) {
+            if (value is Map && SafeParse.asInt(value['unreadCount']) > 0) {
+              unread++;
+            }
+          }
+        }
+        if (!mounted || _subscribedUid != uid || _unreadChats == unread) {
+          return;
+        }
+        setState(() => _unreadChats = unread);
+      },
+      onError: (_) {
+        if (!mounted || _subscribedUid != uid) return;
+        setState(() => _unreadChats = 0);
+      },
+    );
+
+    _notificationsSub = db.ref('notifications/$uid').onValue.listen(
+      (event) {
+        final raw = event.snapshot.value;
+        var unread = 0;
+        if (raw is Map) {
+          for (final value in raw.values) {
+            if (value is! Map) continue;
+            final rawIsRead = value['isRead'];
+            final rawIsUnread = value['isUnread'];
+            final readAtMs = SafeParse.asTimestampMs(value['readAt']);
+            final bool isRead = rawIsRead is bool
+                ? rawIsRead
+                : (rawIsUnread is bool ? !rawIsUnread : readAtMs != null);
+            if (!isRead) unread++;
+          }
+        }
+        if (!mounted ||
+            _subscribedUid != uid ||
+            _unreadNotifications == unread) {
+          return;
+        }
+        setState(() => _unreadNotifications = unread);
+      },
+      onError: (_) {
+        if (!mounted || _subscribedUid != uid) return;
+        setState(() => _unreadNotifications = 0);
+      },
+    );
   }
 
   void _checkMissingShopIdPrompt() {
@@ -99,8 +190,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     router?.go(AppRoutes.loginOption);
   }
-
-  int get _unreadCount => _notifications.where((item) => item.isUnread).length;
 
   List<SellerProduct> get _visibleProducts {
     return _products.where((product) {
@@ -282,8 +371,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: HomeAppBar(
-        unreadChats: 2,
-        unreadNotifications: _unreadCount,
+        unreadChats: _unreadChats,
+        unreadNotifications: _unreadNotifications,
         onOpenChats: () => AppNavigation.pushTochating(context),
         onOpenNotifications: () => AppNavigation.pushToNotification(context),
       ),

@@ -21,22 +21,6 @@ class SellerProduct {
   });
 }
 
-class SellerNotificationItem {
-  final String id;
-  final String title;
-  final String subtitle;
-  final String timeAgo;
-  final bool isUnread;
-
-  const SellerNotificationItem({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.timeAgo,
-    this.isUnread = true,
-  });
-}
-
 class HomeData {
   static const String storeName = 'Seller Sphere Official';
   static const String storeHandle = '@sellersphere.id';
@@ -91,30 +75,6 @@ class HomeData {
       stock: 2,
       sold: 204,
       isActive: true,
-    ),
-  ];
-
-  static const List<SellerNotificationItem> notifications = [
-    SellerNotificationItem(
-      id: 'N-1',
-      title: 'Pesanan Baru #INV-9021',
-      subtitle: '2x ESP32 DevKit V1 menunggu konfirmasi kirim.',
-      timeAgo: '5 mnt lalu',
-      isUnread: true,
-    ),
-    SellerNotificationItem(
-      id: 'N-2',
-      title: 'Stok Hampir Habis',
-      subtitle: 'Relay Module 4-Channel tersisa 2 unit.',
-      timeAgo: '38 mnt lalu',
-      isUnread: true,
-    ),
-    SellerNotificationItem(
-      id: 'N-3',
-      title: 'Pencairan Dana Berhasil',
-      subtitle: 'Saldo Rp3.200.000 telah diteruskan ke rekening.',
-      timeAgo: 'Kemarin',
-      isUnread: false,
     ),
   ];
 

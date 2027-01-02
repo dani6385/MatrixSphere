@@ -57,7 +57,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: 'Chats',
           icon: Badge(
             isLabelVisible: unreadChats > 0,
-            label: Text('$unreadChats'),
+            label: Text(unreadChats > 99 ? '99+' : '$unreadChats'),
             child: const Icon(Icons.chat_bubble_outline_rounded),
           ),
           onPressed: onOpenChats,
@@ -66,7 +66,9 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: 'Notifikasi',
           icon: Badge(
             isLabelVisible: unreadNotifications > 0,
-            label: Text('$unreadNotifications'),
+            label: Text(
+              unreadNotifications > 99 ? '99+' : '$unreadNotifications',
+            ),
             child: const Icon(Icons.notifications_none_rounded),
           ),
           onPressed: onOpenNotifications,
