@@ -45,6 +45,8 @@ class _WalletScreenState extends State<WalletScreen> {
   bool _isUploadingProof = false;
   bool _obscureBalance = false;
   int? _selectedPresetAmount = 50000;
+  bool _showCustomAmountField = false;
+  final FocusNode _customAmountFocusNode = FocusNode();
   WalletPaymentMethod _selectedMethod = WalletPaymentMethod.bankTransfer;
   String? _activeProofRequestId;
   XFile? _proofFile;
@@ -85,6 +87,7 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   void dispose() {
     _customAmountController.dispose();
+    _customAmountFocusNode.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -325,6 +328,7 @@ class _WalletScreenState extends State<WalletScreen> {
       _noteController.clear();
       setState(() {
         _selectedPresetAmount = 50000;
+        _showCustomAmountField = false;
         _activeProofRequestId = createdId;
         _proofFile = null;
         _proofBytes = null;
@@ -478,6 +482,8 @@ class _WalletScreenState extends State<WalletScreen> {
               coinSnapshot: _coinSnapshot,
               obscureBalance: _obscureBalance,
               selectedPresetAmount: _selectedPresetAmount,
+              showCustomAmountField: _showCustomAmountField,
+              customAmountFocusNode: _customAmountFocusNode,
               effectiveAmount: _effectiveAmount,
               selectedMethod: _selectedMethod,
               customAmountController: _customAmountController,
@@ -522,11 +528,19 @@ class _WalletScreenState extends State<WalletScreen> {
                 _customAmountController.clear();
                 FocusScope.of(context).unfocus();
                 setState(() {
-                  // Tap ulang chip yang aktif untuk membuka input nominal manual.
-                  _selectedPresetAmount = _selectedPresetAmount == amount
-                      ? null
-                      : amount;
+                  _selectedPresetAmount = amount;
+                  _showCustomAmountField = false;
                   _formError = null;
+                });
+              },
+              onSelectCustomAmount: () {
+                setState(() {
+                  _selectedPresetAmount = null;
+                  _showCustomAmountField = true;
+                  _formError = null;
+                });
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _customAmountFocusNode.requestFocus();
                 });
               },
               onCustomAmountChanged: (_) {

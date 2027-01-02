@@ -10,6 +10,8 @@ class WalletBody extends StatelessWidget {
   final UserCoinSnapshot coinSnapshot;
   final bool obscureBalance;
   final int? selectedPresetAmount;
+  final bool showCustomAmountField;
+  final FocusNode? customAmountFocusNode;
   final int effectiveAmount;
   final WalletPaymentMethod selectedMethod;
   final TextEditingController customAmountController;
@@ -29,6 +31,7 @@ class WalletBody extends StatelessWidget {
   final VoidCallback? onOpenVerification;
   final VoidCallback onToggleObscureBalance;
   final ValueChanged<int> onSelectPreset;
+  final VoidCallback? onSelectCustomAmount;
   final ValueChanged<String> onCustomAmountChanged;
   final ValueChanged<WalletPaymentMethod> onSelectMethod;
   final VoidCallback onSubmitTopup;
@@ -40,6 +43,8 @@ class WalletBody extends StatelessWidget {
     this.coinSnapshot = const UserCoinSnapshot(),
     required this.obscureBalance,
     required this.selectedPresetAmount,
+    this.showCustomAmountField = false,
+    this.customAmountFocusNode,
     required this.effectiveAmount,
     required this.selectedMethod,
     required this.customAmountController,
@@ -59,6 +64,7 @@ class WalletBody extends StatelessWidget {
     this.onOpenVerification,
     required this.onToggleObscureBalance,
     required this.onSelectPreset,
+    this.onSelectCustomAmount,
     required this.onCustomAmountChanged,
     required this.onSelectMethod,
     required this.onSubmitTopup,
@@ -196,33 +202,45 @@ class WalletBody extends StatelessWidget {
                         for (final amount in WalletData.presetAmounts)
                           ChoiceChip(
                             label: Text(WalletData.formatRupiah(amount)),
-                            selected: selectedPresetAmount == amount,
+                            selected:
+                                !showCustomAmountField &&
+                                selectedPresetAmount == amount,
                             onSelected: isSubmitting
                                 ? null
                                 : (_) => onSelectPreset(amount),
                           ),
+                        ChoiceChip(
+                          avatar: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Nominal Lain'),
+                          selected: showCustomAmountField,
+                          onSelected: isSubmitting || onSelectCustomAmount == null
+                              ? null
+                              : (_) => onSelectCustomAmount!(),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: customAmountController,
-                      enabled: !isSubmitting && selectedPresetAmount == null,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onChanged: onCustomAmountChanged,
-                      decoration: InputDecoration(
-                        labelText: 'Atau Nominal Lain (Rp)',
-                        hintText:
-                            'Min. ${WalletData.formatRupiah(WalletData.minTopupAmount)}',
-                        helperText: selectedPresetAmount != null
-                            ? 'Input manual nonaktif karena nominal cepat dipilih. Ketuk ulang chip untuk membuka.'
-                            : null,
-                        prefixIcon: const Icon(Icons.payments_outlined),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                    if (showCustomAmountField) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: customAmountController,
+                        focusNode: customAmountFocusNode,
+                        enabled: !isSubmitting,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        onChanged: onCustomAmountChanged,
+                        decoration: InputDecoration(
+                          labelText: 'Masukkan Nominal Lain (Rp)',
+                          hintText:
+                              'Min. ${WalletData.formatRupiah(WalletData.minTopupAmount)}',
+                          prefixIcon: const Icon(Icons.payments_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: 16),
                     Text(
                       'Metode Pembayaran',
