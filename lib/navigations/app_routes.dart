@@ -55,6 +55,8 @@ class AppRoutes {
   static const String summary = '/summary';
   static const String monitor = '/monitor';
   static const String attendance = '/attendance';
+  
+  static const String logger = '/logger';
 
   // ===========================================================================
   // 6. SELLER SPHERE

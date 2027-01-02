@@ -1,6 +1,14 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/division_access.dart';
+import 'package:shared_core/shared_core.dart';
+import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import 'widgets/approval_worker_log_screen.dart';
 import 'widgets/system_appbar.dart';
 import 'widgets/system_body.dart';
 import 'widgets/system_enddrawer.dart';
@@ -19,6 +27,7 @@ class _SystemScreenState extends State<SystemScreen>
 
   String _selectedModule = 'Semua';
   String _selectedStatus = 'Semua';
+  bool _canBanSeller = false;
 
   final List<SystemCaseItem> _violations = [
     const SystemCaseItem(
@@ -96,6 +105,250 @@ class _SystemScreenState extends State<SystemScreen>
         setState(() {});
       }
     });
+    unawaited(_syncViolationAccessAndData());
+  }
+
+  Future<void> _syncViolationAccessAndData() async {
+    if (Firebase.apps.isEmpty) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    try {
+      final canBan = await hasDivisionAccess(
+        DivisionAccess.violationReview,
+        uid: uid,
+      );
+      if (mounted) setState(() => _canBanSeller = canBan);
+    } catch (_) {
+      if (mounted) setState(() => _canBanSeller = false);
+    }
+
+    try {
+      final raw = await rtdbService.getMap('violations/shops');
+      if (raw == null || raw.isEmpty || !mounted) return;
+
+      final loaded = <SystemCaseItem>[];
+      raw.forEach((key, value) {
+        final map = SafeParse.asStringMap(value);
+        if (map.isEmpty) return;
+        final shopId = SafeParse.asString(map['shopId'], fallback: key);
+        final rawStatus = SafeParse.asString(
+          map['status'],
+          fallback: 'pending',
+        ).toLowerCase();
+        final displayStatus = switch (rawStatus) {
+          'banned' => 'Banned',
+          'resolved' || 'selesai' => 'Selesai',
+          'reviewed' || 'ditinjau' => 'Ditinjau',
+          _ => 'Pending',
+        };
+        final tsMs = SafeParse.asTimestampMs(
+          map['bannedAt'] ?? map['updatedAt'] ?? map['createdAt'],
+        );
+        final tsDt = DateFormatter.fromTimestampMs(tsMs);
+
+        loaded.add(
+          SystemCaseItem(
+            id: key,
+            shopId: shopId,
+            ownerUid: SafeParse.asString(map['ownerUid']).isNotEmpty
+                ? SafeParse.asString(map['ownerUid'])
+                : null,
+            title: SafeParse.asString(
+              map['title'],
+              fallback: 'Pelanggaran Toko $shopId',
+            ),
+            subtitle: SafeParse.asString(
+              map['description'] ?? map['subtitle'],
+              fallback: 'Shop ID: $shopId',
+            ),
+            module: 'Seller Sphere',
+            status: displayStatus,
+            timestamp: tsDt != null ? DateFormatter.formatDateTime(tsDt) : '-',
+            badgeText: SafeParse.asString(
+              map['severity'],
+              fallback: rawStatus == 'banned' ? 'Banned' : 'Tinggi',
+            ),
+            actionByUid: SafeParse.asString(map['bannedByUid']).isNotEmpty
+                ? SafeParse.asString(map['bannedByUid'])
+                : null,
+            actionReason: SafeParse.asString(map['banReason']).isNotEmpty
+                ? SafeParse.asString(map['banReason'])
+                : null,
+          ),
+        );
+      });
+
+      if (loaded.isNotEmpty && mounted) {
+        setState(() {
+          for (final item in loaded) {
+            final idx = _violations.indexWhere((v) => v.id == item.id);
+            if (idx == -1) {
+              _violations.insert(0, item);
+            } else {
+              _violations[idx] = item;
+            }
+          }
+        });
+      }
+    } catch (_) {
+      // Tetap gunakan daftar pelanggaran yang tersedia bila RTDB kosong / dibatasi.
+    }
+  }
+
+  Future<void> _openApprovalLog() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const ApprovalWorkerLogScreen(),
+      ),
+    );
+  }
+
+  Future<void> _handleBanViolation(SystemCaseItem item) async {
+    final actorUid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    if (actorUid.isEmpty) {
+      showCenterSnackBar(
+        context,
+        'Silakan login terlebih dahulu untuk menindak pelanggaran.',
+        isError: true,
+      );
+      return;
+    }
+
+    final allowed = await hasDivisionAccess(
+      DivisionAccess.violationReview,
+      uid: actorUid,
+    );
+    if (!mounted) return;
+    setState(() => _canBanSeller = allowed);
+
+    if (!allowed) {
+      showCenterSnackBar(
+        context,
+        'Akses ditolak: hanya ${DivisionAccess.labelOf(DivisionAccess.violationReview)} yang dapat menindak banned seller.',
+        isError: true,
+      );
+      return;
+    }
+
+    final reasonCtrl = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tindak Banned Seller?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${item.title}'
+              '${item.shopId != null ? '\nShop ID: ${item.shopId}' : ''}',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Alasan banned (wajib)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red.shade800,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              final text = reasonCtrl.text.trim();
+              if (text.isEmpty) {
+                showCenterSnackBar(
+                  ctx,
+                  'Mohon isi alasan banned terlebih dahulu.',
+                  isError: true,
+                );
+                return;
+              }
+              Navigator.of(ctx).pop(text);
+            },
+            child: const Text('Banned Seller'),
+          ),
+        ],
+      ),
+    );
+    reasonCtrl.dispose();
+
+    if (reason == null || !mounted) return;
+
+    final nowIso = DateTime.now().toIso8601String();
+    final targetShopId = item.shopId?.trim() ?? '';
+
+    if (targetShopId.isNotEmpty) {
+      try {
+        await rtdbService.updateData('shopId/$targetShopId', {
+          'status': 'banned',
+          'active': false,
+          'verified': false,
+          'bannedAt': nowIso,
+          'bannedByUid': actorUid,
+          'banReason': reason,
+        });
+      } catch (e) {
+        if (!mounted) return;
+        showCenterSnackBar(
+          context,
+          FirebaseErrorMapper.toMessage(
+            e,
+            fallback: 'Gagal memperbarui status banned di RTDB.',
+          ),
+          isError: true,
+        );
+        return;
+      }
+
+      try {
+        await rtdbService.updateData('violations/shops/${item.id}', {
+          'shopId': targetShopId,
+          'status': 'banned',
+          'bannedAt': nowIso,
+          'bannedByUid': actorUid,
+          'banReason': reason,
+        });
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    final idx = _violations.indexWhere((e) => e.id == item.id);
+    if (idx != -1) {
+      final current = _violations[idx];
+      setState(() {
+        _violations[idx] = SystemCaseItem(
+          id: current.id,
+          title: current.title,
+          subtitle: current.subtitle,
+          module: current.module,
+          status: 'Banned',
+          timestamp: current.timestamp,
+          badgeText: 'Banned',
+          shopId: current.shopId,
+          ownerUid: current.ownerUid,
+          actionByUid: actorUid,
+          actionReason: reason,
+        );
+      });
+    }
+
+    showCenterSnackBar(
+      context,
+      targetShopId.isNotEmpty
+          ? 'Seller ($targetShopId) berhasil di-banned.'
+          : 'Kasus pelanggaran ditandai Banned.',
+      isSuccess: true,
+    );
   }
 
   @override
@@ -136,6 +389,7 @@ class _SystemScreenState extends State<SystemScreen>
   }
 
   void _handleRefresh() {
+    unawaited(_syncViolationAccessAndData());
     setState(() {});
     showCenterSnackBar(context, 'Data sistem diperbarui');
   }
@@ -159,12 +413,14 @@ class _SystemScreenState extends State<SystemScreen>
     return Scaffold(
       appBar: SystemAppBar(
         onRefresh: _handleRefresh,
+        onOpenApprovalLog: () => unawaited(_openApprovalLog()),
       ),
       drawerEnableOpenDragGesture: false,
       endDrawerEnableOpenDragGesture: false,
       drawer: SystemMainDrawer(
         selectedTabIndex: currentTab,
         onSelectTab: (index) => _tabController.animateTo(index),
+        onOpenApprovalLog: () => unawaited(_openApprovalLog()),
         onBackHome: () => Navigator.maybePop(context),
       ),
       endDrawer: SystemEndDrawer(
@@ -181,6 +437,8 @@ class _SystemScreenState extends State<SystemScreen>
             : _userUsages
                 .where((u) => u.moduleName == _selectedModule)
                 .toList(),
+        onBanViolation: (item) => unawaited(_handleBanViolation(item)),
+        canBanSeller: _canBanSeller,
         onMarkResolved: (id) {
           if (currentTab == 1) {
             _handleMarkResolved(_violations, id, 'Pelanggaran');

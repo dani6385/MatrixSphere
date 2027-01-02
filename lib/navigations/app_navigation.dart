@@ -140,6 +140,13 @@ class AppNavigation {
     context.push(AppRoutes.attendanceHistory);
   }
 
+  static Future<T?> pushToLogger<T extends Object?>(
+    BuildContext context, {
+    String? targetUid,
+  }) {
+    return context.push<T>(AppRoutes.logger);
+  }
+
   // ===========================================================================
   // 3. HALAMAN UTAMA & CABANG SHELL (SELLER SPHERE)
   // ===========================================================================

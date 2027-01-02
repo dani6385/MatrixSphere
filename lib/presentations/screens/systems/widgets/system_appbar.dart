@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 class SystemAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final VoidCallback? onRefresh;
+  final VoidCallback? onOpenApprovalLog;
 
   const SystemAppBar({
     super.key,
     this.title = 'System Control Center',
     this.onRefresh,
+    this.onOpenApprovalLog,
   });
 
   @override
@@ -27,6 +29,12 @@ class SystemAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ),
       actions: [
+        if (onOpenApprovalLog != null)
+          IconButton(
+            icon: const Icon(Icons.fact_check_outlined),
+            tooltip: 'Log Approval Pekerja',
+            onPressed: onOpenApprovalLog,
+          ),
         if (onRefresh != null)
           IconButton(
             icon: const Icon(Icons.refresh),

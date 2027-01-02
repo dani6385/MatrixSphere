@@ -20,3 +20,4 @@ export 'package:matrix_sphere/presentations/features/notifications/notification_
 export 'package:matrix_sphere/presentations/history/attendance/history_attendance_screen.dart';
 export 'package:matrix_sphere/presentations/features/settings/setting_screen.dart';
 export 'package:matrix_sphere/presentations/features/wallet/wallet_screen.dart';
+export 'package:matrix_sphere/presentations/features/logger/logger_screen.dart';

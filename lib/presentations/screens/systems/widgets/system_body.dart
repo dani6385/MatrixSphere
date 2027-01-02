@@ -9,6 +9,7 @@ import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import 'approval_worker_log_screen.dart';
 import 'shop_id_approval_detail_screen.dart';
 
 class SystemCaseItem {
@@ -16,9 +17,13 @@ class SystemCaseItem {
   final String title;
   final String subtitle;
   final String module; // Shop Sphere, Seller Sphere, Admin Mikrotik, Client Connect
-  final String status; // Pending, Ditinjau, Disetujui, Ditolak, Selesai
+  final String status; // Pending, Ditinjau, Disetujui, Ditolak, Banned, Selesai
   final String timestamp;
   final String? badgeText;
+  final String? shopId;
+  final String? ownerUid;
+  final String? actionByUid;
+  final String? actionReason;
 
   const SystemCaseItem({
     required this.id,
@@ -28,7 +33,13 @@ class SystemCaseItem {
     required this.status,
     required this.timestamp,
     this.badgeText,
+    this.shopId,
+    this.ownerUid,
+    this.actionByUid,
+    this.actionReason,
   });
+
+  bool get isBanned => status.toLowerCase() == 'banned';
 }
 
 class ModuleUserUsage {
@@ -106,6 +117,8 @@ class SystemBody extends StatefulWidget {
   final List<ModuleUserUsage> userUsages;
   final void Function(String id, bool approved)? onDecisionApproval;
   final ValueChanged<String>? onMarkResolved;
+  final ValueChanged<SystemCaseItem>? onBanViolation;
+  final bool canBanSeller;
 
   /// Aktifkan sinkronisasi antrean approval toko langsung dari Firebase RTDB
   /// dengan pembatasan akses `DivisionAccess.approval` (Divisi 9).
@@ -120,6 +133,8 @@ class SystemBody extends StatefulWidget {
     required this.userUsages,
     this.onDecisionApproval,
     this.onMarkResolved,
+    this.onBanViolation,
+    this.canBanSeller = false,
     this.enableRtdbApprovalSync = true,
   });
 
@@ -260,6 +275,7 @@ class _SystemBodyState extends State<SystemBody> {
         'suspended',
         'blocked',
         'inactive',
+        'banned',
       };
       const approvedStatuses = <String>{'approved', 'verified', 'active'};
 
@@ -319,13 +335,23 @@ class _SystemBodyState extends State<SystemBody> {
             (latestStatus == null &&
                 (sellerStatus == 'pending' || sphereStatus == 'pending'));
 
+        final isBanned =
+            latestStatus == 'banned' ||
+            sellerStatus == 'banned' ||
+            sphereStatus == 'banned';
+
         final isRejected =
-            (latestStatus != null && blockedStatuses.contains(latestStatus)) ||
-            (sellerStatus != null && blockedStatuses.contains(sellerStatus)) ||
-            (sphereStatus != null && blockedStatuses.contains(sphereStatus)) ||
-            (!isExplicitPending && sellerMap?['active'] == false);
+            !isBanned &&
+            ((latestStatus != null &&
+                    blockedStatuses.contains(latestStatus)) ||
+                (sellerStatus != null &&
+                    blockedStatuses.contains(sellerStatus)) ||
+                (sphereStatus != null &&
+                    blockedStatuses.contains(sphereStatus)) ||
+                (!isExplicitPending && sellerMap?['active'] == false));
 
         final isApproved =
+            !isBanned &&
             !isRejected &&
             ((latestStatus != null &&
                     approvedStatuses.contains(latestStatus)) ||
@@ -335,7 +361,10 @@ class _SystemBodyState extends State<SystemBody> {
 
         final String displayStatus;
         final String rawStatus;
-        if (isRejected) {
+        if (isBanned) {
+          displayStatus = 'Banned';
+          rawStatus = 'banned';
+        } else if (isRejected) {
           displayStatus = 'Ditolak';
           rawStatus = latestStatus ?? sellerStatus ?? sphereStatus ?? 'rejected';
         } else if (isApproved) {
@@ -635,6 +664,8 @@ class _SystemBodyState extends State<SystemBody> {
         return Colors.green;
       case 'ditinjau':
         return Colors.blue;
+      case 'banned':
+        return Colors.red.shade900;
       case 'ditolak':
         return Colors.red;
       default:
@@ -671,12 +702,7 @@ class _SystemBodyState extends State<SystemBody> {
             controller: widget.tabController,
             children: [
               _buildApprovalTab(context),
-              _buildCaseListTab(
-                context: context,
-                items: widget.violations,
-                emptyMessage: 'Tidak ada data pelanggaran toko.',
-                showResolveAction: true,
-              ),
+              _buildViolationTab(context),
               _buildCaseListTab(
                 context: context,
                 items: widget.complaints,
@@ -790,6 +816,40 @@ class _SystemBodyState extends State<SystemBody> {
         padding: EdgeInsets.fromLTRB(12, 12, 12, _bottomNavPadding(context)),
         children: [
           if (widget.enableRtdbApprovalSync) _buildDivisionAccessBanner(context),
+          Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+            child: ListTile(
+              dense: true,
+              leading: Icon(
+                Icons.fact_check_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: const Text(
+                'Log Approval Pekerja Matrix',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+              subtitle: const Text(
+                'Daftar pekerja Divisi 9 & UID approver untuk tiap toko',
+                style: TextStyle(fontSize: 11),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => unawaited(
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ApprovalWorkerLogScreen(),
+                  ),
+                ),
+              ),
+            ),
+          ),
           if (_rtdbError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -804,7 +864,7 @@ class _SystemBodyState extends State<SystemBody> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: ['Semua', 'Pending', 'Disetujui', 'Ditolak'].map((label) {
+              children: ['Semua', 'Pending', 'Disetujui', 'Ditolak', 'Banned'].map((label) {
                 final selected = _approvalFilter == label;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -1042,6 +1102,201 @@ class _SystemBodyState extends State<SystemBody> {
             }),
         ],
       ),
+    );
+  }
+
+  Widget _buildViolationTab(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = widget.canBanSeller ? Colors.red : Colors.orange;
+    final items = widget.violations;
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(12, 12, 12, _bottomNavPadding(context)),
+      children: [
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          elevation: 0,
+          color: accent.withValues(alpha: 0.09),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: accent.withValues(alpha: 0.40)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  widget.canBanSeller
+                      ? Icons.gavel_rounded
+                      : Icons.lock_outline_rounded,
+                  color: accent,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.canBanSeller
+                            ? 'Akses Penindakan Aktif (${DivisionAccess.labelOf(DivisionAccess.violationReview)})'
+                            : 'Mode Lihat Saja — Memerlukan ${DivisionAccess.labelOf(DivisionAccess.violationReview)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Seller yang terbukti melanggar ditindak Banned melalui tab ini.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: Text('Tidak ada data pelanggaran toko.')),
+          )
+        else
+          ...items.map((item) {
+            final color = _statusColor(item.status);
+            final isSeller =
+                item.module.toLowerCase().contains('seller') ||
+                (item.shopId != null && item.shopId!.isNotEmpty);
+            final canResolve =
+                !item.isBanned && item.status.toLowerCase() != 'selesai';
+
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Chip(
+                          label: Text(item.module),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        if (item.badgeText != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.red.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              item.badgeText!,
+                              style: const TextStyle(
+                                color: Colors.red,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        Text(
+                          item.status,
+                          style: TextStyle(
+                            color: color,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      item.title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(item.subtitle),
+                    if (item.isBanned &&
+                        (item.actionByUid != null ||
+                            item.actionReason != null)) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Ditindak Banned'
+                          '${item.actionByUid != null ? ' • UID: ${item.actionByUid}' : ''}'
+                          '${item.actionReason != null ? '\nAlasan: ${item.actionReason}' : ''}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.red.shade900,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.timestamp,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
+                        if (canResolve && widget.onMarkResolved != null)
+                          TextButton.icon(
+                            onPressed: () => widget.onMarkResolved!(item.id),
+                            icon: const Icon(Icons.task_alt, size: 16),
+                            label: const Text('Selesai'),
+                          ),
+                        if (isSeller &&
+                            !item.isBanned &&
+                            widget.onBanViolation != null) ...[
+                          const SizedBox(width: 6),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.red.shade800,
+                              foregroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: widget.canBanSeller
+                                ? () => widget.onBanViolation!(item)
+                                : null,
+                            icon: const Icon(Icons.block_rounded, size: 16),
+                            label: const Text('Tindak Banned'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
     );
   }
 

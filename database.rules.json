@@ -118,6 +118,17 @@
       ".read": true,
       ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)"
     },
+    "complaints": {
+      "shops": {
+        ".read": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true",
+        "$shopId": {
+          ".read": "auth != null && (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true || root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid)",
+          "$complaintId": {
+            ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('7').val() === true))"
+          }
+        }
+      }
+    },
     "crash_reports": {
       "$appKey": {
         ".indexOn": ["timestamp"],
@@ -239,7 +250,7 @@
       ".read": "auth != null",
       "$shopId": {
         ".read": "auth != null && (!data.exists() || root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || root.child('shopId').child($shopId).child('workers').child(auth.uid).exists() || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).exists() || root.child('uid_access').child(auth.uid).child('sellerShops').child($shopId).exists() || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
-        ".write": "auth != null && ((!data.exists() && (newData.child('ownerId').val() === auth.uid || newData.child('ownerUid').val() === auth.uid) && newData.child('verified').val() === false && newData.child('status').val() === 'pending') || root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('6').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true)))",
+        ".write": "auth != null && ((!data.exists() && (newData.child('ownerId').val() === auth.uid || newData.child('ownerUid').val() === auth.uid) && newData.child('verified').val() === false && newData.child('status').val() === 'pending') || root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('ownerUid').val() === auth.uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('6').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('8').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true)))",
         "attendance_config": {
           ".read": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('shopId').child($shopId).child('workers').child(auth.uid).exists() || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
           ".write": "auth != null && (root.child('shopId').child($shopId).child('ownerId').val() === auth.uid || root.child('uid_access').child(auth.uid).child('ownedShops').child($shopId).exists())"
@@ -408,6 +419,14 @@
         },
         "verifiedBy": {
           ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('9').val() === true"
+        }
+      }
+    },
+    "violations": {
+      "shops": {
+        ".read": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true",
+        "$violationId": {
+          ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('8').val() === true"
         }
       }
     },

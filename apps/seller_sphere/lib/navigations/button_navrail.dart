@@ -10,8 +10,8 @@ import 'bottom_navbar.dart';
 /// Custom `NavigationRail` untuk mode lanskap Seller Sphere (padanan `SellerBottomNavBar`).
 ///
 /// - Default kecil (`_isExtended = false`, ikon saja).
-/// - Tombol aksi **Logout** (bukan tab `selectedIndex`) digabung rapi di bagian
-///   paling bawah bersama tombol **Buka Menu / Sembunyikan** rail.
+/// - Tombol aksi (**Produk**, **Daftar Pekerja**, **Logger**, **Logout**)
+///   digabung rapi di bagian paling bawah bersama tombol **Buka Menu / Sembunyikan**.
 class ButtonNavRail extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   final int currentIndex;
@@ -33,6 +33,9 @@ class ButtonNavRail extends StatefulWidget {
 }
 
 class _ButtonNavRailState extends State<ButtonNavRail> {
+  // Merah gelap agar tetap kontras jelas di atas latar `kNeonCyan`.
+  static const Color _logoutColor = Color(0xFFC62828);
+
   bool _isExtended = false;
 
   void _handleLogout() {
@@ -52,15 +55,47 @@ class _ButtonNavRailState extends State<ButtonNavRail> {
     );
   }
 
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+    String? tooltip,
+    Color color = kBrandBlack,
+    FontWeight fontWeight = FontWeight.w600,
+  }) {
+    if (_isExtended) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: SizedBox(
+          width: 184,
+          child: TextButton.icon(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: color,
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              shape: const StadiumBorder(),
+            ),
+            icon: Icon(icon, size: 22),
+            label: Text(label, style: TextStyle(fontWeight: fontWeight)),
+          ),
+        ),
+      );
+    }
+
+    return IconButton(
+      tooltip: tooltip ?? label,
+      onPressed: onPressed,
+      icon: Icon(icon, color: color, size: 22),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<AppNavDestination> resolvedDestinations =
         (widget.destinations != null && widget.destinations!.isNotEmpty)
         ? widget.destinations!
         : SellerBottomNavBar.defaultDestinations;
-
-    // Merah gelap agar tetap kontras jelas di atas latar `kNeonCyan`.
-    const Color logoutColor = Color(0xFFC62828);
 
     final Widget bottomActions = Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -74,154 +109,40 @@ class _ButtonNavRailState extends State<ButtonNavRail> {
               color: kBrandBlack.withValues(alpha: 0.22),
             ),
           ),
-          // Tombol Management User / Daftar Pekerja (aksi fullscreen)
-          if (_isExtended)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              child: SizedBox(
-                width: 184,
-                child: TextButton.icon(
-                  onPressed: () => AppNavigation.pushToProduct(context),
-                  style: TextButton.styleFrom(
-                    foregroundColor: kBrandBlack,
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  icon: const Icon(Icons.groups_rounded, size: 22),
-                  label: const Text(
-                    'Daftar Pekerja',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            )
-          else
-            IconButton(
-              tooltip: 'Daftar Pekerja',
-              onPressed: () => AppNavigation.pushToProductDetail(context),
-              icon: const Icon(
-                Icons.groups_rounded,
-                color: kBrandBlack,
-                size: 22,
-              ),
-            ),
-
+          _buildActionButton(
+            icon: Icons.inventory_2_rounded,
+            label: 'Produk',
+            onPressed: () => AppNavigation.pushToProduct(context),
+          ),
           const SizedBox(height: 2),
-          // Tombol Management User / Daftar Pekerja (aksi fullscreen)
-          if (_isExtended)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              child: SizedBox(
-                width: 184,
-                child: TextButton.icon(
-                  onPressed: () => AppNavigation.pushToManagementUser(context),
-                  style: TextButton.styleFrom(
-                    foregroundColor: kBrandBlack,
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  icon: const Icon(Icons.groups_rounded, size: 22),
-                  label: const Text(
-                    'Daftar Pekerja',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            )
-          else
-            IconButton(
-              tooltip: 'Daftar Pekerja',
-              onPressed: () => AppNavigation.pushToManagementUser(context),
-              icon: const Icon(
-                Icons.groups_rounded,
-                color: kBrandBlack,
-                size: 22,
-              ),
-            ),
-
+          _buildActionButton(
+            icon: Icons.groups_rounded,
+            label: 'Daftar Pekerja',
+            onPressed: () => AppNavigation.pushToManagementUser(context),
+          ),
           const SizedBox(height: 2),
-
-          // Tombol Logout (aksi, bukan tab selectedIndex)
-          if (_isExtended)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              child: SizedBox(
-                width: 184,
-                child: TextButton.icon(
-                  onPressed: _handleLogout,
-                  style: TextButton.styleFrom(
-                    foregroundColor: logoutColor,
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  icon: const Icon(Icons.logout_rounded, size: 22),
-                  label: const Text(
-                    'Logout',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-            )
-          else
-            IconButton(
-              tooltip: 'Logout',
-              onPressed: _handleLogout,
-              icon: const Icon(
-                Icons.logout_rounded,
-                color: logoutColor,
-                size: 22,
-              ),
-            ),
-
+          _buildActionButton(
+            icon: Icons.receipt_long_rounded,
+            label: 'Logger',
+            onPressed: () => AppNavigation.pushToLogger(context),
+          ),
           const SizedBox(height: 2),
-
-          // Tombol Buka Menu / Sembunyikan rail
-          if (_isExtended)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: SizedBox(
-                width: 184,
-                child: TextButton.icon(
-                  onPressed: () => setState(() => _isExtended = false),
-                  style: TextButton.styleFrom(
-                    foregroundColor: kBrandBlack,
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  icon: const Icon(Icons.chevron_left_rounded, size: 22),
-                  label: const Text(
-                    'Sembunyikan',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            )
-          else
-            IconButton(
-              tooltip: 'Buka menu',
-              onPressed: () => setState(() => _isExtended = true),
-              icon: const Icon(
-                Icons.chevron_right_rounded,
-                color: kBrandBlack,
-                size: 22,
-              ),
-            ),
+          _buildActionButton(
+            icon: Icons.logout_rounded,
+            label: 'Logout',
+            color: _logoutColor,
+            fontWeight: FontWeight.w700,
+            onPressed: _handleLogout,
+          ),
+          const SizedBox(height: 2),
+          _buildActionButton(
+            icon: _isExtended
+                ? Icons.chevron_left_rounded
+                : Icons.chevron_right_rounded,
+            label: 'Sembunyikan',
+            tooltip: _isExtended ? 'Sembunyikan' : 'Buka menu',
+            onPressed: () => setState(() => _isExtended = !_isExtended),
+          ),
         ],
       ),
     );

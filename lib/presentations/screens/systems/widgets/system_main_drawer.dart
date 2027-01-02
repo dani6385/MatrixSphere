@@ -5,6 +5,7 @@ class SystemMainDrawer extends StatelessWidget {
   final String adminLabel;
   final int selectedTabIndex;
   final ValueChanged<int>? onSelectTab;
+  final VoidCallback? onOpenApprovalLog;
   final VoidCallback? onBackHome;
 
   const SystemMainDrawer({
@@ -13,6 +14,7 @@ class SystemMainDrawer extends StatelessWidget {
     this.adminLabel = 'Shop Sphere • Seller Sphere • Admin Mikrotik • Client Connect',
     this.selectedTabIndex = 0,
     this.onSelectTab,
+    this.onOpenApprovalLog,
     this.onBackHome,
   });
 
@@ -70,6 +72,15 @@ class SystemMainDrawer extends StatelessWidget {
           ),
           const Spacer(),
           const Divider(),
+          if (onOpenApprovalLog != null)
+            ListTile(
+              leading: const Icon(Icons.fact_check_outlined),
+              title: const Text('Log Approval Pekerja'),
+              onTap: () {
+                Navigator.pop(context);
+                onOpenApprovalLog?.call();
+              },
+            ),
           if (onBackHome != null)
             ListTile(
               leading: const Icon(Icons.arrow_back),

@@ -104,7 +104,7 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
       _readNonEmpty(_sellerMap?['approvalNote']) ??
       _readNonEmpty(_sphereShopMap?['approvalNote']);
 
-  ({String label, Color color, bool isPending, bool isApproved})
+  ({String label, Color color, bool isPending, bool isApproved, bool isBanned})
       get _approvalBadge {
     const blockedStatuses = <String>{
       'rejected',
@@ -112,6 +112,7 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
       'suspended',
       'blocked',
       'inactive',
+      'banned',
     };
     const approvedStatuses = <String>{'approved', 'verified', 'active'};
 
@@ -121,30 +122,48 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
     final sphereStatus = _readNonEmpty(_sphereShopMap?['status'])
         ?.toLowerCase();
 
+    final isBanned =
+        latestStatus == 'banned' ||
+        sellerStatus == 'banned' ||
+        sphereStatus == 'banned';
+
     final isExplicitPending =
         latestStatus == 'pending' ||
         (latestStatus == null &&
             (sellerStatus == 'pending' || sphereStatus == 'pending'));
 
     final isRejected =
-        (latestStatus != null && blockedStatuses.contains(latestStatus)) ||
-        (sellerStatus != null && blockedStatuses.contains(sellerStatus)) ||
-        (sphereStatus != null && blockedStatuses.contains(sphereStatus)) ||
-        (!isExplicitPending && _sellerMap?['active'] == false);
+        !isBanned &&
+        ((latestStatus != null && blockedStatuses.contains(latestStatus)) ||
+            (sellerStatus != null && blockedStatuses.contains(sellerStatus)) ||
+            (sphereStatus != null && blockedStatuses.contains(sphereStatus)) ||
+            (!isExplicitPending && _sellerMap?['active'] == false));
 
     final isApproved =
+        !isBanned &&
         !isRejected &&
-        ((latestStatus != null && approvedStatuses.contains(latestStatus)) ||
+        ((latestStatus != null &&
+                approvedStatuses.contains(latestStatus)) ||
             _latestApprovalMap?['approved'] == true ||
             _sellerMap?['verified'] == true ||
             _sphereShopMap?['verified'] == true);
 
+    if (isBanned) {
+      return (
+        label: 'Banned',
+        color: Colors.red.shade900,
+        isPending: false,
+        isApproved: false,
+        isBanned: true,
+      );
+    }
     if (isRejected) {
       return (
         label: 'Ditolak',
         color: Colors.red,
         isPending: false,
         isApproved: false,
+        isBanned: false,
       );
     }
     if (isApproved) {
@@ -153,6 +172,7 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
         color: Colors.green,
         isPending: false,
         isApproved: true,
+        isBanned: false,
       );
     }
     return (
@@ -160,6 +180,7 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
       color: Colors.orange,
       isPending: true,
       isApproved: false,
+      isBanned: false,
     );
   }
 
@@ -305,7 +326,7 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
     final note = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(approved ? 'Setujui Toko?' : 'Tolak / Nonaktifkan Toko?'),
+        title: Text(approved ? 'Setujui Toko?' : 'Tolak Toko?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -790,72 +811,218 @@ class _ShopIdApprovalDetailScreenState extends State<ShopIdApprovalDetailScreen>
                   ),
                   const SizedBox(height: 12),
 
-                  // Panel Aksi Approval Divisi 9
+                  // Panel Keputusan Approval Divisi 9
                   _SectionCard(
                     title: 'Keputusan Approval (Divisi 9)',
-                    icon: _canApproveShops
+                    icon: badge.isBanned
+                        ? Icons.block_rounded
+                        : badge.isApproved
+                        ? Icons.verified_rounded
+                        : _canApproveShops
                         ? Icons.verified_user
                         : Icons.lock_outline,
                     children: [
-                      _InfoRow(
-                        label: 'UID Anda (Aktor)',
-                        value: (currentActorUid != null &&
-                                currentActorUid.isNotEmpty)
-                            ? currentActorUid
-                            : '-',
-                        onCopy: (currentActorUid != null &&
-                                currentActorUid.isNotEmpty)
-                            ? () => _copyValue('UID Anda', currentActorUid)
-                            : null,
-                      ),
-                      Text(
-                        _canApproveShops
-                            ? 'Divisi Anda: [$divListText] • Anda berhak menyetujui atau menolak toko ini.'
-                            : 'Mode lihat saja. Divisi Anda: [$divListText] • Memerlukan ${DivisionAccess.labelOf(DivisionAccess.approval)}.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: _canApproveShops
-                              ? Colors.green.shade700
-                              : Colors.orange.shade800,
+                      if (badge.isApproved) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.green.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: Colors.green.withValues(alpha: 0.40),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Colors.green,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Toko Sudah Disetujui',
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: Colors.green.shade800,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              _InfoRow(
+                                label: 'UID Approver',
+                                value: _resolvedVerifiedBy ?? '-',
+                                onCopy: _resolvedVerifiedBy != null
+                                    ? () => _copyValue(
+                                          'UID Approver',
+                                          _resolvedVerifiedBy!,
+                                        )
+                                    : null,
+                              ),
+                              if (approverName != null)
+                                _InfoRow(
+                                  label: 'Nama Approver',
+                                  value: approverName,
+                                ),
+                              if (approverEmail != null)
+                                _InfoRow(
+                                  label: 'Email Approver',
+                                  value: approverEmail,
+                                ),
+                              _InfoRow(
+                                label: 'Waktu Approval',
+                                value: _resolvedVerifiedAt ?? '-',
+                              ),
+                              if (_resolvedApprovalNote != null)
+                                _InfoRow(
+                                  label: 'Catatan',
+                                  value: _resolvedApprovalNote!,
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: (_canApproveShops && !_isSubmitting)
-                                  ? () => _submitDecision(false)
-                                  : null,
-                              icon: const Icon(Icons.close, size: 18),
-                              label: Text(
-                                badge.isApproved ? 'Nonaktifkan' : 'Tolak',
-                              ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Jika seller melakukan pelanggaran, penanganan dilakukan melalui tab Pelanggaran (tindakan Banned oleh Divisi 8).',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ] else if (badge.isBanned) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.red.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: Colors.red.withValues(alpha: 0.40),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: (_canApproveShops && !_isSubmitting)
-                                  ? () => _submitDecision(true)
-                                  : null,
-                              icon: _isSubmitting
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.check, size: 18),
-                              label: Text(
-                                badge.isApproved
-                                    ? 'Verifikasi Ulang'
-                                    : 'Setujui',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.block_rounded,
+                                    color: Colors.red.shade800,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Toko Sedang Di-Banned',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      color: Colors.red.shade800,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              _InfoRow(
+                                label: 'Ditindak Oleh UID',
+                                value:
+                                    _readNonEmpty(_sellerMap?['bannedByUid']) ??
+                                    _resolvedVerifiedBy ??
+                                    '-',
+                                onCopy:
+                                    (_readNonEmpty(
+                                              _sellerMap?['bannedByUid'],
+                                            ) ??
+                                            _resolvedVerifiedBy) !=
+                                        null
+                                    ? () => _copyValue(
+                                          'UID Penindak',
+                                          _readNonEmpty(
+                                                _sellerMap?['bannedByUid'],
+                                              ) ??
+                                              _resolvedVerifiedBy!,
+                                        )
+                                    : null,
+                              ),
+                              if (_readNonEmpty(_sellerMap?['banReason']) !=
+                                  null)
+                                _InfoRow(
+                                  label: 'Alasan Banned',
+                                  value: _readNonEmpty(
+                                    _sellerMap?['banReason'],
+                                  )!,
+                                ),
+                              if (_readNonEmpty(_sellerMap?['bannedAt']) !=
+                                  null)
+                                _InfoRow(
+                                  label: 'Waktu Banned',
+                                  value: _readNonEmpty(
+                                    _sellerMap?['bannedAt'],
+                                  )!,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ] else ...[
+                        _InfoRow(
+                          label: 'UID Anda (Aktor)',
+                          value: (currentActorUid != null &&
+                                  currentActorUid.isNotEmpty)
+                              ? currentActorUid
+                              : '-',
+                          onCopy: (currentActorUid != null &&
+                                  currentActorUid.isNotEmpty)
+                              ? () => _copyValue('UID Anda', currentActorUid)
+                              : null,
+                        ),
+                        Text(
+                          _canApproveShops
+                              ? 'Divisi Anda: [$divListText] • Anda berhak menyetujui atau menolak toko ini.'
+                              : 'Mode lihat saja. Divisi Anda: [$divListText] • Memerlukan ${DivisionAccess.labelOf(DivisionAccess.approval)}.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: _canApproveShops
+                                ? Colors.green.shade700
+                                : Colors.orange.shade800,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: (_canApproveShops && !_isSubmitting)
+                                    ? () => _submitDecision(false)
+                                    : null,
+                                icon: const Icon(Icons.close, size: 18),
+                                label: const Text('Tolak'),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: (_canApproveShops && !_isSubmitting)
+                                    ? () => _submitDecision(true)
+                                    : null,
+                                icon: _isSubmitting
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.check, size: 18),
+                                label: const Text('Setujui'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 12),

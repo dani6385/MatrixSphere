@@ -457,6 +457,7 @@ extension SellerRoleGuardSync on SellerRoleGuard {
       'suspended',
       'blocked',
       'inactive',
+      'banned',
     };
 
     String? normalizedStatus(Object? raw) {

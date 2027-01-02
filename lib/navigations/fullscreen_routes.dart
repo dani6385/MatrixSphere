@@ -118,6 +118,23 @@ List<RouteBase> fullScreenRoutes({
       },
     ),
     GoRoute(
+      path: AppRoutes.logger,
+      name: 'Logger',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) {
+        final shopId =
+            (state.uri.queryParameters['shopId'] ??
+                    matrixSessionAuth.shopId ??
+                    '')
+                .trim();
+        final isSeller = appSource == MatrixAppSource.sellerSphere;
+        return LoggerScreen(
+          scope: isSeller ? LoggerScope.seller : LoggerScope.matrix,
+          shopId: isSeller && shopId.isNotEmpty ? shopId : null,
+        );
+      },
+    ),
+    GoRoute(
       path: AppRoutes.wallet,
       name: 'wallet',
       parentNavigatorKey: rootNavigatorKey,
