@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -51,9 +53,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   CompanyProfileData _company = const CompanyProfileData();
   String _resolvedPath = 'company_profile';
   bool _isLoading = true;
-  bool _isSaving = false;
   bool _isFetchingLocation = false;
-  bool _isEditing = false;
+  bool _hasEditDivisionAccess = false;
   String? _errorMessage;
 
   @override
@@ -133,12 +134,6 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     _radiusController.text = data.radiusMeters != null
         ? data.radiusMeters.toString()
         : '';
-  }
-
-  double? _parseCoord(String raw) {
-    final text = raw.trim().replaceAll(',', '.');
-    if (text.isEmpty) return null;
-    return double.tryParse(text);
   }
 
   int? _parseRadius(String raw) {
@@ -395,10 +390,13 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         active: loaderData?.active ?? true,
       );
 
+      final canEditByRole = await _checkEditAccess(_resolveWritablePath(pathUsed));
+
       if (!mounted) return;
       setState(() {
         _resolvedPath = _resolveWritablePath(pathUsed);
         _company = loaded;
+        _hasEditDivisionAccess = canEditByRole;
         _syncControllers(loaded);
         _isLoading = false;
       });
@@ -433,145 +431,51 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     }
   }
 
-  bool get _canEditCompany =>
-      widget.canEdit && widget.appSource != MatrixAppSource.shopSphere;
-
-  Future<void> _saveCompany() async {
-    if (!_canEditCompany) return;
-    if (!(_formKey.currentState?.validate() ?? false)) {
-      unawaited(
-        _unifiedService
-            .recordLog(
-              app: widget.appSource,
-              level: TelemetryLogLevel.warning,
-              message: 'Validasi form CompanyProfileScreen gagal',
-            )
-            .catchError((_) {}),
-      );
-      return;
+  Future<bool> _checkEditAccess(String writablePath) async {
+    if (!widget.canEdit || widget.appSource == MatrixAppSource.shopSphere) {
+      return false;
     }
 
-    setState(() => _isSaving = true);
+    final uid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    if (uid.isEmpty) return false;
 
     try {
-      final lat = _parseCoord(_latitudeController.text);
-      final lng = _parseCoord(_longitudeController.text);
-      final radius = _parseRadius(_radiusController.text);
-      final nowIso = DateTime.now().toIso8601String();
-
-      final updated = _company.copyWith(
-        sourcePath: _resolvedPath,
-        name: _nameController.text.trim(),
-        tagline: _taglineController.text.trim(),
-        industry: _industryController.text.trim().isEmpty
-            ? 'Enterprise'
-            : _industryController.text.trim(),
-        email: _emailController.text.trim(),
-        phone: _phoneController.text.trim(),
-        website: _websiteController.text.trim(),
-        address: _addressController.text.trim(),
-        about: _aboutController.text.trim(),
-        vision: _visionController.text.trim(),
-        mission: _missionController.text.trim(),
-        latitude: lat,
-        longitude: lng,
-        radiusMeters: radius,
-      );
-
-      await rtdbService.updateData(_resolvedPath, <String, Object?>{
-        'name': updated.name,
-        'tagline': updated.tagline,
-        'industry': updated.industry,
-        'email': updated.email,
-        'phone': updated.phone,
-        'website': updated.website,
-        'address': updated.address,
-        'about': updated.about,
-        'vision': updated.vision,
-        'mission': updated.mission,
-        if (updated.logoUrl != null) 'logoUrl': updated.logoUrl,
-        if (updated.bannerUrl != null) 'bannerUrl': updated.bannerUrl,
-        'latitude': ?lat,
-        'longitude': ?lng,
-        'radiusMeters': ?radius,
-        'updatedAt': nowIso,
-      });
-
-      // Sinkronkan titik koordinat ke node utama `shopId/$shopId` agar fitur
-      // "Toko Terdekat" di Shop Sphere langsung membaca koordinat terbaru.
-      if (!widget.isMatrixWorker &&
-          lat != null &&
-          lng != null &&
-          _resolvedPath.startsWith('shopId/')) {
-        final parts = _resolvedPath.split('/');
-        if (parts.length >= 2 && parts[1].trim().isNotEmpty) {
-          final shopRootPath = 'shopId/${parts[1].trim()}';
-          try {
-            await rtdbService.updateData(shopRootPath, <String, Object?>{
-              'latitude': lat,
-              'longitude': lng,
-              'radiusMeters': ?radius,
-              'updatedAt': nowIso,
-            });
-          } catch (_) {
-            // Non-fatal: profil perusahaan seller tetap tersimpan.
-          }
-        }
+      if (widget.appSource == MatrixAppSource.matrixSphere ||
+          widget.isMatrixWorker) {
+        // Matrix Sphere: hanya Divisi 19 (Owner) yang berhak mengedit profil perusahaan.
+        return await hasDivisionAccess(DivisionAccess.owner, uid: uid);
       }
 
-      if (!mounted) return;
-      setState(() {
-        _company = updated;
-        _isEditing = false;
-        _isSaving = false;
-      });
+      if (widget.appSource == MatrixAppSource.sellerSphere &&
+          writablePath.startsWith('shopId/')) {
+        final parts = writablePath.split('/');
+        if (parts.length >= 2 && parts[1].trim().isNotEmpty) {
+          final targetShopId = parts[1].trim();
+          final shopMap = await rtdbService
+              .getMap('shopId/$targetShopId')
+              .catchError((_) => null);
+          final ownerUid = (shopMap?['ownerId'] ?? shopMap?['ownerUid'] ?? '')
+              .toString()
+              .trim();
+          if (ownerUid == uid) return true;
 
-      unawaited(
-        _unifiedService
-            .logEvent(
-              appKey: widget.appSource.key,
-              appLabel: widget.appSource.label,
-              eventName: 'company_profile_saved',
-              params: <String, Object?>{'path': _resolvedPath},
-            )
-            .then(
-              (_) => _unifiedService.logEdit(
-                app: widget.appSource,
-                entity: 'company_profile',
-                targetId: _resolvedPath,
-                summary: 'Simpan profil perusahaan',
-                changes: <String, dynamic>{
-                  'name': updated.name,
-                  'industry': updated.industry,
-                },
-              ),
-            )
-            .then(
-              (_) => _unifiedService.recordLog(
-                app: widget.appSource,
-                level: TelemetryLogLevel.info,
-                message: 'Simpan profil perusahaan (${updated.name})',
-              ),
-            )
-            .catchError((_) {}),
-      );
-
-      _showSnackBar('Profil perusahaan berhasil disimpan.');
-    } catch (e, st) {
-      final stack = st == StackTrace.empty ? StackTrace.current : st;
-      _recordError(
-        e,
-        stack,
-        'Gagal menyimpan profil perusahaan',
-        eventName: 'company_profile_save_failed',
-      );
-      if (!mounted) return;
-      setState(() => _isSaving = false);
-      _showSnackBar('Gagal menyimpan perubahan: $e', isError: true);
-    }
+          final access = await rtdbService
+              .getMap('uid_access/$uid')
+              .catchError((_) => null);
+          final owned = access?['ownedShops'];
+          return owned is Map && owned[targetShopId] == true;
+        }
+      }
+    } catch (_) {}
+    return false;
   }
 
-  Future<void> _openFullEditScreen() async {
+  bool get _canEditCompany =>
+      widget.canEdit &&
+      widget.appSource != MatrixAppSource.shopSphere &&
+      _hasEditDivisionAccess;
+
+  Future<void> _openEditScreen() async {
     if (!_canEditCompany) return;
     unawaited(
       _unifiedService
@@ -654,32 +558,14 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isBusy = _isSaving || _isFetchingLocation;
+    final isBusy = _isFetchingLocation;
 
     return Scaffold(
       appBar: CompanyAppBar(
-        isEditing: _canEditCompany && _isEditing,
+        isEditing: false,
         isBusy: isBusy,
         canEdit: _canEditCompany && !_isLoading,
-        onToggleEdit: () {
-          if (!_canEditCompany) return;
-          setState(() {
-            if (_isEditing) _syncControllers(_company);
-            _isEditing = !_isEditing;
-          });
-          unawaited(
-            _unifiedService
-                .logEvent(
-                  appKey: widget.appSource.key,
-                  appLabel: widget.appSource.label,
-                  eventName: _isEditing
-                      ? 'company_inline_edit_started'
-                      : 'company_inline_edit_cancelled',
-                  params: <String, Object?>{'path': _resolvedPath},
-                )
-                .catchError((_) {}),
-          );
-        },
+        onToggleEdit: () => unawaited(_openEditScreen()),
         onRefresh: () => unawaited(_loadCompany()),
         onExportTelemetry: () => unawaited(_exportTelemetry()),
       ),
@@ -705,7 +591,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
             )
           : CompanyBody(
               company: _company,
-              isEditing: _canEditCompany && _isEditing,
+              isEditing: false,
               isFetchingLocation: _isFetchingLocation,
               canEdit: _canEditCompany,
               formKey: _formKey,
@@ -725,48 +611,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
               onCaptureLocation: () => unawaited(_captureCurrentLocation()),
               onRefresh: _loadCompany,
             ),
-      bottomNavigationBar: (_canEditCompany && _isEditing)
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: isBusy
-                            ? null
-                            : () => unawaited(_openFullEditScreen()),
-                        icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                        label: const Text('Logo, Banner & Form'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: FilledButton.icon(
-                        onPressed: isBusy
-                            ? null
-                            : () => unawaited(_saveCompany()),
-                        icon: _isSaving
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.save_rounded),
-                        label: Text(
-                          _isSaving ? 'Menyimpan...' : 'Simpan Profil',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : null,
+      bottomNavigationBar: null,
     );
   }
 }
