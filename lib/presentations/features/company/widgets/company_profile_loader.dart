@@ -11,6 +11,8 @@ class CompanyProfileData {
   final String phone;
   final String website;
   final String about;
+  final String vision;
+  final String mission;
   final String? logoUrl;
   final String? bannerUrl;
   final double? latitude;
@@ -28,6 +30,8 @@ class CompanyProfileData {
     this.phone = '',
     this.website = '',
     this.about = '',
+    this.vision = '',
+    this.mission = '',
     this.logoUrl,
     this.bannerUrl,
     this.latitude,
@@ -46,6 +50,8 @@ class CompanyProfileData {
     String? phone,
     String? website,
     String? about,
+    String? vision,
+    String? mission,
     String? logoUrl,
     String? bannerUrl,
     double? latitude,
@@ -63,6 +69,8 @@ class CompanyProfileData {
       phone: phone ?? this.phone,
       website: website ?? this.website,
       about: about ?? this.about,
+      vision: vision ?? this.vision,
+      mission: mission ?? this.mission,
       logoUrl: logoUrl ?? this.logoUrl,
       bannerUrl: bannerUrl ?? this.bannerUrl,
       latitude: latitude ?? this.latitude,
@@ -196,6 +204,9 @@ class CompanyProfileLoader {
           address: (raw['address'] ?? '').toString().trim(),
           email: (raw['email'] ?? '').toString().trim(),
           phone: (raw['phone'] ?? raw['phoneNumber'] ?? '').toString().trim(),
+          about: (raw['about'] ?? raw['description'] ?? '').toString().trim(),
+          vision: (raw['vision'] ?? raw['visi'] ?? '').toString().trim(),
+          mission: (raw['mission'] ?? raw['misi'] ?? '').toString().trim(),
           logoUrl: (raw['logoPhotoUrl'] ?? raw['logoUrl'] ?? raw['photoUrl'])
               ?.toString()
               .trim(),

@@ -42,6 +42,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
   late final TextEditingController _websiteController;
   late final TextEditingController _addressController;
   late final TextEditingController _aboutController;
+  late final TextEditingController _visionController;
+  late final TextEditingController _missionController;
   late final TextEditingController _latitudeController;
   late final TextEditingController _longitudeController;
   late final TextEditingController _radiusController;
@@ -66,6 +68,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     _websiteController = TextEditingController();
     _addressController = TextEditingController();
     _aboutController = TextEditingController();
+    _visionController = TextEditingController();
+    _missionController = TextEditingController();
     _latitudeController = TextEditingController();
     _longitudeController = TextEditingController();
     _radiusController = TextEditingController();
@@ -101,6 +105,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     _websiteController.dispose();
     _addressController.dispose();
     _aboutController.dispose();
+    _visionController.dispose();
+    _missionController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
     _radiusController.dispose();
@@ -116,6 +122,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     _websiteController.text = data.website;
     _addressController.text = data.address;
     _aboutController.text = data.about;
+    _visionController.text = data.vision;
+    _missionController.text = data.mission;
     _latitudeController.text = data.latitude != null
         ? data.latitude!.toStringAsFixed(6)
         : '';
@@ -371,6 +379,12 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         about: (data['about'] ?? data['description'] ?? loaderData?.about ?? '')
             .toString()
             .trim(),
+        vision: (data['vision'] ?? data['visi'] ?? loaderData?.vision ?? '')
+            .toString()
+            .trim(),
+        mission: (data['mission'] ?? data['misi'] ?? loaderData?.mission ?? '')
+            .toString()
+            .trim(),
         logoUrl: (logoUrl != null && logoUrl.isNotEmpty) ? logoUrl : null,
         bannerUrl: (bannerUrl != null && bannerUrl.isNotEmpty)
             ? bannerUrl
@@ -457,6 +471,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         website: _websiteController.text.trim(),
         address: _addressController.text.trim(),
         about: _aboutController.text.trim(),
+        vision: _visionController.text.trim(),
+        mission: _missionController.text.trim(),
         latitude: lat,
         longitude: lng,
         radiusMeters: radius,
@@ -471,6 +487,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
         'website': updated.website,
         'address': updated.address,
         'about': updated.about,
+        'vision': updated.vision,
+        'mission': updated.mission,
         if (updated.logoUrl != null) 'logoUrl': updated.logoUrl,
         if (updated.bannerUrl != null) 'bannerUrl': updated.bannerUrl,
         'latitude': ?lat,
@@ -699,6 +717,8 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
               websiteController: _websiteController,
               addressController: _addressController,
               aboutController: _aboutController,
+              visionController: _visionController,
+              missionController: _missionController,
               latitudeController: _latitudeController,
               longitudeController: _longitudeController,
               radiusController: _radiusController,

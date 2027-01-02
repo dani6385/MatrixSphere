@@ -39,6 +39,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
   late final TextEditingController _websiteController;
   late final TextEditingController _addressController;
   late final TextEditingController _aboutController;
+  late final TextEditingController _visionController;
+  late final TextEditingController _missionController;
   late final TextEditingController _latitudeController;
   late final TextEditingController _longitudeController;
   late final TextEditingController _radiusController;
@@ -61,6 +63,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     _websiteController = TextEditingController(text: _company.website);
     _addressController = TextEditingController(text: _company.address);
     _aboutController = TextEditingController(text: _company.about);
+    _visionController = TextEditingController(text: _company.vision);
+    _missionController = TextEditingController(text: _company.mission);
     _latitudeController = TextEditingController(
       text: _company.latitude != null
           ? _company.latitude!.toStringAsFixed(6)
@@ -91,6 +95,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     _websiteController.dispose();
     _addressController.dispose();
     _aboutController.dispose();
+    _visionController.dispose();
+    _missionController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
     _radiusController.dispose();
@@ -247,6 +253,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     _websiteController.text = _company.website;
     _addressController.text = _company.address;
     _aboutController.text = _company.about;
+    _visionController.text = _company.vision;
+    _missionController.text = _company.mission;
 
     unawaited(
       _unifiedService
@@ -451,6 +459,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
         website: _websiteController.text.trim(),
         address: _addressController.text.trim(),
         about: _aboutController.text.trim(),
+        vision: _visionController.text.trim(),
+        mission: _missionController.text.trim(),
         logoUrl: _company.logoUrl,
         bannerUrl: _company.bannerUrl,
         latitude: lat,
@@ -467,6 +477,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
         'website': updated.website,
         'address': updated.address,
         'about': updated.about,
+        'vision': updated.vision,
+        'mission': updated.mission,
         if (updated.logoUrl != null) 'logoUrl': updated.logoUrl,
         if (updated.bannerUrl != null) 'bannerUrl': updated.bannerUrl,
         'latitude': ?lat,
@@ -579,6 +591,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
         websiteController: _websiteController,
         addressController: _addressController,
         aboutController: _aboutController,
+        visionController: _visionController,
+        missionController: _missionController,
         latitudeController: _latitudeController,
         longitudeController: _longitudeController,
         radiusController: _radiusController,

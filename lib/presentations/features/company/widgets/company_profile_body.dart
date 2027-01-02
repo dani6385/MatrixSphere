@@ -20,6 +20,8 @@ class CompanyBody extends StatelessWidget {
   final TextEditingController websiteController;
   final TextEditingController addressController;
   final TextEditingController aboutController;
+  final TextEditingController? visionController;
+  final TextEditingController? missionController;
   final TextEditingController? latitudeController;
   final TextEditingController? longitudeController;
   final TextEditingController? radiusController;
@@ -45,6 +47,8 @@ class CompanyBody extends StatelessWidget {
     required this.websiteController,
     required this.addressController,
     required this.aboutController,
+    this.visionController,
+    this.missionController,
     this.latitudeController,
     this.longitudeController,
     this.radiusController,
@@ -285,6 +289,8 @@ class CompanyBody extends StatelessWidget {
                     websiteController: websiteController,
                     addressController: addressController,
                     aboutController: aboutController,
+                    visionController: visionController,
+                    missionController: missionController,
                     latitudeController: latitudeController,
                     longitudeController: longitudeController,
                     radiusController: radiusController,
@@ -357,6 +363,8 @@ class _CompanyProfileForm extends StatelessWidget {
   final TextEditingController websiteController;
   final TextEditingController addressController;
   final TextEditingController aboutController;
+  final TextEditingController? visionController;
+  final TextEditingController? missionController;
   final TextEditingController? latitudeController;
   final TextEditingController? longitudeController;
   final TextEditingController? radiusController;
@@ -374,6 +382,8 @@ class _CompanyProfileForm extends StatelessWidget {
     required this.websiteController,
     required this.addressController,
     required this.aboutController,
+    this.visionController,
+    this.missionController,
     this.latitudeController,
     this.longitudeController,
     this.radiusController,
@@ -498,6 +508,32 @@ class _CompanyProfileForm extends StatelessWidget {
             maxLines: 3,
             decoration: decoration('Tentang Perusahaan', Icons.notes_rounded),
           ),
+          if (visionController != null) ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: visionController,
+              enabled: enabled,
+              maxLines: 3,
+              decoration: decoration(
+                'Visi Perusahaan',
+                Icons.visibility_outlined,
+                hint: 'Tuliskan visi jangka panjang perusahaan...',
+              ),
+            ),
+          ],
+          if (missionController != null) ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: missionController,
+              enabled: enabled,
+              maxLines: 4,
+              decoration: decoration(
+                'Misi Perusahaan',
+                Icons.flag_outlined,
+                hint: 'Tuliskan poin-poin misi perusahaan...',
+              ),
+            ),
+          ],
           if (latitudeController != null && longitudeController != null) ...[
             const SizedBox(height: 20),
             Text(
@@ -667,6 +703,16 @@ class _ReadOnlyCompanySection extends StatelessWidget {
         Icons.notes_rounded,
         'Tentang',
         company.about.isEmpty ? '-' : company.about,
+      ),
+      (
+        Icons.visibility_outlined,
+        'Visi',
+        company.vision.isEmpty ? '-' : company.vision,
+      ),
+      (
+        Icons.flag_outlined,
+        'Misi',
+        company.mission.isEmpty ? '-' : company.mission,
       ),
     ];
 
