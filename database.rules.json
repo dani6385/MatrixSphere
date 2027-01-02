@@ -140,6 +140,13 @@
         ".write": "auth != null"
       }
     },
+    "finance_notifications": {
+      ".indexOn": ["createdAt", "isRead"],
+      ".read": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('17').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('18').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('19').val() === true)",
+      "$notifId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid && newData.hasChildren(['title', 'requestId', 'createdAt'])) || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && (root.child('uid_access').child(auth.uid).child('divisions').child('10').val() === true || root.child('uid_access').child(auth.uid).child('divisions').child('11').val() === true)))"
+      }
+    },
     "governance": {
       "super_admin_term": {
         ".read": "auth != null",

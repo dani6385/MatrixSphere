@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:matrix_sphere/presentations/features/wallet/topup_verification_screen.dart';
 
 import 'notification_appbar.dart';
 import 'notification_data.dart';
@@ -32,6 +33,9 @@ class NotificationBody extends StatefulWidget {
 
 class _NotificationBodyState extends State<NotificationBody> {
   StreamSubscription<DatabaseEvent>? _notifSub;
+  StreamSubscription<DatabaseEvent>? _financeSub;
+  List<NotificationItem> _userItems = const <NotificationItem>[];
+  List<NotificationItem> _financeItems = const <NotificationItem>[];
   List<NotificationItem> _items = const <NotificationItem>[];
   bool _isLoading = true;
   String? _errorMessage;
@@ -44,6 +48,18 @@ class _NotificationBodyState extends State<NotificationBody> {
     return FirebaseDatabase.instance.ref('notifications/$uid');
   }
 
+  bool _isFinanceItem(NotificationItem item) =>
+      (item.sourcePath ?? '').startsWith('finance_notifications/');
+
+  void _rebuildMergedItems() {
+    final merged = <NotificationItem>[..._financeItems, ..._userItems];
+    merged.sort((a, b) {
+      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+      return b.timestamp.compareTo(a.timestamp);
+    });
+    _items = merged;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +69,7 @@ class _NotificationBodyState extends State<NotificationBody> {
   @override
   void dispose() {
     unawaited(_notifSub?.cancel());
+    unawaited(_financeSub?.cancel());
     super.dispose();
   }
 
@@ -61,6 +78,8 @@ class _NotificationBodyState extends State<NotificationBody> {
     if (ref == null) {
       setState(() {
         _isLoading = false;
+        _userItems = const <NotificationItem>[];
+        _financeItems = const <NotificationItem>[];
         _items = const <NotificationItem>[];
         _errorMessage = 'Sesi pengguna tidak ditemukan.';
       });
@@ -89,14 +108,10 @@ class _NotificationBodyState extends State<NotificationBody> {
           });
         }
 
-        parsed.sort((a, b) {
-          if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
-          return b.timestamp.compareTo(a.timestamp);
-        });
-
         if (!mounted) return;
         setState(() {
-          _items = parsed;
+          _userItems = parsed;
+          _rebuildMergedItems();
           _isLoading = false;
           _errorMessage = null;
         });
@@ -110,6 +125,47 @@ class _NotificationBodyState extends State<NotificationBody> {
         });
       },
     );
+
+    // Notifikasi antrean top up khusus Divisi Keuangan (10/11/17/18/19).
+    // Akan otomatis diam bila akun bukan tim keuangan (permission-denied).
+    unawaited(_financeSub?.cancel());
+    _financeSub = FirebaseDatabase.instance
+        .ref('finance_notifications')
+        .onValue
+        .listen(
+          (event) {
+            final raw = event.snapshot.value;
+            final parsed = <NotificationItem>[];
+            if (raw is Map) {
+              raw.forEach((key, value) {
+                if (value is Map) {
+                  final map = Map<dynamic, dynamic>.from(value);
+                  map['sourcePath'] ??= 'finance_notifications/$key';
+                  parsed.add(
+                    NotificationItem.fromMap(
+                      id: 'fin_$key',
+                      map: map,
+                    ),
+                  );
+                }
+              });
+            }
+            if (!mounted) return;
+            setState(() {
+              _financeItems = parsed;
+              _rebuildMergedItems();
+            });
+            _emitUnreadCount();
+          },
+          onError: (_) {
+            if (!mounted || _financeItems.isEmpty) return;
+            setState(() {
+              _financeItems = const <NotificationItem>[];
+              _rebuildMergedItems();
+            });
+            _emitUnreadCount();
+          },
+        );
   }
 
   @override
@@ -149,6 +205,17 @@ class _NotificationBodyState extends State<NotificationBody> {
     });
     _emitUnreadCount();
 
+    if (_isFinanceItem(item)) {
+      final path = item.sourcePath!;
+      try {
+        await FirebaseDatabase.instance.ref(path).update(<String, Object?>{
+          'isRead': true,
+          'readAt': ServerValue.timestamp,
+        });
+      } catch (_) {}
+      return;
+    }
+
     final ref = _notifRef;
     if (ref == null) return;
     try {
@@ -174,14 +241,27 @@ class _NotificationBodyState extends State<NotificationBody> {
     _emitUnreadCount();
 
     final ref = _notifRef;
-    if (ref == null) return;
     try {
-      final updates = <String, Object?>{};
+      final userUpdates = <String, Object?>{};
       for (final item in unreadItems) {
-        updates['${item.id}/isRead'] = true;
-        updates['${item.id}/readAt'] = ServerValue.timestamp;
+        if (_isFinanceItem(item)) {
+          unawaited(
+            FirebaseDatabase.instance
+                .ref(item.sourcePath!)
+                .update(<String, Object?>{
+                  'isRead': true,
+                  'readAt': ServerValue.timestamp,
+                })
+                .catchError((_) {}),
+          );
+        } else {
+          userUpdates['${item.id}/isRead'] = true;
+          userUpdates['${item.id}/readAt'] = ServerValue.timestamp;
+        }
       }
-      await ref.update(updates);
+      if (ref != null && userUpdates.isNotEmpty) {
+        await ref.update(userUpdates);
+      }
     } catch (_) {}
   }
 
@@ -201,6 +281,15 @@ class _NotificationBodyState extends State<NotificationBody> {
   Future<void> _handleTap(NotificationItem item) async {
     await _markAsRead(item);
     widget.onItemTap?.call(item.copyWith(isRead: true));
+
+    if (_isFinanceItem(item) && mounted) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const TopupVerificationScreen(),
+        ),
+      );
+      return;
+    }
 
     final target = item.routeTarget?.trim() ?? '';
     if (target.isNotEmpty && mounted) {

@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix_sphere/presentations/features/wallet/topup_verification_screen.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import 'widgets/summary_appbar.dart';
@@ -17,6 +21,46 @@ class SummaryScreen extends StatefulWidget {
 class _SummaryScreenState extends State<SummaryScreen> {
   RevenuePeriod _selectedPeriod = RevenuePeriod.day;
   SummaryChartStyle _chartStyle = SummaryChartStyle.bar;
+  StreamSubscription<DatabaseEvent>? _pendingTopupSub;
+  int _pendingTopupCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscribePendingTopups();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_pendingTopupSub?.cancel());
+    super.dispose();
+  }
+
+  void _subscribePendingTopups() {
+    unawaited(_pendingTopupSub?.cancel());
+    _pendingTopupSub = FirebaseDatabase.instance.ref('wallets').onValue.listen(
+      (event) {
+        final walletsRoot = SafeParse.asStringMap(event.snapshot.value);
+        var count = 0;
+        for (final walletRaw in walletsRoot.values) {
+          final walletMap = SafeParse.asStringMap(walletRaw);
+          final requests = SafeParse.asStringMap(walletMap['topup_requests']);
+          for (final reqRaw in requests.values) {
+            final req = SafeParse.asStringMap(reqRaw);
+            final status = SafeParse.asString(req['status']).toLowerCase();
+            if (status == 'pending') count++;
+          }
+        }
+        if (!mounted || _pendingTopupCount == count) return;
+        setState(() => _pendingTopupCount = count);
+      },
+      onError: (_) {
+        // Non-keuangan tidak punya izin baca root `wallets`; biarkan badge 0.
+        if (!mounted || _pendingTopupCount == 0) return;
+        setState(() => _pendingTopupCount = 0);
+      },
+    );
+  }
 
   final Map<RevenuePeriod, List<RevenuePoint>> _revenueData = {
     RevenuePeriod.hour: const [
@@ -76,6 +120,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: SummaryAppBar(
+        pendingTopupCount: _pendingTopupCount,
         onRefresh: _handleRefresh,
         onOpenTopupVerification: () {
           Navigator.of(context).push<void>(

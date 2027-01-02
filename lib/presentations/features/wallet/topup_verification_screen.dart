@@ -382,6 +382,15 @@ class _TopupVerificationScreenState extends State<TopupVerificationScreen> {
         });
       } catch (_) {}
 
+      // 6. Tandai notifikasi antrean Divisi Keuangan sudah dibaca/diproses
+      try {
+        await _db.ref('finance_notifications/topup_${item.requestId}').update({
+          'isRead': true,
+          'readAt': ServerValue.timestamp,
+          'status': statusWord,
+        });
+      } catch (_) {}
+
       if (!mounted) return;
       showCenterSnackBar(
         context,

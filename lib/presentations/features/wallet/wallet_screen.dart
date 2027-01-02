@@ -6,6 +6,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:matrix_sphere/navigations/app_routes.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_services/shared_services.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -382,6 +383,43 @@ class _WalletScreenState extends State<WalletScreen> {
             'proofStatus': 'uploaded',
             'proofUploadedAt': ServerValue.timestamp,
           });
+
+      // Kirim notifikasi otomatis ke antrean Divisi Keuangan (10/11)
+      // melalui node `finance_notifications` agar tidak mengekspos `uid_access`.
+      try {
+        WalletTransactionItem? req;
+        for (final item in _wallet.topupRequests) {
+          if (item.id == requestId) {
+            req = item;
+            break;
+          }
+        }
+        final senderName = (user.displayName?.trim().isNotEmpty == true)
+            ? user.displayName!.trim()
+            : (user.email?.trim() ?? 'Pengguna');
+        final nominalText = req != null
+            ? CurrencyFormatter.formatRupiah(req.amount)
+            : 'Top Up';
+
+        await _db.ref('finance_notifications/topup_$requestId').set({
+          'title': 'Bukti Top Up Masuk',
+          'body':
+              '$senderName mengirim bukti transfer $nominalText. '
+              'Silakan cek & verifikasi.',
+          'uid': user.uid,
+          'actorName': senderName,
+          'requestId': requestId,
+          if (req != null) 'amount': req.amount,
+          'proofUrl': proofUrl,
+          'module': 'Wallet',
+          'category': 'approval',
+          'severity': 'warning',
+          'sourcePath': 'finance_notifications/topup_$requestId',
+          'routeTarget': AppRoutes.wallet,
+          'isRead': false,
+          'createdAt': ServerValue.timestamp,
+        });
+      } catch (_) {}
 
       if (!mounted) return;
       setState(() {
