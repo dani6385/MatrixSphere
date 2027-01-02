@@ -46,6 +46,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   bool _isCheckingAccount = false;
   bool _isFetchingLocation = false;
   bool _isAccountVerified = false;
+  bool _isAccountNotFound = false;
   bool _obscurePassword = true;
   double? _latitude;
   double? _longitude;
@@ -99,6 +100,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     if (identifier.isEmpty) {
       setState(() {
         _isAccountVerified = false;
+        _isAccountNotFound = false;
         _verifiedUid = null;
         _verifiedEmail = null;
         _verifiedUserLabel = null;
@@ -111,6 +113,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
 
     setState(() {
       _isCheckingAccount = true;
+      _isAccountNotFound = false;
       _accountErrorMessage = null;
       _errorMessage = null;
     });
@@ -126,6 +129,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
         setState(() {
           _isCheckingAccount = false;
           _isAccountVerified = false;
+          _isAccountNotFound = true;
           _verifiedUid = null;
           _verifiedEmail = null;
           _verifiedUserLabel = null;
@@ -168,9 +172,11 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           user = cred.user;
         } on FirebaseAuthException catch (authError) {
           if (!mounted) return;
+          final isUserNotFound = authError.code == 'user-not-found';
           setState(() {
             _isCheckingAccount = false;
             _isAccountVerified = false;
+            _isAccountNotFound = isUserNotFound;
             _verifiedUid = null;
             _verifiedEmail = null;
             _accountErrorMessage = switch (authError.code) {
@@ -234,6 +240,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
         setState(() {
           _isCheckingAccount = false;
           _isAccountVerified = false;
+          _isAccountNotFound = true;
           _verifiedUid = null;
           _verifiedEmail = null;
           _verifiedUserLabel = null;
@@ -259,6 +266,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       setState(() {
         _isCheckingAccount = false;
         _isAccountVerified = true;
+        _isAccountNotFound = false;
         _verifiedUid = user!.uid;
         _verifiedEmail = email.toLowerCase();
         _verifiedUserLabel =
@@ -568,6 +576,7 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           isAuthenticated: isAuthenticated,
           needsPassword: needsPassword,
           isAccountVerified: _isAccountVerified,
+          isAccountNotFound: _isAccountNotFound,
           obscurePassword: _obscurePassword,
           latitude: _latitude,
           longitude: _longitude,
@@ -575,16 +584,32 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           accountErrorMessage: _accountErrorMessage,
           errorMessage: _errorMessage,
           onAuthEmailChanged: (val) {
-            if (_isAccountVerified &&
-                val.trim().toLowerCase() != (_verifiedEmail ?? '')) {
+            final changedFromVerified =
+                _isAccountVerified &&
+                val.trim().toLowerCase() != (_verifiedEmail ?? '');
+            if (changedFromVerified ||
+                _isAccountNotFound ||
+                _accountErrorMessage != null) {
               setState(() {
-                _isAccountVerified = false;
-                _verifiedUid = null;
-                _verifiedEmail = null;
-                _verifiedUserLabel = null;
+                if (changedFromVerified) {
+                  _isAccountVerified = false;
+                  _verifiedUid = null;
+                  _verifiedEmail = null;
+                  _verifiedUserLabel = null;
+                }
+                _isAccountNotFound = false;
+                _accountErrorMessage = null;
               });
             } else {
               setState(() {});
+            }
+          },
+          onPasswordChanged: (_) {
+            if (_isAccountNotFound || _accountErrorMessage != null) {
+              setState(() {
+                _isAccountNotFound = false;
+                _accountErrorMessage = null;
+              });
             }
           },
           onVerifyAccount: _verifyShopSphereAccount,

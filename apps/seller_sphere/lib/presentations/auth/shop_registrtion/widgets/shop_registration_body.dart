@@ -21,6 +21,7 @@ class ShopRegistrationBody extends StatelessWidget {
   final bool isAuthenticated;
   final bool needsPassword;
   final bool isAccountVerified;
+  final bool isAccountNotFound;
   final bool obscurePassword;
   final double? latitude;
   final double? longitude;
@@ -29,6 +30,7 @@ class ShopRegistrationBody extends StatelessWidget {
   final String? errorMessage;
 
   final ValueChanged<String>? onAuthEmailChanged;
+  final ValueChanged<String>? onPasswordChanged;
   final VoidCallback onVerifyAccount;
   final VoidCallback onGoToUserRegistration;
   final VoidCallback? onFetchLocation;
@@ -61,6 +63,7 @@ class ShopRegistrationBody extends StatelessWidget {
     required this.isAuthenticated,
     this.needsPassword = false,
     this.isAccountVerified = false,
+    this.isAccountNotFound = false,
     this.obscurePassword = true,
     this.latitude,
     this.longitude,
@@ -68,6 +71,7 @@ class ShopRegistrationBody extends StatelessWidget {
     this.accountErrorMessage,
     this.errorMessage,
     this.onAuthEmailChanged,
+    this.onPasswordChanged,
     required this.onVerifyAccount,
     required this.onGoToUserRegistration,
     this.onFetchLocation,
@@ -86,7 +90,45 @@ class ShopRegistrationBody extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final hasError = errorMessage != null && errorMessage!.trim().isNotEmpty;
+    final hasAccountError =
+        accountErrorMessage != null && accountErrorMessage!.trim().isNotEmpty;
     final canEditShopForm = isAccountVerified && !isSubmitting;
+
+    // 3 status visual kartu & tombol verifikasi:
+    // - Unselect (belum diverifikasi): abu-abu netral
+    // - Select (berhasil ditemukan & terverifikasi): hijau
+    // - Select Error (tidak ditemukan / error): merah
+    final Color verifyAccentColor = isAccountVerified
+        ? Colors.green.shade700
+        : (hasAccountError || isAccountNotFound)
+        ? scheme.error
+        : scheme.outline;
+    final Color verifyForegroundColor = isAccountVerified
+        ? Colors.white
+        : (hasAccountError || isAccountNotFound)
+        ? scheme.onError
+        : scheme.onSurfaceVariant;
+    final Color verifyBgColor = isAccountVerified
+        ? Colors.green.shade700
+        : (hasAccountError || isAccountNotFound)
+        ? scheme.error
+        : scheme.surfaceContainerHighest;
+    final String verifyLabel = isCheckingAccount
+        ? 'Memverifikasi Email...'
+        : isAccountNotFound
+        ? 'Belum Punya Akun'
+        : hasAccountError
+        ? 'Coba Verifikasi Ulang'
+        : isAccountVerified
+        ? 'Verifikasi Ulang Email'
+        : 'Verifikasi Email Shop Sphere';
+    final IconData verifyIcon = isAccountNotFound
+        ? Icons.person_off_outlined
+        : hasAccountError
+        ? Icons.error_outline_rounded
+        : isAccountVerified
+        ? Icons.check_circle_rounded
+        : Icons.verified_outlined;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -101,21 +143,11 @@ class ShopRegistrationBody extends StatelessWidget {
                 // Langkah 1: Verifikasi Email / Username Akun Shop Sphere
                 Card(
                   elevation: 0,
-                  color: (isAccountVerified
-                          ? Colors.green
-                          : (accountErrorMessage != null
-                                ? scheme.error
-                                : scheme.primary))
-                      .withValues(alpha: 0.08),
+                  color: verifyAccentColor.withValues(alpha: 0.08),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
-                      color: (isAccountVerified
-                              ? Colors.green
-                              : (accountErrorMessage != null
-                                    ? scheme.error
-                                    : scheme.primary))
-                          .withValues(alpha: 0.40),
+                      color: verifyAccentColor.withValues(alpha: 0.45),
                     ),
                   ),
                   child: Padding(
@@ -183,6 +215,7 @@ class ShopRegistrationBody extends StatelessWidget {
                             controller: passwordController,
                             enabled: !isSubmitting && !isCheckingAccount,
                             obscureText: obscurePassword,
+                            onChanged: onPasswordChanged,
                             decoration: InputDecoration(
                               labelText: 'Password Akun Shop Sphere *',
                               prefixIcon: const Icon(Icons.lock_outline_rounded),
@@ -215,25 +248,26 @@ class ShopRegistrationBody extends StatelessWidget {
                         ],
                         const SizedBox(height: 10),
                         FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: verifyBgColor,
+                            foregroundColor: verifyForegroundColor,
+                          ),
                           onPressed: (isCheckingAccount || isSubmitting)
                               ? null
-                              : onVerifyAccount,
+                              : (isAccountNotFound
+                                    ? onGoToUserRegistration
+                                    : onVerifyAccount),
                           icon: isCheckingAccount
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 16,
                                   height: 16,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
+                                    color: verifyForegroundColor,
                                   ),
                                 )
-                              : const Icon(Icons.verified_outlined, size: 18),
-                          label: Text(
-                            isCheckingAccount
-                                ? 'Memverifikasi Email...'
-                                : (isAccountVerified
-                                      ? 'Verifikasi Ulang Email'
-                                      : 'Verifikasi Email Shop Sphere'),
-                          ),
+                              : Icon(verifyIcon, size: 18),
+                          label: Text(verifyLabel),
                         ),
                         const SizedBox(height: 6),
                         OutlinedButton.icon(

@@ -125,11 +125,12 @@ class ShopRegistrationData {
   ShopRegistrationData._();
 
   static const List<String> categories = <String>[
-    'Voucher WiFi & ISP',
+    'Sembako & Kebutuhan Pokok',
     'Elektronik & IoT',
     'Retail / Toko Umum',
     'Jasa & Instalasi',
     'Aksesoris Jaringan',
+    'Voucher WiFi & ISP',
     'Lainnya',
   ];
 
