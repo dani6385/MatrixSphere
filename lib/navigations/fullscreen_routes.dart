@@ -57,7 +57,11 @@ List<RouteBase> fullScreenRoutes({
                     matrixSessionAuth.shopId ??
                     '')
                 .trim();
-        final isSeller = appSource == MatrixAppSource.sellerSphere;
+        final scopeParam =
+            state.uri.queryParameters['scope']?.trim().toLowerCase() ?? '';
+        final isSeller =
+            scopeParam == 'seller' ||
+            appSource == MatrixAppSource.sellerSphere;
         final attendancePath = (isSeller && shopId.isNotEmpty)
             ? 'attendance/shops/$shopId'
             : 'attendance/matrix';

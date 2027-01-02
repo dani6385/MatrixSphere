@@ -221,6 +221,14 @@ class _HistoryAttendanceScreenState extends State<HistoryAttendanceScreen> {
             )
             .catchError((_) {}),
       );
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.code == 'permission-denied'
+            ? 'Anda tidak memiliki akses untuk melihat riwayat absensi ini.'
+            : 'Gagal memuat riwayat absensi: ${e.message ?? e.code}';
+      });
     } catch (e, st) {
       _recordError(
         e,

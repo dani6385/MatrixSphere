@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
+import 'package:matrix_sphere/navigations/app_routes.dart';
 import 'package:matrix_sphere/navigations/division_access.dart';
 import 'package:shared_services/shared_services.dart';
 
@@ -45,10 +48,65 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
   String? _rtdbLogoUrl;
   String? _rtdbBannerUrl;
 
+  bool _isMatrixWorker = false;
+  String? _sellerShopId;
+
   @override
   void initState() {
     super.initState();
+    _isMatrixWorker = widget.isMatrixWorker;
     unawaited(_loadCompanyProfile());
+    unawaited(_loadAttendanceAccess());
+  }
+
+  Future<void> _loadAttendanceAccess() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    if (uid.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _isMatrixWorker = widget.isMatrixWorker;
+        _sellerShopId = null;
+      });
+      return;
+    }
+
+    try {
+      final access = await rtdbService.getMap('uid_access/$uid');
+      final isMatrix =
+          widget.isMatrixWorker || access?['matrixActive'] == true;
+
+      String? firstShopFromMap(Object? raw) {
+        if (raw is! Map) return null;
+        for (final entry in raw.entries) {
+          if (entry.value == true || entry.value is Map) {
+            final key = entry.key.toString().trim();
+            if (key.isNotEmpty) return key;
+          }
+        }
+        return null;
+      }
+
+      final resolvedShopId = _firstNonEmpty([
+        access?['primaryShopId']?.toString(),
+        firstShopFromMap(access?['ownedShops']),
+        firstShopFromMap(access?['sellerShops']),
+        widget.shopId,
+        matrixSessionAuth.shopId,
+      ]);
+
+      if (!mounted) return;
+      setState(() {
+        _isMatrixWorker = isMatrix;
+        _sellerShopId = resolvedShopId;
+      });
+    } catch (_) {
+      // Fail-closed: sembunyikan menu absensi bila akses tidak dapat diverifikasi.
+      if (!mounted) return;
+      setState(() {
+        _isMatrixWorker = widget.isMatrixWorker;
+        _sellerShopId = null;
+      });
+    }
   }
 
   List<String> _buildCompanyPaths() {
@@ -363,17 +421,37 @@ class _HomeMainDrawerState extends State<HomeMainDrawer> {
                   ],
                   const Divider(height: 20, indent: 16, endIndent: 16),
                   const _SectionTitle(title: 'Operasional'),
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.history_rounded),
-                    title: const Text('Riwayat Kehadiran'),
-                    subtitle: const Text('Lihat rekap absensi'),
-                    trailing: const Icon(Icons.chevron_right_rounded, size: 18),
-                    onTap: () => _closeAndRun(
-                      context,
-                      () => AppNavigation.pushToAttendanceHistory(context),
+                  if (_isMatrixWorker ||
+                      (_sellerShopId != null && _sellerShopId!.isNotEmpty))
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.history_rounded),
+                      title: const Text('Riwayat Kehadiran'),
+                      subtitle: Text(
+                        _isMatrixWorker
+                            ? 'Absensi Matrix Sphere'
+                            : 'Absensi Toko ($_sellerShopId)',
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                      ),
+                      onTap: () => _closeAndRun(context, () {
+                        if (_isMatrixWorker) {
+                          unawaited(
+                            context.push(
+                              '${AppRoutes.attendanceHistory}?scope=matrix',
+                            ),
+                          );
+                        } else {
+                          unawaited(
+                            context.push(
+                              '${AppRoutes.attendanceHistory}?scope=seller&shopId=${Uri.encodeQueryComponent(_sellerShopId!)}',
+                            ),
+                          );
+                        }
+                      }),
                     ),
-                  ),
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.settings_outlined),
