@@ -210,6 +210,16 @@
         ".write": "auth != null && root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true"
       }
     },
+    "notifications": {
+      "$uid": {
+        ".indexOn": ["createdAt", "isRead"],
+        ".read": "auth != null && (auth.uid === $uid || root.child('uid_access').child(auth.uid).child('matrixActive').val() === true)",
+        ".write": "auth != null && (auth.uid === $uid || (root.child('uid_access').child(auth.uid).child('matrixActive').val() === true && root.child('uid_access').child(auth.uid).child('divisions').child('13').val() === true))",
+        "$notifId": {
+          ".validate": "!newData.exists() || newData.hasChildren(['title', 'createdAt'])"
+        }
+      }
+    },
     "orders": {
       "$shopId": {
         ".indexOn": ["createdAt", "status", "updatedAt"],

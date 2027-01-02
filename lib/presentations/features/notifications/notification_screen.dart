@@ -14,7 +14,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   final TextEditingController _searchController = TextEditingController();
   NotificationFilterType _filter = NotificationFilterType.all;
   String _query = '';
-  int _unreadCount = 3;
+  int _unreadCount = 0;
   int _markAllReadTick = 0;
   int _clearAllTick = 0;
 

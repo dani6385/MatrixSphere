@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 @immutable
 class ShopRegistrationPayload {
   final String shopId;
+  final String appKey;
   final String ownerUid;
   final String shopName;
   final String category;
@@ -25,6 +26,7 @@ class ShopRegistrationPayload {
 
   const ShopRegistrationPayload({
     required this.shopId,
+    this.appKey = 'seller_sphere',
     required this.ownerUid,
     required this.shopName,
     required this.category,
@@ -40,8 +42,12 @@ class ShopRegistrationPayload {
   });
 
   String get salesAccountId => 'SALES_$shopId';
+  String get slug => ShopRegistrationData.slugifyShopName(shopName);
 
   /// Payload gabungan untuk node `shopId/{shopId}`.
+  /// `shopId` dibuat otomatis via `push().key` (independen dari `ownerUid`
+  /// dan `shopName`), sehingga nama toko bebas diubah dan toko tetap bisa
+  /// dipindahtangankan/dijual oleh pemilik.
   /// `verified` selalu `false` dan `status` selalu `'pending'` agar hanya
   /// Divisi 9 (Approval Toko) Matrix Sphere yang dapat menyetujuinya.
   Map<String, Object?> toShopMap() => toSellerMap();
@@ -50,6 +56,8 @@ class ShopRegistrationPayload {
   Map<String, Object?> toSellerMap() {
     return <String, Object?>{
       'shopId': shopId,
+      'appKey': appKey,
+      'slug': slug,
       'name': shopName,
       'ownerId': ownerUid,
       'ownerUid': ownerUid,
@@ -125,8 +133,19 @@ class ShopRegistrationData {
     'Lainnya',
   ];
 
-  /// Mengubah nama toko bebas menjadi format `shopId` kanonik huruf kapital
-  /// dengan pemisah garis bawah (mis. `"Berkah Jaya Mart"` -> `"BERKAH_JAYA_MART"`).
+  /// Mengubah nama toko menjadi slug huruf kecil dengan pemisah `-`
+  /// (mis. `"Berkah Jaya Mart"` -> `"berkah-jaya-mart"`), hanya untuk
+  /// keperluan tampilan/pencarian — bukan sebagai key RTDB.
+  static String slugifyShopName(String input) {
+    final slug = input
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    return slug.isEmpty ? 'toko' : slug;
+  }
+
+  /// Legacy helper (dipertahankan bila ada kode lama yang memanggilnya).
   static String normalizeShopId(String input) {
     final upper = input
         .trim()

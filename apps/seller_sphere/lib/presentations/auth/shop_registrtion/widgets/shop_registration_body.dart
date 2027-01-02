@@ -5,7 +5,6 @@ class ShopRegistrationBody extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController authEmailController;
   final TextEditingController shopNameController;
-  final TextEditingController shopIdController;
   final TextEditingController emailController;
   final TextEditingController phoneController;
   final TextEditingController addressController;
@@ -33,8 +32,7 @@ class ShopRegistrationBody extends StatelessWidget {
   final VoidCallback onVerifyAccount;
   final VoidCallback onGoToUserRegistration;
   final VoidCallback? onFetchLocation;
-  final ValueChanged<String> onShopNameChanged;
-  final ValueChanged<String>? onShopIdChanged;
+  final ValueChanged<String>? onShopNameChanged;
   final ValueChanged<String> onCategoryChanged;
   final ValueChanged<bool> onVoucherSalesChanged;
   final ValueChanged<bool> onAcceptedTermsChanged;
@@ -48,7 +46,6 @@ class ShopRegistrationBody extends StatelessWidget {
     required this.formKey,
     required this.authEmailController,
     required this.shopNameController,
-    required this.shopIdController,
     required this.emailController,
     required this.phoneController,
     required this.addressController,
@@ -74,8 +71,7 @@ class ShopRegistrationBody extends StatelessWidget {
     required this.onVerifyAccount,
     required this.onGoToUserRegistration,
     this.onFetchLocation,
-    required this.onShopNameChanged,
-    this.onShopIdChanged,
+    this.onShopNameChanged,
     required this.onCategoryChanged,
     required this.onVoucherSalesChanged,
     required this.onAcceptedTermsChanged,
@@ -321,27 +317,35 @@ class ShopRegistrationBody extends StatelessWidget {
                   },
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: shopIdController,
-                  enabled: canEditShopForm,
-                  textCapitalization: TextCapitalization.characters,
-                  textInputAction: TextInputAction.next,
-                  onChanged: onShopIdChanged,
-                  decoration: const InputDecoration(
-                    labelText: 'Shop ID (unik) *',
-                    hintText: 'Contoh: BERKAH_JAYA_MART',
-                    helperText:
-                        'Huruf kapital, angka, dan underscore (3-32 karakter).',
-                    prefixIcon: Icon(Icons.tag_rounded),
-                    border: OutlineInputBorder(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
-                  validator: (val) {
-                    final normalized = (val ?? '').trim().toUpperCase();
-                    if (!ShopRegistrationData.isValidShopId(normalized)) {
-                      return 'Shop ID hanya boleh A-Z, 0-9, dan _ (3-32 karakter).';
-                    }
-                    return null;
-                  },
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.fingerprint_rounded,
+                        size: 18,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Shop ID dibuat otomatis dan unik oleh sistem (auto-key Firebase). '
+                          'Nama toko bebas diubah dan kepemilikan toko dapat dipindahtangankan/dijual.',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(

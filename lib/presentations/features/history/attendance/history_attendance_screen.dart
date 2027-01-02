@@ -18,7 +18,7 @@ class HistoryAttendanceScreen extends StatefulWidget {
   const HistoryAttendanceScreen({
     super.key,
     this.targetUid,
-    this.attendancePath = 'attendance_history',
+    this.attendancePath = 'attendance/matrix',
     this.appSource = MatrixAppSource.matrixSphere,
     this.canExport = true,
   });
@@ -146,10 +146,11 @@ class _HistoryAttendanceScreenState extends State<HistoryAttendanceScreen> {
     }
 
     try {
-      var raw = await rtdbService.getMap('${widget.attendancePath}/$_resolvedUid');
-      if (raw == null && widget.attendancePath != 'attendance') {
-        raw = await rtdbService.getMap('attendance/$_resolvedUid');
-      }
+      final basePath = widget.attendancePath.trim().replaceAll(
+        RegExp(r'/+$'),
+        '',
+      );
+      final raw = await rtdbService.getMap('$basePath/$_resolvedUid');
 
       final parsed = <AttendanceHistoryItem>[];
       if (raw != null) {
@@ -159,14 +160,27 @@ class _HistoryAttendanceScreenState extends State<HistoryAttendanceScreen> {
           final map = Map<String, dynamic>.from(value);
 
           final dateLabel =
-              (map['date'] ?? map['dateLabel'] ?? entry.key).toString().trim();
+              (map['date'] ?? map['dateKey'] ?? map['dateLabel'] ?? entry.key)
+                  .toString()
+                  .trim();
 
           if (_selectedMonth != null) {
             final targetPrefix =
                 '${_selectedMonth!.year.toString().padLeft(4, '0')}-${_selectedMonth!.month.toString().padLeft(2, '0')}';
-            final rawDate = (map['date'] ?? entry.key).toString();
+            final rawDate =
+                (map['date'] ?? map['dateKey'] ?? entry.key).toString();
             if (!rawDate.startsWith(targetPrefix)) continue;
           }
+
+          final rawLocation =
+              (map['location'] ?? map['site'] ?? map['address'] ?? '')
+                  .toString()
+                  .trim();
+          final lat = map['latitude'];
+          final lng = map['longitude'];
+          final resolvedLocation = rawLocation.isNotEmpty
+              ? rawLocation
+              : (lat != null && lng != null ? '$lat, $lng' : '-');
 
           parsed.add(
             AttendanceHistoryItem(
@@ -178,9 +192,7 @@ class _HistoryAttendanceScreenState extends State<HistoryAttendanceScreen> {
               checkOutTime: (map['checkOut'] ?? map['checkOutTime'] ?? '-')
                   .toString()
                   .trim(),
-              location: (map['location'] ?? map['site'] ?? '-')
-                  .toString()
-                  .trim(),
+              location: resolvedLocation,
               status: AttendanceStatus.fromRaw(map['status']?.toString()),
               note: map['note']?.toString().trim(),
             ),

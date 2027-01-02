@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix_sphere/navigations/app_navigation.dart';
@@ -29,7 +30,6 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _authEmailCtrl = TextEditingController();
   final _shopNameCtrl = TextEditingController();
-  final _shopIdCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
@@ -47,7 +47,6 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   bool _isFetchingLocation = false;
   bool _isAccountVerified = false;
   bool _obscurePassword = true;
-  bool _shopIdManuallyEdited = false;
   double? _latitude;
   double? _longitude;
   String? _verifiedUid;
@@ -59,22 +58,13 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
   @override
   void initState() {
     super.initState();
-    _shopIdCtrl.addListener(_onShopIdListener);
     unawaited(_prefillFromActiveUser());
-  }
-
-  void _onShopIdListener() {
-    if (_shopIdCtrl.text.isEmpty) {
-      _shopIdManuallyEdited = false;
-    }
   }
 
   @override
   void dispose() {
-    _shopIdCtrl.removeListener(_onShopIdListener);
     _authEmailCtrl.dispose();
     _shopNameCtrl.dispose();
-    _shopIdCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
@@ -333,16 +323,6 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
     }
   }
 
-  void _handleShopNameChanged(String value) {
-    if (!_shopIdManuallyEdited) {
-      final suggested = ShopRegistrationData.normalizeShopId(value);
-      _shopIdCtrl.value = TextEditingValue(
-        text: suggested,
-        selection: TextSelection.collapsed(offset: suggested.length),
-      );
-    }
-  }
-
   Future<void> _handleFetchLocation() async {
     if (_isFetchingLocation) return;
 
@@ -444,41 +424,31 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
       return;
     }
 
-    final shopId = ShopRegistrationData.normalizeShopId(_shopIdCtrl.text);
-    if (!ShopRegistrationData.isValidShopId(shopId)) {
-      setState(() {
-        _errorMessage =
-            'Format Shop ID tidak valid. Gunakan A-Z, 0-9, dan _ (3-32 karakter).';
-      });
-      return;
-    }
-
     setState(() => _isSubmitting = true);
 
     try {
-      final submittedAtIso = DateTime.now().toIso8601String();
-      final email = _emailCtrl.text.trim();
-
-      // Cek bentrok Shop ID bila sudah terdaftar.
-      Map<String, dynamic>? existingShop;
-      try {
-        existingShop = await rtdbService.getMap('shopId/$shopId');
-      } catch (_) {
-        existingShop = null;
-      }
-
-      if (existingShop != null && existingShop.isNotEmpty) {
+      // Generate Shop ID unik otomatis via Firebase push().key sehingga tidak
+      // bergantung pada nama toko maupun UID pemilik (aman dijual/dipindahtangankan).
+      final generatedShopId = FirebaseDatabase.instance
+          .ref('shopId')
+          .push()
+          .key;
+      if (generatedShopId == null || generatedShopId.trim().isEmpty) {
         if (!mounted) return;
         setState(() {
           _isSubmitting = false;
-          _errorMessage =
-              'Shop ID "$shopId" sudah digunakan. Silakan gunakan Shop ID lain.';
+          _errorMessage = 'Gagal membuat Shop ID otomatis. Silakan coba lagi.';
         });
         return;
       }
 
+      final shopId = generatedShopId.trim();
+      final submittedAtIso = DateTime.now().toIso8601String();
+      final email = _emailCtrl.text.trim();
+
       final payload = ShopRegistrationPayload(
         shopId: shopId,
+        appKey: MatrixAppSource.sellerSphere.key,
         ownerUid: user.uid,
         shopName: _shopNameCtrl.text.trim(),
         category: _selectedCategory,
@@ -583,7 +553,6 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           formKey: _formKey,
           authEmailController: _authEmailCtrl,
           shopNameController: _shopNameCtrl,
-          shopIdController: _shopIdCtrl,
           emailController: _emailCtrl,
           phoneController: _phoneCtrl,
           addressController: _addressCtrl,
@@ -621,9 +590,6 @@ class _ShopRegistrationScreenState extends State<ShopRegistrationScreen> {
           onVerifyAccount: _verifyShopSphereAccount,
           onGoToUserRegistration: _handleGoToUserRegistration,
           onFetchLocation: _handleFetchLocation,
-          onShopNameChanged: _handleShopNameChanged,
-          onShopIdChanged: (val) =>
-              _shopIdManuallyEdited = val.trim().isNotEmpty,
           onCategoryChanged: (val) => setState(() => _selectedCategory = val),
           onVoucherSalesChanged: (val) =>
               setState(() => _requestVoucherSalesAccount = val),

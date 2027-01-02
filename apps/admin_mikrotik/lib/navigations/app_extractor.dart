@@ -1,7 +1,3 @@
-/*// auth
-export 'package:admin_mikrotik/presentations/auth/login/login_screen.dart';
-export 'package:admin_mikrotik/presentations/auth/options/login_option_screen.dart';
-// bottom navbar*/
 export 'package:admin_mikrotik/presentations/screens/home/home_screen.dart';
 export 'package:admin_mikrotik/presentations/screens/members/member_screen.dart';
 export 'package:admin_mikrotik/presentations/screens/vouchers/vouchers_screen.dart';
@@ -17,5 +13,3 @@ export 'package:admin_mikrotik/presentations/features/secrets/secrets_screen.dar
 export 'package:admin_mikrotik/presentations/features/bridges/bridge_screen.dart';
 export 'package:admin_mikrotik/presentations/features/interfaces/interface_screen.dart';
 export 'package:admin_mikrotik/presentations/features/configuration/mikrotik_config_screen.dart';
-/*export 'package:admin_mikrotik/presentations/features/settings/setting_screen.dart'
-    hide HomeScreen;*/
