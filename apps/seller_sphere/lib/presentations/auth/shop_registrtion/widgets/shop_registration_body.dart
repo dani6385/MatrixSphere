@@ -572,26 +572,6 @@ class ShopRegistrationBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
-                // Opsi Sales Voucher WiFi
-                Card(
-                  elevation: 0,
-                  color: scheme.surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  child: SwitchListTile(
-                    title: const Text('Ajukan Akun Sales Voucher WiFi'),
-                    subtitle: const Text(
-                      'Menyiapkan ID sales untuk menjual voucher MikroTik '
-                      'di Seller Sphere & transaksi offline.',
-                    ),
-                    value: requestVoucherSalesAccount,
-                    onChanged: canEditShopForm ? onVoucherSalesChanged : null,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
